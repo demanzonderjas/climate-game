@@ -1,0 +1,456 @@
+import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
+import { Art } from '../components/Art';
+import { IconCheck, IconClose } from '../components/Icons';
+import { ANSWERS } from '../games/TrueFalse';
+import { fmt, useT, type Strings } from '../i18n';
+import { play } from '../lib/sound';
+import { useWindowSize } from '../lib/useWindowSize';
+import { shuffle, starsFor } from '../lib/util';
+import { POINTS } from './map';
+import type { Room, Topic } from './rooms';
+
+// Inside a building (a house on Kanjereiland, or a building on another island): a small learning game.
+// A building has one of three games (see rooms.ts): a word search with climate words, a picture quiz,
+// or true or not true; and it may stick to some subjects (topics), so the farm asks about the farm.
+// Bo is there to explain. Every game is new each visit, so coming back is worth it:
+// the words and questions come from big pools (nl-houses.ts), and the house remembers what
+// the child already saw, so nothing comes back until everything else has had its turn.
+
+import { Lab } from '../games/Lab';
+import { Memory } from '../games/Memory';
+import type { GameProps } from '../games/types';
+import { Groepen, Ijsje, Kriskras, Volgorde, Woordmix } from './HouseGames';
+import { about, draw, useRemember, type Game, type H, type Note } from './houseKit';
+
+/** One of the earlier mini-games (src/games) inside a building: its stars count as the score, out of 3. */
+const legacy = (Old: (p: GameProps) => React.ReactNode) =>
+  function Legacy({ finish }: Game) {
+    return (
+      <div className="hs__legacy">
+        <Old onFinish={(r) => finish(r.stars, 3)} />
+      </div>
+    );
+  };
+const LabRoom = legacy(Lab);
+const MemoryRoom = legacy(Memory);
+/** Games whose score is not "n of the m right": they show only stars. */
+const STARS_ONLY = new Set(['search', 'lab', 'memory']);
+
+// ---------- word search ----------
+
+/** Letters to fill the empty squares with; Dutch-ish, so the grid looks like real words could hide in it. */
+const FILL = 'AAABDEEEEEGHIIKLLMNNNOOPRRSSTTUVWZ';
+
+type Word = H['themes'][number]['words'][number];
+type Placed = Word & { cells: number[] };
+/** Directions a word can run in, as steps in rows and columns. */
+const ACROSS = [0, 1];
+const DOWN = [1, 0];
+const SLANT = [1, 1];
+
+/**
+ * How big the word search is on a visit: it grows a little each time the child comes back.
+ * At first words only run left to right and top to bottom (easiest to read); later also slanting.
+ */
+function searchLevel(plays: number): { cols: number; count: number; slant: boolean } {
+  if (plays === 0) return { cols: 7, count: 5, slant: false };
+  if (plays < 3) return { cols: 8, count: 6, slant: false };
+  if (plays < 6) return { cols: 9, count: 7, slant: false };
+  return { cols: 9, count: 7, slant: true };
+}
+
+/** Puts the words in a grid. If they do not fit, the last word is left out. */
+function makeSearch(chosen: Word[], cols: number, slant: boolean): { letters: string[]; words: Placed[] } {
+  const ways = slant ? [ACROSS, DOWN, SLANT] : [ACROSS, DOWN];
+  for (let attempt = 0; attempt < 400; attempt++) {
+    if (attempt && attempt % 100 === 0) chosen = chosen.slice(0, -1);
+    const grid: (string | null)[] = Array(cols * cols).fill(null);
+    const words: Placed[] = [];
+    // Long words first: they are the hardest to fit.
+    const ok = [...chosen]
+      .sort((a, b) => b.word.length - a.word.length)
+      .every((w) => {
+        const spots: number[][] = [];
+        const len = w.word.length;
+        for (const [dr, dc] of ways) {
+          for (let r = 0; r < cols; r++) {
+            for (let c = 0; c < cols; c++) {
+              const fits = r + dr * (len - 1) < cols && c + dc * (len - 1) < cols;
+              const cells = [...w.word].map((_, k) => (r + dr * k) * cols + c + dc * k);
+              // A word may cross another one, as long as the letter is the same.
+              if (fits && cells.every((cell, k) => grid[cell] === null || grid[cell] === w.word[k])) spots.push(cells);
+            }
+          }
+        }
+        if (!spots.length) return false;
+        const cells = spots[Math.floor(Math.random() * spots.length)];
+        cells.forEach((cell, k) => (grid[cell] = w.word[k]));
+        words.push({ ...w, cells });
+        return true;
+      });
+    if (!ok) continue;
+    const letters = grid.map((l) => l ?? FILL[Math.floor(Math.random() * FILL.length)]);
+    // Order the list like the player chose them, not longest first.
+    words.sort((a, b) => chosen.findIndex((w) => w.word === a.word) - chosen.findIndex((w) => w.word === b.word));
+    return { letters, words };
+  }
+  throw new Error('word search does not fit');
+}
+
+/** The squares on a straight line from one square to another (a row, a column or slanting), or none. */
+function line(from: number, to: number, cols: number): number[] {
+  const [r1, c1, r2, c2] = [Math.floor(from / cols), from % cols, Math.floor(to / cols), to % cols];
+  if (r1 !== r2 && c1 !== c2 && Math.abs(r2 - r1) !== Math.abs(c2 - c1)) return [];
+  const step = Math.sign(r2 - r1) * cols + Math.sign(c2 - c1);
+  const out = [from];
+  while (out[out.length - 1] !== to) out.push(out[out.length - 1] + step);
+  return out;
+}
+
+/** Colours for the words that were found, one after the other. */
+const MARKS = ['#ffd23f', '#7fd88f', '#7cc4ff', '#ffa86b', '#c8e86b', '#ffb3c1', '#b8a8ff'];
+
+function WordSearch({ h, tell, finish, plays, topics }: Game) {
+  const { cols, count, slant } = searchLevel(plays);
+  // A theme this visit (one not done before), and words from it that the child did not search for yet.
+  const { theme, letters, words, notes } = useMemo(() => {
+    const notes: Note[] = [];
+    const [theme] = draw(notes, 'themes', about(h.themes, topics, 1), 1, (th) => th.name);
+    const chosen = draw(notes, `words:${theme.name}`, theme.words.filter((w) => w.word.length <= cols), count, (w) => w.word);
+    return { theme: theme.name, notes, ...makeSearch(chosen, cols, slant) };
+  }, [h, cols, count, slant, topics]);
+  useRemember(notes);
+  const [found, setFound] = useState<number[]>([]);
+  /** The square where the finger went down, and where it is now. */
+  const [from, setFrom] = useState<number | null>(null);
+  const [to, setTo] = useState<number | null>(null);
+  /** A square that was tapped (not dragged from): the next tap finishes the word. */
+  const [anchor, setAnchor] = useState<number | null>(null);
+  const dragging = useRef(false);
+
+  const { vw, vh } = useWindowSize();
+  const wide = vw > vh * 1.1;
+  // The grid takes what is left beside (or under) the list of words.
+  // The grid itself has a border and a gap between squares: about 40px plus 3px per square.
+  const room = (wide ? Math.min(vw - 60 - 240, vh - 290) : Math.min(vw - 50, vh - 460)) - 40 - cols * 3;
+  const size = Math.floor(Math.max(32, Math.min(76, room / cols)));
+
+  const selection = from !== null && to !== null ? line(from, to, cols) : anchor !== null ? [anchor] : [];
+  const owner = (cell: number) => found.find((k) => words[k].cells.includes(cell));
+
+  const cellAt = (e: ReactPointerEvent) => {
+    const el = document.elementFromPoint(e.clientX, e.clientY)?.closest<HTMLElement>('[data-cell]');
+    return el ? Number(el.dataset.cell) : null;
+  };
+
+  const check = (cells: number[]) => {
+    const k = words.findIndex((w, i) => !found.includes(i) && w.cells.length === cells.length && (w.cells.every((c, j) => c === cells[j]) || w.cells.every((c, j) => c === cells[cells.length - 1 - j])));
+    if (k < 0) {
+      play('bad');
+      tell(h.wrong, 'wrong');
+      return;
+    }
+    const next = [...found, k];
+    setFound(next);
+    play(next.length === words.length ? 'win' : 'good');
+    tell(`${words[k].word}! ${words[k].fact}`, 'good');
+    if (next.length === words.length) setTimeout(() => finish(words.length, words.length), 1600);
+  };
+
+  const down = (e: ReactPointerEvent) => {
+    const cell = cellAt(e);
+    if (cell === null || found.length === words.length) return;
+    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+    dragging.current = true;
+    setFrom(cell);
+    setTo(cell);
+  };
+  const move = (e: ReactPointerEvent) => {
+    if (!dragging.current || from === null) return;
+    const cell = cellAt(e);
+    if (cell !== null && line(from, cell, cols).length) setTo(cell);
+  };
+  const up = () => {
+    if (!dragging.current || from === null || to === null) return;
+    dragging.current = false;
+    if (from !== to) {
+      setAnchor(null);
+      check(line(from, to, cols));
+    } else if (anchor !== null && anchor !== from) {
+      // Tap, tap: from the first letter to the last.
+      const cells = line(anchor, from, cols);
+      setAnchor(null);
+      if (cells.length) check(cells);
+      else {
+        play('tap');
+        setAnchor(from);
+      }
+    } else {
+      play('tap');
+      setAnchor(anchor === from ? null : from);
+    }
+    setFrom(null);
+    setTo(null);
+  };
+
+  return (
+    <>
+    <p className="hs__count">{fmt(h.theme, { name: theme })}</p>
+    <div className={wide ? 'hs__search hs__search--wide' : 'hs__search'}>
+      <div
+        className="hs__grid"
+        style={{ gridTemplateColumns: `repeat(${cols}, ${size}px)`, gridAutoRows: `${size}px`, fontSize: Math.round(size * 0.5) }}
+        onPointerDown={down}
+        onPointerMove={move}
+        onPointerUp={up}
+        onPointerCancel={up}
+      >
+        {letters.map((l, i) => {
+          const k = owner(i);
+          return (
+            <span
+              key={i}
+              data-cell={i}
+              className={selection.includes(i) ? 'hs__cell hs__cell--on' : 'hs__cell'}
+              style={k !== undefined ? { background: MARKS[found.indexOf(k) % MARKS.length] } : undefined}
+            >
+              {l}
+            </span>
+          );
+        })}
+      </div>
+      <ul className="hs__words">
+        {words.map((w, i) => (
+          <li key={w.word} className={found.includes(i) ? 'hs__word hs__word--found' : 'hs__word'}>
+            <Art id={w.art} />
+            <span>{w.word}</span>
+            {found.includes(i) && <IconCheck size={22} />}
+          </li>
+        ))}
+      </ul>
+    </div>
+    </>
+  );
+}
+
+// ---------- picture quiz ----------
+
+const QUIZ_LENGTH = 5;
+
+function Quiz({ h, tell, finish, topics }: Game) {
+  // Questions in a new order every visit, and the right answer somewhere else each time.
+  const { questions, notes } = useMemo(() => {
+    const notes: Note[] = [];
+    const questions = draw(notes, 'quiz', about(h.quiz, topics, QUIZ_LENGTH * 2), QUIZ_LENGTH, (q) => q.q).map((q) => ({ ...q, options: shuffle(q.a.map((a, i) => ({ ...a, right: i === 0 }))) }));
+    return { questions, notes };
+  }, [h, topics]);
+  useRemember(notes);
+  const [n, setN] = useState(0);
+  const [chose, setChose] = useState<number | null>(null);
+  const score = useRef(0);
+  const q = questions[n];
+  const { vw, vh } = useWindowSize();
+  const size = Math.floor(Math.max(90, Math.min(200, (vw - 80) / 3, vh - 400)));
+
+  const answer = (i: number) => {
+    if (chose !== null) return;
+    setChose(i);
+    const right = q.options[i].right;
+    if (right) score.current += 1;
+    play(right ? 'good' : 'bad');
+    tell(`${right ? h.right : h.notQuite} ${q.explain}`, right ? 'good' : 'wrong');
+  };
+  const next = () => {
+    play('tap');
+    if (n + 1 >= questions.length) return finish(score.current, questions.length);
+    setN(n + 1);
+    setChose(null);
+    tell(h.games.quiz.intro);
+  };
+
+  return (
+    <div className="hs__quiz">
+      <p className="hs__count">{fmt(h.question, { n: n + 1, total: questions.length })}</p>
+      <h3 className="hs__q">{q.q}</h3>
+      <div className="hs__options">
+        {q.options.map((o, i) => (
+          <button
+            key={`${n}-${o.art}`}
+            className={['hs__option', chose !== null && o.right && 'hs__option--right', chose === i && !o.right && 'hs__option--wrong'].filter(Boolean).join(' ')}
+            style={{ width: size, height: size + 34 }}
+            onClick={() => answer(i)}
+            disabled={chose !== null}
+          >
+            <Art id={o.art} />
+            <span>{o.label}</span>
+          </button>
+        ))}
+      </div>
+      {chose !== null && (
+        <button className="btn btn--big btn--green btn--pulse" onClick={next}>
+          {n + 1 >= questions.length ? h.done : h.next}
+        </button>
+      )}
+    </div>
+  );
+}
+
+// ---------- true or not true ----------
+
+const STATEMENTS = 6;
+type ItemId = keyof Strings['quiz']['items'];
+/** What the statements of the old quiz game are about. */
+const OLD_TOPICS: Record<ItemId, Topic> = {
+  weather: 'weather', warmer: 'weather', trees: 'nature', invisible: 'weather', solar: 'energy', coldDay: 'weather',
+  car: 'travel', ice: 'sea', adults: 'nature', greenhouse: 'weather', windmill: 'energy', lamp: 'energy', meat: 'food',
+  sea: 'sea', repair: 'waste', ozone: 'weather', cows: 'farm', plane: 'travel', shower: 'energy', bikeVsCar: 'travel',
+};
+
+function TrueOrNot({ h, tell, finish, topics }: Game) {
+  const t = useT();
+  // The statements of the old quiz game and the house's own, all in one pool.
+  const { ids, notes } = useMemo(() => {
+    const notes: Note[] = [];
+    const pool = [...(Object.keys(ANSWERS) as ItemId[]).map((id) => ({ ...t.quiz.items[id], truth: ANSWERS[id], topic: OLD_TOPICS[id] })), ...h.tf];
+    return { ids: draw(notes, 'tf', about(pool, topics, STATEMENTS * 2), STATEMENTS, (s) => s.text), notes };
+  }, [t, h, topics]);
+  useRemember(notes);
+  const [n, setN] = useState(0);
+  const [chose, setChose] = useState<boolean | null>(null);
+  const score = useRef(0);
+  const item = ids[n];
+  const truth = item.truth;
+
+  const answer = (value: boolean) => {
+    if (chose !== null) return;
+    setChose(value);
+    const right = value === truth;
+    if (right) score.current += 1;
+    play(right ? 'good' : 'bad');
+    tell(`${right ? h.right : h.notQuite} ${truth ? t.quiz.isTrue : t.quiz.isFalse} ${item.explain}`, right ? 'good' : 'wrong');
+  };
+  const next = () => {
+    play('tap');
+    if (n + 1 >= ids.length) return finish(score.current, ids.length);
+    setN(n + 1);
+    setChose(null);
+    tell(h.games.tf.intro);
+  };
+  const mark = (value: boolean) =>
+    ['hs__tf', value ? 'hs__tf--yes' : 'hs__tf--no', chose !== null && value === truth && 'hs__tf--right', chose === value && value !== truth && 'hs__tf--wrong', chose !== null && chose !== value && value !== truth && 'hs__tf--dim']
+      .filter(Boolean)
+      .join(' ');
+
+  return (
+    <div className="hs__quiz">
+      <p className="hs__count">{fmt(h.question, { n: n + 1, total: ids.length })}</p>
+      <div className="hs__card" key={item.text}>
+        {item.text}
+      </div>
+      <div className="hs__options">
+        <button className={mark(true)} onClick={() => answer(true)} disabled={chose !== null}>
+          <IconCheck size={40} />
+          {t.quiz.trueLabel}
+        </button>
+        <button className={mark(false)} onClick={() => answer(false)} disabled={chose !== null}>
+          <IconClose size={40} />
+          {t.quiz.falseLabel}
+        </button>
+      </div>
+      {chose !== null && (
+        <button className="btn btn--big btn--green btn--pulse" onClick={next}>
+          {n + 1 >= ids.length ? h.done : h.next}
+        </button>
+      )}
+    </div>
+  );
+}
+
+// ---------- the house ----------
+
+type Props = {
+  /** The game inside, and what it is about. */
+  room: Room;
+  /** How often its game was finished before. */
+  plays: number;
+  onDone: () => void;
+  onClose: () => void;
+  debug?: boolean;
+};
+
+export function House({ room, plays, onDone, onClose, debug }: Props) {
+  const t = useT();
+  const h = t.world.houses;
+  const info = h.games[room.game];
+  const [note, setNote] = useState<{ text: string; mood?: 'good' | 'wrong' }>({ text: info.intro });
+  const [result, setResult] = useState<{ score: number; of: number } | null>(null);
+  const { vw, vh } = useWindowSize();
+
+  const game: Game = {
+    h,
+    topics: room.topics,
+    plays,
+    tell: (text, mood) => setNote({ text, mood }),
+    finish: (score, of) => {
+      play('win');
+      setResult({ score, of });
+      setNote({ text: score >= of - 1 ? h.end[0] : h.end[1], mood: 'good' });
+    },
+  };
+  const Board = {
+    search: WordSearch, quiz: Quiz, tf: TrueOrNot,
+    kriskras: Kriskras, woordmix: Woordmix, ijsje: Ijsje, groepen: Groepen, volgorde: Volgorde,
+    lab: LabRoom, memory: MemoryRoom,
+  }[room.game];
+  const earned = plays === 0 ? POINTS.house : POINTS.houseAgain;
+  const stars = result ? (result.score === result.of ? 3 : starsFor(result.score / result.of, [0.01, 0.5, 0.8])) : 0;
+
+  return (
+    <div className="ws ws--house">
+      <div className="ws__room hs" style={{ width: Math.min(vw - 20, 980), fontSize: Math.round(Math.max(16, Math.min(22, Math.min(vw, vh) / 40))) }}>
+        <header className="ws__head">
+          <h2>{info.title}</h2>
+          <button className="icon-btn" onClick={onClose} aria-label={h.later}>
+            ✕
+          </button>
+        </header>
+        <div className="hs__bo">
+          <Art id={result ? 'bo-wow' : note.mood === 'wrong' ? 'bo-sad' : 'bo-happy'} />
+          <p className={note.mood === 'wrong' ? 'ws__say ws__say--wrong' : note.mood === 'good' ? 'ws__say hs__say--good' : 'ws__say'} key={note.text}>
+            {note.text}
+          </p>
+        </div>
+
+        {result ? (
+          <div className="hs__result">
+            {room.game === 'search' ? <p className="hs__score">{h.allFound}</p> : !STARS_ONLY.has(room.game) && <p className="hs__score">{fmt(h.score, { n: result.score, total: result.of })}</p>}
+            <div className="hs__stars">
+              {[0, 1, 2].map((k) => (
+                <span key={k} className={k < stars ? 'hs__star hs__star--on' : 'hs__star'}>
+                  ★
+                </span>
+              ))}
+            </div>
+            <p className="hs__reward">
+              <Art id="point" className="leaf" />
+              {fmt(earned === 1 ? h.reward : h.rewardMany, { n: earned })}
+            </p>
+            <div className="hs__end">
+              <button className="btn btn--big btn--green btn--pulse" onClick={onDone}>
+                {h.done}
+              </button>
+            </div>
+          </div>
+        ) : (
+          <Board {...game} />
+        )}
+
+        {debug && !result && (
+          <button className="btn btn--ghost" onClick={() => game.finish(4, 5)}>
+            Debug: los op
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}

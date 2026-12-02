@@ -1,0 +1,155 @@
+import { ring, SEA } from './shape';
+import type { IsleDef } from './types';
+
+// Boereneiland: a real farm. The land is dry and bare, the cows stand inside all day eating soy from far
+// away, and the food in the shop comes by lorry. You make it a farm that grows its own food again:
+// drive the tractor, sow your own beds, make compost, keep the aphids off with ladybugs (no poison),
+// harvest, bring the cows out onto the grass, learn what meat and dairy do, and sell it all on market day.
+//
+// It is as big as Stadseiland. The farm itself (beds that really grow, chickens that lay eggs, the
+// tractor, the mill, the market) lives in farm.ts; this file only says where everything is.
+//
+//            orchard (trees, bees)
+//     mill        farmhouse   barn          meadow (cows, sheep, pond)
+//                 seed cart   tractor      gate
+//     field (12 beds)                        stable
+//     sty   coop      market      shop       lorry
+//                        pier
+
+const WOBBLE = [1, 0.98, 1.02, 0.97, 1, 0.99, 1.03, 1, 1.01, 0.97, 1, 0.98, 1.02, 0.99];
+const PIER = { x: 1370, y: 1924, w: 60, h: 168 };
+
+/** The beds in the field: four columns, three rows. */
+const BEDS: [number, number][] = [];
+for (const y of [880, 1000, 1120]) for (const x of [420, 565, 710, 855]) BEDS.push([x, y]);
+
+export const BOER: IsleDef = {
+  id: 'boer',
+  geo: {
+    w: 2800,
+    h: 2250,
+    start: { x: 1400, y: 1852 },
+    sand: ring(1400, 1000, 1300, 980, WOBBLE),
+    grass: ring(1400, 986, 1204, 896, WOBBLE),
+    ponds: [{ x: 2200, y: 960, rx: 96, ry: 56 }],
+    patches: [
+      // The field: bare earth, whatever the weather (the beds are drawn on it by the farm).
+      { x: 638, y: 1000, rx: 330, ry: 205, colour: ['#b29a6c', '#a88458'] },
+      // The meadow: brown and trampled while the cows are inside, lush once they graze.
+      { x: 2165, y: 910, rx: 250, ry: 280, colour: ['#b3a777', '#7fd65a'] },
+      // The mill on its little hill.
+      { x: 640, y: 500, rx: 170, ry: 110, colour: ['#b8ad80', '#97e36a'] },
+      // The farmyard: hard earth.
+      { x: 1400, y: 900, rx: 290, ry: 150, colour: ['#b9a985', '#d8c497'] },
+      // Mud for the pigs.
+      { x: 670, y: 1470, rx: 80, ry: 36, colour: ['#7d6145', '#8a6a48'] },
+    ],
+    paths: [
+      [[1400, 1935], [1400, 1700], [1400, 1300], [1400, 900], [1400, 640]],
+      [[1400, 1100], [1160, 1085], [960, 1060]],
+      [[1400, 1100], [1660, 1075], [1880, 1010]],
+      [[1400, 640], [1100, 580], [780, 560]],
+    ],
+    pier: PIER,
+    boat: { x: PIER.x + 120, y: PIER.y + 158 },
+    shop: { x: 1640, y: 1530 },
+    animals: [
+      { id: 'kip', art: 'kip', x: 1050, y: 1490, at: 12 },
+      { id: 'schaap', art: 'schaap', x: 2080, y: 760, at: 30 },
+      { id: 'varken', art: 'varken', x: 690, y: 1460, at: 45 },
+      { id: 'honingbij', art: 'bee', x: 1310, y: 400, at: 55, fly: true },
+      { id: 'koe', art: 'koe', x: 2310, y: 780, at: 75 },
+    ],
+    flowers: [
+      { art: 'g-cornflower', x: 1150, y: 410, at: 40 },
+      { art: 'g-poppy', x: 1240, y: 430, at: 50 },
+      { art: 'g-sunflower', x: 1530, y: 420, at: 60 },
+      { art: 'g-clover', x: 1640, y: 430, at: 70 },
+      { art: 'g-daisy', x: 1720, y: 460, at: 80 },
+    ],
+    theme: {
+      sea: SEA,
+      sand: ['#cdbf98', '#ffe7a6'],
+      // Dry and yellow when sick, lush when healthy.
+      grass: ['#b9aa7a', '#86d45c'],
+      grassEdge: ['#a39468', '#6cc447'],
+      tuft: ['#a59667', '#62b945'],
+      pathEdge: ['#9b8a66', '#c9a76e'],
+      path: ['#b7a57f', '#e6c68c'],
+      pond: ['#8f9477', '#5cc8f4'],
+      pondEdge: ['#a99a74', '#d9c18a'],
+      haze: [160, 128, 72],
+      hazeMax: 0.26,
+      smog: false,
+      // A sick farm dries out in heat and wind; a healthy one gets sun and enough rain.
+      weather: { sick: { heat: 3, cloudy: 2, wind: 2, rain: 1 }, well: { sun: 4, partly: 3, rain: 3, wind: 2 } },
+    },
+  },
+  farm: {
+    beds: BEDS,
+    crops: ['wortel', 'sla', 'tomaat', 'aardappel', 'bonen', 'tarwe', 'pompoen', 'aardbei'],
+    seeds: [1150, 960],
+    barrels: [[1040, 840], [975, 925]],
+    heap: [975, 1265],
+    tractor: [1540, 960],
+    mill: [640, 500],
+    kitchen: [1180, 780],
+    stable: [1790, 1340],
+    bugs: [770, 1290],
+    poison: [1760, 870],
+    coop: { x: 900, y: 1390, w: 300, h: 190, gate: [1200, 1485] },
+    meadow: { x: 1940, y: 650, w: 460, h: 520, gate: [1940, 1010] },
+    sty: { x: 570, y: 1400, w: 230, h: 150 },
+    orchard: [[1060, 330], [1230, 260], [1400, 230], [1570, 260], [1740, 330]],
+    stall: [1220, 1620],
+    crates: [1060, 1660],
+    lorry: [1720, 1730],
+    cows: 4,
+  },
+  props: [
+    // The barn: a game inside, and the shelf with the poison spray.
+    { art: 'schuur', x: 1650, y: 780, h: 210, r: 72, room: { game: 'search', topics: ['farm', 'food', 'nature', 'animals'] } },
+    { art: 'vogelverschrikker', x: 470, y: 1265, h: 120, r: 14 },
+    { art: 'tree', x: 420, y: 700, h: 132, r: 15 },
+    { art: 'tree', x: 2440, y: 1230, h: 132, r: 15 },
+    { art: 'tree', x: 2050, y: 1520, h: 132, r: 15 },
+  ],
+  npcs: [
+    { id: 'bram', x: 1480, y: 1000, face: 'kid-2', look: { skin: '#f3bd8c', hair: '#f2c14e', shirt: '#4aa3e8', pants: '#8a5a34', shoes: '#2b1d14', cap: '#f3d27a', hat: 'straw', body: 'adult', bottom: 'overalls' } },
+    { id: 'anna', x: 1300, y: 830, face: 'kid-3', look: { skin: '#a86a3d', hair: '#2b1d14', shirt: '#ff6b5e', pants: '#3b4f7a', shoes: '#ffffff', cut: 'bun', body: 'adult', top: 'stripes', bottom: 'wellies' } },
+  ],
+  jobs: [
+    { id: 'ploegen', kind: 'farm', task: 'plough', heal: 10, points: 1, need: 8 },
+    { id: 'zaaien', kind: 'farm', task: 'sow', heal: 14, points: 1, need: 8 },
+    { id: 'compost', kind: 'farm', task: 'compost', heal: 12, points: 2, need: 4 },
+    { id: 'beestjes', kind: 'farm', task: 'pests', heal: 12, points: 2, need: 4 },
+    { id: 'oogst', kind: 'farm', task: 'harvest', heal: 14, points: 1, need: 8 },
+    { id: 'koeien', kind: 'farm', task: 'herd', heal: 14, points: 3, need: 4 },
+    {
+      // In Anna's kitchen: what is on your plate, and what it does to the earth.
+      id: 'bord',
+      kind: 'craft',
+      heal: 10,
+      points: 4,
+      doors: [{ art: 'boerderij', x: 1180, y: 780, h: 200, r: 70, base: 0.1, room: { game: 'quiz', topics: ['food', 'farm', 'animals'] } }],
+      puzzles: [
+        {
+          kind: 'pick',
+          things: [
+            { art: 'carrot', good: true }, { art: 'burger', good: false }, { art: 'bonen', good: true },
+            { art: 'aardappel', good: true }, { art: 'worst', good: false }, { art: 'brood', good: true },
+          ],
+        },
+        {
+          kind: 'pick',
+          things: [
+            { art: 'bonen', good: true }, { art: 'kaas', good: false }, { art: 'pompoen', good: true },
+            { art: 'burger', good: false }, { art: 'sla', good: true }, { art: 'aardbeien', good: true },
+            { art: 'worst', good: false }, { art: 'aardappel', good: true },
+          ],
+        },
+      ],
+    },
+    { id: 'markt', kind: 'farm', task: 'market', heal: 14, points: 1, need: 6 },
+  ],
+};

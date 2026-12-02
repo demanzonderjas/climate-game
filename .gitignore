@@ -1,0 +1,20 @@
+node_modules
+dist
+.DS_Store
+*.local
+
+# Capacitor / iOS build output
+ios/App/App/public
+ios/App/App/capacitor.config.json
+ios/App/App/config.xml
+ios/DerivedData
+ios/build
+ios/App/build
+xcuserdata
+
+# Raw model output for the art pipeline
+art-raw
+
+# Secrets
+.env
+.env.*

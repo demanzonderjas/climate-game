@@ -1,0 +1,77 @@
+import { en } from './en';
+import { nl } from './nl';
+
+export type Strings = typeof nl;
+
+// Every language the game speaks. To add one: copy nl.ts, nl-isles.ts, nl-houses.ts and nl-chatter.ts,
+// translate the values, register it here and give it a name in LANGUAGE_NAMES.
+// Then run scripts/check-texts.ts to catch word-game words that will not fit.
+export const LOCALES = { nl, en } satisfies Record<string, Strings>;
+export type Locale = keyof typeof LOCALES;
+
+/** The name of each language, written in that language (for the language picker). */
+export const LANGUAGE_NAMES: Record<Locale, string> = { nl: 'Nederlands', en: 'English' };
+
+/** Used when none of the device's languages is one the game speaks. */
+const FALLBACK: Locale = 'en';
+const KEY = 'klimaatkanjers.lang';
+
+const isLocale = (code: string | null | undefined): code is Locale => !!code && code in LOCALES;
+
+let current: Locale = FALLBACK;
+
+/** The language chosen before, or else the first device language the game speaks ('nl-BE' counts as 'nl'). */
+function pick(): Locale {
+  try {
+    const saved = localStorage.getItem(KEY);
+    if (isLocale(saved)) return saved;
+  } catch {
+    // No storage: go by the device.
+  }
+  const wanted = typeof navigator === 'undefined' ? [] : navigator.languages?.length ? navigator.languages : [navigator.language];
+  for (const tag of wanted) {
+    const base = tag?.toLowerCase().split('-')[0];
+    if (isLocale(base)) return base;
+  }
+  return FALLBACK;
+}
+
+function apply(locale: Locale) {
+  current = locale;
+  if (typeof document !== 'undefined') document.documentElement.lang = locale;
+}
+
+/** Call once before the game is drawn. */
+export function initLocale() {
+  apply(pick());
+}
+
+export function getLocale(): Locale {
+  return current;
+}
+
+/**
+ * Switches language and remembers the choice. The world keeps its texts from when it was built,
+ * so the page is loaded again: save the game first (see `onBeforeSwitch`).
+ */
+export function changeLocale(locale: Locale, onBeforeSwitch?: () => void) {
+  if (locale === current) return;
+  try {
+    localStorage.setItem(KEY, locale);
+  } catch {
+    // Without storage the switch still works until the app is closed.
+  }
+  onBeforeSwitch?.();
+  apply(locale);
+  window.location.reload();
+}
+
+/** Returns all texts for the active language. */
+export function useT(): Strings {
+  return LOCALES[current];
+}
+
+/** Fills `{name}` placeholders in a text. */
+export function fmt(text: string, vars: Record<string, string | number>): string {
+  return text.replace(/\{(\w+)\}/g, (_, key: string) => String(vars[key] ?? ''));
+}

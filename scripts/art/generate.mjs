@@ -1,0 +1,133 @@
+// Generates the app's illustrations with the Gemini image API.
+//
+//   GEMINI_API_KEY=... node scripts/art/generate.mjs            # everything that is missing
+//   GEMINI_API_KEY=... node scripts/art/generate.mjs banana sun  # only these ids
+//   ... --force          regenerate even if the raw image exists
+//   ... --process-only   skip the API, just rebuild public/art from art-raw
+//
+// Raw model output is kept in art-raw/ (not committed); the optimised,
+// background-free result goes to public/art/<id>.webp.
+
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import sharp from 'sharp';
+import { cutOut } from './cutout.mjs';
+import { assets, STYLE } from './manifest.mjs';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+const RAW_DIR = path.join(ROOT, 'art-raw');
+const OUT_DIR = path.join(ROOT, 'public/art');
+const MODEL = process.env.ART_MODEL ?? 'gemini-3.1-flash-image';
+const CONCURRENCY = 6;
+
+const args = process.argv.slice(2);
+const force = args.includes('--force');
+const processOnly = args.includes('--process-only');
+const wanted = args.filter((a) => !a.startsWith('--'));
+
+const rawPath = (id) => path.join(RAW_DIR, `${id}.png`);
+const exists = (p) => fs.access(p).then(() => true, () => false);
+
+async function callGemini(asset) {
+  const parts = [];
+  if (asset.ref) {
+    const ref = await sharp(rawPath(asset.ref)).resize(768).jpeg({ quality: 90 }).toBuffer();
+    parts.push({ inline_data: { mime_type: 'image/jpeg', data: ref.toString('base64') } });
+  }
+  parts.push({ text: asset.kind === 'scene' ? asset.prompt : `${asset.prompt}\n\n${STYLE}` });
+
+  const body = {
+    contents: [{ parts }],
+    generationConfig: {
+      responseModalities: ['IMAGE'],
+      imageConfig: { aspectRatio: asset.aspect ?? '1:1' },
+    },
+  };
+
+  let lastError;
+  for (let attempt = 1; attempt <= 4; attempt++) {
+    try {
+      const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-goog-api-key': process.env.GEMINI_API_KEY },
+        body: JSON.stringify(body),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error?.message ?? `HTTP ${res.status}`);
+      const image = (json.candidates?.[0]?.content?.parts ?? [])
+        .map((p) => p.inlineData ?? p.inline_data)
+        .find(Boolean);
+      if (!image) throw new Error(`no image returned (${json.candidates?.[0]?.finishReason ?? 'unknown'})`);
+      return Buffer.from(image.data, 'base64');
+    } catch (error) {
+      lastError = error;
+      await new Promise((r) => setTimeout(r, 1500 * attempt));
+    }
+  }
+  throw lastError;
+}
+
+async function processAsset(asset) {
+  const raw = await fs.readFile(rawPath(asset.id));
+  const out = path.join(OUT_DIR, `${asset.id}.webp`);
+  if (asset.kind === 'scene') {
+    await sharp(raw).resize({ width: 1080 }).webp({ quality: 82 }).toFile(out);
+    return;
+  }
+  const size = asset.size ?? 320;
+  const cut = await cutOut(raw);
+  await sharp(cut)
+    .resize({ width: size, height: size, fit: 'contain', background: { r: 0, g: 0, b: 0, alpha: 0 } })
+    .webp({ quality: 88, alphaQuality: 90 })
+    .toFile(out);
+}
+
+async function run(asset) {
+  const hasRaw = await exists(rawPath(asset.id));
+  if (!processOnly && (force || !hasRaw)) {
+    await fs.writeFile(rawPath(asset.id), await callGemini(asset));
+  } else if (!hasRaw) {
+    throw new Error('no raw image yet');
+  }
+  await processAsset(asset);
+}
+
+async function pool(list) {
+  const queue = [...list];
+  const failed = [];
+  await Promise.all(
+    Array.from({ length: CONCURRENCY }, async () => {
+      for (let asset = queue.shift(); asset; asset = queue.shift()) {
+        try {
+          await run(asset);
+          console.log(`ok    ${asset.id}`);
+        } catch (error) {
+          failed.push(asset.id);
+          console.log(`FAIL  ${asset.id}: ${error.message}`);
+        }
+      }
+    }),
+  );
+  return failed;
+}
+
+if (!processOnly && !process.env.GEMINI_API_KEY) {
+  console.error('Set GEMINI_API_KEY (or use --process-only).');
+  process.exit(1);
+}
+await fs.mkdir(RAW_DIR, { recursive: true });
+await fs.mkdir(OUT_DIR, { recursive: true });
+
+const unknown = wanted.filter((id) => !assets.some((a) => a.id === id));
+if (unknown.length) {
+  console.error(`Unknown ids: ${unknown.join(', ')}`);
+  process.exit(1);
+}
+const selected = assets.filter((a) => wanted.length === 0 || wanted.includes(a.id));
+// Images that others use as a reference must exist first.
+const first = selected.filter((a) => !a.ref);
+const second = selected.filter((a) => a.ref);
+const failed = [...(await pool(first)), ...(await pool(second))];
+console.log(`\n${selected.length - failed.length}/${selected.length} done${failed.length ? `, failed: ${failed.join(' ')}` : ''}`);
+process.exit(failed.length ? 1 : 0);

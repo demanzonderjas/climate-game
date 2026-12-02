@@ -1,0 +1,174 @@
+import type { Strings } from '../i18n';
+import type { Room } from './rooms';
+
+// Everything that is placed on Kanjereiland. Positions are in world units
+// (1 unit = 1 CSS pixel at zoom 1). Texts live in the language files.
+
+export type BinId = keyof Strings['sorting']['bins'];
+export type ItemId = keyof Strings['sorting']['items'];
+export type AnimalId = keyof Strings['world']['animals'];
+export type NpcId = keyof Strings['world']['npc'];
+type Point = [number, number];
+
+export const WORLD = { w: 1900, h: 1500 };
+export const START = { x: 980, y: 905 };
+
+/** Outline of the beach; the grass is the same shape, a bit smaller. */
+export const SAND: Point[] = [
+  [260, 330], [520, 190], [900, 150], [1300, 170], [1600, 300], [1760, 560], [1750, 880],
+  [1600, 1130], [1280, 1290], [900, 1330], [540, 1290], [280, 1130], [150, 860], [140, 560],
+];
+export const GRASS: Point[] = SAND.map(([x, y]) => [950 + (x - 950) * 0.9, 720 + (y - 750) * 0.86]);
+
+export const POND = { x: 930, y: 650, rx: 140, ry: 90 };
+export const HILL = { x: 1500, y: 880, rx: 200, ry: 150 };
+export const FOREST = { x: 1350, y: 450, rx: 270, ry: 200 };
+export const PIER = { x: 870, y: 1280, w: 60, h: 160 };
+export const BOAT = { x: 990, y: 1420 };
+
+export const PATHS: Point[][] = [
+  [[560, 470], [470, 620], [480, 800], [700, 950], [980, 910], [1250, 890], [1430, 870]],
+  [[980, 910], [1110, 780], [1170, 620], [1270, 470]],
+  [[900, 930], [900, 1120], [900, 1300]],
+];
+
+export const BINS: { id: BinId; x: number; y: number }[] = [
+  { id: 'gft', x: 560, y: 1040 },
+  { id: 'paper', x: 650, y: 1040 },
+  { id: 'pmd', x: 740, y: 1040 },
+  { id: 'rest', x: 830, y: 1040 },
+];
+
+export const LITTER: { id: string; item: ItemId; bin: BinId; x: number; y: number }[] = [
+  { id: 'l1', item: 'banana', bin: 'gft', x: 600, y: 1225 },
+  { id: 'l2', item: 'bottle', bin: 'pmd', x: 770, y: 1255 },
+  { id: 'l3', item: 'can', bin: 'pmd', x: 1010, y: 1260 },
+  { id: 'l4', item: 'newspaper', bin: 'paper', x: 1150, y: 1245 },
+  { id: 'l5', item: 'balloon', bin: 'rest', x: 1320, y: 1205 },
+  { id: 'l6', item: 'juice', bin: 'pmd', x: 440, y: 1160 },
+  { id: 'l7', item: 'apple', bin: 'gft', x: 760, y: 800 },
+  { id: 'l8', item: 'box', bin: 'paper', x: 1085, y: 540 },
+  { id: 'l9', item: 'envelope', bin: 'paper', x: 430, y: 570 },
+  { id: 'l10', item: 'mug', bin: 'rest', x: 850, y: 300 },
+  { id: 'l11', item: 'eggshell', bin: 'gft', x: 1600, y: 700 },
+  { id: 'l12', item: 'toothbrush', bin: 'rest', x: 1180, y: 990 },
+];
+
+/**
+ * Bare places in the forest where a tree can be planted. Two rows, far enough apart
+ * that a grown tree never hides the planting place behind it.
+ */
+export const SPOTS: Point[] = [
+  [1170, 345], [1275, 335], [1380, 352], [1485, 340], [1192, 486], [1330, 492], [1435, 478], [1540, 488],
+];
+export const NURSERY = { x: 1250, y: 670 };
+
+/** Building places for windmills on the hill. */
+export const MILLS: Point[] = [[1420, 810], [1560, 860], [1450, 960]];
+/**
+ * The workshop at the foot of the hill. Inside, a puzzle earns a windmill kit,
+ * which is then carried to a building place.
+ */
+export const SHED = { x: 1215, y: 838 };
+/** The big switch next to the factory. */
+export const LEVER = { x: 650, y: 432 };
+
+export const FACTORY = { x: 560, y: 400 };
+export const HOUSES: Point[] = [[320, 700], [650, 705], [300, 910]];
+/** Every house has a game inside (see House.tsx): a word search, a picture quiz, and true or not true. */
+export const HOUSE_ROOMS: Room[] = [{ game: 'search' }, { game: 'quiz' }, { game: 'tf' }];
+
+export const TREES: { x: number; y: number; art: 'tree' | 'g-pine' }[] = [
+  { x: 482, y: 1150, art: 'tree' },
+  { x: 740, y: 520, art: 'tree' },
+  { x: 1030, y: 310, art: 'g-pine' },
+  { x: 700, y: 300, art: 'tree' },
+  { x: 1100, y: 1100, art: 'tree' },
+  { x: 410, y: 1020, art: 'tree' },
+  { x: 1340, y: 1050, art: 'g-pine' },
+  { x: 1110, y: 280, art: 'g-pine' },
+  { x: 1570, y: 620, art: 'g-pine' },
+  { x: 290, y: 480, art: 'tree' },
+];
+export const STUMPS: Point[] = [[1105, 390], [1590, 470], [1420, 610], [1510, 600], [1340, 625]];
+
+/**
+ * Flowers that come up by themselves once the island is at least `at` percent healthy.
+ * Before that the only flowers are the ones the player buys and plants.
+ */
+export const FLOWERS: { art: string; x: number; y: number; at: number }[] = [
+  { art: 'g-mushroom', x: 1290, y: 570, at: 50 },
+  { art: 'g-sunflower', x: 1260, y: 965, at: 56 },
+  { art: 'g-wheat', x: 620, y: 480, at: 62 },
+  { art: 'g-blossom', x: 1120, y: 1160, at: 68 },
+  { art: 'g-tulip', x: 870, y: 420, at: 74 },
+  { art: 'g-mushroom', x: 1500, y: 640, at: 80 },
+  { art: 'g-daisy', x: 1000, y: 1080, at: 86 },
+  { art: 'g-sunflower', x: 460, y: 520, at: 92 },
+];
+
+/** Animals return when the island is at least `at` percent healthy. */
+export const ANIMALS: { id: AnimalId; art: string; x: number; y: number; at: number; fly?: boolean }[] = [
+  { id: 'butterfly', art: 'g-butterfly', x: 1020, y: 800, at: 6, fly: true },
+  { id: 'ladybug', art: 'g-ladybug', x: 500, y: 960, at: 14 },
+  { id: 'duck', art: 'g-duck', x: 930, y: 712, at: 22 },
+  { id: 'bee', art: 'bee', x: 660, y: 900, at: 30, fly: true },
+  { id: 'frog', art: 'g-frog', x: 775, y: 735, at: 40 },
+  { id: 'rabbit', art: 'g-rabbit', x: 1350, y: 760, at: 50 },
+  { id: 'bird', art: 'g-bird', x: 1060, y: 400, at: 60, fly: true },
+  { id: 'squirrel', art: 'g-squirrel', x: 1350, y: 540, at: 72 },
+  { id: 'hedgehog', art: 'g-hedgehog', x: 1180, y: 1090, at: 84 },
+];
+
+export const NPCS: { id: NpcId; x: number; y: number }[] = [
+  { id: 'oma', x: 850, y: 830 },
+  { id: 'sam', x: 1100, y: 468 },
+];
+
+/**
+ * Oma Tine's shop: she stands behind the counter. It is on the little square by the pond,
+ * right where the player starts, so it is the first thing a child sees.
+ */
+export const SHOP = { x: 850, y: 852 };
+/**
+ * Flower seeds for sale; the player plants them wherever they like. With `isle` the shop only
+ * sells it once the boat may sail to that island (its place in the row: 1 is the first after Kanjereiland).
+ */
+export const SEEDS: { art: keyof Strings['world']['shop']['seeds']; price: number; isle?: number }[] = [
+  { art: 'g-daisy', price: 2 },
+  { art: 'g-tulip', price: 2 },
+  { art: 'g-sunflower', price: 2 },
+  { art: 'g-blossom', price: 2 },
+  { art: 'g-strawberry', price: 2 },
+  // Every island further along sells grander things, so they cost more: the points pile up as you go.
+  // Stadseiland: plants for a balcony.
+  { art: 'g-flowerbox', price: 4, isle: 1 },
+  { art: 'g-tomato', price: 4, isle: 1 },
+  // Boereneiland: from the field.
+  { art: 'g-corn', price: 5, isle: 2 },
+  { art: 'g-poppy', price: 5, isle: 2 },
+  // IJseiland: plants that like the cold.
+  { art: 'g-snowdrop', price: 6, isle: 3 },
+  { art: 'g-snowpine', price: 7, isle: 3 },
+  // Koraalzee: from a warm beach.
+  { art: 'g-palm', price: 9, isle: 4 },
+  { art: 'g-hibiscus', price: 8, isle: 4 },
+];
+/**
+ * The surprise package: mostly a special plant that is not for sale on its own,
+ * now and then a piece of clothing that costs at most `clothesUpTo` points.
+ */
+export const SURPRISE: { price: number; step: number; plants: (keyof Strings['world']['shop']['surprise']['plants'])[]; clothesUpTo: number } = {
+  price: 3,
+  /** The package costs this much more for every island the boat may sail to. */
+  step: 2,
+  plants: ['g-mushroom', 'g-wheat', 'g-pumpkin', 'g-clover', 'g-cornflower'],
+  clothesUpTo: 4,
+};
+/** What the surprise package costs once the boat may sail as far as island `reached` (0 is Kanjereiland). */
+export const surprisePrice = (reached: number) => SURPRISE.price + SURPRISE.step * reached;
+/** Climate points you earn for each good deed. */
+export const POINTS = { litter: 1, tree: 2, mill: 5, factory: 10, animal: 1, house: 3, houseAgain: 1 };
+
+/** How much each good deed heals the island; adds up to 100. */
+export const HEAL = { litter: 2, tree: 3, mill: 8, factory: 28 };
