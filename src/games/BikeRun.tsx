@@ -42,7 +42,7 @@ export function BikeRun({ onFinish }: GameProps) {
     const lane = Math.max(0, Math.min(LANES - 1, s.lane + direction));
     if (lane !== s.lane) {
       s.lane = lane;
-      play('tap');
+      play('whoosh', { vol: 0.5 });
       redraw((n) => n + 1);
     }
   }
@@ -81,7 +81,10 @@ export function BikeRun({ onFinish }: GameProps) {
           } else {
             s.lives -= 1;
             s.hurtUntil = now + 500;
-            play('bad');
+            // A car toots as you ride into it.
+            const car = thing.art === 'car';
+            if (car) play('honk');
+            play('bad', { at: car ? 0.15 : 0 });
           }
         } else if (thing.y < 112) {
           kept.push(thing);

@@ -99,22 +99,49 @@ function eyes(img, cls) {
   const { w, h } = img;
   const ink = cls.map((c, i) => (c === INK && i < w * h * 0.55 ? 1 : 0));
   const { label, sizes } = components(ink, w, h);
-  const sum = sizes.map(() => [0, 0, 0, w, 0]);
+  const sum = sizes.map(() => [0, 0, 0, w, 0, h, 0]);
   for (let i = 0; i < w * h; i++) {
     const l = label[i];
     if (l < 0) continue;
-    const x = i % w;
+    const x = i % w, y = (i - x) / w;
     sum[l][0] += x;
-    sum[l][1] += (i - x) / w;
+    sum[l][1] += y;
     sum[l][3] = Math.min(sum[l][3], x);
     sum[l][4] = Math.max(sum[l][4], x);
+    sum[l][5] = Math.min(sum[l][5], y);
+    sum[l][6] = Math.max(sum[l][6], y);
   }
+  // How much of the ring around a blob is skin: eyes sit in a face, the air slots of a helmet or
+  // the dots on a hat do not.
+  const skinAround = (l) => {
+    const r = 12, [, , , x0, x1, y0, y1] = sum[l];
+    let skin = 0, all = 0;
+    for (let y = Math.max(0, y0 - r); y <= Math.min(h - 1, y1 + r); y++) {
+      for (let x = Math.max(0, x0 - r); x <= Math.min(w - 1, x1 + r); x++) {
+        const i = y * w + x;
+        if (label[i] === l || cls[i] === INK) continue;
+        all++;
+        if (cls[i] === SKIN) skin++;
+      }
+    }
+    return all ? skin / all : 0;
+  };
   const blobs = sizes
-    .map((size, l) => ({ size, x: sum[l][0] / size, y: sum[l][1] / size, wide: sum[l][4] - sum[l][3] }))
+    .map((size, l) => ({ size, l, x: sum[l][0] / size, y: sum[l][1] / size, wide: sum[l][4] - sum[l][3] }))
     .filter((b) => b.size > 400 && b.size < 20000 && b.wide < w * 0.15) // a grown-up's eyes are smaller
-    .sort((a, b) => b.size - a.size);
-  const pair = blobs.slice(0, 2).sort((a, b) => a.x - b.x);
-  if (pair.length < 2 || Math.abs(pair[0].y - pair[1].y) > 30) throw new Error('eyes not found');
+    .filter((b) => skinAround(b.l) > 0.3)
+    .sort((a, b) => a.y - b.y);
+  // The eyes are the highest pair of alike dark blobs side by side (lower down, drawstrings or a
+  // pocket can look like a pair too).
+  let pair = null;
+  for (let i = 0; i < blobs.length && !pair; i++) {
+    for (let j = i + 1; j < blobs.length && !pair; j++) {
+      const [a, b] = [blobs[i], blobs[j]];
+      const alike = Math.max(a.size, b.size) / Math.min(a.size, b.size) < 2;
+      if (alike && Math.abs(a.y - b.y) < 30 && Math.abs(a.x - b.x) > w * 0.05) pair = [a, b].sort((p, q) => p.x - q.x);
+    }
+  }
+  if (!pair) throw new Error('eyes not found');
   return { mx: (pair[0].x + pair[1].x) / 2, my: (pair[0].y + pair[1].y) / 2, d: pair[1].x - pair[0].x };
 }
 
@@ -173,7 +200,7 @@ const invert = (m) => m.map((v) => 1 - v);
 const erode = (m, w, h, r) => invert(dilate(invert(m), w, h, r));
 
 /** What the hair or hat adds to the base kid: everything that differs, around the key colour. */
-function partMask(part, base, seed, w, h, near, below) {
+function partMask(part, base, seed, w, h, near, below, open = 3) {
   const n = w * h;
   const diff = new Uint8Array(n);
   for (let i = 0; i < n; i++) {
@@ -183,7 +210,8 @@ function partMask(part, base, seed, w, h, near, below) {
     const d = Math.hypot(part.data[i * 4] - base.data[i * 4], part.data[i * 4 + 1] - base.data[i * 4 + 1], part.data[i * 4 + 2] - base.data[i * 4 + 2]);
     if (d > 70) diff[i] = 1;
   }
-  const opened = dilate(erode(diff, w, h, 3), w, h, 3);
+  // Small specks go (a face drawn a hair differently), but not so much that thin lines (glasses) go too.
+  const opened = dilate(erode(diff, w, h, open), w, h, open);
   const { label, sizes } = components(opened, w, h);
   const hits = new Int32Array(sizes.length);
   for (let i = 0; i < n; i++) if (seed[i] && label[i] >= 0) hits[label[i]]++;
@@ -281,8 +309,9 @@ function pad(img, top, side) {
  * which no hair or hat covers; clothes change the trousers, so those go by the bald head instead.
  */
 function anchor(img, cls, view, by = 'pants') {
-  if (view === 'front') return eyes(img, cls);
-  const head = by === 'head';
+  // Glasses hide the eyes, so they go by the head from every side.
+  if (view === 'front' && by !== 'face') return eyes(img, cls);
+  const head = by === 'head' || by === 'face';
   // Only the biggest area of that colour: soft edges elsewhere can look like it too.
   const { label, sizes } = components(cls.map((c, i) => (head ? c === SKIN && i < img.w * img.h * 0.55 : c === BLUE) ? 1 : 0), img.w, img.h);
   const biggest = sizes.indexOf(Math.max(...sizes));
@@ -310,10 +339,11 @@ function clothMask(part, base, cls, slot, w, h, rows) {
     const d = Math.hypot(part.data[i * 4] - base.data[i * 4], part.data[i * 4 + 1] - base.data[i * 4 + 1], part.data[i * 4 + 2] - base.data[i * 4 + 2]);
     if (d > 70) diff[i] = 1;
   }
+  if (slot === 'top') return { mask: topMask(part, cls, diff, w, h, rows[2]), erase: new Uint8Array(n) };
   const opened = dilate(erode(diff, w, h, 3), w, h, 3);
   const { label, sizes } = components(opened, w, h);
   const hits = new Int32Array(sizes.length);
-  const key = slot === 'bottom' ? BLUE : GREEN; // a top, or the arm on the bike
+  const key = slot === 'bottom' ? BLUE : GREEN; // trousers and the like, or the arm on the bike
   for (let i = 0; i < n; i++) {
     const y = Math.floor(i / w);
     if (label[i] >= 0 && (cls[i] === key || (y >= rows[0] && y <= rows[1]))) hits[label[i]]++;
@@ -327,6 +357,55 @@ function clothMask(part, base, cls, slot, w, h, rows) {
   const erase = new Uint8Array(n);
   for (let i = 0; i < n; i++) erase[i] = near[i] && Math.floor(i / w) >= rows[2] && base.data[i * 4 + 3] > 100 && part.data[i * 4 + 3] < 60 ? 1 : 0;
   return { mask, erase: dilate(erase, w, h, 1) };
+}
+
+/**
+ * A top is the whole garment, found by its key colour (green) rather than by what differs from the
+ * base: a coat is as green as the T-shirt under it, and the person in its picture may stand a little
+ * differently, so a difference would catch legs and arms that do not belong to it. Closing the green
+ * area fills in what sits on it (white stripes, buttons, pockets); details at its edge (a fluffy
+ * collar, drawstrings) come from what differs, close to the green.
+ */
+function topMask(part, cls, diff, w, h, from) {
+  const n = w * h;
+  const green = cls.map((c, i) => (c === GREEN && i >= from * w ? 1 : 0));
+  // Only the garment itself: no specks of green elsewhere.
+  const { label, sizes } = components(green, w, h);
+  for (let i = 0; i < n; i++) if (green[i] && sizes[label[i]] < 2000) green[i] = 0;
+  const body = erode(dilate(dilate(green, w, h, 3), w, h, 14), w, h, 14);
+  const near = dilate(green, w, h, 16);
+  const mask = new Uint8Array(n);
+  for (let i = 0; i < n; i++) mask[i] = (body[i] || (diff[i] && near[i])) && part.data[i * 4 + 3] > 0 ? 1 : 0;
+  return mask;
+}
+
+/**
+ * Something worn over the clothes in its own bright colour (an orange life jacket). The garment is the
+ * biggest areas of that colour between the chin and the legs, closed so that what sits on it (a strap,
+ * stripes, highlights) belongs to it, with the outline around it. An arm hanging in front of it and
+ * the shirt in its neck are not part of it: there the person's own clothes show.
+ */
+function overMask(part, cls, w, h, from, to) {
+  const n = w * h;
+  const own = new Uint8Array(n);
+  for (let i = from * w; i < Math.min(n, to * w); i++) {
+    if (part.data[i * 4 + 3] < 100) continue;
+    const [L, A, B] = lab(part.data[i * 4], part.data[i * 4 + 1], part.data[i * 4 + 2]);
+    const hue = ((Math.atan2(B, A) * 180) / Math.PI + 360) % 360;
+    if (Math.hypot(A, B) >= 58 && hue > 20 && hue < 85 && L > 40) own[i] = 1;
+  }
+  const { label, sizes } = components(own, w, h);
+  for (let i = 0; i < n; i++) if (own[i] && sizes[label[i]] < 1500) own[i] = 0;
+  const body = erode(dilate(own, w, h, 26), w, h, 26);
+  // Bigger areas of skin, shirt or trousers inside it: an arm, the neck of the T-shirt.
+  const other = new Uint8Array(n);
+  for (let i = 0; i < n; i++) other[i] = body[i] && !own[i] && (cls[i] === SKIN || cls[i] === GREEN || cls[i] === BLUE) ? 1 : 0;
+  const inside = components(other, w, h);
+  for (let i = 0; i < n; i++) if (other[i] && inside.sizes[inside.label[i]] > 500) body[i] = 0;
+  const edge = dilate(body, w, h, 5);
+  const mask = new Uint8Array(n);
+  for (let i = 0; i < n; i++) mask[i] = (body[i] || (edge[i] && cls[i] === INK)) && part.data[i * 4 + 3] > 0 ? 1 : 0;
+  return mask;
 }
 
 /** A mask as a picture (alpha only), for the game to cut away with. */
@@ -386,7 +465,7 @@ for (const body of ['kid', 'adult'].filter((b) => !only.length || only.includes(
       const hat = kind === 'hat';
       const raw = await load(asset.id);
       const rawCls = classes(raw, kind === 'hair');
-      const by = kind === 'cloth' ? 'head' : 'pants';
+      const by = kind === 'glasses' ? 'face' : kind === 'cloth' ? 'head' : 'pants';
       let part;
       try {
         part = align(raw, anchor(raw, rawCls, view, by), anchor(base, baseCls, view, by), w, h);
@@ -395,21 +474,36 @@ for (const body of ['kid', 'adult'].filter((b) => !only.length || only.includes(
       }
       const cls = classes(part, kind === 'hair');
       let mask, erase = null;
-      if (kind === 'cloth') {
+      if (asset.slot === 'over') {
+        mask = overMask(part, cls, w, h, chin - 70, legs + 40);
+      } else if (kind === 'cloth') {
         // A top belongs between the chin and the legs; a bottom from the waist down (and a bib up to the chin).
         const rows = asset.slot === 'bottom' ? [waist, h, chin - 10] : [chin, legs, chin - 60];
         ({ mask, erase } = clothMask(part, base, cls, asset.slot, w, h, rows));
       } else {
         const seed = cls.map((c, i) =>
           (hat ? c === GREEN && i < chin * w : kind === 'glasses' ? (c === INK || c === OTHER) && i < chin * w : c === RED) ? 1 : 0);
-        mask = partMask(part, base, seed, w, h, hat ? 130 : kind === 'glasses' ? 30 : 16, hat || kind === 'glasses' ? chin : h);
+        mask = partMask(part, base, seed, w, h, hat ? 130 : kind === 'glasses' ? 30 : 16, hat || kind === 'glasses' ? chin : h, kind === 'glasses' ? 1 : 3);
       }
+      if (!mask.some(Boolean)) throw new Error(`${asset.id}: nothing found for this part`);
       out.parts[key] = await write(asset.id, part, mask, cls, (c) =>
-        c === SKIN ? 'skin'
+        asset.slot === 'over' ? null // its own colours, never the player's
+        : c === SKIN ? 'skin'
         : hat && c === GREEN ? (asset.fixed ? null : 'cap')
         : kind === 'hair' && c === RED ? 'hair'
         : c === GREEN ? 'shirt' : c === BLUE ? 'pants' : null);
       if (hat && asset.clip !== false) out.parts[key].clip = await clip(asset.id, mask, cls, w, h);
+      if (asset.slot === 'ride') {
+        // The fist at the front of the reaching arm: the frontmost skin, so a vehicle can put it on its handlebar.
+        let front = 0;
+        for (let i = 0; i < w * h; i++) if (mask[i] && cls[i] === SKIN) front = Math.max(front, i % w);
+        let n = 0, sx = 0, sy = 0;
+        for (let i = 0; i < w * h; i++) {
+          if (!mask[i] || cls[i] !== SKIN || i % w < front - 30) continue;
+          n++; sx += i % w; sy += Math.floor(i / w);
+        }
+        if (n) out.parts[key].hand = { x: (sx / n) * SCALE, y: (sy / n) * SCALE };
+      }
       if (erase) {
         const box = await maskFile(`${asset.id}-erase`, erase, w, h);
         if (box) out.parts[key].erase = box;

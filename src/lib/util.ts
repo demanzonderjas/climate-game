@@ -13,6 +13,16 @@ export function pick<T>(list: readonly T[]): T {
   return list[Math.floor(Math.random() * list.length)];
 }
 
+/**
+ * Three numbers to pick from, in order, `step` apart: the right one and two near it. Where the right
+ * one stands differs each time (it is not always the middle one), and none is below `min`.
+ */
+export function nearby(answer: number, step = 1, min = 1): number[] {
+  let first = answer - step * Math.floor(Math.random() * 3);
+  while (first < min) first += step;
+  return [first, first + step, first + 2 * step];
+}
+
 export function lerp(from: number, to: number, p: number): number {
   return from + (to - from) * Math.min(1, Math.max(0, p));
 }

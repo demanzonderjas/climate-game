@@ -82,8 +82,11 @@ export function TrueFalse({ onFinish }: GameProps) {
   function onPointerUp() {
     if (startX.current === null) return;
     startX.current = null;
-    if (Math.abs(dx) >= SWIPE_DISTANCE) answer(dx > 0);
-    else setDx(0);
+    if (Math.abs(dx) >= SWIPE_DISTANCE) {
+      // The card is swept aside.
+      play('page', { vol: 0.6 });
+      answer(dx > 0);
+    } else setDx(0);
   }
 
   const lean = Math.max(-1, Math.min(1, dx / SWIPE_DISTANCE));

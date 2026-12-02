@@ -11,6 +11,8 @@ import type { IsleDef, Job, TendJob } from './types';
 //   switch  [how often the lever was pulled]
 //   escort  for every child: 1 when it got there
 //   farm    [how many things were done]; the farm itself (beds, animals, stock) is in IsleState.farm
+//   ice     [how many things were done]; the dogs, the sled and what was built are in IsleState.ice
+//   water   [how many things were done]; what Waterland itself keeps is in IsleState.water
 
 /** How much work each step of a place takes: a press per tap, one for bringing something. */
 export function units(job: TendJob): number[] {
@@ -45,6 +47,8 @@ export function freshJob(job: Job): number[] {
     case 'escort':
       return job.kids.map(() => 0);
     case 'farm':
+    case 'ice':
+    case 'water':
       return [0];
   }
 }
@@ -62,6 +66,8 @@ export function fullJob(job: Job): number[] {
     case 'escort':
       return job.kids.map(() => 1);
     case 'farm':
+    case 'ice':
+    case 'water':
       return [job.need];
   }
 }
@@ -101,6 +107,8 @@ export function count(job: Job, done: number[]): [number, number] {
     case 'escort':
       return [done.filter((n) => n >= 1).length, job.kids.length];
     case 'farm':
+    case 'ice':
+    case 'water':
       return [Math.min(done[0], job.need), job.need];
   }
 }

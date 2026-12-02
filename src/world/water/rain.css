@@ -1,0 +1,319 @@
+/* ---------- Waterland, catch the rain: the gutter run (RainScreens.tsx) ---------- */
+/* The wall of a house with the roof above it and the street below (public/art/gootmuur.webp, set by the screen).
+   --bw is how wide the wall is drawn, --cell one place for a gutter: the loose pieces are drawn to the same size. */
+.wrain {
+  --bw: min(96vw, calc((100dvh - 340px) * 0.9), 760px);
+  --cell: calc(var(--bw) / var(--cols));
+}
+/* Room for two lines, so the wall does not jump when a short line follows a long one. */
+.wrain > .cp__say {
+  min-height: calc(2.7em + 1.2em);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.wrain__main {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  flex: none;
+  max-width: 100%;
+}
+.wrain__board {
+  position: relative;
+  flex: none;
+  box-sizing: content-box;
+  width: var(--bw);
+  aspect-ratio: 700 / 629;
+  border: 5px solid #fff;
+  border-radius: 22px;
+  overflow: hidden;
+  background: #d9713f center bottom / 100% auto no-repeat;
+  box-shadow: 0 6px 0 rgba(31, 51, 80, 0.25);
+  touch-action: none;
+}
+.wrain__svg {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.wrain__svg text {
+  user-select: none;
+  -webkit-user-select: none;
+}
+/* Every place a gutter can hang: a small hook in the wall. */
+.wrain__peg {
+  fill: rgba(255, 255, 255, 0.42);
+  stroke: rgba(31, 51, 80, 0.35);
+  stroke-width: 1.5;
+}
+.wrain__tag {
+  font-family: var(--display);
+  font-weight: 600;
+  font-size: 27px;
+  fill: #fff;
+  stroke: #1f3350;
+  stroke-width: 6px;
+  paint-order: stroke;
+  stroke-linejoin: round;
+}
+/* A drop hangs under the spout: here the water will come down. */
+.wrain__drip {
+  transform-box: fill-box;
+  transform-origin: 50% 0;
+  animation: wrain-drip 1.3s ease-in infinite;
+}
+@keyframes wrain-drip {
+  0% {
+    transform: scale(0.3);
+    opacity: 0;
+  }
+  35% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(44px) scale(1);
+    opacity: 0;
+  }
+}
+/* A gutter on the wall: take hold of it to move it. */
+.wrain__placed {
+  cursor: grab;
+  touch-action: none;
+}
+.wrain__placed.is-fixed {
+  cursor: default;
+}
+.wrain__placed.is-lifted {
+  opacity: 0.25;
+}
+.wrain__placed.is-picked .wrain__gutter polygon {
+  stroke: #fff;
+}
+/* Where a piece would hang, where it should hang (the help), and the outline both use. */
+.wrain__ghostshape {
+  fill: rgba(255, 255, 255, 0.32);
+  stroke: #fff;
+  stroke-width: 4;
+  stroke-dasharray: 11 8;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+.wrain__hover .wrain__ghostshape {
+  fill: rgba(126, 224, 129, 0.5);
+}
+.wrain__way .wrain__ghostshape {
+  fill: rgba(255, 210, 63, 0.45);
+  stroke: #ffd23f;
+  animation: wrain-way 0.9s ease-in-out infinite;
+}
+@keyframes wrain-way {
+  50% {
+    fill: rgba(255, 210, 63, 0.12);
+  }
+}
+/* The water glitters as it runs: light stripes that move along with it. */
+.wrain__flow {
+  stroke-dasharray: 13 17;
+  animation: wrain-flow 0.45s linear infinite;
+}
+@keyframes wrain-flow {
+  from {
+    stroke-dashoffset: 30;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+.wrain__puddle {
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+  animation: wrain-puddle 0.9s ease-out both;
+}
+@keyframes wrain-puddle {
+  from {
+    transform: scale(0.15);
+    opacity: 0.4;
+  }
+}
+/* The plants hang their heads until the water gets to them. */
+.wrain__plant {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  filter: saturate(0.5) brightness(0.96);
+  transform: rotate(-7deg) scaleY(0.9);
+  transition: filter 0.6s;
+}
+.wrain__garden.is-wet .wrain__plant {
+  filter: none;
+  transform: none;
+  animation: wrain-perk 0.7s ease-out both;
+}
+@keyframes wrain-perk {
+  0% {
+    transform: rotate(-7deg) scaleY(0.9);
+  }
+  55% {
+    transform: scaleY(1.14);
+  }
+  100% {
+    transform: none;
+  }
+}
+/* The shower, while the test runs: thin slanting streaks falling over the picture. */
+.wrain__rain {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image: linear-gradient(104deg, transparent 46%, rgba(225, 242, 255, 0.7) 47% 50%, transparent 51%);
+  background-size: 34px 58px;
+  opacity: 0.55;
+  animation: wrain-rain 0.32s linear infinite;
+}
+.wrain__board.is-end .wrain__rain {
+  opacity: 0.3;
+}
+@keyframes wrain-rain {
+  to {
+    background-position: -14px 58px;
+  }
+}
+
+/* The loose pieces lie on a plank beside (or under) the wall. */
+.wrain__side {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  flex: none;
+  width: var(--bw);
+  max-width: 100%;
+}
+.wrain__tray {
+  width: 100%;
+  padding: 6px 10px 10px;
+  border: 4px solid #1f3350;
+  border-radius: 18px;
+  background:
+    repeating-linear-gradient(0deg, rgba(90, 50, 20, 0.14) 0 2px, transparent 2px 34px),
+    linear-gradient(#e9c48f, #d9ac72);
+  box-shadow: 0 5px 0 rgba(31, 51, 80, 0.22);
+}
+.wrain__tray.is-ready {
+  outline: 4px solid #fff;
+  outline-offset: 2px;
+}
+.wrain__tray.is-off {
+  opacity: 0.6;
+}
+.wrain__tray h3 {
+  margin: 0 0 2px;
+  font-family: var(--display);
+  font-weight: 600;
+  font-size: 0.95em;
+  color: #1f3350;
+  text-align: center;
+}
+.wrain__pieces {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px 12px;
+}
+.wrain__piece {
+  flex: none;
+  width: calc(var(--cell) * (var(--len) + 0.28));
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
+  background: none;
+  cursor: grab;
+  touch-action: none;
+}
+.wrain__piece svg,
+.wrain__held svg {
+  display: block;
+  width: 100%;
+  overflow: visible;
+}
+.wrain__piece.is-out {
+  opacity: 0.22;
+  cursor: default;
+}
+.wrain__piece.is-picked {
+  outline: 4px solid #fff;
+  outline-offset: 1px;
+}
+.sci .wrain__held {
+  width: calc(var(--cell) * (var(--len) + 0.28));
+}
+.wrain__foot {
+  display: flex;
+  justify-content: center;
+  min-height: 3.4em;
+}
+
+/* A wide screen: the wall on the left, the pieces and the button beside it. */
+@media (min-aspect-ratio: 1/1) {
+  .wrain {
+    --bw: min(calc((100vw - 80px) * 0.64), calc((100dvh - 200px) * 1.11), 860px);
+  }
+  .wrain__main {
+    flex-direction: row;
+    align-items: center;
+    gap: 20px;
+  }
+  .wrain__side {
+    width: calc(var(--cell) * 3.5 + 28px);
+    gap: 18px;
+  }
+}
+/* A phone on its side: every bit of height goes to the wall. */
+@media (orientation: landscape) and (max-height: 500px) {
+  .wrain {
+    --bw: min(calc((100vw - 80px) * 0.55), calc((100dvh - 110px) * 1.11));
+  }
+  /* No room for a title: the cross sits in the corner, beside the line. */
+  .wrain > .cp__head {
+    position: absolute;
+    top: calc(env(safe-area-inset-top) + 8px);
+    right: 12px;
+    width: auto;
+    z-index: 3;
+  }
+  .wrain > .cp__head h2 {
+    display: none;
+  }
+  /* The line is as tall as its words. */
+  .wrain > .cp__say {
+    min-height: 0;
+    align-self: flex-start;
+    width: calc(100% - 60px);
+    padding: 0.4em 0.9em;
+  }
+  .wrain__side {
+    width: max(calc(var(--cell) * 3.5 + 28px), 220px);
+    gap: 8px;
+  }
+  .wrain__tray h3 {
+    display: none;
+  }
+  .wrain__foot {
+    min-height: 0;
+  }
+  .wrain__foot .btn {
+    font-size: 1em;
+    padding: 0.55em 1em;
+  }
+}
+/* On a narrow screen the lines wrap more often: room for three. */
+@media (max-width: 520px) {
+  .wrain > .cp__say {
+    min-height: calc(4.05em + 1.2em);
+  }
+}

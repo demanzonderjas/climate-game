@@ -6,7 +6,7 @@ export function artUrl(id: string): string {
 }
 
 /** One of the app's illustrations. Decorative by default: pass `label` when it carries meaning. */
-export function Art({ id, size, className, label = '' }: { id: string; size?: number; className?: string; label?: string }) {
+export function Art({ id, size, className, label = '', style }: { id: string; size?: number; className?: string; label?: string; style?: React.CSSProperties }) {
   return (
     <img
       className={className ? `art ${className}` : 'art'}
@@ -15,6 +15,7 @@ export function Art({ id, size, className, label = '' }: { id: string; size?: nu
       width={size}
       height={size}
       draggable={false}
+      style={style}
     />
   );
 }

@@ -6,6 +6,7 @@ import type { Engine } from './engine';
 //
 //   await __bot.play()        plays the island you are on until it is healthy
 //   __bot.tick(60)            lets one second of game time pass
+//   __bot.zones()             shows where a click or tap counts for each thing (again to hide)
 //
 // It reaches into the engine's insides on purpose; nothing in the game uses it.
 
@@ -46,18 +47,37 @@ export function installBot(engine: () => Engine | null) {
   };
 
   /** Stands the player next to (x, y), somewhere they can really stand. */
-  const standBy = (x: number, y: number, want?: (near: any) => boolean): boolean => {
+  const standBy = (x: number, y: number, want?: (near: any) => boolean, only = false): boolean => {
     const g = e();
     const spots: [number, number][] = [[0, 30], [0, 44], [34, 22], [-34, 22], [44, 0], [-44, 0], [0, -36], [30, -30], [-30, -30], [0, 60], [60, 20], [-60, 20], [0, 78], [0, 16]];
-    for (const [dx, dy] of spots) {
-      const px = x + dx;
-      const py = y + dy;
-      if (!g.walkable(px, py)) continue;
-      if (g.solids().some((c: any) => Math.hypot(c.x - px, c.y - py) < c.r + 13)) continue;
-      g.p.x = px;
-      g.p.y = py;
-      g.near = g.findNear();
-      if (g.near && (!want || want(g.near))) return true;
+    // First a spot where the thing the arrow points at is what the button is for; only then one where
+    // something else nearby is (the arrow may point at a place, with the thing to press beside it).
+    for (const exact of only ? [true] : [true, false]) {
+      for (const [dx, dy] of spots) {
+        const px = x + dx;
+        const py = y + dy;
+        if (!g.walkable(px, py)) continue;
+        if (g.solids().some((c: any) => Math.hypot(c.x - px, c.y - py) < c.r + 13)) continue;
+        g.p.x = px;
+        g.p.y = py;
+        g.near = g.findNear();
+        if (!g.near || (want && !want(g.near))) continue;
+        if (!exact || Math.hypot(g.near.x - x, g.near.y - y) < 24) return true;
+      }
+    }
+    if (only) return false;
+    // Something you point at out of reach (a ship at sea): look further round it for where you can use it.
+    for (let r = 80; r <= 300; r += 40) {
+      for (let k = 0; k < 16; k++) {
+        const px = x + Math.cos((k / 16) * Math.PI * 2) * r;
+        const py = y + Math.sin((k / 16) * Math.PI * 2) * r * 0.7;
+        if (!g.walkable(px, py)) continue;
+        if (g.solids().some((c: any) => Math.hypot(c.x - px, c.y - py) < c.r + 13)) continue;
+        g.p.x = px;
+        g.p.y = py;
+        g.near = g.findNear();
+        if (g.near && g.near.kind === 'isle' && (!want || want(g.near))) return true;
+      }
     }
     return false;
   };
@@ -89,6 +109,67 @@ export function installBot(engine: () => Engine | null) {
     return true;
   };
 
+  /**
+   * IJseiland's science screens (the `.sci` panels): the engine's own handler is called as if the screen was
+   * finished, then the screen is closed with its cross (which does nothing more once it is done).
+   */
+  let lastPlace: string | null = null;
+  /** Waterland's learning screens, by id: what the engine is told when one is finished. */
+  const waterScreens: Record<string, (g: any) => void> = {
+    'sponge.pour': (g) => g.spongePourDone(true),
+    'sponge.plan': (g) => g.spongePlanDone(true),
+    'rain.gutter': (g) => g.rainGutterDone(true),
+    'dike.build': (g) => g.dikeBuildDone(true),
+    'river.table': (g) => g.riverTableDone(true),
+    'dune.wind': (g) => g.duneWindDone(true),
+    'dune.tide': (g) => g.duneTideDone(true),
+    'heat.map': (g) => g.heatMapDone(true),
+    'heat.day': (g) => g.heatDayDone(true),
+    'drought.weirs': (g) => g.droughtWeirsDone(true),
+    'drought.budget': (g) => g.droughtBudgetDone(2),
+    'drill.plan': (g) => g.drillPlanDone(true),
+  };
+  const watchPlaces = (g: any) => {
+    if (g.__botWatched) return;
+    const orig = g.onPlace;
+    g.onPlace = (place: string) => {
+      lastPlace = place;
+      orig(place);
+    };
+    g.__botWatched = true;
+  };
+  const solveScience = async () => {
+    const g = e();
+    const place = lastPlace;
+    lastPlace = null;
+    const solve: Record<string, () => void> = {
+      stake: () => g.stakeDone(true),
+      board: () => g.boardDone(true),
+      // Looking at a core counts when the screen closes, whatever happens: only the drilling needs solving.
+      core: () => g.coreMode === 'drill' && g.coreDone(true),
+      albedo: () => g.albedoDone(true),
+      match: () => g.matchDone(true),
+      glass: () => g.glassDone(2),
+      cave: () => g.caveDone(true),
+      thennow: () => g.photoDone(true),
+      lake: () => g.lakeDone(true),
+      logbook: () => g.logbookDone(true),
+      radio: () => g.radioDone(g.sv.calls.map(() => true)),
+      // Waterland's screens.
+      pole: () => g.poleDone(true),
+      meter: () => g.meterDone(true),
+      diary: () => g.bookDone(2),
+      // The screens of Waterland's later jobs (src/world/water): the engine says which one is open.
+      water: () => waterScreens[g.screenId()]?.(g),
+    };
+    if (place && solve[place]) solve[place]();
+    const close = () => document.querySelector('.sci .cp__head .icon-btn') as HTMLButtonElement | null;
+    await until(close);
+    close()?.click();
+    await until(() => !document.querySelector('.sci'));
+    return place;
+  };
+
   /** Plays until the island is healthy, pressing what the arrow points at. Returns what it did. */
   const play = async (maxPresses = 600) => {
     const log: string[] = [];
@@ -99,27 +180,105 @@ export function installBot(engine: () => Engine | null) {
     };
     let stuck = 0;
     let presses = 0;
+    const hunted = new Map<string, number>();
     skipTalk();
     while (presses < maxPresses) {
       const g = e();
+      watchPlaces(g);
       if (g.health() >= 100) break;
       if (g.finished) g.closeFinish();
       const goal = g.target();
+      // Waterland's punt: the ride is not steered here, the punt is simply there; then the robot steps out.
+      if (g.punting) {
+        if (goal) {
+          g.p.x = goal.x;
+          g.p.y = goal.y;
+          tick(60);
+          note('punt');
+        }
+        skipTalk();
+        const out = press();
+        note(out.label ?? '?');
+        tick(30);
+        presses += 1;
+        if (g.punting && ++stuck > 8) {
+          note('STUCK in the punt');
+          break;
+        }
+        continue;
+      }
       if (!goal) {
         // Something is still going on (a windmill going up): let time pass.
         tick(60);
         skipTalk();
-        if (++stuck > 8) {
+        // On Waterland some things have to be found by looking (the dike's weak spots, the places to see in the
+        // storm): no arrow points at them. The robot goes round everything the job at hand offers.
+        const task = typeof g.task === 'function' ? g.task() : null;
+        if (task && !g.target()) {
+          const own: any[] = [];
+          g.everything((kind: string, x: number, y: number, _range: number, extra: any = {}) => {
+            const op = extra.isle?.op;
+            if (kind === 'isle' && typeof op === 'string' && op.startsWith(`${task}.`) && (hunted.get(`${op}|${x}|${y}`) ?? 0) < 2) own.push({ x, y, op });
+          }, g.p);
+          const next = own[0];
+          if (next) {
+            hunted.set(`${next.op}|${next.x}|${next.y}`, (hunted.get(`${next.op}|${next.x}|${next.y}`) ?? 0) + 1);
+            if (standBy(next.x, next.y, (near: any) => near.isle?.op === next.op)) {
+              const did = press();
+              presses += 1;
+              note(`(looked for) ${did.label ?? '?'}${did.hint ? ` !! ${did.hint}` : ''}`);
+              tick(40);
+              if (lastPlace) {
+                await until(() => document.querySelector('.sci'));
+                const solved = await solveScience();
+                if (solved) note(`  screen: ${solved}`);
+              }
+              skipTalk();
+              stuck = 0;
+              continue;
+            }
+          }
+        }
+        // (Up to most of a minute: on Waterland you sometimes wait for the weather: a shower that fills the barrels.)
+        if (++stuck > 45) {
           note('STUCK: no arrow');
           break;
         }
         continue;
       }
+      // On IJseiland's sled the goal is a place to drive to: arriving there is all it takes.
+      if (g.driving) {
+        g.p.x = goal.x;
+        g.p.y = goal.y + 40;
+        tick(60);
+        skipTalk();
+        // Off again: the rest is done on foot.
+        if (g.driving) g.park();
+        note('drive');
+        presses += 1;
+        continue;
+      }
       let did: { label: string | null; hint: string | null } = { label: null, hint: 'could not get there' };
-      // A group of bins: try them one by one, like a child would.
-      const bins: { x: number; y: number }[] = goal.wide ? binsOf(g) : [goal];
+      // A group of bins: try them one by one, like a child would. A wide goal that is not bins is one spot.
+      const group = goal.wide ? binsOf(g) : [];
+      const bins: { x: number; y: number }[] = group.length ? group : [goal];
+      // A place to walk to with nothing to press there (leading the sheep onto the dike): being there is all it takes.
+      if (!group.length && !standBy(goal.x, goal.y, undefined, true) && g.walkable(goal.x, goal.y)) {
+        const key = `${Math.round(goal.x)}|${Math.round(goal.y)}`;
+        if ((hunted.get(key) ?? 0) < 6) {
+          hunted.set(key, (hunted.get(key) ?? 0) + 1);
+          // Walked, not jumped: whoever follows (a flock of sheep) has to be able to keep up.
+          g.goal = { x: goal.x, y: goal.y, stuck: 0, path: g.route(goal.x, goal.y), tries: 0 };
+          for (let i = 0; i < 40 && g.goal; i++) tick(60);
+          tick(120);
+          skipTalk();
+          note('walk there');
+          presses += 1;
+          continue;
+        }
+      }
       for (const bin of bins) {
-        const skip = (near: any) => !['shop', 'boat', 'greet', 'lift', 'sow'].includes(near.kind) && (!goal.wide || near.kind === 'throw' || near.isle?.op === 'drop');
+        const skip = (near: any) => !['shop', 'boat', 'greet', 'lift', 'sow'].includes(near.kind) && (!group.length || near.kind === 'throw' || near.isle?.op === 'drop');
         if (!standBy(bin.x, bin.y, skip)) continue;
         did = press();
         presses += 1;
@@ -129,8 +288,18 @@ export function installBot(engine: () => Engine | null) {
       // A building may have opened its puzzle: the screen needs a moment to show it.
       if (did.label && /binnen/i.test(did.label) && !did.hint) await until(() => document.querySelector('.ws'));
       if (document.querySelector('.ws')) await leaveRoom();
+      // A science screen: right away, or a moment later once something was put down.
+      const science = async () => {
+        if (!lastPlace) return;
+        tick(40);
+        await until(() => document.querySelector('.sci'));
+        const solved = await solveScience();
+        if (solved) note(`  screen: ${solved}`);
+      };
+      await science();
       const said = skipTalk();
       tick(130);
+      await science();
       skipTalk();
       stuck = did.hint && !said ? stuck + 1 : 0;
       if (stuck > 8) {
@@ -164,5 +333,64 @@ export function installBot(engine: () => Engine | null) {
     return found;
   };
 
-  (window as any).__bot = { tick, play, press, standBy, skipTalk, wait };
+  /**
+   * Draws over the game where a click or tap counts for each thing (`__bot.zones()`; again to hide):
+   * red is something to do, orange a building to go into, blue something to poke, green the place
+   * or ground that stands in for a thing. For checking that the zones match the pictures.
+   */
+  const zones = (on = !document.getElementById('dev-zones')) => {
+    document.getElementById('dev-zones')?.remove();
+    if (!on) return false;
+    const layer = document.createElement('canvas');
+    layer.id = 'dev-zones';
+    layer.style.cssText = 'position:fixed;pointer-events:none;z-index:5';
+    document.body.appendChild(layer);
+    const paint = () => {
+      if (!layer.isConnected) return;
+      const g = e();
+      const r = g.canvas.getBoundingClientRect();
+      layer.width = r.width;
+      layer.height = r.height;
+      layer.style.left = `${r.left}px`;
+      layer.style.top = `${r.top}px`;
+      const ctx = layer.getContext('2d')!;
+      const at = (wx: number, wy: number) => [(wx - g.cam.x) * g.zoom, (wy - g.cam.y) * g.zoom];
+      const box = (cx: number, by: number, tall: number, wide: number, colour: string) => {
+        const [l, b] = at(cx - wide, by + 6);
+        const [right, top] = at(cx + wide, by - tall);
+        ctx.fillStyle = colour;
+        ctx.strokeStyle = '#000';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.roundRect(l, top, right - l, b - top, Math.min(44, wide) * g.zoom);
+        ctx.fill();
+        ctx.stroke();
+      };
+      g.everything((kind: string, x: number, y: number, _range: number, extra: any = {}) => {
+        const a = { kind, x, y, d: 0, ...extra };
+        const tall = g.tallOf(a);
+        box(x, y, tall, g.wideOf(a, tall), kind === 'poke' ? 'rgba(80,120,255,.22)' : kind === 'house' ? 'rgba(255,160,0,.35)' : 'rgba(255,0,80,.35)');
+        const hit = a.isle?.hit;
+        if (hit) box(hit.x, hit.y, hit.tall, hit.wide ?? Math.min(90, Math.max(28, hit.tall * 0.4)), 'rgba(0,200,0,.35)');
+        const zone = a.isle?.zone;
+        if (zone) {
+          const [zx, zy] = at(zone.x, zone.y);
+          ctx.beginPath();
+          ctx.ellipse(zx, zy, zone.rx * g.zoom, zone.ry * g.zoom, 0, 0, 7);
+          ctx.fillStyle = 'rgba(0,200,0,.25)';
+          ctx.fill();
+          ctx.stroke();
+        }
+        const [lx, ly] = at(x, y);
+        ctx.fillStyle = '#000';
+        ctx.font = '10px sans-serif';
+        ctx.fillText(a.isle?.op ?? a.poke?.key ?? kind, lx - 14, ly + 16);
+      }, g.p);
+      requestAnimationFrame(paint);
+    };
+    paint();
+    return true;
+  };
+
+  (window as any).__bot = { tick, play, press, standBy, skipTalk, wait, zones, engine: e };
 }

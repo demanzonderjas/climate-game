@@ -1,0 +1,671 @@
+/* ---------- Waterland's hot day: the heat map (HeatMapScreen.tsx) and opa Koos's day (HeatDay.tsx) ---------- */
+
+/* The heat map: the village on a sheet of paper on its wooden board, and the key with its five colours.
+   The key lies under the map; beside it where the screen is wide. */
+.wheat-m__main {
+  flex: 1 1 0;
+  min-height: 0;
+  width: min(1320px, 100%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+.wheat-m__room {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 0;
+  align-self: stretch;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.wheat-m__map {
+  display: block;
+  flex: none;
+  border-radius: 12px;
+  box-shadow:
+    0 0 0 3px var(--ink),
+    0 0 0 8px #b98652,
+    0 0 0 11px var(--ink),
+    0 14px 0 4px rgba(31, 51, 80, 0.18);
+  touch-action: none;
+}
+/* How warm the whole village is: it fades in over the paper when you ask for it. */
+.wheat-m__heat {
+  opacity: 0;
+  transition: opacity 1.6s ease;
+  pointer-events: none;
+}
+.wheat-m__heat.is-on {
+  opacity: 0.86;
+}
+.wheat-m__land {
+  transition: opacity 1.2s ease;
+}
+.wheat-m__land.is-heat {
+  opacity: 0.3;
+}
+/* A place to colour: white with a dotted edge until it has its colour. */
+.wheat-m__zone {
+  stroke: var(--ink);
+  stroke-width: 3;
+  stroke-dasharray: 7 6;
+  stroke-linecap: round;
+  cursor: pointer;
+  transition: fill 0.35s ease;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.wheat-m__zone.is-done {
+  stroke-dasharray: none;
+  cursor: default;
+}
+/* While you hold a colour, the places that still want one show it. */
+.wheat-m__zone.is-open {
+  stroke: #e8483f;
+  animation: wheat-march 0.7s linear infinite;
+}
+@keyframes wheat-march {
+  to {
+    stroke-dashoffset: -13;
+  }
+}
+.wheat-m__prop {
+  pointer-events: none;
+  opacity: 0.5;
+  filter: saturate(0.3);
+}
+.wheat-m__prop.is-place {
+  opacity: 1;
+  filter: none;
+}
+.wheat-m__tag {
+  pointer-events: none;
+}
+.wheat-m__tag rect {
+  fill: #fff;
+  stroke: var(--ink);
+  stroke-width: 2.5;
+}
+.wheat-m__tag text {
+  font-family: var(--display);
+  font-weight: 700;
+  fill: var(--ink);
+}
+
+/* The key: five blobs of paint, from cool to hot, each with its name and its part of the scale. */
+.wheat-m__key {
+  flex: 0 0 auto;
+  width: 100%;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 0.2em;
+}
+.wheat-m__key.is-end {
+  align-items: center;
+  min-height: 4.6em;
+}
+/* (A button in a row of buttons stretches; here it keeps its own size.) */
+.wheat-m__key .btn,
+.wheat-d__tray .btn {
+  flex: 0 0 auto;
+}
+.wheat-m__end {
+  align-self: center;
+  font-size: 0.72em;
+  font-weight: 800;
+  color: var(--ink);
+  opacity: 0.75;
+}
+.wheat-m__pen {
+  flex: 1 1 0;
+  min-width: 0;
+  max-width: 7.5em;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.12em;
+  padding: 0.25em 0.1em;
+  border: 0;
+  border-radius: 14px;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  cursor: grab;
+  touch-action: none;
+}
+.wheat-m__pen i,
+.wheat-m__blob {
+  display: block;
+  width: 2.5em;
+  height: 2.5em;
+  border: 3px solid var(--ink);
+  border-radius: 52% 48% 55% 45% / 48% 54% 46% 52%;
+  background: var(--c);
+  box-shadow:
+    inset -0.26em -0.3em 0 rgba(0, 0, 0, 0.14),
+    inset 0.3em 0.3em 0 rgba(255, 255, 255, 0.4);
+}
+.wheat-m__pen i {
+  filter: drop-shadow(0 4px 0 rgba(31, 51, 80, 0.2));
+}
+.wheat-m__pen b {
+  font-family: var(--display);
+  font-size: 0.85em;
+  font-weight: 600;
+  line-height: 1.1;
+}
+.wheat-m__pen small {
+  padding: 0.05em 0.45em;
+  border-radius: 999px;
+  background: #fff;
+  font-size: 0.68em;
+  font-weight: 800;
+  white-space: nowrap;
+}
+@media (max-width: 420px) {
+  .wheat-m__end {
+    display: none;
+  }
+}
+@media (min-aspect-ratio: 5/4) {
+  .wheat-m__main {
+    flex-direction: row;
+    align-items: stretch;
+    gap: 18px;
+  }
+  .wheat-m__key {
+    flex-direction: column;
+    align-items: stretch;
+    width: auto;
+    min-width: 8.5em;
+  }
+  .wheat-m__key.is-end {
+    justify-content: center;
+  }
+  .wheat-m__pen {
+    flex: 0 0 auto;
+    max-width: none;
+    display: grid;
+    grid-template-columns: auto 1fr;
+    column-gap: 0.5em;
+    justify-items: start;
+    text-align: left;
+  }
+  .wheat-m__pen i {
+    grid-row: 1 / 3;
+  }
+  .wheat-m__pen b {
+    align-self: end;
+  }
+  .wheat-m__pen small {
+    align-self: start;
+  }
+}
+/* A phone on its side: the blobs a little smaller, so all five fit under each other. */
+@media (min-aspect-ratio: 5/4) and (max-height: 500px) {
+  .wheat-m__pen {
+    padding: 0.1em;
+  }
+  .wheat-m__pen i {
+    width: 1.8em;
+    height: 1.8em;
+  }
+  .wheat-m__end {
+    display: none;
+  }
+}
+
+/* Opa Koos's day: five times side by side, from early morning to night, each under its own sky.
+   Under them the tray with what opa can do. On a narrow phone the times lie under each other. */
+.sci.wheat--day {
+  background: linear-gradient(#fff1cf, #ffe2a6 62%, #f3c98a);
+}
+.wheat-d__day {
+  flex: 1 1 0;
+  min-height: 0;
+  width: min(1240px, 100%);
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  border: 4px solid var(--ink);
+  border-radius: 22px;
+  overflow: hidden;
+  background: #fffaf0;
+  box-shadow: 0 7px 0 rgba(31, 51, 80, 0.18);
+}
+.wheat-d__time {
+  --sky: linear-gradient(#ffcfa8, #ffe9c4);
+  --sun: #ffb84d;
+  --glow: rgba(255, 184, 77, 0.35);
+  --sx: 24%;
+  --sy: 62%;
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  display: grid;
+  grid-template-rows: minmax(4.2em, 1.2fr) auto auto minmax(0, 1.3fr) auto auto;
+  justify-items: center;
+  align-items: center;
+  row-gap: 0.35em;
+  padding-bottom: 0.4em;
+  border-left: 3px dashed rgba(31, 51, 80, 0.22);
+  outline-offset: -6px !important;
+}
+.wheat-d__time:first-child {
+  border-left: 0;
+}
+.wheat-d__time.is-t1 {
+  --sky: linear-gradient(#63bbf3, #bfe6fb);
+  --sun: #ffd23f;
+  --glow: rgba(255, 226, 120, 0.5);
+  --sx: 50%;
+  --sy: 24%;
+}
+.wheat-d__time.is-t2 {
+  --sky: linear-gradient(#55aeee, #ffe3a0);
+  --sun: #ffc21f;
+  --glow: rgba(255, 150, 40, 0.5);
+  --sx: 74%;
+  --sy: 30%;
+}
+.wheat-d__time.is-t3 {
+  --sky: linear-gradient(#f08d62, #ffd28c);
+  --sun: #ff7a3d;
+  --glow: rgba(255, 122, 61, 0.35);
+  --sx: 80%;
+  --sy: 66%;
+}
+.wheat-d__time.is-t4 {
+  --sky: linear-gradient(#17274f, #34508f);
+  --sun: #fff6c9;
+  --glow: rgba(255, 246, 201, 0.18);
+  --sx: 50%;
+  --sy: 26%;
+}
+.wheat-d__sky {
+  position: relative;
+  align-self: stretch;
+  justify-self: stretch;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding-bottom: 0.3em;
+  overflow: hidden;
+  background: var(--sky);
+}
+.wheat-d__sun {
+  position: absolute;
+  left: var(--sx);
+  top: var(--sy);
+  width: 2em;
+  height: 2em;
+  border-radius: 50%;
+  background: var(--sun);
+  box-shadow: 0 0 0 0.45em var(--glow);
+  transform: translate(-50%, -50%);
+}
+/* At night: the moon, a sickle. */
+.is-t4 .wheat-d__sun {
+  box-shadow:
+    inset -0.55em -0.1em 0 0 #c9c394,
+    0 0 0 0.45em var(--glow);
+}
+.wheat-d__clock {
+  position: relative;
+  width: 2.9em;
+  height: 2.9em;
+  filter: drop-shadow(0 3px 0 rgba(31, 51, 80, 0.25));
+}
+.wheat-d__when {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  line-height: 1.1;
+  color: var(--ink);
+}
+.wheat-d__when b {
+  font-family: var(--display);
+  font-weight: 600;
+  font-size: 1.05em;
+}
+.wheat-d__when small {
+  font-size: 0.72em;
+  font-weight: 800;
+  opacity: 0.75;
+}
+/* How warm it is: outside, and in opa's house. */
+.wheat-d__out,
+.wheat-d__in {
+  display: flex;
+  align-items: center;
+  gap: 0.15em;
+  max-width: 96%;
+  padding: 0.12em 0.6em 0.12em 0.25em;
+  border: 2.5px solid var(--ink);
+  border-radius: 999px;
+  background: #fff;
+  color: var(--ink);
+  line-height: 1.02;
+}
+.wheat-d__out span,
+.wheat-d__in span {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.wheat-d__out small,
+.wheat-d__in small {
+  font-size: 0.62em;
+  font-weight: 800;
+  white-space: nowrap;
+  opacity: 0.8;
+}
+.wheat-d__out b,
+.wheat-d__in b {
+  font-family: var(--display);
+  font-weight: 600;
+}
+.wheat-d__thermo {
+  flex: none;
+  height: 2em;
+  width: 0.8em;
+}
+.wheat-d__in {
+  background: #ffd9c2;
+}
+.wheat-d__in.is-cool {
+  background: #c9f0dc;
+  animation: pop 0.4s ease-out;
+}
+/* Where a picture goes. */
+.wheat-d__slot {
+  width: min(86%, 7.5em);
+  max-height: 100%;
+  aspect-ratio: 1;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 3px dashed rgba(31, 51, 80, 0.4);
+  border-radius: 20px;
+  background: rgba(255, 255, 255, 0.6);
+}
+.wheat-d__slot.is-full {
+  border-style: solid;
+  border-color: var(--ink);
+  background: #fff;
+}
+.wheat-d__slot .art {
+  width: 90%;
+  height: 90%;
+  animation: pop 0.3s ease-out;
+}
+/* After a second miss: the slot of the right time lights up too. */
+.wheat-d__time.is-hint .wheat-d__slot:not(.is-full) {
+  border-color: #ff8a1f;
+  background: #ffe9a8;
+}
+.wheat-d__time.is-open .wheat-d__slot:not(.is-full),
+.is-drink .wheat-d__time.is-open .wheat-d__sip {
+  border-color: #e8483f;
+  background: #fff6dc;
+}
+/* Where the glass of water goes: it shows once the day is planned. */
+.wheat-d__sip {
+  width: 2.3em;
+  height: 2.9em;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 2.5px dashed rgba(31, 51, 80, 0.4);
+  border-radius: 12px;
+  visibility: hidden;
+}
+.is-drink .wheat-d__sip,
+.is-end .wheat-d__sip {
+  visibility: visible;
+}
+.wheat-d__sip.is-full {
+  border-color: transparent;
+}
+.wheat-d__sip .art {
+  width: 100%;
+  height: 100%;
+  animation: pop 0.3s ease-out;
+}
+
+/* The tray: a wooden board with the pictures still to place. */
+.wheat-d__tray {
+  flex: 0 0 auto;
+  width: min(1240px, 100%);
+  min-height: 6.2em;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4em;
+  padding: 0.35em 0.5em 0.5em;
+  border: 4px solid var(--ink);
+  border-radius: 22px;
+  background: #c98f5a;
+  box-shadow: inset 0 -7px 0 rgba(0, 0, 0, 0.14);
+}
+.is-end .wheat-d__tray {
+  border-color: transparent;
+  background: none;
+  box-shadow: none;
+}
+.wheat-d__act {
+  flex: 1 1 0;
+  min-width: 0;
+  max-width: 8.5em;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.1em;
+  padding: 0.15em;
+  border: 0;
+  border-radius: 14px;
+  background: none;
+  color: #fff;
+  font: inherit;
+  cursor: grab;
+  touch-action: none;
+}
+.wheat-d__act .art {
+  width: min(100%, 4.6em);
+  height: 4em;
+  filter: drop-shadow(0 4px 0 rgba(0, 0, 0, 0.2));
+}
+.wheat-d__act b {
+  font-size: 0.72em;
+  font-weight: 800;
+  line-height: 1.12;
+  text-align: center;
+  text-shadow: 0 2px 0 rgba(0, 0, 0, 0.25);
+}
+.wheat-d__act.is-glass {
+  flex: 0 0 auto;
+  width: 6em;
+}
+.wheat-d__drink {
+  flex: 1 1 0;
+  max-width: 34em;
+  margin: 0;
+  padding: 0.5em 0.8em;
+  border-radius: 16px;
+  background: #fff;
+  color: var(--ink);
+  font-size: 0.9em;
+  font-weight: 700;
+  line-height: 1.3;
+}
+.wheat-d__ghost {
+  width: 5em;
+}
+.wheat-d__ghost .art {
+  width: 100%;
+  height: auto;
+}
+
+@media (max-width: 560px) {
+  .wheat-d__day {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: repeat(5, minmax(0, 1fr));
+  }
+  .wheat-d__time {
+    grid-template-columns: 4.3em minmax(0, 1fr) minmax(0, 1fr) 4.6em 2.5em;
+    grid-template-rows: auto minmax(0, 1fr);
+    grid-template-areas:
+      'sky when when slot sip'
+      'sky out in slot sip';
+    column-gap: 0.3em;
+    row-gap: 0.15em;
+    padding: 0.25em 0.3em 0.25em 0;
+    border-left: 0;
+    border-top: 3px dashed rgba(31, 51, 80, 0.22);
+  }
+  .wheat-d__time:first-child {
+    border-top: 0;
+  }
+  .wheat-d__sky {
+    grid-area: sky;
+    align-items: center;
+    margin: -0.25em 0;
+    padding: 0;
+  }
+  .wheat-d__sun {
+    --sx: 24%;
+    --sy: 22%;
+    width: 1.3em;
+    height: 1.3em;
+  }
+  .wheat-d__clock {
+    width: 2.6em;
+    height: 2.6em;
+  }
+  .wheat-d__when {
+    grid-area: when;
+    flex-direction: row;
+    align-items: baseline;
+    gap: 0.4em;
+    justify-self: start;
+    padding-left: 0.2em;
+  }
+  .wheat-d__out {
+    grid-area: out;
+    justify-self: start;
+    align-self: start;
+  }
+  .wheat-d__in {
+    grid-area: in;
+    justify-self: start;
+    align-self: start;
+  }
+  .wheat-d__out,
+  .wheat-d__in {
+    padding: 0.08em 0.45em 0.08em 0.2em;
+  }
+  .wheat-d__slot {
+    grid-area: slot;
+    width: 100%;
+    border-radius: 14px;
+  }
+  .wheat-d__sip {
+    grid-area: sip;
+  }
+  .wheat-d__tray {
+    min-height: 5.6em;
+    gap: 0.15em;
+    padding: 0.3em 0.25em 0.45em;
+  }
+  .wheat-d__act .art {
+    height: 3.2em;
+  }
+  .wheat-d__act b {
+    font-size: 0.66em;
+  }
+}
+/* A phone on its side: little height, so the sky is low and the tray thin. */
+@media (max-height: 500px) and (min-width: 561px) {
+  /* The two thermometers stand under each other on the left, the place for the picture beside them: under each
+     other there is no height left for it. */
+  .wheat-d__time {
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-rows: minmax(2.1em, 1fr) auto auto auto;
+    grid-template-areas:
+      'sky sky'
+      'when when'
+      'out slot'
+      'in slot';
+    column-gap: 0.3em;
+    row-gap: 0.15em;
+    padding: 0 0.3em 0.25em;
+  }
+  .wheat-d__sky {
+    grid-area: sky;
+    margin: 0 -0.3em;
+  }
+  .wheat-d__when {
+    grid-area: when;
+  }
+  .wheat-d__when small {
+    display: none;
+  }
+  .wheat-d__out {
+    grid-area: out;
+  }
+  .wheat-d__in {
+    grid-area: in;
+  }
+  .wheat-d__slot {
+    grid-area: slot;
+    width: auto;
+    height: 100%;
+    max-width: 100%;
+    border-radius: 14px;
+  }
+  .wheat-d__clock {
+    width: 1.9em;
+    height: 1.9em;
+  }
+  .wheat-d__out,
+  .wheat-d__in {
+    padding-top: 0;
+    padding-bottom: 0;
+  }
+  /* The line above the day says it already. */
+  .wheat-d__drink {
+    display: none;
+  }
+  /* The glass of water goes in the sky's corner, clear of the picture. */
+  .wheat-d__sip {
+    position: absolute;
+    right: 0.3em;
+    top: 0.15em;
+    width: 1.6em;
+    height: 1.9em;
+    border-radius: 9px;
+    background: rgba(255, 255, 255, 0.75);
+  }
+  .wheat-d__sip.is-full {
+    background: none;
+  }
+  .wheat-d__tray {
+    min-height: 3.7em;
+    padding: 0.1em 0.4em 0.3em;
+  }
+  .wheat-d__act {
+    flex-direction: row;
+    max-width: 11em;
+    gap: 0.3em;
+  }
+  .wheat-d__act .art {
+    width: 3em;
+    height: 3em;
+  }
+  .wheat-d__act b {
+    text-align: left;
+  }
+}

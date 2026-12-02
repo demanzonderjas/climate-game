@@ -68,24 +68,57 @@ async function callGemini(asset) {
   throw lastError;
 }
 
+/** A derived picture: the red wool of its source in another colour (`hue`, in degrees). Outlines, white and shading stay. */
+function recolour(data, hue) {
+  for (let i = 0; i < data.length; i += 4) {
+    const r = data[i] / 255, g = data[i + 1] / 255, b = data[i + 2] / 255;
+    const max = Math.max(r, g, b), min = Math.min(r, g, b), d = max - min;
+    if (!data[i + 3] || max < 0.2 || d / max < 0.3) continue;
+    let h = max === r ? ((g - b) / d) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+    h = (h * 60 + 360) % 360;
+    if (Math.min(h, 360 - h) > 40) continue;
+    // Yellow reads lighter than red: lift it, or its shading turns to mud.
+    const v = hue > 30 && hue < 70 ? Math.min(1, max * 1.12 + 0.06) : max;
+    const s = d / max;
+    const c = v * s, x = c * (1 - Math.abs(((hue / 60) % 2) - 1)), m = v - c;
+    const [R, G, B] = hue < 60 ? [c, x, 0] : hue < 120 ? [x, c, 0] : hue < 180 ? [0, c, x] : hue < 240 ? [0, x, c] : hue < 300 ? [x, 0, c] : [c, 0, x];
+    data[i] = Math.round((R + m) * 255);
+    data[i + 1] = Math.round((G + m) * 255);
+    data[i + 2] = Math.round((B + m) * 255);
+  }
+}
+
+/** The settings a derived picture takes over from the one it is made of (size, trim). */
+const source = (asset) => (asset.from ? assets.find((a) => a.id === asset.from) : undefined);
+
 async function processAsset(asset) {
-  const raw = await fs.readFile(rawPath(asset.id));
+  const raw = await fs.readFile(rawPath(asset.from ?? asset.id));
   const out = path.join(OUT_DIR, `${asset.id}.webp`);
   if (asset.kind === 'scene') {
     await sharp(raw).resize({ width: 1080 }).webp({ quality: 82 }).toFile(out);
     return;
   }
-  const size = asset.size ?? 320;
-  const cut = await cutOut(raw);
-  await sharp(cut)
-    .resize({ width: size, height: size, fit: 'contain', background: { r: 0, g: 0, b: 0, alpha: 0 } })
+  const from = source(asset);
+  const size = asset.size ?? from?.size ?? 320;
+  const trim = asset.trim ?? from?.trim ?? false;
+  let cut = sharp(await cutOut(raw));
+  if (asset.hue !== undefined) {
+    const { data, info } = await cut.ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+    recolour(data, asset.hue);
+    cut = sharp(data, { raw: info });
+  }
+  if (asset.dark) cut = sharp(await cut.png().toBuffer()).modulate({ brightness: asset.dark });
+  if (asset.turn) cut = sharp(await cut.png().toBuffer()).rotate(asset.turn);
+  await sharp(await cut.png().toBuffer())
+    // Trimmed: as big as its subject, nothing around it (parts that have to fit onto each other). Otherwise in a square.
+    .resize(trim ? { width: size, height: size, fit: 'inside' } : { width: size, height: size, fit: 'contain', background: { r: 0, g: 0, b: 0, alpha: 0 } })
     .webp({ quality: 88, alphaQuality: 90 })
     .toFile(out);
 }
 
 async function run(asset) {
-  const hasRaw = await exists(rawPath(asset.id));
-  if (!processOnly && (force || !hasRaw)) {
+  const hasRaw = await exists(rawPath(asset.from ?? asset.id));
+  if (!asset.from && !processOnly && (force || !hasRaw)) {
     await fs.writeFile(rawPath(asset.id), await callGemini(asset));
   } else if (!hasRaw) {
     throw new Error('no raw image yet');
@@ -126,8 +159,10 @@ if (unknown.length) {
 }
 const selected = assets.filter((a) => wanted.length === 0 || wanted.includes(a.id));
 // Images that others use as a reference must exist first.
-const first = selected.filter((a) => !a.ref);
-const second = selected.filter((a) => a.ref);
-const failed = [...(await pool(first)), ...(await pool(second))];
+const first = selected.filter((a) => !a.ref && !a.from);
+const second = selected.filter((a) => a.ref && !a.from);
+// And pictures made out of another one come last.
+const third = selected.filter((a) => a.from);
+const failed = [...(await pool(first)), ...(await pool(second)), ...(await pool(third))];
 console.log(`\n${selected.length - failed.length}/${selected.length} done${failed.length ? `, failed: ${failed.join(' ')}` : ''}`);
 process.exit(failed.length ? 1 : 0);

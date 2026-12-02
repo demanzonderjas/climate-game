@@ -6,6 +6,7 @@ import { Star, Stars } from '../components/Stars';
 import { games, MAX_STARS } from '../games/registry';
 import type { GameId } from '../games/types';
 import { fmt, useT } from '../i18n';
+import { play } from '../lib/sound';
 import { RANKS, rankIndex, totalStars, type Progress } from '../state/progress';
 
 // One sticker appears in the garden for every star earned.
@@ -62,12 +63,17 @@ export function Home({ progress, onPlay, onToggleSound, onReset }: Props) {
         <div className="home__actions">
           <button
             className="icon-btn"
-            onClick={onToggleSound}
+            onClick={() => {
+              // The click of the switch is heard both ways: before the sound goes off, after it comes on.
+              if (progress.sound) play('click');
+              onToggleSound();
+              if (!progress.sound) play('click');
+            }}
             aria-label={progress.sound ? t.common.soundOn : t.common.soundOff}
           >
             {progress.sound ? <IconSoundOn /> : <IconSoundOff />}
           </button>
-          <button className="icon-btn" onClick={() => setInfoOpen(true)} aria-label={t.common.info}>
+          <button className="icon-btn" onClick={() => (play('tap'), setInfoOpen(true))} aria-label={t.common.info}>
             <IconInfo />
           </button>
         </div>
@@ -108,7 +114,7 @@ export function Home({ progress, onPlay, onToggleSound, onReset }: Props) {
             key={game.id}
             className={i % 2 ? 'stop stop--right' : 'stop'}
             style={{ '--c': game.color, top: i * ROW, height: ROW } as CSSProperties}
-            onClick={() => onPlay(game.id)}
+            onClick={() => (play('tap'), onPlay(game.id))}
           >
             <span className="stop__node">
               <span className="node">
@@ -169,7 +175,7 @@ export function Home({ progress, onPlay, onToggleSound, onReset }: Props) {
                   {t.common.close}
                 </button>
                 {total > 0 && (
-                  <button className="btn btn--ghost" onClick={() => setConfirmReset(true)}>
+                  <button className="btn btn--ghost" onClick={() => (play('hmm'), setConfirmReset(true))}>
                     {t.parents.reset}
                   </button>
                 )}

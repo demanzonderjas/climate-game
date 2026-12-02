@@ -106,7 +106,8 @@ export function Energy({ onFinish }: GameProps) {
     } else {
       s.saved += 1;
       s.message = 'good';
-      play('good');
+      play('click');
+      play('good', { at: 0.1 });
       s.cells[index] = { ...cell, state: 'saved', until: now + 450 };
     }
     redraw((n) => n + 1);

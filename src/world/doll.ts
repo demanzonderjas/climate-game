@@ -9,7 +9,7 @@ import { drawKid, faceUrl, kidUrl, RIDE_CRANK, type Look, type Pose } from './dr
 // together, once per look and view. Parts load the first time somebody needs them.
 
 type Box = { x: number; y: number; w: number; h: number };
-type Part = Box & { tints: Partial<Record<Tint, number>>; clip?: Box; erase?: Box };
+type Part = Box & { tints: Partial<Record<Tint, number>>; clip?: Box; erase?: Box; hand?: { x: number; y: number } };
 /** One view, in pixels of its pictures: the feet, the height from head to shoes, where the legs start, the chin. */
 type View = { w: number; h: number; feet: { x: number; y: number }; tall: number; legs: number; chin: number; waist: number; parts: Record<string, Part> };
 type Meta = { bodies: Record<Body, { views: Record<ViewName, View> }> };
@@ -24,6 +24,19 @@ const images = new Map<string, HTMLImageElement>();
 const pending = new Set<string>();
 const listeners = new Set<() => void>();
 const notify = () => listeners.forEach((f) => f());
+/**
+ * Set when the painted parts cannot be loaded (no connection, a missing file): only then are people
+ * drawn the old way, in code. While the parts are on their way nothing is shown instead, so the old
+ * drawing never flashes by when the game starts.
+ */
+let broken = false;
+const fail = () => {
+  if (broken) return;
+  broken = true;
+  notify();
+};
+/** Shown in a picture while its parts load: nothing (a see-through pixel). */
+const EMPTY = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
 
 const file = (body: Body, view: ViewName, name: string, layer = '') =>
   `${body}-${name}${view === 'front' ? '' : `-${view}`}${layer ? `-${layer}` : ''}`;
@@ -31,8 +44,15 @@ const file = (body: Body, view: ViewName, name: string, layer = '') =>
 /** Loads kid.json; the pictures come later, per part (see `need`). */
 export function loadDoll(): Promise<void> {
   loading ??= (async () => {
-    meta = (await (await fetch(`${ROOT}kid.json`)).json()) as Meta;
-    notify();
+    try {
+      const res = await fetch(`${ROOT}kid.json`);
+      if (!res.ok) throw new Error(`kid.json: ${res.status}`);
+      meta = (await res.json()) as Meta;
+      notify();
+    } catch (error) {
+      fail();
+      throw error;
+    }
   })();
   return loading;
 }
@@ -51,6 +71,7 @@ function need(files: string[]): boolean {
       pending.delete(src);
       notify();
     };
+    img.onerror = fail;
     img.src = ROOT + src;
   }
   return all;
@@ -120,7 +141,7 @@ const bodyOf = (look: Look): Body => look.body ?? 'kid';
 function partsOf(look: Look, v: View, ride: boolean) {
   const hat = look.cap ? `hat-${look.hat ?? 'cap'}` : null;
   const list: { name: string; under?: string }[] = [{ name: 'base' }];
-  for (const name of [look.bottom && `bottom-${look.bottom}`, look.top && `top-${look.top}`, ride && 'ride']) if (name && v.parts[name]) list.push({ name });
+  for (const name of [look.bottom && `bottom-${look.bottom}`, look.top && `top-${look.top}`, look.over && `over-${look.over}`, ride && 'ride']) if (name && v.parts[name]) list.push({ name });
   if (look.glasses && v.parts.glasses) list.push({ name: 'glasses' });
   const hair = `hair-${look.cut ?? (look.bun ? 'bun' : 'short')}`;
   if (v.parts[hair]) list.push({ name: hair, under: hat && v.parts[hat]?.clip ? hat : undefined });
@@ -129,6 +150,23 @@ function partsOf(look: Look, v: View, ride: boolean) {
 }
 
 const sprites = new Map<string, HTMLCanvasElement>();
+const VIEW_NAMES: ViewName[] = ['front', 'side', 'back'];
+
+/** Every picture a look needs from one view. */
+function filesOf(look: Look, view: ViewName, ride: boolean): string[] {
+  const body = bodyOf(look);
+  const v = meta?.bodies[body]?.views[view];
+  if (!v) return [];
+  return partsOf(look, v, ride).flatMap(({ name, under }) => {
+    const part = v.parts[name];
+    return [
+      `${file(body, view, name)}.webp`,
+      ...Object.keys(part.tints).map((t) => `${file(body, view, name, t)}.png`),
+      ...(part.erase ? [`${file(body, view, name, 'erase')}.png`] : []),
+      ...(under ? [`${file(body, view, under, 'clip')}.png`] : []),
+    ];
+  });
+}
 
 /** The whole person in this look, seen from `view`, at the size of the pictures; null while parts load. */
 function sprite(look: Look, view: ViewName, ride = false): HTMLCanvasElement | null {
@@ -143,16 +181,11 @@ function sprite(look: Look, view: ViewName, ride = false): HTMLCanvasElement | n
   const v = meta.bodies[body]?.views[view];
   if (!v) return null;
   const list = partsOf(look, v, ride);
-  const files = list.flatMap(({ name, under }) => {
-    const part = v.parts[name];
-    return [
-      `${file(body, view, name)}.webp`,
-      ...Object.keys(part.tints).map((t) => `${file(body, view, name, t)}.png`),
-      ...(part.erase ? [`${file(body, view, name, 'erase')}.png`] : []),
-      ...(under ? [`${file(body, view, under, 'clip')}.png`] : []),
-    ];
-  });
-  if (!need(files)) return null;
+  if (!need(filesOf(look, view, ride))) {
+    // The other views load along, so turning around later shows no gap.
+    for (const other of VIEW_NAMES) if (other !== view) need(filesOf(look, other, false));
+    return null;
+  }
 
   const out = canvas(v.w, v.h);
   const ctx = out.getContext('2d')!;
@@ -202,6 +235,23 @@ const remember = (key: string, make: () => HTMLCanvasElement | null): string | n
   return url;
 };
 
+/** Top, left and right of what is painted above the chin (head, hair, hat), in sprite pixels. */
+function headBox(s: HTMLCanvasElement, chin: number): [number, number, number] {
+  const h = Math.max(1, Math.round(chin));
+  const data = s.getContext('2d')!.getImageData(0, 0, s.width, h).data;
+  let top = h;
+  let left = s.width;
+  let right = 0;
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < s.width; x++)
+      if (data[(y * s.width + x) * 4 + 3] > 40) {
+        if (y < top) top = y;
+        if (x < left) left = x;
+        if (x > right) right = x;
+      }
+  return top < h ? [top, left, right] : [0, 0, s.width];
+}
+
 /** The painted person in this look as a picture, for the wardrobe; null while loading. */
 export function dollUrl(look: Look, view: ViewName = 'front'): string | null {
   return remember(`${view}:${JSON.stringify(look)}`, () => {
@@ -224,9 +274,18 @@ export function dollFaceUrl(look: Look): string | null {
     const s = sprite(look, 'front');
     if (!s || !meta) return null;
     const v = meta.bodies[bodyOf(look)].views.front;
+    const out = canvas(168, 168);
+    if (bodyOf(look) === 'adult') {
+      // A grown-up has a small head on a long body: frame the head (and hat) as painted, or it ends
+      // up tiny at the bottom of the picture.
+      const [top, left, right] = headBox(s, v.chin);
+      const size = Math.max((v.chin - top) * 1.95, (right - left) * 1.12);
+      out.getContext('2d')!.drawImage(s, (left + right) / 2 - size / 2, top - size * 0.08, size, size, 0, 0, 168, 168);
+      return out;
+    }
+    // A kid's head is big next to its body, so the body length frames it well.
     const size = (v.feet.y - v.chin) * 1.05;
     const bottom = v.chin + v.tall * 0.12;
-    const out = canvas(168, 168);
     out.getContext('2d')!.drawImage(s, v.feet.x - size / 2, bottom - size, size, size, 0, 0, 168, 168);
     return out;
   });
@@ -258,25 +317,27 @@ export function useDollReady(): number {
   return version;
 }
 
-/** A portrait: painted once its parts are there, the one drawn in code until then. */
+/** A portrait: painted once its parts are there, empty while they load (drawn in code only if they cannot load). */
 export function playerFace(look: Look): string {
-  return dollFaceUrl(look) ?? faceUrl(look);
+  return dollFaceUrl(look) ?? (broken ? faceUrl(look) : EMPTY);
 }
 
-/** A whole person as a picture: painted once its parts are there, drawn in code until then. */
+/** A whole person as a picture: painted once its parts are there, empty while they load. */
 export function playerKid(look: Look, view: ViewName = 'front'): string {
-  return dollUrl(look, view) ?? kidUrl(look);
+  return dollUrl(look, view) ?? (broken ? kidUrl(look) : EMPTY);
 }
 
-/** Clothes as a picture: painted once loaded, the whole kid drawn in code until then. */
+/** Clothes as a picture: painted once loaded, empty while they load. */
 export function playerClothes(look: Look): string {
-  return dollClothesUrl(look) ?? kidUrl(look);
+  return dollClothesUrl(look) ?? (broken ? kidUrl(look) : EMPTY);
 }
 
 // ---- in the world ----
 
 /** How tall people stand in the world, in world units: a kid as tall as the kid drawn in code, a grown-up taller. */
 const TALL: Record<Body, number> = { kid: 80, adult: 98 };
+/** How big things in the hands are drawn, compared with the kid drawn in code. */
+const HELD = 0.68;
 const legSheets = new Map<HTMLCanvasElement, { legs: HTMLCanvasElement; far: HTMLCanvasElement }>();
 
 /** The legs of a side view, cut off, and a darker copy for the far leg. */
@@ -333,7 +394,8 @@ export function drawDoll(ctx: CanvasRenderingContext2D, x: number, y: number, lo
   if (sideRide) {
     drawRider(ctx, s, v, k, pose.phase);
     if (held) {
-      ctx.translate(16, -27);
+      ctx.translate(14, -24);
+      ctx.scale(HELD, HELD);
       held();
     }
     ctx.restore();
@@ -346,7 +408,9 @@ export function drawDoll(ctx: CanvasRenderingContext2D, x: number, y: number, lo
     ctx.save();
     ctx.translate(v.feet.x, v.feet.y);
     ctx.scale(1 / k, 1 / k);
-    ctx.translate(view === 'side' ? 16 : view === 'back' ? 17 : 0, -27 - bob * k);
+    // Painted people have a big head and their hands low, so things are held smaller, in front of the belly.
+    ctx.translate(view === 'side' ? 13 : view === 'back' ? 15 : 0, -21 - bob * k);
+    ctx.scale(HELD, HELD);
     held!();
     ctx.restore();
   };
@@ -424,10 +488,188 @@ function drawRider(ctx: CanvasRenderingContext2D, s: HTMLCanvasElement, v: View,
   ctx.restore();
 }
 
-/** Anybody in the world: painted once their parts are there, drawn in code until then. */
+// ---- poof: somebody appears in a puff of cloud ----
+
+/** How long a poof lasts, in seconds. */
+const POOF = 0.6;
+let poofImg: HTMLImageElement | null = null;
+const poofPicture = () => {
+  if (!poofImg) {
+    poofImg = new Image();
+    poofImg.src = `${import.meta.env.BASE_URL}art/poof.webp`;
+  }
+  return poofImg.complete && poofImg.naturalWidth ? poofImg : null;
+};
+/** Looks that were drawn before their pictures were there: they poof in once they are. */
+const waiting = new Set<string>();
+/** When a look poofed in (performance.now()). */
+const poofed = new Map<string, number>();
+const now = () => performance.now() / 1000;
+const out = (t: number) => 1 - (1 - t) ** 3;
+/** Grows in with a little overshoot. */
+const pop = (t: number) => 1 + 2.7 * (t - 1) ** 3 + 1.7 * (t - 1) ** 2;
+
+/** Lets this look poof in, as if it just appeared (sailing in on the boat, say). */
+export function poofIn(look: Look) {
+  poofed.set(JSON.stringify(look), now());
+}
+
+/**
+ * The cloud of a poof that started `age` seconds ago, around (x, y) at `size` world units: a big puff
+ * that swells and fades, and a few small ones flying out.
+ */
+export function drawPoof(ctx: CanvasRenderingContext2D, x: number, y: number, age: number, size = 90) {
+  const img = poofPicture();
+  if (!img || age < 0 || age >= POOF) return;
+  const t = age / POOF;
+  ctx.save();
+  ctx.globalAlpha = t < 0.55 ? 1 : 1 - (t - 0.55) / 0.45;
+  for (let k = 0; k < 6; k++) {
+    const a = (k / 6) * Math.PI * 2 + 0.4;
+    const d = size * (0.2 + 0.55 * out(t));
+    const r = size * 0.28 * (1 - t * 0.6);
+    ctx.drawImage(img, x + Math.cos(a) * d - r / 2, y + Math.sin(a) * d * 0.7 - r / 2, r, r);
+  }
+  const r = size * (0.45 + 0.7 * out(Math.min(1, t * 1.6)));
+  ctx.translate(x, y);
+  ctx.rotate(t * 0.5);
+  ctx.drawImage(img, -r / 2, -r / 2, r, r);
+  ctx.restore();
+}
+
+/** Anybody in the world: painted once their parts are there, not drawn while they load (drawn in code only if they cannot load). */
 export function drawPerson(ctx: CanvasRenderingContext2D, x: number, y: number, look: Look, pose: Pose, held?: () => void) {
-  if (!drawDoll(ctx, x, y, look, pose, held)) drawKid(ctx, x, y, look, pose, held);
+  poofPicture();
+  const key = JSON.stringify(look);
+  const tall = TALL[bodyOf(look)];
+  if (waiting.has(key)) {
+    // Still loading at the last frame: try invisibly, and poof in once it works.
+    ctx.save();
+    ctx.globalAlpha = 0;
+    const ok = drawDoll(ctx, x, y, look, pose, held);
+    ctx.restore();
+    if (ok) {
+      waiting.delete(key);
+      poofed.set(key, now());
+    } else if (broken) drawKid(ctx, x, y, look, pose, held);
+    return;
+  }
+  const start = poofed.get(key);
+  const age = start === undefined ? Infinity : now() - start;
+  if (age < POOF) {
+    // Hidden in the cloud at first, then it pops up out of it.
+    const t = Math.max(0, (age - 0.12) / (POOF - 0.12));
+    const s = t <= 0 ? 0 : pop(Math.min(1, t * 1.5));
+    if (s > 0) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.scale(s, s);
+      ctx.translate(-x, -y);
+      drawDoll(ctx, x, y, look, pose, held);
+      ctx.restore();
+    }
+    drawPoof(ctx, x, y - tall * 0.45, age, tall * 1.15);
+    return;
+  }
+  if (start !== undefined) poofed.delete(key);
+  if (drawDoll(ctx, x, y, look, pose, held)) return;
+  if (broken) drawKid(ctx, x, y, look, pose, held);
+  else waiting.add(key);
 }
 
 /** Anybody's portrait: painted once their parts are there, drawn in code until then. */
 export const faceOf = playerFace;
+
+/**
+ * Where the fist of a side-view rider is (the arm reaching for a handlebar), from the rider's own
+ * (0, 0) as in `drawDoll` with `ride`: its hips are 16 above that. Null until the parts are known.
+ */
+export function rideHand(look: Look): [number, number] | null {
+  if (!meta) return null;
+  const v = meta.bodies[bodyOf(look)]?.views.side;
+  const hand = v?.parts.ride?.hand;
+  if (!v || !hand) return null;
+  const k = TALL[bodyOf(look)] / v.tall;
+  return [(hand.x - v.feet.x) * k, -16 + (hand.y - v.legs) * k];
+}
+
+/**
+ * A kid ice skating, seen from the side (the skating race, Race.tsx), standing at (x, y) and facing
+ * right (left with `flip`). Low and leaning forward like a speed skater: the knees bent, one leg
+ * under the body gliding, the other pushing out behind, taking turns with `phase` (one stroke per
+ * half turn). Each leg bends at the knee as in `drawRider`. A silver blade sits under each shoe.
+ * Returns false (and draws nothing) while the parts load.
+ */
+export function drawSkater(ctx: CanvasRenderingContext2D, x: number, y: number, look: Look, phase: number, flip: boolean, moving: boolean): boolean {
+  const s = sprite(look, 'side');
+  if (!s || !meta) return false;
+  const v = meta.bodies[bodyOf(look)].views.side;
+  const k = TALL[bodyOf(look)] / v.tall;
+  const { legs, far } = legsOf(s, v);
+  const legH = v.feet.y + 4 - v.legs;
+  const half = legH / 2;
+  const reach = half * k * 1.04;
+  // Knees bent: the hips sit lower than standing, and bob a little with each stroke.
+  const stroke = moving ? Math.sin(phase) : 0;
+  const hipY = -reach * 2 * 0.84 + Math.abs(stroke) * 1.5;
+  const hip: [number, number] = [-2, hipY];
+  const lean = moving ? 0.36 : 0.12;
+
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.fillStyle = 'rgba(20,40,60,.2)';
+  ctx.beginPath();
+  ctx.ellipse(0, 0, 22, 6, 0, 0, Math.PI * 2);
+  ctx.fill();
+  if (flip) ctx.scale(-1, 1);
+  const feet: [number, number][] = [];
+  for (const [sheet, side] of [[far, -1], [legs, 1]] as const) {
+    // This leg pushes while its half of the stroke runs: out behind and a little up, then back under.
+    const push = Math.max(0, side * stroke);
+    const foot: [number, number] = [4 - push * 38, -push * 6];
+    feet.push(foot);
+    const dx = foot[0] - hip[0], dy = foot[1] - hip[1];
+    const d = Math.min(reach * 2 - 0.01, Math.hypot(dx, dy));
+    const bend = Math.acos(d / (2 * reach));
+    const toFoot = Math.atan2(dy, dx);
+    const thigh = toFoot - bend;
+    const knee: [number, number] = [hip[0] + Math.cos(thigh) * reach, hip[1] + Math.sin(thigh) * reach];
+    const shin = Math.atan2(foot[1] - knee[1], foot[0] - knee[0]);
+    const segment = (from: [number, number], angle: number, sy: number) => {
+      ctx.save();
+      ctx.translate(from[0], from[1]);
+      ctx.rotate(angle - Math.PI / 2);
+      ctx.scale(k * 1.08, k * 1.04);
+      ctx.drawImage(sheet, 0, sy, v.w, half + 2, -v.feet.x, 0, v.w, half + 2);
+      ctx.restore();
+    };
+    segment(knee, shin, half);
+    segment(hip, thigh, 0);
+    // The blade under the shoe: a thin silver runner with a curled tip at the front.
+    ctx.save();
+    ctx.translate(foot[0] + 2, foot[1] + 1.5);
+    ctx.rotate(push * 0.25);
+    ctx.fillStyle = sheet === far ? '#aebccb' : '#e3ebf2';
+    ctx.strokeStyle = '#1f3350';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(-11, 0);
+    ctx.lineTo(10, 0);
+    ctx.quadraticCurveTo(14, 0, 13, -3);
+    ctx.lineTo(10, -2);
+    ctx.lineTo(-11, -2);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  }
+  // The body on the hips, leaning forward into the stroke.
+  ctx.save();
+  ctx.translate(hip[0], hip[1]);
+  ctx.rotate(lean + stroke * 0.03);
+  ctx.scale(k, k);
+  ctx.drawImage(s, 0, 0, v.w, v.legs + 1, -v.feet.x, -v.legs, v.w, v.legs + 1);
+  ctx.restore();
+  ctx.restore();
+  return true;
+}

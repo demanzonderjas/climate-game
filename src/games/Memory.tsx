@@ -27,7 +27,7 @@ export function Memory({ onFinish }: GameProps) {
 
   function flip(index: number) {
     if (locked.current || open.includes(index) || matched.includes(cards[index])) return;
-    play('flip');
+    play('page', { vol: 0.6 });
     const now = [...open, index];
     setOpen(now);
     if (now.length < 2) return;
@@ -37,7 +37,7 @@ export function Memory({ onFinish }: GameProps) {
     const [a, b] = now;
     if (cards[a] === cards[b]) {
       const nextMatched = [...matched, cards[a]];
-      play('good');
+      play('good', { at: 0.15 });
       setMatched(nextMatched);
       setLastMatch(cards[a]);
       setOpen([]);

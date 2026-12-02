@@ -1,0 +1,414 @@
+/* ---------- IJseiland's skating race (Race.tsx): the lake fills the whole screen, the buttons sit on top ---------- */
+.race {
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  overflow: hidden;
+  background: #f2f9fd;
+  font-size: clamp(16px, 2.4vmin, 24px);
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: none;
+}
+.race__ice {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  cursor: crosshair;
+}
+.race__close {
+  position: absolute;
+  top: calc(env(safe-area-inset-top) + 12px);
+  right: 14px;
+  z-index: 3;
+  font-size: 20px;
+  font-weight: 900;
+}
+
+/* Place and lap, top left. */
+.race__top {
+  position: absolute;
+  top: calc(env(safe-area-inset-top) + 12px);
+  left: 14px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  pointer-events: none;
+}
+.race__place {
+  font-family: var(--display);
+  font-weight: 700;
+  font-size: 2.4em;
+  line-height: 1;
+  color: #fff;
+  -webkit-text-stroke: 2px #1f3350;
+  paint-order: stroke fill;
+  text-shadow: 0 4px 0 rgba(31, 51, 80, 0.35);
+}
+.race__place--1 {
+  color: #ffd23f;
+}
+.race__lap {
+  background: #fff;
+  color: var(--ink);
+  border-radius: 999px;
+  padding: 0.3em 0.9em;
+  font-weight: 900;
+  box-shadow: 0 4px 0 rgba(31, 51, 80, 0.18);
+}
+
+/* Words that pop up for a moment: "Crack!", "Black ice!". */
+.race__pops {
+  position: absolute;
+  left: 50%;
+  top: 22%;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  pointer-events: none;
+  width: min(92vw, 640px);
+}
+.race__pop {
+  background: #fff;
+  color: var(--ink);
+  border-radius: 18px;
+  padding: 0.35em 0.9em;
+  font-weight: 900;
+  text-align: center;
+  box-shadow: 0 5px 0 rgba(31, 51, 80, 0.2);
+  animation: race-pop 1.4s ease-out forwards;
+}
+.race__pop.is-bad {
+  background: #ffe9d6;
+}
+@keyframes race-pop {
+  0% {
+    transform: scale(0.6);
+    opacity: 0;
+  }
+  12% {
+    transform: scale(1.08);
+    opacity: 1;
+  }
+  20% {
+    transform: scale(1);
+  }
+  80% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-14px);
+  }
+}
+
+/* 3, 2, 1, Go! */
+.race__count {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  font-family: var(--display);
+  font-weight: 700;
+  font-size: clamp(90px, 24vmin, 240px);
+  color: #ffd23f;
+  -webkit-text-stroke: 12px #1f3350;
+  paint-order: stroke fill;
+  text-shadow: 0 10px 0 rgba(31, 51, 80, 0.3);
+  animation: race-count 0.9s ease-out forwards;
+}
+@keyframes race-count {
+  0% {
+    transform: scale(1.6);
+    opacity: 0;
+  }
+  25% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(0.9);
+    opacity: 0.85;
+  }
+}
+
+/* The slot for the thing you picked up (bottom left). */
+.race__item {
+  position: absolute;
+  bottom: calc(env(safe-area-inset-bottom) + 18px);
+  width: clamp(84px, 19vmin, 150px);
+  height: clamp(84px, 19vmin, 150px);
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  touch-action: none;
+}
+.race__item {
+  left: 18px;
+  background: rgba(255, 255, 255, 0.55);
+  border: 5px dashed rgba(31, 51, 80, 0.3);
+}
+.race__item:disabled {
+  opacity: 0.7;
+}
+.race__item.has-item {
+  background: #fff;
+  border: 5px solid #7fd4ff;
+  box-shadow:
+    0 6px 0 rgba(31, 51, 80, 0.22),
+    0 0 0 8px rgba(127, 212, 255, 0.35);
+  animation: pulse 1.2s ease-in-out infinite;
+}
+.race__item .art {
+  width: 72%;
+  height: 72%;
+  object-fit: contain;
+}
+/* The panels before and after a race. */
+.race__panel {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  /* Placed with `translate`, so the pop (which animates `transform`) happens in the middle of the screen. */
+  translate: -50% -50%;
+  width: min(94vw, 980px);
+  max-height: calc(100% - 90px);
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.7em;
+  padding: 1em 1.2em 1.3em;
+  border-radius: 28px;
+  background: linear-gradient(#ffffff, #e2f4fd);
+  border: 4px solid #9fd3ee;
+  box-shadow:
+    0 10px 0 rgba(31, 51, 80, 0.18),
+    0 22px 40px rgba(31, 51, 80, 0.25);
+  color: var(--ink);
+  animation: pop 0.3s ease-out;
+}
+.race__panel h2 {
+  margin: 0;
+  font-family: var(--display);
+  font-weight: 600;
+  font-size: 1.6em;
+  text-align: center;
+}
+.race__panel .btn-row {
+  max-width: 640px;
+}
+.race__story {
+  display: flex;
+  align-items: center;
+  gap: 1em;
+  font-weight: 700;
+  line-height: 1.4;
+}
+.race__story p {
+  margin: 0 0 0.5em;
+}
+.race__cup {
+  width: clamp(90px, 22vmin, 200px);
+  flex: none;
+  filter: drop-shadow(0 6px 4px rgba(31, 51, 80, 0.25));
+}
+.race__cup--won {
+  animation: pulse 1.4s ease-in-out infinite;
+}
+
+.race__tracks {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px;
+  width: 100%;
+}
+.race__track {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 6px 4px 8px;
+  border-radius: 18px;
+  background: #fff;
+  color: var(--ink);
+  font-weight: 900;
+  font-size: 0.8em;
+  border: 4px solid transparent;
+  box-shadow: 0 4px 0 rgba(31, 51, 80, 0.15);
+}
+.race__track.is-on {
+  border-color: var(--green);
+}
+.race__thumb {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 200 / 140;
+}
+.race__won {
+  position: absolute;
+  top: -8px;
+  right: -6px;
+  width: 38px;
+}
+.race__rival {
+  display: flex;
+  align-items: center;
+  gap: 0.8em;
+  font-weight: 800;
+  line-height: 1.35;
+}
+.race__rival .art {
+  width: clamp(80px, 16vmin, 150px);
+  flex: none;
+}
+.race__rival p {
+  margin: 0;
+}
+.race__how {
+  margin: 0;
+  padding-left: 1.2em;
+  font-weight: 700;
+  line-height: 1.45;
+  align-self: stretch;
+}
+.race__how .is-bad {
+  color: #c0532b;
+}
+/* What can be in an ice block: its picture and a line about it. */
+.race__things {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  align-self: stretch;
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 0.3em 1em;
+  font-weight: 700;
+  font-size: 0.85em;
+  line-height: 1.3;
+}
+.race__things li {
+  display: flex;
+  align-items: center;
+  gap: 0.6em;
+}
+.race__things .art {
+  width: 2.2em;
+  height: 2.2em;
+  flex: none;
+  object-fit: contain;
+}
+
+.race__podium {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+}
+.race__step {
+  flex: 1;
+  max-width: 170px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.race__step .art {
+  width: 100%;
+  height: clamp(70px, 15vmin, 150px);
+  object-fit: contain;
+}
+.race__step b {
+  width: 100%;
+  text-align: center;
+  color: #fff;
+  font-family: var(--display);
+  font-size: 1.2em;
+  padding: 0.3em 0;
+  border-radius: 12px 12px 4px 4px;
+  background: var(--c);
+  box-shadow: inset 0 -5px 0 rgba(0, 0, 0, 0.15);
+}
+.race__step--1 b {
+  padding-top: 1.6em;
+}
+.race__step--2 b {
+  padding-top: 1em;
+}
+.race__step--3 b {
+  padding-top: 0.5em;
+}
+.race__step--1 {
+  order: 2;
+}
+.race__step--2 {
+  order: 1;
+}
+.race__step--3 {
+  order: 3;
+}
+.race__step--4 {
+  order: 4;
+}
+.race__time {
+  margin: 0;
+  font-weight: 900;
+  text-align: center;
+}
+.race__olaf {
+  margin: 0;
+  font-weight: 700;
+  text-align: center;
+  background: #fff;
+  border-radius: 16px;
+  padding: 0.5em 0.9em;
+  box-shadow: 0 4px 0 rgba(31, 51, 80, 0.15);
+}
+.race__debug {
+  position: absolute;
+  left: 50%;
+  bottom: 12px;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 8px;
+}
+.race__debug .btn {
+  font-size: 14px;
+  min-height: 36px;
+}
+
+/* A phone held upright: track buttons in two rows, the panel tighter. */
+@media (max-width: 560px) {
+  .race__tracks {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .race__panel {
+    padding: 0.8em 0.8em 1em;
+  }
+  .race__story {
+    flex-direction: column;
+  }
+  .race__things {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* A pop-up with the animal that did it (who threw the snowball at you). */
+.race__pop {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4em;
+}
+.race__pop .art {
+  width: 2.4em;
+  height: 2.4em;
+  object-fit: contain;
+  margin: -0.4em 0;
+}

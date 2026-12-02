@@ -23,7 +23,8 @@ type Play<K extends PuzzleSpec['kind']> = {
   text: PuzzleText;
   round: number;
   solved: boolean;
-  win: () => void;
+  /** Solved. With `keep` the last thing that was told stays on screen under the cheer (a why that deserves reading). */
+  win: (keep?: boolean) => void;
   tell: (text: string | null, wrong?: boolean) => void;
   /** The size of one square, for a board of this many squares (plus room at the sides and below). */
   fit: (cols: number, rows: number, sideCols?: number, below?: number) => number;
@@ -44,7 +45,7 @@ function Cables({ spec, solved, win, fit }: Play<'cables'>) {
 
   const turn = (i: number) => {
     if (solved) return;
-    play('tap');
+    play('click');
     const next = turns.map((n, k) => (k === i ? n + 1 : n));
     setTurns(next);
     const after = laid.map((mask, k) => turned(mask, next[k]));
@@ -100,6 +101,12 @@ function Route({ spec, text, solved, win, tell, fit, words }: Play<'route'>) {
   const [gone, setGone] = useState<{ cells: number[]; n: number } | null>(null);
   /** Until when the bus waits while a child climbs in. */
   const boarding = useRef(0);
+  /** A step asked for while the bus waited (-1: none), and the newest `tap` to make it with. */
+  const queued = useRef(-1);
+  const tapNow = useRef<(cell: number) => void>(() => {});
+  /** A finger sliding over the board: where it went down, whether it moved, and the last step it tried. */
+  const drive = useRef<{ x: number; y: number; moved: boolean; tried: string } | null>(null);
+  const slid = useRef(false);
   /** The route a tip was asked for; the tip goes away once the bus moves. */
   const [tipFor, setTipFor] = useState<string | null>(null);
   const size = fit(grid.cols, grid.rows, 0, 96);
@@ -111,10 +118,10 @@ function Route({ spec, text, solved, win, tell, fit, words }: Play<'route'>) {
   const aboard = walk.filter((cell) => grid.stops.includes(cell));
   const sign = text.names?.[spec.goal];
   /** At school, but not everyone is on board yet. */
-  const early = at === grid.goal && !solved;
+  const early = at === grid.goal && !solved && !routeSolved(grid, walk, spec.max);
   const waiting = grid.stops.filter((stop) => !walk.includes(stop));
   /** Out of steps somewhere else than school. */
-  const stuck = left === 0 && !early && !solved;
+  const stuck = left === 0 && !early && !solved && at !== grid.goal;
   /** Puts a speech bubble just above the square (below it on the top row), kept inside the board. */
   const bubbleAt = (cell: number) => {
     const { x, y } = centre(cell);
@@ -134,7 +141,7 @@ function Route({ spec, text, solved, win, tell, fit, words }: Play<'route'>) {
   const tip = !solved && tipFor === walk.join(',') ? routeHint(grid, walk, spec.max) : null;
   const askTip = () => {
     if (solved) return;
-    play('flip');
+    play('sparkle', { vol: 0.5 });
     setNope(null);
     setTipFor(walk.join(','));
   };
@@ -144,6 +151,7 @@ function Route({ spec, text, solved, win, tell, fit, words }: Play<'route'>) {
   const restart = () => {
     if (walk.length > 1) setGone({ cells: walk, n: (gone?.n ?? 0) + 1 });
     boarding.current = 0;
+    queued.current = -1;
     setWalk([grid.start]);
     setRight(false);
     setNope(null);
@@ -152,7 +160,8 @@ function Route({ spec, text, solved, win, tell, fit, words }: Play<'route'>) {
   /** Why a move is not allowed, shown in a bubble at the bus, with the square it was about (-1: off the board). */
   const [nope, setNope] = useState<{ text: string; cell: number; n: number } | null>(null);
   const bumped = (text?: string, cell = -1) => {
-    play('bad');
+    play('thump', { vol: 0.5 });
+    play('bad', { at: 0.15 });
     setBump((n) => n + 1);
     if (text) setNope({ text, cell, n: (nope?.n ?? 0) + 1 });
   };
@@ -166,6 +175,7 @@ function Route({ spec, text, solved, win, tell, fit, words }: Play<'route'>) {
     const seen = walk.indexOf(to);
     if (solved || seen < 0 || seen === walk.length - 1) return;
     boarding.current = 0;
+    queued.current = -1;
     setGone({ cells: walk.slice(seen), n: (gone?.n ?? 0) + 1 });
     const kept = walk.slice(0, seen + 1);
     setWalk(kept);
@@ -181,7 +191,15 @@ function Route({ spec, text, solved, win, tell, fit, words }: Play<'route'>) {
     if (solved || cell === at) return;
     // A tap on the road drives back to there.
     if (walk.includes(cell)) return reverse(cell);
-    if (performance.now() < boarding.current) return;
+    if (performance.now() < boarding.current) {
+      // The bus waits while a child climbs in: a step to the next square is kept and made right after.
+      if (!grid.walls[cell] && neighbours(grid, at, cell)) queued.current = cell;
+      return;
+    }
+    // At school too early: driving on from here can never end at school again, so first drive back.
+    if (early) return bumped(words.route.tipBack, cell);
+    // Everyone is at school and the cheer is on its way: nothing more to drive.
+    if (at === grid.goal) return;
     if (grid.walls[cell]) return bumped(words.route.wall, cell);
     if (!neighbours(grid, at, cell)) return bumped(words.route.far, cell);
     if (left <= 0) return bumped(words.route.empty, cell);
@@ -189,11 +207,20 @@ function Route({ spec, text, solved, win, tell, fit, words }: Play<'route'>) {
     const dc = (cell % grid.cols) - (at % grid.cols);
     if (dc) setRight(dc > 0);
     const pickup = grid.stops.includes(cell) && !walk.includes(cell);
-    play('tap');
+    // A diver moves in bubbles, a bus ticks along.
+    const diver = spec.mover === 'duiker';
+    play(diver ? 'bubble' : 'tick', { vol: diver ? 0.6 : 1 });
     if (pickup) {
-      // The bus waits while the child climbs in.
+      // The bus waits while the child climbs in: its doors go open.
       boarding.current = performance.now() + BOARDING;
-      setTimeout(() => play('good'), BOARDING - 250);
+      if (!diver) play('pssh', { at: 0.25 });
+      play('good', { at: (BOARDING - 250) / 1000 });
+      // A step that was asked for while the child climbed in is made now.
+      setTimeout(() => {
+        const wanted = queued.current;
+        queued.current = -1;
+        if (wanted >= 0) tapNow.current(wanted);
+      }, BOARDING + 30);
     }
     setWalk(next);
     setNope(null);
@@ -201,6 +228,44 @@ function Route({ spec, text, solved, win, tell, fit, words }: Play<'route'>) {
     tell(null);
     // Too early at school: the bus shakes once it has arrived (the bubble there says who is missing).
     if (cell === grid.goal) setTimeout(() => bumped(), 340);
+  };
+  tapNow.current = tap;
+
+  // Driving with a finger: hold down and slide over the squares, and the bus follows one square at a time.
+  // Sliding back over the last square drives back. A tap without sliding stays a tap.
+  const cellAt = (e: React.PointerEvent) => {
+    const el = document.elementFromPoint(e.clientX, e.clientY)?.closest<HTMLElement>('[data-cell]');
+    return el ? Number(el.dataset.cell) : -1;
+  };
+  const driveDown = (e: React.PointerEvent) => {
+    if (solved || e.button !== 0) return;
+    drive.current = { x: e.clientX, y: e.clientY, moved: false, tried: '' };
+  };
+  const driveMove = (e: React.PointerEvent) => {
+    const d = drive.current;
+    if (!d) return;
+    // A mouse that was let go outside the board.
+    if (e.pointerType === 'mouse' && e.buttons === 0) return void (drive.current = null);
+    if (!d.moved && Math.hypot(e.clientX - d.x, e.clientY - d.y) <= 8) return;
+    d.moved = true;
+    const cell = cellAt(e);
+    if (solved || cell < 0 || cell === at) return;
+    // Each square is tried once from where the bus stands, so a step that is not allowed does not keep bumping.
+    const key = `${at}:${cell}`;
+    if (key === d.tried) return;
+    d.tried = key;
+    if (cell === prev) return back();
+    // Only the square next to the bus: sliding over a house or far away does nothing.
+    if (walk.includes(cell) || grid.walls[cell] || !neighbours(grid, at, cell)) return;
+    tap(cell);
+  };
+  const driveUp = () => {
+    const d = drive.current;
+    drive.current = null;
+    if (!d?.moved) return;
+    // Right after sliding the browser may still send a click: that one is not a tap.
+    slid.current = true;
+    window.setTimeout(() => (slid.current = false), 50);
   };
   // The arrow keys drive one square, just like tapping the square next to the mover.
   useEffect(() => {
@@ -237,7 +302,7 @@ function Route({ spec, text, solved, win, tell, fit, words }: Play<'route'>) {
   const here = centre(at);
   const width = grid.cols * size + pad * 2;
   const height = grid.rows * size + pad * 2;
-  const next = solved || left === 0 ? [] : [0, 1, 2, 3].map((dir) => step(grid, at, dir)).filter((c) => c >= 0 && !walk.includes(c));
+  const next = solved || left === 0 || early ? [] : [0, 1, 2, 3].map((dir) => step(grid, at, dir)).filter((c) => c >= 0 && !walk.includes(c));
 
   return (
     <>
@@ -254,7 +319,7 @@ function Route({ spec, text, solved, win, tell, fit, words }: Play<'route'>) {
           <button className="pz__again pz__tip" onClick={askTip} disabled={solved}>
             <IconBulb size={18} /> {words.route.tip}
           </button>
-          <button className={tip === 'back' ? 'pz__again pz__back pz__back--tip' : 'pz__again pz__back'} onClick={back} disabled={prev < 0 || solved}>
+          <button className={tip === 'back' || early ? 'pz__again pz__back pz__back--tip' : 'pz__again pz__back'} onClick={back} disabled={prev < 0 || solved}>
             <IconBack size={18} /> {words.route.back}
           </button>
           <button className="pz__again" onClick={restart} disabled={walk.length === 1 || solved}>
@@ -262,7 +327,14 @@ function Route({ spec, text, solved, win, tell, fit, words }: Play<'route'>) {
           </button>
         </span>
       </div>
-      <div className="pz__grid pz__grid--route" style={{ gridTemplateColumns: `repeat(${grid.cols}, ${size}px)`, gridAutoRows: `${size}px` }}>
+      <div
+        className="pz__grid pz__grid--route"
+        style={{ gridTemplateColumns: `repeat(${grid.cols}, ${size}px)`, gridAutoRows: `${size}px` }}
+        onPointerDown={driveDown}
+        onPointerMove={driveMove}
+        onPointerUp={driveUp}
+        onPointerCancel={() => (drive.current = null)}
+      >
         <svg className="pz__road" width={width} height={height} viewBox={`0 0 ${width} ${height}`} aria-hidden>
           <polyline points={road} className="pz__road-base" style={{ strokeWidth: size * 0.42 }} />
           <polyline points={road} className="pz__road-line" style={{ strokeWidth: Math.max(2, size * 0.035) }} />
@@ -274,7 +346,7 @@ function Route({ spec, text, solved, win, tell, fit, words }: Play<'route'>) {
           const stop = grid.stops.includes(cell);
           const cls = ['pz__cell', wall && 'pz__cell--wall', next.includes(cell) && 'pz__cell--next', tip === cell && 'pz__cell--tip', cell === grid.goal && 'pz__cell--goal'].filter(Boolean).join(' ');
           return (
-            <button key={cell} className={cls} onClick={() => tap(cell)}>
+            <button key={cell} data-cell={cell} className={cls} onClick={() => !slid.current && tap(cell)}>
               {wall && <Art id={spec.wall} />}
               {nope?.cell === cell && <span key={nope.n} className="pz__nope" />}
               {tip === cell && (
@@ -283,7 +355,7 @@ function Route({ spec, text, solved, win, tell, fit, words }: Play<'route'>) {
                 </span>
               )}
               {cell === prev && !solved && (
-                <span className={tip === 'back' ? 'pz__backmark pz__backmark--tip' : 'pz__backmark'} aria-label={words.route.back}>
+                <span className={tip === 'back' || early ? 'pz__backmark pz__backmark--tip' : 'pz__backmark'} aria-label={words.route.back}>
                   <IconBack />
                 </span>
               )}
@@ -349,8 +421,8 @@ function Slide({ spec, solved, win, fit, words }: Play<'slide'>) {
   const push = (dir: number) => {
     if (solved) return;
     const to = slide(grid, at, dir);
-    if (to === at) return play('bad');
-    play('flip');
+    if (to === at) return play('thump', { vol: 0.5 });
+    play('skate');
     setAt(to);
     setMoves((n) => n + 1);
     if (to === grid.goal) setTimeout(win, 320);
@@ -405,51 +477,171 @@ function Slide({ spec, solved, win, fit, words }: Play<'slide'>) {
 
 // ---------- order ----------
 
+/** How long the wrong cards of a full row show red before they go back to the pile, in ms. */
+const ORDER_BACK = 1200;
+
+/**
+ * Put the pictures in the right order (the same way as "Op volgorde" in HouseGames.tsx). A card goes
+ * into the row by a tap (the first free place) or by dragging it to a place; in the row a tap puts it
+ * back and a drag swaps two places. A full row is checked: what is right stays where it is and says
+ * why, what is wrong shows red for a moment and goes back to the pile.
+ */
 function Order({ spec, text, round, solved, win, tell, fit, words }: Play<'order'>) {
   const pool = useMemo(() => shuffle(spec.items, random(31 + round * 17 + spec.items.length)), [spec.items, round]);
-  const [row, setRow] = useState<string[]>([]);
   const n = spec.items.length;
+  /** Per place in the row: the card that lies there. */
+  const [row, setRow] = useState<(string | null)[]>(() => Array(n).fill(null));
+  /** Places that were checked and are right: they stay. */
+  const [locked, setLocked] = useState<boolean[]>(() => Array(n).fill(false));
+  /** The places that were just checked and are wrong, while they show red. */
+  const [bad, setBad] = useState<number[]>([]);
+  const timer = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(timer.current), []);
   // On a narrow screen a long row is folded in two, so the names stay readable.
   const cols = fit(n, 2, 0, 60) >= 84 || n <= 3 ? n : Math.ceil(n / 2);
   const size = fit(cols, Math.ceil(n / cols) * 2, 0, 60);
-  const full = row.length === n;
+  /** Nothing can be moved once it is solved, or while the wrong cards show red. */
+  const busy = solved || bad.length > 0;
 
-  const add = (art: string) => {
-    if (solved || full) return;
-    play('tap');
-    const next = [...row, art];
+  /** The row as it is now; a full row is checked at once. */
+  const settle = (next: (string | null)[]) => {
     setRow(next);
-    if (next.length < n) return tell(null);
-    if (next.every((a, i) => a === spec.items[i])) return win();
-    play('bad');
-    tell(`${words.order.wrong} ${words.order.undo}`, true);
+    if (next.some((v) => v === null)) return tell(null);
+    const wrong = next.map((v, i) => (v === spec.items[i] ? -1 : i)).filter((i) => i >= 0);
+    setLocked(next.map((v, i) => v === spec.items[i]));
+    if (!wrong.length) return win();
+    play('bad', { at: 0.15 });
+    tell(words.order.wrong, true);
+    setBad(wrong);
+    timer.current = window.setTimeout(() => {
+      setRow((now) => now.map((v, i) => (wrong.includes(i) ? null : v)));
+      setBad([]);
+      play('flip');
+    }, ORDER_BACK);
   };
-  const remove = (i: number) => {
-    if (solved) return;
-    play('tap');
-    setRow(row.filter((_, k) => k !== i));
+  const place = (art: string) => {
+    if (busy || row.includes(art)) return;
+    const k = row.indexOf(null);
+    if (k < 0) return;
+    play('tok');
+    const next = [...row];
+    next[k] = art;
+    settle(next);
+  };
+  const back = (k: number) => {
+    if (busy || locked[k] || row[k] === null) return;
+    play('flip');
+    const next = [...row];
+    next[k] = null;
+    setRow(next);
     tell(null);
   };
+
+  /** A card being dragged: from the pile (`from` null) or out of a place in the row. */
+  const [drag, setDrag] = useState<{ art: string; from: number | null; x0: number; y0: number; dx: number; dy: number; over: number | null } | null>(null);
+  const dragNow = useRef(drag);
+  dragNow.current = drag;
+  /** Right after a drag the browser may still send a click: that one is not a tap. */
+  const dragged = useRef(false);
+  /** The free place under the pointer (not one that was checked right). */
+  const placeAt = (x: number, y: number): number | null => {
+    const el = document.elementFromPoint(x, y)?.closest<HTMLElement>('[data-place]');
+    const k = el ? Number(el.dataset.place) : null;
+    return k !== null && !locked[k] ? k : null;
+  };
+  const grab = (art: string, from: number | null, e: React.PointerEvent) => {
+    if (busy || e.button !== 0 || (from !== null && locked[from])) return;
+    dragged.current = false;
+    setDrag({ art, from, x0: e.clientX, y0: e.clientY, dx: 0, dy: 0, over: null });
+  };
+  /** Dropped on a place it goes there (two places swap, a card from the pile sends the old one back); anywhere else it goes back to the pile. */
+  const drop = (art: string, from: number | null, to: number | null) => {
+    if (busy) return;
+    const next = [...row];
+    if (to === null) {
+      if (from === null) return;
+      next[from] = null;
+      play('flip');
+      setRow(next);
+      return tell(null);
+    }
+    if (from === to) return;
+    if (from !== null) next[from] = next[to];
+    next[to] = art;
+    play('tok');
+    settle(next);
+  };
+  useEffect(() => {
+    if (!drag) return;
+    const move = (e: PointerEvent) => {
+      const over = placeAt(e.clientX, e.clientY);
+      setDrag((d) => d && { ...d, dx: e.clientX - d.x0, dy: e.clientY - d.y0, over });
+    };
+    const up = (e: PointerEvent) => {
+      const d = dragNow.current;
+      setDrag(null);
+      // A quick flick may end before the last move was drawn: measure from the release too.
+      if (!d || Math.hypot(e.clientX - d.x0, e.clientY - d.y0) <= 8) return;
+      dragged.current = true;
+      window.setTimeout(() => (dragged.current = false), 50);
+      drop(d.art, d.from, placeAt(e.clientX, e.clientY));
+    };
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', up);
+    window.addEventListener('pointercancel', up);
+    return () => {
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', up);
+      window.removeEventListener('pointercancel', up);
+    };
+  });
+  /** The card in your hand follows the pointer (and lets the pointer see through it). */
+  const held = (art: string, from: number | null) =>
+    drag && drag.art === art && drag.from === from && Math.hypot(drag.dx, drag.dy) > 8
+      ? { transform: `translate(${drag.dx}px, ${drag.dy}px) rotate(${Math.max(-6, Math.min(6, drag.dx / 25))}deg)`, pointerEvents: 'none' as const, zIndex: 5 }
+      : undefined;
 
   return (
     <>
       <div className="pz__row" style={{ gridTemplateColumns: `repeat(${cols}, ${size}px)` }}>
         {spec.items.map((right, i) => {
           const art = row[i];
-          const wrong = full && !solved && art !== right;
+          const cls = [
+            'pz__slot',
+            art && 'pz__slot--full',
+            locked[i] && 'pz__slot--right',
+            bad.includes(i) && 'pz__slot--wrong',
+            art && !locked[i] && !busy && 'pz__grab',
+            drag?.over === i && drag.from !== i && 'pz__slot--over',
+          ].filter(Boolean).join(' ');
           return (
-            <button key={i} className={['pz__slot', art && 'pz__slot--full', wrong && 'pz__slot--wrong'].filter(Boolean).join(' ')} onClick={() => art && remove(i)}>
+            <button
+              key={i}
+              data-place={i}
+              className={cls}
+              style={art ? held(art, i) : undefined}
+              onPointerDown={(e) => art && grab(art, i, e)}
+              onClick={() => !dragged.current && back(i)}
+            >
               <b>{i + 1}</b>
               {art && <Art id={art} />}
               {art && <span>{text.names?.[art]}</span>}
-              {solved && text.why?.[right] && <em>{text.why[right]}</em>}
+              {/* A card that lies right says why at once: how long it stays in the sea. */}
+              {locked[i] && text.why?.[right] && <em>{text.why[right]}</em>}
             </button>
           );
         })}
       </div>
       <div className="pz__row pz__row--pool" style={{ gridTemplateColumns: `repeat(${cols}, ${size}px)` }}>
         {pool.map((art) => (
-          <button key={art} className="pz__card" disabled={row.includes(art)} onClick={() => add(art)}>
+          <button
+            key={art}
+            className="pz__card pz__grab"
+            disabled={row.includes(art)}
+            style={held(art, null)}
+            onPointerDown={(e) => !row.includes(art) && grab(art, null, e)}
+            onClick={() => !dragged.current && place(art)}
+          >
             <Art id={art} />
             <span>{text.names?.[art]}</span>
           </button>
@@ -473,13 +665,13 @@ function Pairs({ spec, text, round, win, tell, fit }: Play<'pairs'>) {
 
   const flip = (i: number) => {
     if (up.length === 2 || up.includes(i) || found.includes(cards[i].pair)) return;
-    play('flip');
+    play('page', { vol: 0.6 });
     const now = [...up, i];
     setUp(now);
     if (now.length < 2) return;
     const [a, b] = now.map((k) => cards[k]);
     if (a.pair === b.pair) {
-      play('good');
+      play('good', { at: 0.15 });
       const all = [...found, a.pair];
       setFound(all);
       setUp([]);
@@ -520,11 +712,15 @@ function Switches({ spec, text, solved, win, tell, fit, words }: Play<'switches'
       play('bad');
       return tell(text.why?.[thing.art] ?? null, true);
     }
-    play('tap');
-    const next = off.includes(i) ? off.filter((k) => k !== i) : [...off, i];
+    const nowOff = !off.includes(i);
+    // The switch, and the device winding down.
+    play('click');
+    if (nowOff) play('power-down', { vol: 0.35 });
+    const next = nowOff ? [...off, i] : off.filter((k) => k !== i);
     setOff(next);
-    tell(null);
-    if (spec.things.every((other, k) => other.keep || next.includes(k))) win();
+    // Switched off: a short line about why that helps.
+    tell(nowOff ? (text.why?.[thing.art] ?? null) : null);
+    if (spec.things.every((other, k) => other.keep || next.includes(k))) win(true);
   };
 
   return (
@@ -573,6 +769,8 @@ function Split({ spec, text, solved, win, tell, fit, words }: Play<'split'>) {
   const [drag, setDrag] = useState<Drag | null>(null);
   /** A device that said no, to shake it (n starts the shake again). */
   const [nope, setNope] = useState<{ d: number; n: number } | null>(null);
+  /** Stuck (nothing free fits any more): the wired panels beckon until one is taken back. */
+  const [unplug, setUnplug] = useState(false);
   /** Counts the arrivals per device, so the device flashes every time power comes in. */
   const [zaps, setZaps] = useState<number[]>(() => spec.devices.map(() => 0));
   /** Where the panels and the devices are on the board, for the cables between them. */
@@ -640,15 +838,23 @@ function Split({ spec, text, solved, win, tell, fit, words }: Play<'split'>) {
     const now = sum(d);
     const v = spec.panels[i];
     if (now + v > need) {
-      play('bad');
+      play('zap');
+      play('bad', { at: 0.15 });
       setNope({ d, n: (nope?.n ?? 0) + 1 });
+      // Stuck: no panel that is still free fits anywhere. Then one has to come back first, and the wired ones beckon.
+      const stuck = spec.panels.every((p, k) => on[k] >= 0 || spec.devices.every((dev, x) => sum(x) + p > dev.need));
+      if (stuck) {
+        setUnplug(true);
+        return tell(w.stuck, true);
+      }
       return tell(fmt(w.over, { sum: [...parts(d), v].join(' + '), total: now + v, name: name(d), n: need }), true);
     }
     const next = on.map((x, k) => (k === i ? d : x));
     setOn(next);
     setSel(d);
     tell(null);
-    play('tap');
+    // The power runs along the cable.
+    play('zap', { vol: 0.6 });
     timers.current.push(
       window.setTimeout(() => {
         setLanded((all) => [...all, i]);
@@ -657,10 +863,11 @@ function Split({ spec, text, solved, win, tell, fit, words }: Play<'split'>) {
           play('flip');
           return tell(fmt(w.more, { n: need - now - v }));
         }
-        play('good');
+        play('power-up', { vol: 0.6 });
+        play('good', { at: 0.15 });
         tell(fmt(w.done, { name: name(d), sum: parts(d, next).join(' + '), n: need }));
         const open = nextOpen(next, d);
-        if (open < 0) return void timers.current.push(window.setTimeout(win, 700));
+        if (open < 0) return void timers.current.push(window.setTimeout(() => win(true), 700));
         setSel(open);
       }, FLOW),
     );
@@ -668,7 +875,8 @@ function Split({ spec, text, solved, win, tell, fit, words }: Play<'split'>) {
   /** Unplugs a panel: it goes back to being free. */
   const back = (i: number) => {
     if (solved || !landed.includes(i)) return;
-    play('flip');
+    play('plug');
+    setUnplug(false);
     setSel(on[i]);
     setOn(on.map((x, k) => (k === i ? -1 : x)));
     setLanded(landed.filter((k) => k !== i));
@@ -774,7 +982,7 @@ function Split({ spec, text, solved, win, tell, fit, words }: Play<'split'>) {
           <button
             key={i}
             ref={(el) => { panelEls.current[i] = el; }}
-            className={['sp__panel', on[i] >= 0 && 'sp__panel--wired', drag?.moved && drag.i === i && 'sp__panel--lifted'].filter(Boolean).join(' ')}
+            className={['sp__panel', on[i] >= 0 && 'sp__panel--wired', unplug && !solved && landed.includes(i) && 'sp__panel--hint', drag?.moved && drag.i === i && 'sp__panel--lifted'].filter(Boolean).join(' ')}
             disabled={solved}
             aria-label={on[i] >= 0 ? w.back : undefined}
             style={{ height: size }}
@@ -804,11 +1012,12 @@ function Split({ spec, text, solved, win, tell, fit, words }: Play<'split'>) {
 
 // ---------- pick ----------
 
-function Pick({ spec, text, solved, win, tell, fit }: Play<'pick'>) {
+function Pick({ spec, text, solved, win, tell, fit, words }: Play<'pick'>) {
   const [found, setFound] = useState<number[]>([]);
   const [wrong, setWrong] = useState(-1);
   const cols = spec.things.length <= 6 ? 3 : 4;
-  const size = fit(cols, Math.ceil(spec.things.length / cols));
+  const size = fit(cols, Math.ceil(spec.things.length / cols), 0, 50);
+  const total = spec.things.filter((thing) => thing.good).length;
 
   const tap = (i: number) => {
     if (solved || found.includes(i)) return;
@@ -822,18 +1031,26 @@ function Pick({ spec, text, solved, win, tell, fit }: Play<'pick'>) {
     setWrong(-1);
     const next = [...found, i];
     setFound(next);
-    if (spec.things.every((other, k) => !other.good || next.includes(k))) setTimeout(win, 1100);
+    // The why of the last one stays on screen under the cheer, so there is time to read it.
+    if (next.length === total) setTimeout(() => win(true), 1100);
   };
 
   return (
-    <div className="pz__grid pz__grid--cards" style={{ gridTemplateColumns: `repeat(${cols}, ${size}px)`, gridAutoRows: `${size}px` }}>
-      {spec.things.map((thing, i) => (
-        <button key={i} className={['pz__thing', found.includes(i) && 'pz__thing--good', wrong === i && 'pz__thing--bad'].filter(Boolean).join(' ')} onClick={() => tap(i)}>
-          <Art id={thing.art} />
-          {found.includes(i) && <i className="pz__got" />}
-        </button>
-      ))}
-    </div>
+    <>
+      {/* How many there are to find, and how many are found. */}
+      <div className="pz__bar pz__bar--mid">
+        <span className="pz__chip" key={found.length}>{fmt(words.pick.found, { n: found.length, total })}</span>
+      </div>
+      <div className="pz__grid pz__grid--cards" style={{ gridTemplateColumns: `repeat(${cols}, ${size}px)`, gridAutoRows: `${size}px` }}>
+        {spec.things.map((thing, i) => (
+          <button key={i} className={['pz__thing', found.includes(i) && 'pz__thing--good', wrong === i && 'pz__thing--bad'].filter(Boolean).join(' ')} onClick={() => tap(i)}>
+            <Art id={thing.art} />
+            <span>{text.names?.[thing.art]}</span>
+            {found.includes(i) && <i className="pz__got" />}
+          </button>
+        ))}
+      </div>
+    </>
   );
 }
 
@@ -859,10 +1076,10 @@ export function PuzzleRoom({ info, onDone, onClose, onLevel, debug }: Props) {
 
   const fit = (cols: number, rows: number, sideCols = 0, below = 0) =>
     Math.floor(Math.max(40, Math.min(190, (vw - 76) / (cols + sideCols), (vh - 330 - below) / rows)));
-  const win = () => {
+  const win = (keep = false) => {
     play('win');
     setSolved(true);
-    setNote(null);
+    if (!keep) setNote(null);
   };
   const tell = (line: string | null, wrong = false) => setNote(line ? { text: line, wrong } : null);
   const all = { text, round, solved, win, tell, fit, words };
@@ -903,6 +1120,13 @@ export function PuzzleRoom({ info, onDone, onClose, onLevel, debug }: Props) {
   const beaten = levels?.map((done, i) => done || (i === round && solved));
   const open = beaten ? beaten.indexOf(false) : -1;
   const next = beaten && solved ? beaten.findIndex((done, i) => !done && i !== round) : -1;
+  /** The cross: a puzzle that was solved still counts, also without the green button. */
+  const leave = () => {
+    if (!solved) return onClose();
+    if (next < 0) return onDone();
+    onLevel!(round, true);
+    onClose();
+  };
 
   const say = solved ? text.solved : (note?.text ?? text.say[Math.min(round, text.say.length - 1)]);
   return (
@@ -910,13 +1134,15 @@ export function PuzzleRoom({ info, onDone, onClose, onLevel, debug }: Props) {
       <div className="ws__room pz" style={{ minWidth: Math.min(vw - 20, 360), fontSize: Math.round(Math.max(16, Math.min(22, Math.min(vw, vh) / 42))) }}>
         <header className="ws__head">
           <h2>{text.title}</h2>
-          <button className="icon-btn" onClick={onClose} aria-label={words.later}>
+          <button className="icon-btn" onClick={leave} aria-label={words.later}>
             ✕
           </button>
         </header>
         <p className={note?.wrong && !solved ? 'ws__say ws__say--wrong pz__say' : 'ws__say pz__say'} key={say}>
           {say}
         </p>
+        {/* The last why (see `win`): it stays under the cheer. */}
+        {solved && note && !note.wrong && <p className="ws__say pz__say hs__say--good">{note.text}</p>}
         {levels && beaten && (
           <nav className="pz__levels">
             {levels.map((_, i) => (
@@ -934,7 +1160,7 @@ export function PuzzleRoom({ info, onDone, onClose, onLevel, debug }: Props) {
         )}
         {board}
         {debug && !solved && (
-          <button className="btn btn--ghost" onClick={win}>
+          <button className="btn btn--ghost" onClick={() => win()}>
             Debug: los op
           </button>
         )}

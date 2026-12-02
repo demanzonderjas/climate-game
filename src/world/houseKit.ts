@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { scoped } from '../state/profiles';
 import type { Strings } from '../i18n';
 import { shuffle } from '../lib/util';
 import type { Topic } from './rooms';
@@ -14,7 +15,7 @@ export type Game = {
   topics?: Topic[];
   tell: (text: string, mood?: 'good' | 'wrong') => void;
   finish: (score: number, of: number) => void;
-  /** How often this house's game was finished before: later visits are a bit bigger. */
+  /** How far along the game is: it gets a bit bigger with every visit, sooner for older children (see `skill` in state/age.ts). */
   plays: number;
 };
 
@@ -24,9 +25,18 @@ const SEEN_KEY = 'klimaatkanjers.houses.seen';
 type Seen = Record<string, string[]>;
 function loadSeen(): Seen {
   try {
-    return JSON.parse(localStorage.getItem(SEEN_KEY) ?? '{}') as Seen;
+    return JSON.parse(localStorage.getItem(scoped(SEEN_KEY)) ?? '{}') as Seen;
   } catch {
     return {};
+  }
+}
+
+/** A fresh start: nothing was seen before. */
+export function forgetSeen() {
+  try {
+    localStorage.removeItem(scoped(SEEN_KEY));
+  } catch {
+    // Nothing to forget.
   }
 }
 
@@ -42,7 +52,7 @@ function remember(notes: Note[]) {
     seen[bucket] = [...new Set([...(seen[bucket] ?? []).filter((id) => !gone.has(id)), ...ids])];
   }
   try {
-    localStorage.setItem(SEEN_KEY, JSON.stringify(seen));
+    localStorage.setItem(scoped(SEEN_KEY), JSON.stringify(seen));
   } catch {
     // Without storage the games are still random, just without the memory.
   }

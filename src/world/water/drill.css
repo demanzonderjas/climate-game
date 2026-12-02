@@ -1,0 +1,580 @@
+/* ---------- Waterland, job 10: the storm plan on the height map (DrillPlan.tsx) ---------- */
+/* On Jet's table: the map on the left (or on top, on a phone held upright), everything to set beside it. */
+.wdrill {
+  gap: 8px;
+}
+/* What is said keeps room for two lines, so the map does not jump when a short line follows a long one. */
+.wdrill > .cp__say {
+  min-height: calc(2.7em + 1.2em);
+  display: grid;
+  place-items: center;
+}
+.wdrill-main {
+  flex: 1 1 auto;
+  min-height: 0;
+  width: min(1500px, 100%);
+  display: flex;
+  gap: clamp(8px, 1.4vw, 18px);
+  align-items: stretch;
+}
+/* The map is as big as fits, in the shape of the island. */
+.wdrill-board {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  container-type: size;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.wdrill-map {
+  position: relative;
+  flex: none;
+  width: min(100cqw, calc(100cqh * var(--ratio)));
+  container-type: inline-size;
+  border-radius: 12px;
+  background: #96d6f7;
+  box-shadow: 0 0 0 5px #fff8e6, 0 0 0 8px #b98352, 0 12px 0 rgba(31, 51, 80, 0.18);
+  touch-action: none;
+}
+.wdrill-land,
+.wdrill-flood {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: 12px;
+}
+.wdrill-flood {
+  pointer-events: none;
+}
+/* Names on the map, as on a real one. */
+.wdrill-name {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  font-size: clamp(9px, 1.7cqw, 19px);
+  font-style: italic;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: var(--ink);
+  text-shadow: 0 0 3px #fff, 0 0 3px #fff, 0 0 6px #fff;
+  pointer-events: none;
+  white-space: nowrap;
+}
+.wdrill-name--sea,
+.wdrill-name--river {
+  color: #1c5f9c;
+}
+
+/* The mound: nothing marks it but its colour (and the hint, when help is needed). */
+.wdrill-mound {
+  position: absolute;
+  width: 9cqw;
+  height: 4.4cqw;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+}
+
+/* A switch on the map: the tide gate, a weir, the pump, the bell. White while it is as on an ordinary day, green once it is set for the storm. */
+.wdrill-spot {
+  position: absolute;
+  --s: max(4.8cqw, 27px);
+  width: var(--s);
+  height: var(--s);
+  transform: translate(-50%, -50%);
+  padding: calc(var(--s) * 0.1);
+  border-radius: 50%;
+  border: max(0.35cqw, 2.5px) solid var(--ink);
+  background: #fff;
+  box-shadow: 0 max(0.4cqw, 2px) 0 rgba(31, 51, 80, 0.3);
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+}
+.wdrill-spot.is-on {
+  background: #d9f8c9;
+  border-color: #2f9a4a;
+}
+.wdrill-spot .art,
+.wdrill-spot svg {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.wdrill-spot--gate,
+.wdrill-spot--weir {
+  padding: calc(var(--s) * 0.04);
+  overflow: hidden;
+}
+.wdrill-spot--weir {
+  --s: max(3.8cqw, 25px);
+}
+.wdrill-spot.is-pulse {
+  animation: wdrill-pulse 0.45s ease-out 2;
+}
+@keyframes wdrill-pulse {
+  50% {
+    transform: translate(-50%, -50%) scale(1.45);
+  }
+}
+.wdrill.is-run .wdrill-spot,
+.wdrill.is-good .wdrill-spot {
+  cursor: default;
+}
+/* The two little pictures that are drawn here: a gate of two doors across the river, and a weir board across a ditch. */
+.wdrill-sign {
+  display: block;
+  border-radius: 50%;
+}
+.wdrill-sign__door {
+  transition: transform 0.35s ease-in-out;
+}
+.wdrill-sign__door--a {
+  transform-origin: 20px 6px;
+  transform: rotate(-66deg);
+}
+.wdrill-sign__door--b {
+  transform-origin: 20px 34px;
+  transform: rotate(66deg);
+}
+.is-on .wdrill-sign__door {
+  transform: none;
+}
+.wdrill-sign__board {
+  transform-origin: 20px 20px;
+  transition: transform 0.35s ease-in-out;
+}
+.is-on .wdrill-sign__board {
+  transform: translateY(-11px) scaleY(0.36);
+}
+.wdrill-sign__flow {
+  opacity: 0;
+  stroke-dasharray: 5 6;
+}
+.is-on .wdrill-sign__flow {
+  opacity: 1;
+  animation: wdrill-flow 0.7s linear infinite;
+}
+@keyframes wdrill-flow {
+  to {
+    stroke-dashoffset: -11;
+  }
+}
+
+.wdrill-mill.art {
+  position: absolute;
+  width: max(7.5cqw, 30px);
+  height: auto;
+  transform: translate(-50%, -92%);
+  pointer-events: none;
+}
+
+/* A door of the town: the building, and its doorstep with room for two sandbags. */
+.wdrill-door {
+  position: absolute;
+  width: max(8cqw, 31px);
+  transform: translate(-50%, -84%);
+  pointer-events: none;
+}
+.wdrill-house.art {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.wdrill-step {
+  position: absolute;
+  left: 50%;
+  top: 80%;
+  transform: translateX(-50%);
+  width: 92%;
+  display: flex;
+  justify-content: center;
+  gap: 2%;
+}
+.wdrill-slot,
+.wdrill-step .wdrill-bag {
+  flex: 0 0 47%;
+  aspect-ratio: 1.5;
+}
+.wdrill-slot {
+  border-radius: 40%;
+  border: max(0.2cqw, 1.5px) dashed rgba(255, 255, 255, 0.85);
+  background: rgba(31, 51, 80, 0.2);
+  opacity: 0.55;
+}
+.wdrill-map.is-placing .wdrill-slot {
+  opacity: 1;
+  border-color: #ffd23f;
+}
+.wdrill-bag {
+  display: grid;
+  place-items: center;
+  cursor: grab;
+  pointer-events: auto;
+  touch-action: none;
+}
+.wdrill-bag .art {
+  width: 118%;
+  height: auto;
+  filter: drop-shadow(0 2px 0 rgba(31, 51, 80, 0.35));
+}
+/* After a test: a green tick on a door that stays dry, a drop on one that gets wet. */
+.wdrill-mark {
+  position: absolute;
+  right: -8%;
+  top: -4%;
+  width: max(2.6cqw, 15px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: max(0.25cqw, 2px) solid #fff;
+  background: #3fbf63;
+  animation: pop 0.3s ease-out;
+}
+.wdrill-mark::after {
+  content: '';
+  position: absolute;
+  left: 32%;
+  top: 14%;
+  width: 26%;
+  height: 50%;
+  border: solid #fff;
+  border-width: 0 max(0.3cqw, 2px) max(0.3cqw, 2px) 0;
+  transform: rotate(42deg);
+}
+.is-wet > .wdrill-mark {
+  background: #2f7fe0;
+  border-radius: 0 50% 50% 50%;
+  transform: rotate(45deg);
+}
+.is-wet > .wdrill-mark::after {
+  display: none;
+}
+.wdrill-door.is-wet .wdrill-house {
+  animation: wdrill-wet 0.9s ease-in-out infinite;
+}
+@keyframes wdrill-wet {
+  50% {
+    transform: translateY(-4%);
+    filter: saturate(0.7);
+  }
+}
+
+/* The sheep: three together, dragged as one flock. */
+.wdrill-sheep {
+  position: absolute;
+  transform: translate(-50%, -52%);
+  display: flex;
+  padding: max(0.6cqw, 5px);
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  cursor: grab;
+  touch-action: none;
+}
+.wdrill-sheep .art {
+  width: max(3.6cqw, 16px);
+  height: auto;
+  margin: 0 -4%;
+  filter: drop-shadow(0 2px 0 rgba(31, 51, 80, 0.3));
+}
+.wdrill-sheep .art:nth-child(2) {
+  transform: translateY(-22%) scaleX(-1);
+}
+.wdrill-sheep.is-wet .art {
+  animation: wdrill-wet 0.9s ease-in-out infinite;
+}
+.wdrill-sheep > .wdrill-mark {
+  right: -2%;
+  top: -24%;
+}
+
+/* ---------- beside the map ---------- */
+.wdrill-side {
+  flex: 0 0 clamp(210px, 25vw, 330px);
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: clamp(6px, 1.4vmin, 14px);
+  font-size: clamp(13px, 1.9vmin, 19px);
+  color: var(--ink);
+}
+/* Sami's forecast: a note pinned beside the map. */
+.wdrill-note {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 2px 6px;
+  padding: 0.7em 0.6em 0.5em;
+  border-radius: 6px;
+  background: #fff8d8;
+  box-shadow: 0 4px 0 rgba(31, 51, 80, 0.18);
+  transform: rotate(-1.2deg);
+  text-align: center;
+  font-weight: 800;
+  line-height: 1.1;
+}
+.wdrill-note::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: -0.35em;
+  width: 0.8em;
+  height: 0.8em;
+  margin-left: -0.4em;
+  border-radius: 50%;
+  background: #e8483f;
+  box-shadow: inset -2px -2px 0 rgba(0, 0, 0, 0.2);
+}
+.wdrill-note b {
+  grid-column: 1 / -1;
+  font-family: var(--display);
+  font-size: 1.05em;
+}
+.wdrill-note span {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  font-size: 0.82em;
+}
+.wdrill-note .art,
+.wdrill-rise {
+  width: 2.5em;
+  height: 2.5em;
+  object-fit: contain;
+}
+/* The key: five colours from low to high, and blue for water. */
+.wdrill-key {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45em;
+  font-weight: 800;
+  font-size: 0.9em;
+  padding: 0.3em 0.6em;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.85);
+}
+.wdrill-key__bands {
+  display: flex;
+  flex: 1 1 auto;
+  max-width: 9em;
+  height: 1.1em;
+  border-radius: 5px;
+  overflow: hidden;
+  box-shadow: 0 0 0 2px var(--ink);
+}
+.wdrill-key__bands i {
+  flex: 1;
+}
+.wdrill-key__water {
+  width: 1.3em;
+  height: 1.1em;
+  margin-left: 0.5em;
+  border-radius: 5px;
+  background: #4aa8e8;
+  box-shadow: 0 0 0 2px var(--ink);
+}
+/* The four switches again, big enough for a small finger. */
+.wdrill-tray {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: clamp(5px, 1vmin, 10px);
+}
+.wdrill-switch {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  grid-template-rows: auto auto;
+  align-items: center;
+  column-gap: 0.5em;
+  padding: 0.35em 0.6em 0.35em 0.4em;
+  border: 0;
+  border-radius: 14px;
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  box-shadow: 0 4px 0 rgba(31, 51, 80, 0.22), inset 0 0 0 3px #d8cdb8;
+  cursor: pointer;
+}
+.wdrill-switch:active {
+  transform: translateY(2px);
+}
+.wdrill-switch.is-on {
+  background: #e4fbd8;
+  box-shadow: 0 4px 0 rgba(31, 51, 80, 0.22), inset 0 0 0 3px #3fbf63;
+}
+.wdrill-switch:disabled {
+  cursor: default;
+}
+.wdrill-switch__pic {
+  grid-row: 1 / 3;
+  width: 2.5em;
+  height: 2.5em;
+  display: grid;
+  place-items: center;
+}
+.wdrill-switch__pic .art,
+.wdrill-switch__pic svg {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.wdrill-switch b {
+  align-self: end;
+  font-family: var(--display);
+  font-weight: 600;
+  line-height: 1;
+}
+.wdrill-switch small {
+  align-self: start;
+  justify-self: start;
+  padding: 0.05em 0.55em 0.1em;
+  border-radius: 999px;
+  background: #e3e6ec;
+  font-weight: 800;
+  font-size: 0.82em;
+  animation: pop 0.25s ease-out;
+}
+.wdrill-switch.is-on small {
+  background: #3fbf63;
+  color: #fff;
+}
+/* The heap of sandbags, on a wooden pallet. */
+.wdrill-heap {
+  padding: 0.35em 0.6em 0.5em;
+  border-radius: 14px;
+  background: linear-gradient(#c9935a, #b47c45);
+  box-shadow: 0 4px 0 rgba(31, 51, 80, 0.22), inset 0 0 0 3px #8a5a34;
+  color: #fff;
+}
+.wdrill-heap b {
+  display: block;
+  font-family: var(--display);
+  font-weight: 600;
+  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.25);
+}
+.wdrill-heap b span {
+  display: inline-block;
+  min-width: 1.5em;
+  padding: 0 0.4em;
+  border-radius: 999px;
+  background: #fff;
+  color: var(--ink);
+  text-shadow: none;
+  text-align: center;
+  animation: pop 0.25s ease-out;
+}
+.wdrill-heap__bags {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 3px;
+  margin-top: 0.25em;
+}
+.wdrill-heap .wdrill-bag {
+  min-width: 0;
+  aspect-ratio: 1.35;
+}
+.wdrill-heap .wdrill-bag .art {
+  width: 100%;
+}
+.wdrill-go {
+  flex: none;
+  align-self: stretch;
+}
+.wdrill .wdrill-ghost {
+  width: clamp(40px, 7vmin, 70px);
+}
+.wdrill .wdrill-ghost .art {
+  width: 100%;
+  height: auto;
+}
+
+/* A phone held upright: the map on top, everything else under it in rows. */
+@media (max-aspect-ratio: 1/1) {
+  .wdrill-main {
+    flex-direction: column;
+  }
+  .wdrill-side {
+    flex: none;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    align-items: center;
+    gap: 8px;
+    font-size: clamp(12px, 3.3vw, 20px);
+  }
+  .wdrill-note {
+    grid-template-columns: auto repeat(3, 1fr);
+    align-items: center;
+    padding: 0.4em 0.4em 0.3em;
+  }
+  .wdrill-note b {
+    grid-column: auto;
+    max-width: 4.6em;
+    font-size: 0.9em;
+  }
+  .wdrill-note .art,
+  .wdrill-rise {
+    width: 1.9em;
+    height: 1.9em;
+  }
+  .wdrill-tray {
+    grid-column: 1 / -1;
+    grid-template-columns: repeat(4, 1fr);
+  }
+  .wdrill-switch {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto auto auto;
+    justify-items: center;
+    padding: 0.3em 0.2em 0.4em;
+    row-gap: 2px;
+    text-align: center;
+  }
+  .wdrill-switch__pic {
+    grid-row: auto;
+    width: 2.3em;
+    height: 2.3em;
+  }
+  .wdrill-switch small {
+    justify-self: center;
+  }
+  .wdrill-heap {
+    grid-column: 1 / -1;
+    display: flex;
+    align-items: center;
+    gap: 0.6em;
+    padding: 0.3em 0.6em;
+  }
+  .wdrill-heap b {
+    flex: none;
+    max-width: 6em;
+  }
+  .wdrill-heap__bags {
+    flex: 1 1 auto;
+    margin: 0;
+  }
+  .wdrill-go {
+    grid-column: 1 / -1;
+  }
+}
+/* A phone on its side: little height, so the note goes and the rest gets smaller. */
+@media (orientation: landscape) and (max-height: 500px) {
+  .wdrill-note {
+    display: none;
+  }
+  .wdrill-side {
+    flex-basis: clamp(200px, 30vw, 280px);
+    gap: 5px;
+    font-size: 12px;
+  }
+  .wdrill-switch__pic {
+    width: 2em;
+    height: 2em;
+  }
+  .wdrill-go.btn--big {
+    min-height: 0;
+    padding: 6px 12px;
+    font-size: 1.05rem;
+  }
+}

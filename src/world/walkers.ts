@@ -45,7 +45,7 @@ const HAIR = ['#2b1d14', '#6b3f22', '#b0483a', '#f2c94c', '#1f1611', '#8a5a2b'];
 const SHIRT = ['#ff6b5e', '#4ec3ff', '#7bd389', '#ffd23f', '#9b6fd6', '#ff9a3d', '#19a7a0', '#ffffff', '#3b4f7a'];
 const PANTS = ['#3b4f7a', '#55698a', '#2f6fd0', '#6b4f9a', '#5a3825', '#2b2f3a'];
 const SHOES = ['#ffffff', '#2b1d14', '#ff6b5e', '#55698a'];
-const CUTS = ['short', 'long', 'curls', 'tails', 'curly', 'bun'] as const;
+const CUTS = ['short', 'long', 'curls', 'tails', 'curly', 'bun', 'spiky', 'buzz', 'mop'] as const;
 
 /** Somebody random but always the same for the same number: a kid, a grown-up or a grandparent. */
 export function randomLook(seed: number, kind: 'kid' | 'adult' | 'old' | 'cyclist'): Look {

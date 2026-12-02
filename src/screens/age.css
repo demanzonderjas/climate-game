@@ -1,0 +1,76 @@
+/* The screen where Bo asks how old the player is (Age.tsx), and the age under a player's card. */
+.age {
+  z-index: 5;
+}
+.age__ask {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(10px, 2vw, 22px);
+  max-width: min(92vw, 720px);
+}
+.age__bo {
+  width: clamp(96px, 18vmin, 190px);
+  height: auto;
+  flex: none;
+}
+.age__bubble {
+  background: #fff;
+  border: 3px solid var(--ink);
+  border-radius: 24px;
+  padding: clamp(12px, 2vmin, 22px) clamp(16px, 3vmin, 28px);
+  box-shadow: 0 5px 0 rgba(31, 51, 80, 0.18);
+}
+.age__bubble h2 {
+  margin: 0;
+  font-size: clamp(24px, 4.6vmin, 44px);
+}
+.age__bubble p {
+  margin: 6px 0 0;
+  font-size: clamp(15px, 2.4vmin, 22px);
+}
+.age__row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: clamp(10px, 2.2vmin, 22px);
+}
+.age__pick {
+  width: clamp(68px, 15vmin, 132px);
+  aspect-ratio: 1;
+  border: 4px solid var(--ink);
+  border-radius: 50%;
+  background: #ffd23f;
+  color: var(--ink);
+  font: inherit;
+  font-family: var(--display);
+  font-weight: 700;
+  font-size: clamp(34px, 8vmin, 72px);
+  line-height: 1;
+  cursor: pointer;
+  box-shadow: 0 6px 0 rgba(31, 51, 80, 0.25);
+  transition: transform 0.12s ease, box-shadow 0.12s ease;
+}
+.age__pick:hover {
+  transform: translateY(-3px);
+}
+.age__pick:active {
+  transform: translateY(4px);
+  box-shadow: 0 2px 0 rgba(31, 51, 80, 0.25);
+}
+.age__pick.is-now {
+  background: #7bd389;
+}
+/* Under a player's card while the players are being changed: their age, to tap. */
+.players__age {
+  display: block;
+  margin: 6px auto 0;
+  border: 3px solid var(--ink);
+  border-radius: 999px;
+  background: #ffd23f;
+  color: var(--ink);
+  font: inherit;
+  font-weight: 700;
+  padding: 4px 14px;
+  cursor: pointer;
+}

@@ -1,5 +1,6 @@
 import type { WxMix } from './weather';
 import * as M from './map';
+import type { Relief } from './relief';
 
 // What every island has, whatever happens on it: its shape, its colours, where the
 // boat lies and which animals live there. The engine draws and walks with only this.
@@ -25,6 +26,10 @@ export type Theme = {
   smog: boolean;
   /** Which weather comes how often here (see weather.ts); without it, the usual Dutch mix. */
   weather?: WxMix;
+  /** The coast is a shelf of ice: a blue cliff face under the edge of the land. */
+  shelf?: Two;
+  /** Snow instead of grass: wind ripples and glints where the tufts would be. */
+  snow?: boolean;
 };
 
 export type Animal = {
@@ -61,6 +66,8 @@ export type Geo = {
    * They can be lifted and planted somewhere else, like the flowers the player buys.
    */
   flowers?: { art: string; x: number; y: number; at: number }[];
+  /** Hills, a glacier, ice and rocks drawn on the ground (see relief.ts). */
+  relief?: Relief;
   theme: Theme;
 };
 

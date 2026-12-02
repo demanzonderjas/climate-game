@@ -1,0 +1,499 @@
+/* ---------- Waterland's pole-jump game (JumpGame.tsx): the polder fills the whole screen, the buttons sit on top ---------- */
+.wjump {
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  overflow: hidden;
+  background: #a8dcf5;
+  font-size: clamp(16px, 2.4vmin, 24px);
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: none;
+}
+.wjump__scene {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+}
+.wjump__close {
+  position: absolute;
+  top: calc(env(safe-area-inset-top) + 12px);
+  right: 14px;
+  z-index: 3;
+  font-size: 20px;
+  font-weight: 900;
+}
+
+/* Which course and which ditch, and your record over it: top left. */
+.wjump__top {
+  position: absolute;
+  top: calc(env(safe-area-inset-top) + 12px);
+  left: 14px;
+  right: 76px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  pointer-events: none;
+}
+.wjump__top b,
+.wjump__top span {
+  background: #fff;
+  color: var(--ink);
+  border-radius: 999px;
+  padding: 0.25em 0.8em;
+  font-weight: 900;
+  box-shadow: 0 4px 0 rgba(31, 51, 80, 0.18);
+}
+.wjump__top b {
+  font-family: var(--display);
+  font-weight: 600;
+  font-size: 1.15em;
+}
+.wjump__top .wjump__best {
+  background: #e3f0ff;
+  font-size: 0.85em;
+}
+
+/* Words that pop up for a moment: "Splash!", "4,6 metres!". Under them: why you got wet. */
+.wjump__pops {
+  position: absolute;
+  left: 50%;
+  top: calc(env(safe-area-inset-top) + 64px);
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  pointer-events: none;
+  width: min(92vw, 640px);
+}
+.wjump__pop {
+  background: #fff;
+  color: var(--ink);
+  border-radius: 18px;
+  padding: 0.3em 0.9em;
+  font-family: var(--display);
+  font-weight: 600;
+  font-size: 1.35em;
+  text-align: center;
+  box-shadow: 0 5px 0 rgba(31, 51, 80, 0.2);
+  animation: wjump-pop 1.5s ease-out forwards;
+}
+.wjump__pop.is-bad {
+  background: #ffe9d6;
+}
+@keyframes wjump-pop {
+  0% {
+    transform: scale(0.6);
+    opacity: 0;
+  }
+  12% {
+    transform: scale(1.08);
+    opacity: 1;
+  }
+  20% {
+    transform: scale(1);
+  }
+  80% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-14px);
+  }
+}
+
+/* Why you got wet, and what to do about it: it stays until you run again. */
+.wjump__note {
+  width: 100%;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0.6em 1em;
+  border-radius: 20px;
+  background: #fff;
+  border: 4px solid #ffcf9e;
+  color: var(--ink);
+  font-weight: 800;
+  line-height: 1.35;
+  text-align: center;
+  box-shadow: 0 6px 0 rgba(31, 51, 80, 0.18);
+  animation: pop 0.3s ease-out;
+}
+
+/* The two big buttons: climb on the left, run / pole / let go on the right. */
+.wjump__pad {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(env(safe-area-inset-bottom) + 16px);
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 12px;
+  padding: 0 18px;
+  max-width: 900px;
+  margin: 0 auto;
+  pointer-events: none;
+}
+.wjump__btn {
+  --b: #d6dee8;
+  --bd: #aab7c6;
+  pointer-events: auto;
+  touch-action: none;
+  width: clamp(112px, 27vmin, 190px);
+  height: clamp(112px, 27vmin, 190px);
+  border-radius: 50%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.3em;
+  background: var(--b);
+  color: #fff;
+  font-family: var(--display);
+  font-weight: 600;
+  font-size: clamp(20px, 5vmin, 34px);
+  line-height: 1.05;
+  text-shadow: 0 2px 0 rgba(0, 0, 0, 0.18);
+  border: 5px solid #fff;
+  box-shadow:
+    inset 0 -8px 0 rgba(0, 0, 0, 0.1),
+    0 8px 0 var(--bd),
+    0 14px 18px rgba(31, 51, 80, 0.25);
+  transition:
+    transform 0.06s,
+    box-shadow 0.06s,
+    background 0.12s;
+}
+.wjump__btn:active {
+  transform: translateY(6px);
+  box-shadow:
+    inset 0 -8px 0 rgba(0, 0, 0, 0.1),
+    0 2px 0 var(--bd),
+    0 4px 8px rgba(31, 51, 80, 0.25);
+}
+.wjump__btn:disabled {
+  opacity: 0.55;
+  color: #6f7f92;
+  text-shadow: none;
+}
+.wjump__btn--climb.is-on {
+  --b: #3f8fe8;
+  --bd: #2a6cba;
+  animation: pulse 0.7s ease-in-out infinite;
+}
+.wjump__btn--act.is-on {
+  --b: #ff8a3d;
+  --bd: #d2631c;
+}
+.wjump__btn--act.is-on.is-ready,
+.wjump__btn--act.is-on.is-next {
+  --b: var(--green);
+  --bd: var(--green-d);
+  animation: pulse 1.4s ease-in-out infinite;
+}
+.wjump__btn--act.is-on.is-swing {
+  --b: #e8483f;
+  --bd: #b62f28;
+}
+.wjump__btn--act.is-now {
+  --b: var(--green) !important;
+  --bd: var(--green-d) !important;
+  animation: pulse 0.4s ease-in-out infinite;
+  box-shadow:
+    inset 0 -8px 0 rgba(0, 0, 0, 0.1),
+    0 8px 0 var(--bd),
+    0 0 0 10px rgba(63, 191, 99, 0.4);
+}
+.wjump__btn span {
+  display: block;
+  padding: 0 0.3em;
+  text-align: center;
+}
+/* The grips you climbed, as a row of dots in the climb button. */
+.wjump__grips {
+  display: flex;
+  gap: 4px;
+}
+.wjump__grips b {
+  width: clamp(7px, 1.7vmin, 12px);
+  height: clamp(7px, 1.7vmin, 12px);
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.4);
+  box-shadow: inset 0 0 0 2px rgba(31, 51, 80, 0.25);
+}
+.wjump__grips b.is-done {
+  background: #ffd23f;
+}
+
+/* The panels before and after the jumping. */
+.wjump__panel {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  /* Placed with `translate`, so the pop (which animates `transform`) happens in the middle of the screen. */
+  translate: -50% -50%;
+  width: min(94vw, 900px);
+  max-height: calc(100% - 28px);
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.6em;
+  padding: 0.9em 1.2em 1.2em;
+  border-radius: 28px;
+  background: linear-gradient(#ffffff, #eef8e6);
+  border: 4px solid #a9d98a;
+  box-shadow:
+    0 10px 0 rgba(31, 51, 80, 0.18),
+    0 22px 40px rgba(31, 51, 80, 0.25);
+  color: var(--ink);
+  animation: pop 0.3s ease-out;
+  touch-action: pan-y;
+}
+.wjump__panel h2 {
+  margin: 0;
+  /* Clear of the close button. */
+  padding: 0 52px;
+  font-family: var(--display);
+  font-weight: 600;
+  font-size: 1.6em;
+  text-align: center;
+}
+.wjump__panel .btn {
+  flex: none;
+  align-self: stretch;
+}
+.wjump__panel .btn-row {
+  max-width: 640px;
+}
+.wjump__panel .btn-row .btn {
+  flex: 1;
+}
+.wjump__panel > .btn {
+  max-width: 640px;
+  width: 100%;
+  align-self: center;
+}
+.wjump__story {
+  display: flex;
+  align-items: center;
+  gap: 1em;
+  font-weight: 700;
+  line-height: 1.4;
+}
+.wjump__story p {
+  margin: 0 0 0.5em;
+}
+.wjump__rack {
+  width: clamp(110px, 26vmin, 230px);
+  height: auto;
+  flex: none;
+  filter: drop-shadow(0 6px 4px rgba(31, 51, 80, 0.25));
+}
+/* How the island's health shows in the ditches. */
+.wjump__isle {
+  margin: 0;
+  padding: 0.5em 0.9em;
+  border-radius: 16px;
+  background: #e2f6d6;
+  font-weight: 800;
+  line-height: 1.35;
+  text-align: center;
+}
+.wjump__isle.is-sick {
+  background: #f1e3cf;
+}
+.wjump__courses {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 10px;
+  width: 100%;
+}
+.wjump__course {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 6px 4px 8px;
+  border-radius: 18px;
+  background: #fff;
+  color: var(--ink);
+  font-weight: 900;
+  font-size: 0.82em;
+  line-height: 1.2;
+  border: 4px solid transparent;
+  box-shadow: 0 4px 0 rgba(31, 51, 80, 0.15);
+}
+.wjump__course small {
+  font-weight: 700;
+  font-size: 0.85em;
+  color: var(--ink-soft);
+}
+.wjump__course.is-on {
+  border-color: var(--green);
+}
+.wjump__course.is-locked .wjump__thumb,
+.wjump__course.is-locked span,
+.wjump__course.is-locked small {
+  opacity: 0.4;
+}
+.wjump__thumb {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 220 / 100;
+  border-radius: 12px;
+}
+.wjump__lock {
+  position: absolute;
+  top: 12%;
+  left: 50%;
+  translate: -50% 0;
+  width: 38%;
+  max-width: 64px;
+  height: auto;
+}
+.wjump__won {
+  position: absolute;
+  top: -10px;
+  right: -8px;
+  width: 44px;
+  height: auto;
+}
+/* Got across, but not dry: a green tick. */
+.wjump__tick {
+  position: absolute;
+  top: -8px;
+  right: -6px;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: var(--green);
+  border: 3px solid #fff;
+  box-shadow: 0 3px 0 rgba(31, 51, 80, 0.2);
+}
+.wjump__tick::after {
+  content: '';
+  position: absolute;
+  left: 8px;
+  top: 3px;
+  width: 6px;
+  height: 12px;
+  border: solid #fff;
+  border-width: 0 4px 4px 0;
+  rotate: 45deg;
+}
+.wjump__how {
+  margin: 0;
+  padding-left: 1.2em;
+  font-weight: 700;
+  line-height: 1.4;
+  align-self: stretch;
+}
+.wjump__keys {
+  color: var(--ink-soft);
+  font-size: 0.85em;
+}
+
+/* The result: you, the golden clog when you stayed dry, and how far every jump was. */
+.wjump__prize {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 0.4em;
+}
+.wjump__me {
+  height: clamp(90px, 22vmin, 190px);
+  width: auto;
+  animation: wjump-cheer 0.7s ease-in-out infinite;
+}
+.wjump__clog {
+  width: clamp(80px, 20vmin, 170px);
+  height: auto;
+  filter: drop-shadow(0 6px 4px rgba(31, 51, 80, 0.25));
+  animation: pulse 1.4s ease-in-out infinite;
+}
+@keyframes wjump-cheer {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-10px);
+  }
+}
+.wjump__line {
+  margin: 0;
+  font-weight: 900;
+  text-align: center;
+}
+.wjump__jumps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+.wjump__jumps li {
+  background: #fff;
+  border-radius: 14px;
+  padding: 0.4em 0.9em;
+  font-weight: 800;
+  box-shadow: 0 4px 0 rgba(31, 51, 80, 0.15);
+}
+.wjump__jumps b {
+  margin-left: 0.5em;
+  color: #c0532b;
+}
+/* Testing only: two small buttons between the big ones. */
+.wjump__debug {
+  position: absolute;
+  left: 50%;
+  bottom: 6px;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  z-index: 4;
+  opacity: 0.8;
+}
+.wjump__debug .btn {
+  font-size: 11px;
+  min-height: 26px;
+  padding: 2px 8px;
+  white-space: nowrap;
+}
+
+/* A phone held upright: the courses in rows, the panel tighter. */
+@media (max-width: 620px) {
+  .wjump__courses {
+    grid-template-columns: repeat(3, 1fr);
+  }
+  .wjump__panel {
+    padding: 0.8em 0.8em 1em;
+  }
+  .wjump__story {
+    flex-direction: column;
+  }
+  /* The names at the top take two rows here: the words pop up under them. */
+  .wjump__pops {
+    top: calc(env(safe-area-inset-top) + 104px);
+  }
+}
+/* A low screen (a phone on its side): everything in the panel a little smaller. */
+@media (max-height: 460px) {
+  .wjump__panel {
+    gap: 0.4em;
+    font-size: 0.86em;
+  }
+  .wjump__thumb {
+    max-height: 44px;
+    width: auto;
+  }
+}

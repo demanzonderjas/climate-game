@@ -1,0 +1,342 @@
+/* ---------- Behind the butcher's counter (Slagerij.tsx) ---------- */
+.sl {
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: clamp(8px, 1.6vmin, 18px);
+  padding: calc(env(safe-area-inset-top) + 12px) 12px calc(env(safe-area-inset-bottom) + 12px);
+  overflow: hidden;
+  font-size: clamp(16px, 2.4vmin, 24px);
+  /* A clean shop: white and light blue tiles above, a wooden floor below. */
+  background:
+    linear-gradient(90deg, rgba(120, 170, 200, 0.25) 2px, transparent 2px) 0 0 / 54px 54px,
+    linear-gradient(rgba(120, 170, 200, 0.25) 2px, transparent 2px) 0 0 / 54px 54px,
+    #eef7fb;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.sl__head {
+  width: min(1200px, 100%);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.sl__head h2 {
+  margin: 0;
+  font-family: var(--display);
+  font-weight: 600;
+  font-size: 1.5em;
+  color: var(--ink);
+}
+.sl__head .icon-btn {
+  font-size: 20px;
+  font-weight: 900;
+}
+.sl__say {
+  margin: 0;
+  width: min(900px, 100%);
+  background: #fff;
+  color: var(--ink);
+  border-radius: 18px;
+  padding: 0.6em 1em;
+  font-weight: 700;
+  text-align: center;
+  line-height: 1.35;
+  box-shadow: 0 5px 0 rgba(31, 51, 80, 0.2), inset 0 0 0 3px #ff6b5e;
+  animation: pop 0.3s ease-out;
+}
+.sl__say.is-bad {
+  background: #ffe9d6;
+}
+
+/* Sorting: the piece you hold, and the counter with the three trays. */
+.sl__top {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.sl__dock {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+.sl__item {
+  width: clamp(100px, 20vmin, 190px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 0;
+  background: #fff;
+  box-shadow: 0 6px 0 rgba(31, 51, 80, 0.2), inset 0 0 0 5px #ffd23f;
+  display: grid;
+  place-items: center;
+  cursor: grab;
+  animation: pop 0.35s ease-out, bob 2.4s ease-in-out 0.35s infinite;
+}
+.sl__item .art {
+  width: 78%;
+  height: 78%;
+  object-fit: contain;
+  pointer-events: none;
+}
+.sl__item.is-lifted {
+  opacity: 0.3;
+  animation: none;
+}
+.sl__left {
+  color: var(--ink);
+  font-weight: 800;
+}
+.sl__counter {
+  position: relative;
+  /* The picture is square with the counter in its middle band (rows 143 to 376 of 520): show only that band. */
+  width: min(1300px, 100%, 78vh);
+  aspect-ratio: 520 / 233;
+  flex: 0 0 auto;
+  margin-top: clamp(50px, 9vmin, 110px);
+  margin-bottom: clamp(10px, 3vmin, 40px);
+}
+.sl__bank {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+/* Three drop places over the counter's trays, each with its animal above it. */
+.sl__trays {
+  position: absolute;
+  /* From above the counter (the animal) down to the white trays behind the glass. */
+  inset: -14% 15% 30%;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 3%;
+}
+.sl__tray {
+  position: relative;
+  border: 0;
+  border-radius: 18px;
+  background: transparent;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0;
+  cursor: pointer;
+  transition: transform 0.15s, background 0.15s;
+}
+.sl__tray.is-over {
+  transform: scale(1.08);
+  background: rgba(255, 210, 63, 0.35);
+}
+.sl__tray.is-shake {
+  animation: shake 0.4s;
+}
+/* Tried already for this piece: not this animal. Dim until the piece lies on its tray. */
+.sl__tray.is-out {
+  opacity: 0.35;
+  filter: grayscale(0.7);
+  cursor: default;
+}
+.sl__who {
+  display: flex;
+  align-items: center;
+  gap: 0.3em;
+  font-size: 1.15em;
+  background: #fff;
+  border-radius: 999px;
+  padding: 0.15em 0.7em 0.15em 0.2em;
+  box-shadow: 0 4px 0 rgba(31, 51, 80, 0.18);
+  color: var(--ink);
+  font-size: 0.9em;
+}
+.sl__who .art {
+  width: clamp(40px, 8vmin, 90px);
+  height: clamp(40px, 8vmin, 90px);
+  object-fit: contain;
+}
+.sl__on {
+  flex: 1 1 auto;
+  width: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: flex-end;
+  padding-bottom: 6%;
+}
+.sl__on .art {
+  width: 46%;
+  object-fit: contain;
+  margin: 0 -7%;
+  animation: pop 0.3s ease-out;
+}
+.sl__ghost {
+  position: fixed;
+  z-index: 40;
+  width: clamp(90px, 16vmin, 160px);
+  transform: translate(-50%, -50%) rotate(-6deg);
+  pointer-events: none;
+  filter: drop-shadow(0 8px 6px rgba(0, 0, 0, 0.35));
+}
+.sl__ghost .art {
+  width: 100%;
+}
+
+/* The sum: one kilo of meat ate this many sacks; how many for all of it? */
+.sl__sum {
+  flex: 1 1 auto;
+  min-height: 0;
+  width: min(900px, 100%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(8px, 2vmin, 20px);
+}
+.sl__rule,
+.sl__row {
+  display: flex;
+  align-items: center;
+  gap: 0.3em;
+}
+.sl__rule {
+  background: #fff;
+  border-radius: 18px;
+  padding: 0.3em 0.8em;
+  box-shadow: 0 5px 0 rgba(31, 51, 80, 0.15);
+  color: var(--ink);
+  font-weight: 800;
+}
+.sl__rows {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2em;
+}
+.sl__rows.is-shake {
+  animation: shake 0.4s;
+}
+.sl__kg {
+  white-space: nowrap;
+}
+.sl__eq {
+  font-size: 1.6em;
+  font-weight: 900;
+  color: var(--ink);
+}
+.sl__meat {
+  width: clamp(48px, 11vmin, 160px);
+  height: clamp(48px, 11vmin, 160px);
+  object-fit: contain;
+}
+.sl__meat--small {
+  width: clamp(36px, 8vmin, 120px);
+  height: clamp(36px, 8vmin, 120px);
+}
+.sl__sack {
+  width: clamp(32px, 7.5vmin, 110px);
+  height: clamp(32px, 7.5vmin, 110px);
+  object-fit: contain;
+}
+/* Ten sacks in a row (the cow): smaller, so the row fits. */
+.sl__sum--many .sl__sack {
+  width: clamp(22px, 5vmin, 66px);
+  height: clamp(22px, 5vmin, 66px);
+}
+.sl__options,
+.sl__think {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: clamp(10px, 2vmin, 24px);
+}
+.sl__option {
+  min-width: 5em;
+  font-size: 1.2em;
+}
+.sl__think {
+  flex: 1 1 auto;
+  align-items: center;
+  align-content: center;
+}
+.sl__choice {
+  width: clamp(150px, 28vmin, 360px);
+  border: 0;
+  border-radius: 24px;
+  background: #fff;
+  box-shadow: 0 6px 0 rgba(31, 51, 80, 0.2);
+  padding: 0.8em 0.6em 1em;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.6em;
+  color: var(--ink);
+  font: inherit;
+  font-weight: 800;
+  line-height: 1.25;
+  cursor: pointer;
+  transition: transform 0.15s;
+  animation: pop 0.35s ease-out;
+}
+.sl__choice:hover {
+  transform: translateY(-4px);
+}
+/* A plate seen from above, with what is on it. */
+.sl__plate {
+  width: 86%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(circle, #ffffff 0 58%, #e3edf3 59% 66%, #ffffff 67%);
+  box-shadow: 0 4px 10px rgba(31, 51, 80, 0.18);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  align-content: center;
+}
+.sl__plate .art {
+  width: 40%;
+  height: 40%;
+  object-fit: contain;
+  margin: -3%;
+}
+.sl__end {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 20px;
+}
+.sl__shelf {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+}
+.sl__ends {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+}
+.sl__shelf .art {
+  width: clamp(70px, 14vmin, 140px);
+  height: clamp(70px, 14vmin, 140px);
+  object-fit: contain;
+  animation: pop 0.4s ease-out;
+}
+.sl__debug {
+  position: absolute;
+  bottom: 8px;
+  left: 8px;
+}
+.sl__sum > .btn,
+.sl__end > .btn,
+.sl__think > .btn {
+  flex: 0 0 auto;
+}

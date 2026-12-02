@@ -4,8 +4,128 @@
     {
       "name": "web",
       "runtimeExecutable": "npm",
-      "runtimeArgs": ["run", "dev"],
+      "runtimeArgs": [
+        "run",
+        "dev"
+      ],
       "port": 5310
+    },
+    {
+      "name": "web-sponge",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "run",
+        "dev",
+        "--",
+        "--port",
+        "5311",
+        "--bypass-lock"
+      ],
+      "port": 5311
+    },
+    {
+      "name": "web-rain",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "run",
+        "dev",
+        "--",
+        "--port",
+        "5312",
+        "--bypass-lock"
+      ],
+      "port": 5312
+    },
+    {
+      "name": "web-dike",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "run",
+        "dev",
+        "--",
+        "--port",
+        "5313",
+        "--bypass-lock"
+      ],
+      "port": 5313
+    },
+    {
+      "name": "web-river",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "run",
+        "dev",
+        "--",
+        "--port",
+        "5314",
+        "--bypass-lock"
+      ],
+      "port": 5314
+    },
+    {
+      "name": "web-dune",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "run",
+        "dev",
+        "--",
+        "--port",
+        "5315",
+        "--bypass-lock"
+      ],
+      "port": 5315
+    },
+    {
+      "name": "web-heat",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "run",
+        "dev",
+        "--",
+        "--port",
+        "5316",
+        "--bypass-lock"
+      ],
+      "port": 5316
+    },
+    {
+      "name": "web-drought",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "run",
+        "dev",
+        "--",
+        "--port",
+        "5317",
+        "--bypass-lock"
+      ],
+      "port": 5317
+    },
+    {
+      "name": "web-drill",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "run",
+        "dev",
+        "--",
+        "--port",
+        "5318",
+        "--bypass-lock"
+      ],
+      "port": 5318
+    },
+    {
+      "name": "web-jump",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "run",
+        "dev",
+        "--",
+        "--port",
+        "5319",
+        "--bypass-lock"
+      ],
+      "port": 5319
     }
   ]
 }

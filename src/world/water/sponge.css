@@ -1,0 +1,573 @@
+/* The learning screens of Waterland's sponge town: the pour test (SpongePour.tsx) and the garden planner
+   (SpongePlan.tsx). They sit in the shared shell of the science screens (.sci, .cp__head, .cp__say). */
+
+/* ---------- The pour test: three glass trays side by side, and the watering can under them ---------- */
+.wsponge-pour {
+  /* How wide one tray is: as big as the screen allows, three in a row. */
+  --tray: min(30vw, calc((100dvh - 330px) * 0.8), 300px);
+}
+.wsponge-pour__bench {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(4px, 2vw, 28px);
+  width: 100%;
+}
+.wsponge-pour__tray {
+  position: relative;
+  width: var(--tray);
+  padding: 0 0 0.2em;
+  border-radius: 18px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  cursor: pointer;
+}
+.wsponge-pour__pic {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+/* A table top under the trays. */
+.wsponge-pour__bench::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(96vw, calc(var(--tray) * 3.5));
+  height: calc(var(--tray) * 0.09);
+  margin-top: calc(var(--tray) * 0.98);
+  border-radius: 8px;
+  background: #c6935c;
+  border: 3px solid var(--ink);
+  z-index: -1;
+}
+.wsponge-pour__bench {
+  position: relative;
+  z-index: 0;
+  /* Room for the watering can over a tray, so it does not hang in front of the words. */
+  padding-top: calc(var(--tray) * 0.08);
+}
+.wsponge-pour__name {
+  margin-top: calc(var(--tray) * 0.1);
+  padding: 0.1em 0.7em;
+  border-radius: 999px;
+  background: #fff;
+  color: var(--ink);
+  font-family: var(--display);
+  font-weight: 600;
+  font-size: clamp(14px, calc(var(--tray) * 0.13), 24px);
+  box-shadow: 0 3px 0 rgba(31, 51, 80, 0.2);
+}
+/* Your guess: a little yellow flag on the tray you picked. */
+.wsponge-pour__flag {
+  position: absolute;
+  top: calc(var(--tray) * 0.04);
+  left: 50%;
+  transform: translateX(-50%) rotate(-3deg);
+  padding: 0.05em 0.6em;
+  border-radius: 8px;
+  background: var(--sun);
+  color: var(--ink);
+  border: 2.5px solid var(--ink);
+  font-family: var(--display);
+  font-weight: 600;
+  font-size: clamp(12px, calc(var(--tray) * 0.1), 20px);
+  white-space: nowrap;
+  animation: pop 0.3s ease-out;
+}
+/* While the can is being dragged, the trays that still want water show it. */
+.wsponge-pour__tray.is-open {
+  outline: 4px dashed rgba(255, 255, 255, 0.9);
+  outline-offset: 2px;
+}
+.wsponge-pour__bench.is-guess .wsponge-pour__tray,
+.wsponge-pour__bench.is-ask .wsponge-pour__tray {
+  animation: wsponge-nudge 2.4s ease-in-out infinite;
+}
+.wsponge-pour__bench.is-guess .wsponge-pour__tray:nth-child(2),
+.wsponge-pour__bench.is-ask .wsponge-pour__tray:nth-child(2) {
+  animation-delay: 0.3s;
+}
+.wsponge-pour__bench.is-guess .wsponge-pour__tray:nth-child(3),
+.wsponge-pour__bench.is-ask .wsponge-pour__tray:nth-child(3) {
+  animation-delay: 0.6s;
+}
+@keyframes wsponge-nudge {
+  0%,
+  80%,
+  100% {
+    translate: 0 0;
+  }
+  90% {
+    translate: 0 -5px;
+  }
+}
+/* The can over the tray it is poured on: tipped while the water comes, upright again after. */
+.wsponge-pour__pourer {
+  position: absolute;
+  top: calc(var(--tray) * -0.12);
+  left: 34%;
+  width: 56%;
+  height: auto;
+  transform-origin: 30% 70%;
+  transition: transform 0.35s ease-out;
+  pointer-events: none;
+}
+.wsponge-pour__pourer.is-pouring {
+  transform: rotate(-34deg);
+}
+.wsponge-pour__stream {
+  stroke-dasharray: 9 7;
+  animation: wsponge-stream 0.35s linear infinite;
+}
+@keyframes wsponge-stream {
+  to {
+    stroke-dashoffset: -16;
+  }
+}
+/* The shelf under the trays: the can waits here, and the big button comes here when it is time to go on. */
+.wsponge-pour__shelf {
+  flex: 0 0 auto;
+  height: calc(var(--tray) * 0.6 + 12px);
+  min-height: 84px;
+  display: grid;
+  place-items: center;
+  margin-bottom: calc(env(safe-area-inset-bottom) + 4px);
+}
+.wsponge-pour__can {
+  width: calc(var(--tray) * 0.62);
+  min-width: 78px;
+  aspect-ratio: 1;
+  border-radius: 24px;
+  touch-action: none;
+  cursor: grab;
+}
+.wsponge-pour__can .art {
+  width: 100%;
+  height: 100%;
+  filter: drop-shadow(0 6px 0 rgba(31, 51, 80, 0.18));
+}
+.wsponge-pour__can.is-off {
+  opacity: 0.45;
+  cursor: default;
+}
+.wsponge-pour__can.is-beckon {
+  animation: bob 1.4s ease-in-out infinite;
+}
+.wsponge-pour .wsponge-pour__ghost {
+  width: calc(var(--tray) * 0.62);
+  height: auto;
+  transform: translate(-50%, -50%) rotate(-14deg);
+}
+.wsponge-pour > .sci__go {
+  position: static;
+  margin-bottom: calc(env(safe-area-inset-bottom) + 10px);
+  min-width: min(320px, 70vw);
+}
+.wsponge-pour:has(> .sci__go) .wsponge-pour__shelf {
+  display: none;
+}
+@media (orientation: landscape) and (max-height: 500px) {
+  .wsponge-pour {
+    --tray: min(24vw, calc((100dvh - 190px) / 1.5));
+  }
+  .wsponge-pour__shelf {
+    position: absolute;
+    right: 8px;
+    bottom: 8px;
+    height: auto;
+    min-height: 0;
+    margin: 0;
+  }
+  .wsponge-pour__can {
+    width: 84px;
+  }
+  .wsponge-pour > .sci__go {
+    position: absolute;
+    margin: 0;
+    min-width: 0;
+  }
+}
+
+/* ---------- The garden planner: the garden from above, the rain meter over it, the crate and the tiles under it ---------- */
+.wsponge-plan {
+  /* What the rest of the screen takes from the height: the garden gets what is left. */
+  --chrome: 400px;
+  --cell: min(calc((100vw - 28px) / (var(--cols) + 1.15)), calc((100dvh - var(--chrome)) / (var(--rows) + 2.1)), 108px);
+}
+/* The rain meter: a glass tube with one drop for every bed the garden needs. */
+.wsponge-plan__meter {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 14px 4px 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.85);
+  border: 3px solid var(--ink);
+  box-shadow: 0 4px 0 rgba(31, 51, 80, 0.18);
+  max-width: 100%;
+}
+.wsponge-plan__meter .art {
+  width: clamp(30px, 5vmin, 44px);
+  height: auto;
+  flex: none;
+}
+.wsponge-plan__drops {
+  display: flex;
+  gap: clamp(2px, 0.6vw, 6px);
+}
+.wsponge-plan__drops i {
+  width: clamp(11px, 3.6vw, 22px);
+  aspect-ratio: 1;
+  border-radius: 0 50% 50% 50%;
+  transform: rotate(45deg) scale(0.86);
+  background: #dfe9f2;
+  box-shadow: inset 0 0 0 2px rgba(31, 51, 80, 0.3);
+  transition:
+    background 0.2s,
+    transform 0.2s;
+}
+.wsponge-plan__drops i.is-on {
+  background: #2f9bff;
+  box-shadow: inset 0 0 0 2px var(--ink);
+  transform: rotate(45deg) scale(1);
+}
+.wsponge-plan__meter.is-full {
+  background: #e3f6ff;
+  animation: pop 0.35s ease-out;
+}
+.wsponge-plan__main {
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+.wsponge-plan__board {
+  position: relative;
+  flex: none;
+}
+.wsponge-plan__board > * {
+  position: absolute;
+}
+/* The wall of the house: red bricks. */
+.wsponge-plan__wall {
+  top: 0;
+  border: 3px solid var(--ink);
+  border-radius: 10px 10px 0 0;
+  background:
+    repeating-linear-gradient(0deg, transparent 0 calc(var(--cell) * 0.2 - 2px), rgba(255, 240, 220, 0.55) calc(var(--cell) * 0.2 - 2px) calc(var(--cell) * 0.2)),
+    repeating-linear-gradient(90deg, transparent 0 calc(var(--cell) * 0.4 - 2px), rgba(255, 240, 220, 0.4) calc(var(--cell) * 0.4 - 2px) calc(var(--cell) * 0.4)),
+    #c9684a;
+}
+/* The street along the garden. */
+.wsponge-plan__street {
+  left: 0;
+  right: 0;
+  border-radius: 0 0 12px 12px;
+  background:
+    repeating-linear-gradient(90deg, transparent 0 calc(var(--cell) * 0.5 - 2px), rgba(31, 51, 80, 0.14) calc(var(--cell) * 0.5 - 2px) calc(var(--cell) * 0.5)),
+    #e8c9ae;
+  border: 3px solid var(--ink);
+}
+.wsponge-plan__door {
+  top: 0;
+  width: var(--cell);
+  display: grid;
+  place-items: end center;
+  pointer-events: none;
+}
+.wsponge-plan__door .art {
+  /* Sizes in cells: a percentage of a grid row would not hold the picture in. */
+  width: var(--cell);
+  height: calc(var(--cell) * 1.14);
+}
+.wsponge-plan__shed {
+  width: calc(var(--cell) * 1.2);
+  height: calc(var(--cell) * 1.2);
+  pointer-events: none;
+  z-index: 2;
+}
+.wsponge-plan__shed .art {
+  width: 100%;
+  height: 100%;
+}
+.wsponge-plan__gate {
+  width: var(--cell);
+  height: calc(var(--cell) * 0.8);
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  z-index: 2;
+}
+.wsponge-plan__gate .art {
+  /* A square picture, a bit bigger than its cell: it stands on the street. */
+  width: calc(var(--cell) * 1.15);
+  height: calc(var(--cell) * 1.15);
+  margin-top: calc(var(--cell) * -0.28);
+}
+/* Cut off: you cannot get there over the tiles any more. */
+.wsponge-plan__door.is-cut .art,
+.wsponge-plan__shed.is-cut .art {
+  filter: drop-shadow(0 0 0 #ff6b5e) drop-shadow(0 0 6px #ff6b5e);
+  animation: wsponge-cut 0.9s ease-in-out infinite;
+}
+@keyframes wsponge-cut {
+  50% {
+    filter: drop-shadow(0 0 0 #ff6b5e) drop-shadow(0 0 14px #ff6b5e);
+  }
+}
+/* The garden itself: earth under the tiles, a hedge around it. */
+.wsponge-plan__plot {
+  background: #8a6238;
+  outline: calc(var(--cell) * 0.07) solid #4f9a3e;
+  box-shadow: 0 0 0 calc(var(--cell) * 0.07 + 3px) var(--ink);
+  border-radius: 4px;
+}
+.wsponge-plan__cell {
+  position: absolute;
+  width: var(--cell);
+  height: var(--cell);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+.wsponge-plan__tile {
+  width: 96%;
+  height: 96%;
+}
+/* A bed: dark earth with a plant growing in it. */
+.wsponge-plan__cell.is-bed::before,
+.wsponge-plan__cell.is-tree::before {
+  content: '';
+  position: absolute;
+  inset: 5%;
+  border-radius: 22%;
+  background: radial-gradient(circle at 40% 35%, #7fd45c, #56b443);
+  box-shadow: inset 0 0 0 2px rgba(31, 51, 80, 0.35);
+  animation: pop 0.25s ease-out;
+}
+.wsponge-plan__plant {
+  position: relative;
+  width: 92%;
+  height: 92%;
+  margin-top: -18%;
+  animation: pop 0.3s ease-out;
+  pointer-events: none;
+}
+.wsponge-plan__cell.is-tree .art {
+  position: relative;
+  width: 125%;
+  height: 125%;
+  margin-top: -40%;
+  pointer-events: none;
+}
+.wsponge-plan__cell.is-tree {
+  z-index: 1;
+  cursor: default;
+}
+.sci .wsponge-plan__cell.is-hint {
+  outline-offset: -5px;
+  z-index: 1;
+}
+/* In the rain: water stands on the tiles, the beds drink it. */
+.wsponge-plan.is-rain .wsponge-plan__cell.is-tile::after,
+.wsponge-plan.is-done .wsponge-plan__cell.is-tile::after {
+  content: '';
+  position: absolute;
+  left: 22%;
+  top: 34%;
+  width: 56%;
+  height: 34%;
+  border-radius: 50%;
+  background: rgba(92, 200, 244, 0.85);
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.7);
+  animation: wsponge-puddle 1.6s ease-out both;
+}
+@keyframes wsponge-puddle {
+  from {
+    transform: scale(0);
+  }
+  to {
+    transform: scale(0.8);
+  }
+}
+/* After the shower: the little water on the path runs off into the beds beside it. */
+.wsponge-plan.is-done .wsponge-plan__cell.is-tile::after {
+  animation: wsponge-drain 1.8s ease-in both;
+}
+@keyframes wsponge-drain {
+  from {
+    transform: scale(0.8);
+    opacity: 1;
+  }
+  to {
+    transform: scale(0);
+    opacity: 0;
+  }
+}
+.wsponge-plan.is-rain .wsponge-plan__cell.is-bed::after {
+  content: '';
+  position: absolute;
+  left: 40%;
+  top: 30%;
+  width: 16%;
+  height: 22%;
+  border-radius: 0 50% 50% 50%;
+  rotate: 45deg;
+  background: #2f9bff;
+  animation: wsponge-sink 0.9s ease-in infinite;
+  animation-delay: calc(var(--n) * -0.18s);
+}
+@keyframes wsponge-sink {
+  from {
+    translate: 0 -40%;
+    opacity: 1;
+    scale: 1;
+  }
+  to {
+    translate: 0 90%;
+    opacity: 0;
+    scale: 0.3;
+  }
+}
+.wsponge-plan__rain {
+  inset: calc(var(--cell) * -0.3) 0 0;
+  pointer-events: none;
+  z-index: 4;
+  background: repeating-linear-gradient(100deg, transparent 0 22px, rgba(47, 155, 255, 0.55) 22px 24px, transparent 24px 46px);
+  background-size: 200% 200%;
+  mask-image: repeating-linear-gradient(0deg, #000 0 14px, transparent 14px 30px);
+  animation: wsponge-rain 0.5s linear infinite;
+}
+@keyframes wsponge-rain {
+  from {
+    background-position: 0 0;
+    mask-position: 0 0;
+  }
+  to {
+    background-position: -8px 0;
+    mask-position: 0 60px;
+  }
+}
+/* You, standing at the gate, then walking over the tiles. */
+.wsponge-plan__kid {
+  height: calc(var(--cell) * 1.25);
+  width: auto;
+  transform: translate(-50%, -100%);
+  transition:
+    left 0.38s linear,
+    top 0.38s linear;
+  pointer-events: none;
+  z-index: 3;
+  filter: drop-shadow(0 3px 0 rgba(31, 51, 80, 0.25));
+}
+.wsponge-plan__kid.is-walking {
+  animation: wsponge-step 0.4s ease-in-out infinite;
+}
+@keyframes wsponge-step {
+  50% {
+    margin-top: -4px;
+  }
+}
+/* What you drag into the garden, and under it the big button once it is time. */
+.wsponge-plan__tray {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(10px, 3vw, 28px);
+  min-height: 86px;
+  flex-wrap: wrap;
+  margin-bottom: calc(env(safe-area-inset-bottom) + 4px);
+}
+.wsponge-plan__src {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 4px 10px 6px;
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.88);
+  border: 3px solid var(--ink);
+  box-shadow: 0 5px 0 rgba(31, 51, 80, 0.2);
+  touch-action: none;
+  cursor: grab;
+  color: var(--ink);
+  font-family: var(--display);
+  font-weight: 600;
+  font-size: clamp(14px, 2.2vmin, 20px);
+  line-height: 1.1;
+}
+.wsponge-plan__src .art {
+  width: clamp(48px, 9vmin, 84px);
+  height: clamp(48px, 9vmin, 84px);
+}
+.wsponge-plan__src.is-beckon {
+  animation: bob 1.4s ease-in-out infinite;
+}
+.wsponge-plan .wsponge-plan__ghost {
+  width: calc(var(--cell) * 0.9);
+  height: calc(var(--cell) * 0.9);
+}
+.wsponge-plan__go {
+  flex: 0 0 auto;
+  min-width: min(260px, 60vw);
+}
+/* A wide screen: the crate and the tiles beside the garden instead of under it. */
+@media (min-aspect-ratio: 4/3) {
+  .wsponge-plan {
+    --chrome: 250px;
+    --cell: min(calc((100vw - 300px) / (var(--cols) + 1.15)), calc((100dvh - var(--chrome)) / (var(--rows) + 2.1)), 124px);
+  }
+  .wsponge-plan__main {
+    flex-direction: row;
+    gap: clamp(12px, 3vw, 44px);
+  }
+  .wsponge-plan__tray {
+    flex-direction: column;
+    width: clamp(120px, 18vw, 240px);
+    margin-bottom: 0;
+  }
+  .wsponge-plan__go {
+    min-width: 0;
+    width: 100%;
+  }
+}
+/* A phone on its side: every bit of height goes to the garden. */
+@media (orientation: landscape) and (max-height: 500px) {
+  .wsponge-plan {
+    --chrome: 148px;
+  }
+  .wsponge-plan__meter {
+    position: absolute;
+    left: 8px;
+    bottom: 8px;
+    flex-direction: column;
+    padding: 6px;
+    border-radius: 18px;
+  }
+  .wsponge-plan__drops {
+    flex-wrap: wrap;
+    max-width: 84px;
+    justify-content: center;
+  }
+  .wsponge-plan__drops i {
+    width: 12px;
+  }
+  .wsponge-plan__src .art {
+    width: 44px;
+    height: 44px;
+  }
+  .wsponge-plan__go {
+    min-height: 48px;
+    font-size: 1.05rem;
+  }
+}

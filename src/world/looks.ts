@@ -1,12 +1,18 @@
 import type { Look } from './draw';
+import { scoped } from '../state/profiles';
 
 // The player's own character: what you can choose from the start, and what you can buy with climate points.
 
 const KEY = 'klimaatkanjers.look.v1';
 
 /** `name` is what the child calls their character; it stays on this device. */
-export type Style = { name: string; skin: string; cut: string; hair: string; hat: string; top: string; shirt: string; bottom: string; pants: string };
-export type Part = Exclude<keyof Style, 'name'>;
+export type Style = {
+  name: string; skin: string; cut: string; hair: string; hat: string; top: string; shirt: string; bottom: string; pants: string;
+  /** What the kid wears on a cold island (see WINTER), apart from their own clothes elsewhere. */
+  winter?: Partial<Record<WinterPart, string>>;
+};
+export type Part = Exclude<keyof Style, 'name' | 'winter'>;
+type WinterPart = 'hat' | 'top' | 'bottom';
 export type Option = { id: string; colour: string; hat?: Look['hat']; cut?: Look['cut']; top?: Look['top']; bottom?: Look['bottom'] };
 
 /** Everything in the wardrobe, per row. */
@@ -25,6 +31,9 @@ export const WARDROBE: Record<Part, Option[]> = {
     { id: 'cut-tails', colour: '#ffffff', cut: 'tails' },
     { id: 'cut-curly', colour: '#ffffff', cut: 'curly' },
     { id: 'cut-bun', colour: '#ffffff', cut: 'bun' },
+    { id: 'cut-spiky', colour: '#ffffff', cut: 'spiky' },
+    { id: 'cut-buzz', colour: '#ffffff', cut: 'buzz' },
+    { id: 'cut-mop', colour: '#ffffff', cut: 'mop' },
   ],
   hair: [
     { id: 'hair-brown', colour: '#6b3f22' },
@@ -32,6 +41,13 @@ export const WARDROBE: Record<Part, Option[]> = {
     { id: 'hair-blond', colour: '#f2c14e' },
     { id: 'hair-ginger', colour: '#f28a1e' },
     { id: 'hair-red', colour: '#b0483a' },
+    // Fun colours, to buy in the shop.
+    { id: 'hair-pink', colour: '#ff8fc0' },
+    { id: 'hair-blue', colour: '#4aa3e8' },
+    { id: 'hair-purple', colour: '#9b6fd6' },
+    { id: 'hair-green', colour: '#5cc46a' },
+    { id: 'hair-silver', colour: '#d7dde6' },
+    { id: 'hair-coral', colour: '#ff7a6b' },
   ],
   hat: [
     { id: 'hat-none', colour: '#ffffff' },
@@ -81,6 +97,9 @@ export const WARDROBE: Record<Part, Option[]> = {
     { id: 'pants-grey', colour: '#6c7a92' },
     { id: 'pants-red', colour: '#d9483b' },
     { id: 'pants-green', colour: '#4f9a52' },
+    { id: 'pants-black', colour: '#3a3f4b' },
+    { id: 'pants-purple', colour: '#7a55b8' },
+    { id: 'pants-yellow', colour: '#f2c14e' },
   ],
 };
 
@@ -100,13 +119,16 @@ export const PRESETS: Omit<Style, 'name'>[] = [
 export const PRICES: Record<string, number> = {
   'cap-blue': 4, 'cap-pink': 4, 'hat-straw': 6, 'hat-crown': 10,
   'shirt-green': 3, 'shirt-purple': 3, 'shirt-pink': 3, 'shirt-orange': 3,
-  'pants-red': 3,
+  'pants-red': 3, 'pants-black': 3, 'pants-purple': 4,
+  'hair-pink': 6, 'hair-blue': 6,
   // Stadseiland: a bike helmet. Boereneiland: a flower wreath. IJseiland: a woolly hat. Koraalzee: a diving mask.
   // The further the island, the more premium its clothes: the points pile up as the journey goes on.
   'hat-helmet': 10, 'shirt-white': 7,
   'hat-wreath': 13, 'pants-green': 9,
   'hat-beanie': 16, 'shirt-ice': 11,
   'hat-goggles': 20, 'shirt-teal': 14,
+  // A hair colour from each island too: purple city lights, green fields, silver frost, coral.
+  'hair-purple': 9, 'pants-yellow': 8, 'hair-green': 12, 'hair-silver': 15, 'hair-coral': 18,
   // Clothes of another kind: a few from the start, then one for each island's weather.
   'top-stripes': 5, 'top-hoodie': 6, 'bottom-overalls': 6,
   'top-raincoat': 12, 'bottom-wellies': 15, 'top-coat': 18, 'bottom-flippers': 22,
@@ -120,10 +142,54 @@ export const CLOTHES_ISLE: Record<string, number> = {
   'hat-helmet': 1, 'shirt-white': 1,
   'hat-wreath': 2, 'pants-green': 2,
   'hat-beanie': 3, 'shirt-ice': 3,
-  'hat-goggles': 4, 'shirt-teal': 4,
-  // Stadseiland: a raincoat. Boereneiland: wellies. IJseiland: a warm coat. Koraalzee: flippers.
-  'top-raincoat': 1, 'bottom-wellies': 2, 'top-coat': 3, 'bottom-flippers': 4,
+  'hat-goggles': 5, 'shirt-teal': 5,
+  'hair-purple': 1, 'pants-yellow': 1, 'hair-green': 2, 'hair-silver': 3, 'hair-coral': 5,
+  // Stadseiland: a raincoat. Boereneiland: wellies. IJseiland: a warm coat. Koraalzee (the fifth island,
+  // after Waterland): flippers.
+  'top-raincoat': 1, 'bottom-wellies': 2, 'top-coat': 3, 'bottom-flippers': 5,
 };
+
+/**
+ * On a cold island (IJseiland) the wardrobe only has winter clothes for these parts; the colours,
+ * hair and skin stay as they are. Oma lends everyone a woolly hat and a warm coat there (`LENT`):
+ * free to wear on the cold island, but to wear them anywhere else you buy them.
+ */
+export const WINTER: Record<WinterPart, string[]> = {
+  hat: ['hat-beanie'],
+  top: ['top-coat', 'top-hoodie'],
+  bottom: ['bottom-trousers', 'bottom-overalls', 'bottom-wellies'],
+};
+export const LENT = ['hat-beanie', 'top-coat'];
+export const isWinterPart = (part: Part): part is WinterPart => part in WINTER;
+
+/** Can the player wear this here: it is free, it was bought, or (in the cold) Oma lends it. */
+export function canWearHere(id: string, owned: string[], cold: boolean): boolean {
+  const part = partOf(id);
+  if (cold && isWinterPart(part)) return WINTER[part].includes(id) && (canWear(id, owned) || LENT.includes(id));
+  return canWear(id, owned);
+}
+
+/**
+ * The clothes the kid has on: on a cold island their winter choice, or what they already wear if it
+ * is warm enough, or else the first winter piece (Oma's woolly hat and coat).
+ */
+export function dressFor(style: Style, cold: boolean): Style {
+  if (!cold) return style;
+  const worn = { ...style };
+  for (const part of Object.keys(WINTER) as WinterPart[]) {
+    const ok = WINTER[part];
+    const pick = style.winter?.[part];
+    worn[part] = pick && ok.includes(pick) ? pick : ok.includes(style[part]) ? style[part] : ok[0];
+  }
+  return worn;
+}
+
+/** Puts a piece on: on a cold island a winter piece goes into the winter outfit, not the everyday one. */
+export function putOn(style: Style, id: string, cold: boolean): Style {
+  const part = partOf(id);
+  if (cold && isWinterPart(part)) return { ...style, winter: { ...style.winter, [part]: id } };
+  return { ...style, [part]: id };
+}
 
 /** Can the player wear this: it is free, or it was bought. */
 export function canWear(id: string, owned: string[]): boolean {
@@ -154,9 +220,9 @@ export function lookOf(style: Omit<Style, 'name'>): Look {
   };
 }
 
-export function loadStyle(): Style {
+export function loadStyle(player?: string): Style {
   try {
-    const raw = localStorage.getItem(KEY);
+    const raw = localStorage.getItem(scoped(KEY, player));
     if (raw) return { ...DEFAULT_STYLE, ...(JSON.parse(raw) as Partial<Style>) };
   } catch {
     // No storage: use the standard character.
@@ -166,7 +232,7 @@ export function loadStyle(): Style {
 
 export function saveStyle(style: Style) {
   try {
-    localStorage.setItem(KEY, JSON.stringify(style));
+    localStorage.setItem(scoped(KEY), JSON.stringify(style));
   } catch {
     // Without storage the choice just lasts until the app closes.
   }

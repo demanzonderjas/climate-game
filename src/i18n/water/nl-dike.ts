@@ -1,0 +1,92 @@
+import type { DikeText } from '../../world/water/dikeText';
+
+// Dutch (the source): look after the dike: five weak spots, the sheep, building the dike in cross-section.
+// Short sentences: a child of six should be able to read them. Keep nl-dike.ts and en-dike.ts in step.
+
+const text: DikeText = {
+  job: {
+    title: 'Zorg voor de dijk',
+    intro: ['Een dijk moet je verzorgen. Jet zoekt de zwakke plekken.', 'En de zee komt hoger. Dus de dijk moet mee omhoog. Ga maar naar Jet!'],
+    done: ['De dijk is weer sterk!', 'Een dijk heeft zorg nodig: kijken, dichtmaken en schapen erop. En als de zee stijgt, moet de dijk mee omhoog.'],
+    steps: [
+      'Vraag Jet om haar lijst',
+      'Zoek de zwakke plekken. Maak ze dicht met klei ({n} van {of})',
+      'Breng de schapen naar de dijk',
+      'Bouw het lage stuk van de dijk hoger',
+    ],
+    labels: ['Praat', 'Maak dicht', 'Laat de schapen uit', 'Bouw'],
+  },
+  give: [
+    'Fijn dat je helpt, {name}! Een dijk moet je elke dag nakijken.',
+    'Hier is mijn lijst. Op de dijk zitten vijf zwakke plekken.',
+    'Loop over de dijk en kijk goed. Zie je iets geks? Maak het dicht met klei!',
+  ],
+  kinds: { mole: 'Molshoop', crack: 'Scheur', wet: 'Natte plek', bare: 'Kale plek', hole: 'Gat' },
+  open: '{what}: gevonden! Nu nog klei erop',
+  found: {
+    mole: 'Een molshoop! De mol graaft gangen in de dijk. Daar kan water doorheen.',
+    crack: 'Een scheur! Door de droogte is de dijk gebarsten. Zo loopt er water in.',
+    wet: 'Een natte plek! Hier sijpelt water door de dijk heen.',
+    bare: 'Een kale plek! Zonder gras spoelt de aarde weg.',
+    hole: 'Een gat! Dat heeft een dier gegraven. Zo wordt de dijk zwak.',
+  },
+  labels: {
+    look: 'Kijk',
+    clay: 'Pak klei',
+    fill: 'Maak dicht',
+    gate: 'Laat de schapen uit',
+    call: 'Roep de schapen',
+    build: 'Bouw de dijk hoger',
+    again: 'Bouw nog eens',
+  },
+  hints: {
+    askJet: 'Wat is dit? Vraag het aan Jet. Zij staat bij het dijkhuis.',
+    gotList: 'Je hebt de lijst van Jet! Ga over het bruggetje de dijk op en kijk goed om je heen.',
+    getClay: 'Maak het dicht met klei. De kleihoop ligt op de dijk, bij het bruggetje.',
+    needClay: 'Hier moet klei op. Haal klei bij de kleihoop!',
+    noSpot: 'Zoek eerst een zwakke plek op de dijk. Dan weet je waar de klei heen moet.',
+    gotClay: 'Klei laat geen water door. Breng hem naar de zwakke plek!',
+    fixed: 'Dicht! Stamp, stamp. Nog {n} te gaan.',
+    allFixed: 'Alle vijf dicht! Nu de schapen. Laat ze uit bij het dijkhuis.',
+    tipWest: 'Ik zag iets geks, verderop naar het westen. Loop maar met de pijl mee!',
+    tipEast: 'Ik zag iets geks, verderop naar het oosten. Loop maar met de pijl mee!',
+    sheepLater: 'De schapen komen straks. Maak eerst de zwakke plekken dicht.',
+    follow: 'De schapen lopen met je mee! Ga over het bruggetje de dijk op.',
+    lost: 'De schapen zijn je kwijt. Loop terug en roep ze!',
+    noPunt: 'Schapen varen niet mee. Loop met ze over het bruggetje.',
+    onDike: 'De schapen staan op de dijk! Hun hoeven stampen de grond stevig aan. En ze houden het gras kort en dicht.',
+    buildLater: 'Dit stuk dijk is te laag. Dat komt straks: eerst de zwakke plekken en de schapen.',
+    lowHere: 'Zie je het lage stuk van de dijk? Daar loopt hoog water zo overheen. Bouw het hoger!',
+    raised: 'Het lage stuk is nu hoog en sterk!',
+    storm: 'Daar komt de storm. Kijk maar bij de dijk!',
+    holds: 'De rivier staat hoog. Maar de dijk houdt het water tegen!',
+  },
+  build: {
+    title: 'Bouw de dijk',
+    back: 'Terug',
+    intro: 'Het water komt hoger dan de oude dijk. Bouw een nieuwe! Sleep het zand, de klei en het gras in de dijk.',
+    foot: 'Alles ligt erin. Hoe breed maak jij de voet? Sleep aan de gele knop. Test daarna met een golf!',
+    other: 'Sleep het in de dijk: binnenin, eromheen of buitenop.',
+    pick: 'Tik nu op de plek in de dijk waar het hoort: binnenin, eromheen of buitenop.',
+    parts: { sand: 'Zand', clay: 'Klei', grass: 'Gras' },
+    zones: { core: 'Binnenin', coat: 'Eromheen', skin: 'Buitenop' },
+    mark: 'Zo hoog komt het water',
+    narrower: 'Smaller',
+    wider: 'Breder',
+    test: 'Test met een golf',
+    wave: 'Daar komt het hoge water. En een golf!',
+    why: {
+      skinSand: 'O nee! Het zand ligt buitenop. Los zand spoelt zo weg.',
+      skinClay: 'O nee! De klei ligt bloot. Zonder gras brokkelt hij af in de golven.',
+      coatSand: 'O nee! Onder het gras ligt zand. Het water spoelt het zand eronder weg.',
+      steep: 'O nee! De dijk is te steil en te smal. De golf beukt ertegen en duwt hem om.',
+    },
+    again: 'Probeer opnieuw',
+    hintOrder: 'Zo hoort het: zand binnenin, klei eromheen en gras buitenop.',
+    hintFoot: 'Maak de voet breder. Op een flauwe helling loopt de golf rustig uit.',
+    held: 'De dijk houdt! Het zand maakt hem dik, de klei laat geen water door en het gras houdt alles vast. En op de brede voet loopt de golf rustig uit.',
+    done: 'Klaar',
+  },
+};
+
+export default text;

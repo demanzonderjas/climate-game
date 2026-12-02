@@ -1,17 +1,23 @@
 import { artUrl } from '../components/Art';
 import { fmt, type Strings } from '../i18n';
-import { play } from '../lib/sound';
+import { hold, play, step, voice, type Ground, type Opt, type SoundName } from '../lib/sound';
+import { grade } from '../state/age';
+import { forgetHalfway } from '../state/halfway';
+import { scoped } from '../state/profiles';
+import { forgetSeen } from './houseKit';
 import {
   BOAT_SEAT, drawArrow, drawBoat, drawFish, drawKid, drawLever, drawMill, drawPier, drawSpot, drawStall, drawThirst, drawWheel, ellipse, faceUrl, INK, LOOKS, mix,
   type Look, type Pose,
 } from './draw';
 import { KANJER, type Animal, type Geo } from './geo';
 import { ISLE_HEALTH } from './isles';
-import { CLOTHES_ISLE, lookOf, PRICES, type Style } from './looks';
-import { drawPerson, faceOf, loadDoll } from './doll';
+import { CLOTHES_ISLE, dressFor, lookOf, partOf, PRICES, type Style } from './looks';
+import { drawPerson, drawPoof, faceOf, loadDoll, poofIn } from './doll';
+import { poseOf, roam } from './wander';
+import { drawRelief, drawSnowTufts } from './relief';
 import * as M from './map';
-import type { Room, RoomSpot } from './rooms';
-import { animalH, plantH, SIZE } from './sizes';
+import { roomText, type Room, type RoomSpot } from './rooms';
+import { animalH, KID, plantH, SIZE } from './sizes';
 import { drawWeather, fadeOf, lasts, pickWeather, WX_DEFAULT, type Wx } from './weather';
 
 /** A fish in the sea: it swims up, leaps `hops` times along a line and dives under again. */
@@ -28,6 +34,18 @@ type Fish = {
 // those: see isle.ts.
 
 const SAVE_KEY = 'klimaatkanjers.world.v5';
+/** How far the player can zoom, on top of the zoom that fits the screen; step 2 is the normal view. */
+const ZOOMS = [0.6, 0.78, 1, 1.25, 1.55];
+const ZOOM_KEY = 'kk-zoom';
+function zoomSaved() {
+  try {
+    const n = Number(localStorage.getItem(ZOOM_KEY));
+    return Number.isInteger(n) && n >= 0 && n < ZOOMS.length && localStorage.getItem(ZOOM_KEY) !== null ? n : 2;
+  } catch {
+    return 2;
+  }
+}
+
 const SPEED = 190; // world units per second
 /**
  * The bike under the player, measured on its picture `bike-frame` (640 units across): the axles, the crank
@@ -55,13 +73,17 @@ const RISE = 1.5; // seconds a windmill takes to go up, part by part
 const PULLS = 3; // pulls on the factory lever
 const HOP = 0.45; // seconds to hop on or off the boat
 const SAIL = 1.5; // seconds the boat takes to sail out of (or into) view
+const POOF_HOP = 0.9; // from further away you poof into the boat: gone in a puff, the view glides over, poof on board
+const POOF_FAR = 140; // further from the boat than this, you poof instead of hopping
 
 export type QuestId = 'litter' | 'trees' | 'wind' | 'factory' | 'done';
 /** Who is talking: Bo, or someone who lives on the island (by their id). */
 export type Speaker = string;
 type ActionKind =
   | 'pick' | 'throw' | 'take' | 'dig' | 'plant' | 'water' | 'fill' | 'enter' | 'build' | 'lever'
-  | 'sow' | 'lift' | 'shop' | 'talk' | 'greet' | 'boat' | 'isle' | 'poke' | 'fruit' | 'feed' | 'house';
+  | 'sow' | 'lift' | 'shop' | 'talk' | 'greet' | 'boat' | 'isle' | 'poke' | 'fruit' | 'feed' | 'house' | 'grab';
+/** Tools small enough to hold in one hand like any small thing (a key), not by a long handle like the shovel. */
+const SMALL_TOOLS = new Set(['sleutel']);
 /** What fruit you carry to an animal is called (its `art` says which fruit). */
 const FOOD_TAG = 'food';
 /** Which fallen fruit each animal likes, by the animal's picture. Animals not listed eat none of it. */
@@ -76,8 +98,10 @@ const FOOD: Record<string, string[]> = {
   kip: ['g-apple', 'g-pear'],
   mus: ['g-apple'],
 };
+/** Does this animal (by its picture) eat any fruit at all? Where none does, there is nothing to feed. */
+export const eatsFruit = (art: string) => art in FOOD;
 /** Flying animals that keep hovering in the air; every other flyer is a bird and sits on the ground between flights. */
-const HOVERS = new Set(['g-butterfly', 'bee']);
+const HOVERS = new Set(['g-butterfly', 'bee', 'libel']);
 const hovers = (a: { art: string; fly?: boolean }) => !!a.fly && HOVERS.has(a.art);
 const isBird = (a: { art: string; fly?: boolean }) => !!a.fly && !HOVERS.has(a.art);
 /** Each bird's pictures in the air, all facing right: wings up, wings down. One frame: it flaps by squashing it. */
@@ -89,7 +113,13 @@ const FLY_FRAMES: Record<string, string[]> = {
   papegaaiduiker: ['papegaaiduiker-fly1', 'papegaaiduiker-fly2'],
 };
 /** Animal pictures that look to the left (the rest look right). */
-const FACES_LEFT = new Set(['mus', 'papegaaiduiker']);
+export const FACES_LEFT = new Set(['mus', 'papegaaiduiker']);
+/**
+ * Animals whose picture sits still (a portrait, also used in puzzles and the book) and that have a second one on
+ * the move: an animal living on the island, walking about or running from you, is drawn with that one.
+ */
+const ON_FOOT: Record<string, string> = { polarbear: 'polarbear-loopt', poolvos: 'poolvos-loopt', zeehond: 'zeehond-loopt' };
+export const onFoot = (art: string) => ON_FOOT[art] ?? art;
 /** How a bird in the air looks this moment: which picture, and how much it is squashed (one-frame flappers). */
 const wingFrame = (art: string, beat: number, glide: boolean): { id: string; squash: number } | null => {
   const frames = FLY_FRAMES[art];
@@ -143,9 +173,31 @@ export type Poke = {
   /** The lines to say, by picture (see `world.poke.things`); or the animal. */
   say?: string; animal?: string; bin?: string;
   colour?: string;
+  /** Poking it opens a screen of its own instead (the compost heap on the farm). */
+  open?: Place;
+  /** Half its width, for pointing at something wider than it is tall (see `Engine.wideOf`). */
+  wide?: number;
 };
+/**
+ * What a thing sounds like when it is picked up or put down, by a word in the name of its picture (or
+ * of the kind of litter it is). The first that fits counts; anything else makes a soft "flip".
+ */
+const CARRY_SOUND: [RegExp, SoundName][] = [
+  [/glas|jar|pot|bokaal|lamp|mug|mok/, 'clink'],
+  [/can|blik|bucket|emmer|sleutel|key|schop|shovel|broom|bezem|schaar|scissors|wrench|harness|tuig|panel|paneel|cable|kabel|kruiwagen|koevoet/, 'clank'],
+  [/crate|krat|kit|box|doos|pakket|kist|log|hout|turbine|vlees|meat|kaas|brood|bread|core|kern/, 'thud'],
+  [/egg|^ei$|eieren|nut|noot|acorn|eikel|cone|kokos|coconut|schelp|shell|steen|koraal|bottle|fles|toothbrush|pen$/, 'tok'],
+  [/peel|schil|mest|manure|compost|net|vis|fish|worm|banana|banaan|apple|appel|klokhuis|slipper|sedum|klei|sponge|balloon/, 'squish'],
+  [/paper|papier|krant|news|bag|zak|zaad|seed|leaf|blad|leaves|carton|karton|doosje|straw|rietje|wrapper|plastic|chips|klaver|clover|tarwe|wheat|schoof|hooi|bloem|flower|logboek|logbook|book|boek|envelope|drawing|juice/, 'rustle'],
+  [/carrot|wortel|aardappel|potato|pompoen|pumpkin|bonen|beans|crop|oogst/, 'pluck'],
+];
+/** Tools that have a sound of their own while the player's hands are busy with them, by picture. */
+const TOOL_SOUND: Record<string, SoundName> = { schaar: 'snip', scissors: 'snip', bezem: 'sweep', broom: 'sweep', pomp: 'pump', pump: 'pump', hamer: 'hammer' };
+
+/** A patch of ground that counts as the thing itself when you point at it: a lake, a rink, a field. */
+export type Zone = { x: number; y: number; rx: number; ry: number };
 /** Places that open a screen of their own; 'name' is the screen where an animal gets a name. */
-export type Place = 'boat' | 'shop' | 'workshop' | 'name' | 'puzzle' | 'house' | 'market';
+export type Place = 'boat' | 'shop' | 'workshop' | 'name' | 'puzzle' | 'house' | 'market' | 'compost' | 'hotel' | 'truck' | 'kaas' | 'melken' | 'slagerij' | 'sum' | 'stake' | 'board' | 'core' | 'albedo' | 'glass' | 'cave' | 'match' | 'thennow' | 'lake' | 'race' | 'logbook' | 'radio' | 'thermo' | 'power' | 'snowman' | 'pole' | 'meter' | 'diary' | 'water';
 /**
  * Something to do on one of the later islands. The island fills in what the button says;
  * `op` and the numbers tell the island what was pressed.
@@ -155,6 +207,12 @@ export type IsleAct = {
   label: string; art: string; done?: number; of?: number;
   /** How tall the thing is, so the button stays clear of it. */
   tall: number;
+  /** The thing to point at, when it is not where you stand to use it (a ship in the water, used from the quay). */
+  hit?: { x: number; y: number; tall: number; wide?: number };
+  /** Half its width, when it is wider than most things of its height (a building, a ship, a stall). */
+  wide?: number;
+  /** Ground that belongs to it: tapping anywhere on it is tapping the thing (the whole skating rink, not just its flag). */
+  zone?: Zone;
 };
 /** How long a name for an animal may be. */
 export const PET_NAME_MAX = 12;
@@ -168,6 +226,8 @@ export function portrait(who: string): string {
 }
 
 export type Hud = {
+  /** Whether the player can zoom further in, and out. */
+  zoom: { in: boolean; out: boolean };
   started: boolean;
   health: number;
   /** The job at hand: its name, how far it is, and a key that changes when the job does. */
@@ -179,6 +239,8 @@ export type Hud = {
   total: number;
   /** The thing in the player's hands that needs a choice (which bin?), shown while they are near. */
   holding: { art: string; name: string; ask: string } | null;
+  /** The player holds something that can be put down right here: its picture, for the drop button. */
+  drop: { art: string } | null;
   /**
    * What the action button does right now: its text, its picture and how far a job of
    * several presses is. The button sits next to the thing itself, at (x, y) on screen,
@@ -217,6 +279,8 @@ export type Hud = {
   cursor: { mode: 'walk' } | { mode: 'act'; art: string; label: string; close: boolean } | null;
   /** The weather right now, for the badge at the top right. */
   weather: Wx | null;
+  /** Something new was done since the Doe-boek was last opened. */
+  bookNew: boolean;
 };
 
 /** The one thing the player has in their hands. There is no backpack: everything goes step by step. */
@@ -230,10 +294,15 @@ type Carry =
 /** Anything that can be in the player's hands: what they carry, or a tool they are using. */
 export type Held = Carry | { kind: 'shovel' } | { kind: 'wrench' } | { kind: 'tool'; art: string };
 export type { Carry };
+/** Something lying where the player put it down. */
+type Dropped = { carry: Carry; x: number; y: number; isle: number };
+/** A dropped thing is known by where it lies. */
+const dropKey = (d: { x: number; y: number }) => `drop-${d.x}-${d.y}`;
 /** Something flying through the air for a moment: picked up, thrown away, planted. */
-type Flight = { t0: number; dur: number; from: { x: number; y: number }; to: () => { x: number; y: number }; item: Held; done?: () => void };
+/** `scale`: smaller than it is in your hands (a ladybug flying into the jar). */
+type Flight = { t0: number; dur: number; from: { x: number; y: number }; to: () => { x: number; y: number }; item: Held; done?: () => void; scale?: number };
 /** The player busy with their hands: digging, pouring water, filling the can, tightening a bolt. */
-type Anim = { kind: 'dig' | 'pour' | 'dip' | 'turn'; t0: number; dur: number; item: Held; done?: () => void };
+type Anim = { kind: 'dig' | 'pour' | 'dip' | 'turn' | 'shake'; t0: number; dur: number; item: Held; done?: () => void };
 export type Save = {
   started: boolean;
   /** The island the player is on: 0 is Kanjereiland. */
@@ -243,6 +312,11 @@ export type Save = {
   x: number;
   y: number;
   carry: Carry | null;
+  /**
+   * Things the player put down on the ground (the drop button), by island: they lie there until picked up again.
+   * Nothing goes from one island to the next: sailing away leaves what you hold by the pier.
+   */
+  dropped?: Dropped[];
   picked: string[];
   sorted: string[];
   /**
@@ -278,7 +352,33 @@ export type Save = {
   houses: number[];
   /** How often the game in a building was played to the end, by the building (see `roomSave`). */
   rooms: Record<string, number>;
+  /** Pick-ups left until the next sum comes first (see `sumGate`), and how many sums were solved. */
+  sumIn?: number;
+  sums?: number;
+  /**
+   * Little things the player did at least once, for the Doe-boek (see doeboek.ts): `<island>:<what>`,
+   * such as `2:shake` (shook a tree on the farm) or `0:surprise`. Shop things count on island 0.
+   */
+  deeds?: string[];
+  /** How many deeds there were when the Doe-boek was last opened: more now means something new is in it. */
+  bookSeen?: number;
+  /** Which row of islands the save counts in (see ROW): places in the row are kept in `at`, `gifts`, `dropped` and `deeds`. */
+  row?: number;
 };
+
+/**
+ * The row of islands, as the saves know it. 2: Waterland came in at place 4, before the Koraalzee, so in
+ * an older save everything kept by place from 4 on moves one place along.
+ */
+const ROW = 2;
+const ROW_NEW_AT = 4;
+
+/**
+ * A sum in pictures, to solve before picking something up: `a.n` of one thing plus (or minus) `b.n` of
+ * another (for minus, the same thing: some of them are taken away). `choices` are the numbers to pick from.
+ */
+/** A sum in pictures. For `×`: `a.n` groups of `b.n` of the same picture. */
+export type SumSpec = { a: { art: string; n: number }; b: { art: string; n: number }; op: '+' | '-' | '×'; answer: number; choices: number[] };
 
 /** Everything done on one of the later islands. */
 export type IsleState = {
@@ -294,6 +394,10 @@ export type IsleState = {
   tools: number[];
   /** On a farm island: the beds, the animals and what lies in the market crates (see farm.ts). */
   farm?: unknown;
+  /** On the ice island: see ice.ts. */
+  ice?: unknown;
+  /** On Waterland: see waterland.ts. */
+  water?: unknown;
 };
 
 /** From this far away the name of an animal you know starts to show. */
@@ -305,6 +409,8 @@ export type Prize = { kind: 'plant'; art: (typeof M.SURPRISE.plants)[number] } |
 export type Inter = {
   kind: ActionKind; x: number; y: number; d: number;
   i?: number; id?: string; bin?: M.BinId; npc?: M.NpcId; animal?: string; isle?: IsleAct; poke?: Poke;
+  /** Half its width for pointing, when the usual guess from its height is too narrow. */
+  wide?: number;
 };
 export type Offer = (kind: ActionKind, x: number, y: number, range: number, extra?: Partial<Inter>) => void;
 /** Tells one thing to do from another, wherever the player stands. */
@@ -313,7 +419,7 @@ const keyOf = (a: Inter) =>
 /** How tall each kind of thing is, so buttons stay clear of it and the mouse can point at all of it. */
 const TALL: Record<ActionKind, number> = {
   pick: 40, throw: 90, take: 50, dig: 26, plant: 26, water: 62, fill: 16, enter: 168, build: 30,
-  lever: 100, talk: 86, greet: 74, boat: 30, sow: 10, lift: 50, shop: 152, isle: 0, poke: 0, fruit: 30, feed: 74, house: 150,
+  lever: 100, talk: 86, greet: 74, boat: 30, sow: 10, lift: 50, shop: 152, isle: 0, poke: 0, fruit: 30, feed: 74, house: 150, grab: 40,
 };
 export type Circle = { x: number; y: number; r: number };
 type Spark = { x: number; y: number; vx: number; vy: number; age: number; life: number; colour: string };
@@ -325,6 +431,7 @@ export function freshSave(): Save {
     spots: M.SPOTS.map(() => 0), mills: M.MILLS.map(() => 0),
     tools: false, lever: 0, factoryOff: false, animals: [], names: {},
     points: 0, toldPoints: false, owned: [], gifts: [], found: [], wild: [], houses: M.HOUSES.map(() => 0), rooms: {},
+    row: ROW,
   };
 }
 
@@ -335,8 +442,20 @@ function giftKey(g: { x: number; y: number }): string {
 
 export function loadSave(): Save {
   try {
-    const raw = localStorage.getItem(SAVE_KEY);
-    if (raw) return { ...freshSave(), ...(JSON.parse(raw) as Partial<Save>) };
+    const raw = localStorage.getItem(scoped(SAVE_KEY));
+    if (raw) {
+      const kept = JSON.parse(raw) as Partial<Save>;
+      const s: Save = { ...freshSave(), ...kept };
+      if ((kept.row ?? 1) < ROW) {
+        const moved = (place: number) => (place >= ROW_NEW_AT ? place + 1 : place);
+        s.at = moved(s.at);
+        s.gifts = s.gifts.map((g) => (g.isle === undefined ? g : { ...g, isle: moved(g.isle) }));
+        s.dropped = s.dropped?.map((d) => ({ ...d, isle: moved(d.isle) }));
+        s.deeds = s.deeds?.map((d) => d.replace(/^\d+(?=:)/, (place) => String(moved(Number(place)))));
+        s.row = ROW;
+      }
+      return s;
+    }
   } catch {
     // Broken or blocked storage: just start a new game.
   }
@@ -433,7 +552,10 @@ export class Engine {
   protected time = 0;
   protected vw = 1;
   protected vh = 1;
-  protected zoom = 1;
+  protected zoom = 1; // what the view uses now: glides towards baseZoom * ZOOMS[zoomStep]
+  protected baseZoom = 1; // fits the screen
+  protected zoomStep = zoomSaved();
+  protected wheel = 0; // scrolled so far towards the next zoom step
   protected cam = { x: 0, y: 0 };
 
   protected s: Save;
@@ -447,7 +569,7 @@ export class Engine {
    * Where the player is walking to after a click or tap, and the corners to pass on the way (see `route`).
    * With `tall` it is a thing (that tall) to use on arrival.
    */
-  protected goal: { x: number; y: number; stuck: number; path: [number, number][]; tries: number; tall?: number } | null = null;
+  protected goal: { x: number; y: number; stuck: number; path: [number, number][]; tries: number; tall?: number; wide?: number; zone?: Zone } | null = null;
   protected mouse: { x: number; y: number } | null = null; // where the mouse is on the canvas (a finger leaves none)
   protected hover: Inter | null = null; // the thing under the mouse that a click would use
   protected hoverWalk = false; // the mouse is over ground a click would walk to
@@ -505,7 +627,9 @@ export class Engine {
   protected raised = new Map<number, number>(); // windmill -> moment it started going up
   protected later: { at: number; run: () => void }[] = []; // things that happen a moment from now
   /** A trip by boat: stepping on board and sailing off ('out'), or sailing in and stepping ashore ('in'). */
-  protected voyage: { kind: 'out' | 'in'; t0: number; from: { x: number; y: number }; done?: () => void } | null = null;
+  protected voyage: { kind: 'out' | 'in'; t0: number; from: { x: number; y: number }; done?: () => void; poof?: 'far' | 'aboard' } | null = null;
+  /** Puffs of cloud where somebody just vanished (engine time they started). */
+  protected poofs: { x: number; y: number; t0: number }[] = [];
   protected landed: (() => void) | null = null; // what to do once the player stands on the pier
   protected appeared = new Map<string, number>(); // flower/animal -> moment it showed up
   protected saveTimer = 0;
@@ -530,7 +654,11 @@ export class Engine {
     this.name = style.name.trim() || t.world.wardrobe.noName;
     loadDoll().catch(() => undefined); // the painted kid; drawKid stands in until it is there
     this.onHud = onHud;
-    this.onPlace = onPlace;
+    // Every screen that opens counts for the Doe-boek (the compost heap, the market, the bee hotel...).
+    this.onPlace = (place, animal) => {
+      if (place !== 'name' && place !== 'house' && place !== 'boat') this.deed(`place:${place}`);
+      onPlace(place, animal);
+    };
     this.ctx = canvas.getContext('2d')!;
     this.probe = document.createElement('canvas').getContext('2d')!;
     this.s = loadSave();
@@ -538,7 +666,7 @@ export class Engine {
     this.resizer = new ResizeObserver(() => this.resize());
 
     this.load([
-      'tree', 'g-pine', 'g-sprout', 'house', 'factory', 'smoke', 'g-rainbow', 'leaf', 'winkel',
+      'tree', 'g-pine', 'g-sprout', 'house', 'factory', 'smoke', 'g-rainbow', 'leaf', 'winkel', 'poof',
       ...M.BINS.map((b) => `bin-${b.id}`),
       ...M.LITTER.map((l) => l.item),
       ...M.FLOWERS.map((f) => f.art),
@@ -546,7 +674,7 @@ export class Engine {
       ...M.SURPRISE.plants,
       'workshop', 'kit', 'boat-world',
       'watering-can', 'shovel', 'wrench', 'seeds', 'packet', 'stump', 'crate', 'point',
-      ...geo.animals.flatMap((a) => [a.art, ...(a.fly ? FLY_FRAMES[a.art] ?? [] : [])]),
+      ...geo.animals.flatMap((a) => [a.art, onFoot(a.art), ...(a.fly ? FLY_FRAMES[a.art] ?? [] : [])]),
       ...Object.values(FRUIT).flat(),
     ]);
 
@@ -721,38 +849,68 @@ export class Engine {
     }
   }
 
+  /** The islanders who stand somewhere and may stroll around it (Oma stands in her shop). */
+  protected people(): { id: string; x: number; y: number }[] {
+    return M.NPCS.filter((n) => n.id !== 'oma');
+  }
+
+  private oma: { x: number; y: number } | null = null;
+  /** Where Oma stands: behind her counter, a little behind the front of the stall. */
+  protected omaSpot() {
+    this.oma ??= { x: this.g.shop.x, y: this.g.shop.y - 8 };
+    return this.oma;
+  }
+
+  /** Islanders stroll a few steps around their spot, and Oma walks to and fro behind her counter. */
+  protected stroll(dt: number) {
+    for (const n of this.people()) {
+      roam(n, dt, this.p, {
+        radius: 45,
+        speed: 24,
+        ok: (x, y) => {
+          if (!this.walkable(x, y)) return false;
+          // Not into anything else (their own circle in the list stands where they are now).
+          return !this.solids().some((c) => !(c.x === n.x && c.y === n.y - 4) && Math.hypot(x - c.x, y - c.y) < c.r + 16);
+        },
+      });
+    }
+    roam(this.omaSpot(), dt, this.p, { radius: 24, speed: 16, line: true, ok: () => true });
+  }
+
   /**
    * Oma Tine's shop: the painted stall, Oma behind the counter (only what shows between the counter
    * and the awning) and the word on its sign. Measured on its picture `winkel` (480 across).
    */
   protected drawShop(x: number, y: number, t: number) {
     const ctx = this.ctx;
-    const img = this.imgs.get('winkel');
+    const look = M.SHOPS[this.isleIndex]?.look ?? M.STALL;
+    const img = this.imgs.get(look.art);
     if (!img?.naturalWidth) {
       drawStall(ctx, x, y, this.t.world.actions.shop);
       return;
     }
     const H = 200; // the stall's height in the world
     const u = H / 480; // world units per pixel of the picture
-    const top = y - 471 * u; // the picture's top (its stall stands on 471)
+    const top = y - look.base * u; // the picture's top
     ctx.fillStyle = 'rgba(20,40,60,.18)';
     ellipse(ctx, x, y + 2, 96, 13);
     ctx.fill();
-    ctx.drawImage(img, x - 240 * u, top, 480 * u, 480 * u);
-    // Oma, just behind the counter: clipped to the opening, so the counter hides her legs.
+    // Oma first, clipped to the opening, and the stall over her: the counter (and what lies on it)
+    // hides her legs, and icicles hang in front of her.
     ctx.save();
     ctx.beginPath();
-    ctx.rect(x - 200 * u, top + 200 * u, 400 * u, 145 * u);
+    ctx.rect(x - 200 * u, top + look.open * u, 400 * u, (look.counter - look.open) * u);
     ctx.clip();
-    const flip = this.p.x < x;
-    drawPerson(ctx, x, y - 8, LOOKS.oma, { facing: Math.abs(this.p.x - x) > 30 ? 'side' : 'down', flip, phase: 0, moving: false, time: t + x });
+    const oma = this.omaSpot();
+    drawPerson(ctx, oma.x, oma.y, LOOKS[look.oma ?? 'oma'], poseOf(oma, t));
     ctx.restore();
+    ctx.drawImage(img, x - 240 * u, top, 480 * u, 480 * u);
     // The word on the empty sign board.
     ctx.font = "600 22px 'Fredoka Variable', sans-serif";
     ctx.fillStyle = INK;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(this.t.world.actions.shop, x, top + 47 * u);
+    ctx.fillText(this.t.world.actions.shop, x, top + look.sign * u);
   }
 
   /** Fetches pictures so they can be drawn. */
@@ -783,6 +941,7 @@ export class Engine {
     c.addEventListener('pointerup', this.onUp);
     c.addEventListener('pointercancel', this.onUp);
     c.addEventListener('pointerleave', this.onLeave);
+    c.addEventListener('wheel', this.onWheel, { passive: false });
     window.addEventListener('keydown', this.onKeyDown);
     window.addEventListener('keyup', this.onKeyUp);
     window.addEventListener('blur', this.onBlur);
@@ -799,6 +958,7 @@ export class Engine {
     c.removeEventListener('pointerup', this.onUp);
     c.removeEventListener('pointercancel', this.onUp);
     c.removeEventListener('pointerleave', this.onLeave);
+    c.removeEventListener('wheel', this.onWheel);
     window.removeEventListener('keydown', this.onKeyDown);
     window.removeEventListener('keyup', this.onKeyUp);
     window.removeEventListener('blur', this.onBlur);
@@ -821,17 +981,19 @@ export class Engine {
     if (!this.riding() || this.time < this.rangAt + 0.5) return;
     this.rangAt = this.time;
     play('bell');
+    this.deed('bell');
   }
 
   /** Next line of the conversation. */
   advance() {
     const d = this.dialog;
     if (!d) return;
-    play('tap');
     if (d.i + 1 < d.lines.length) {
       d.i += 1;
+      this.babble(d.who);
       return;
     }
+    play('tap');
     this.dialog = null;
     d.then?.();
   }
@@ -852,6 +1014,8 @@ export class Engine {
 
   reset() {
     this.s = freshSave();
+    forgetHalfway();
+    forgetSeen();
     this.p.x = this.s.x;
     this.p.y = this.s.y;
     this.dialog = null;
@@ -878,8 +1042,27 @@ export class Engine {
 
   /** The player chose other clothes. */
   setStyle(style: Style) {
-    this.look = lookOf(style);
+    this.look = lookOf(dressFor(style, M.COLD.has(this.isleIndex)));
     this.name = style.name.trim() || this.t.world.wardrobe.noName;
+  }
+
+  /**
+   * Remembers that the player did something for the Doe-boek (see doeboek.ts), the first time only.
+   * `shop`: it counts for the shop page instead of for this island.
+   */
+  deed(what: string, shop = false) {
+    const s = this.s;
+    const key = `${shop ? 0 : this.isleIndex}:${what}`;
+    s.deeds ??= [];
+    if (s.deeds.includes(key)) return;
+    s.deeds.push(key);
+    this.save();
+  }
+
+  /** The Doe-boek was opened: what is in it now is not new anymore. */
+  bookOpened() {
+    this.s.bookSeen = this.s.deeds?.length ?? 0;
+    this.save();
   }
 
   /** Buys a bag of flower seeds: it goes straight into the player's hands. */
@@ -888,9 +1071,10 @@ export class Engine {
     const seed = M.SEEDS.find((one) => one.art === art);
     const price = seed?.price ?? 0;
     if (s.carry) return 'hands';
-    if (s.points < price || !this.sells(seed?.isle)) return 'poor';
+    if (s.points < price || !this.sells(seed?.isle) || !M.sellsHere(this.isleIndex, art)) return 'poor';
     s.points -= price;
     this.pickUp({ kind: 'seed', art }, this.g.shop.x, this.g.shop.y - 50);
+    this.deed('seed', true);
     this.save();
     return 'ok';
   }
@@ -902,6 +1086,7 @@ export class Engine {
   buySurprise(): Prize | 'hands' | 'poor' {
     const s = this.s;
     if (s.carry) return 'hands';
+    if (M.SHOPS[this.isleIndex]?.surprise === false) return 'poor';
     const price = this.surprisePrice();
     if (s.points < price) return 'poor';
     s.points -= price;
@@ -918,6 +1103,7 @@ export class Engine {
       // It is the player's right away; it hops into their hands once the shop has shown it.
       s.carry = { kind: 'seed', art: prize.art };
     }
+    this.deed('surprise', true);
     this.save();
     return prize;
   }
@@ -937,10 +1123,12 @@ export class Engine {
       delete s.names[id];
     } else {
       s.names[id] = clean;
+      this.deed('name');
       play('good');
       const index = this.g.animals.findIndex((a) => a.id === id);
       if (index >= 0) {
         const pos = this.animalAt(this.g.animals[index], index);
+        this.call(this.g.animals[index].art, pos.x, pos.y, 900, { at: 0.25 });
         this.burst(pos.x, pos.y - pos.lift - 20, 12, '#ffd23f');
       }
       this.note(fmt(this.t.world.pets.named, { pet: clean }));
@@ -953,9 +1141,13 @@ export class Engine {
     const s = this.s;
     const price = PRICES[id] ?? 0;
     if (s.owned.includes(id) || s.points < price || !this.sells(CLOTHES_ISLE[id])) return false;
+    const part = partOf(id);
+    if (!M.sellsHere(this.isleIndex, id, part === 'hair' || part === 'shirt' || part === 'pants')) return false;
     s.points -= price;
     s.owned.push(id);
-    play('win');
+    play('till');
+    play('win', { at: 0.3 });
+    this.deed('clothes', true);
     this.save();
     return true;
   }
@@ -1006,9 +1198,15 @@ export class Engine {
   depart(done: () => void) {
     this.releaseInput();
     this.dialog = null;
-    this.voyage = { kind: 'out', t0: this.time, from: { x: this.p.x, y: this.p.y }, done };
+    const { x, y } = this.g.boat;
+    const far = Math.hypot(this.p.x - (x + BOAT_SEAT.x), this.p.y - (y + BOAT_SEAT.y)) > POOF_FAR;
+    this.voyage = { kind: 'out', t0: this.time, from: { x: this.p.x, y: this.p.y }, done, poof: far ? 'far' : undefined };
+    // Far from the boat you do not walk over: you vanish in a puff and poof up on board.
+    if (far) this.poofs.push({ x: this.p.x, y: this.p.y, t0: this.time });
     this.hopAt = this.time;
-    play('flip');
+    play(far ? 'poof' : 'jump');
+    // The boat casts off with a blast of its horn.
+    play('horn', { at: (far ? POOF_HOP : HOP) + 0.1, vol: 0.8 });
   }
 
   /** The game opens with the boat sailing in, the player on board. */
@@ -1024,6 +1222,12 @@ export class Engine {
 
   /** Sails to another island. The screen code then starts the game for that island. */
   travel(to: number) {
+    // What you hold stays on this island: it waits by the pier.
+    const item = this.s.carry;
+    if (item && !this.release(0, 0, false)) {
+      const pier = this.g.pier;
+      this.layDown(item, pier.x + pier.w / 2 + (Math.random() - 0.5) * 30, pier.y - 14);
+    }
     this.s.carry = null;
     this.s.at = to;
     this.save();
@@ -1091,10 +1295,11 @@ export class Engine {
     const first = !this.roomPlays(key);
     s.rooms[this.roomSave(key)] = this.roomPlays(key) + 1;
     this.poked.set(key, { t0: this.time, how: 'bounce' });
-    play('good');
+    play('door-shut');
+    play('good', { at: 0.15 });
     this.burst(spot.x, spot.y - spot.h * 0.7, 12, '#ffd23f');
     this.earn(first ? M.POINTS.house : M.POINTS.houseAgain, spot.x, spot.y - spot.h - 20);
-    this.note(this.t.world.houses.games[spot.room.game].thanks);
+    this.note(roomText(this.t.world.houses, spot.room).thanks);
     this.save();
   }
 
@@ -1112,6 +1317,8 @@ export class Engine {
     if (this.dialog) return this.advance();
     const a = this.near;
     if (!a || !this.s.started || this.paused) return;
+    // Every few pick-ups a sum comes first (see sumGate); solving it picks the thing up after all.
+    if (!this.passGate && this.sumGate(a)) return;
     this.beforeAction(a);
     const s = this.s;
     const w = this.t.world;
@@ -1160,10 +1367,8 @@ export class Engine {
         this.face(a.x, a.y);
         this.act('dig', 0.42, { kind: 'shovel' });
         this.burst(a.x, a.y - 8, 7, '#9b6b43');
-        if (s.spots[a.i!] < HOLE) {
-          play('tap');
-        } else {
-          play('good');
+        if (s.spots[a.i!] >= HOLE) {
+          play('good', { at: 0.2 });
           this.note(w.hints.holeDone);
         }
         break;
@@ -1173,7 +1378,8 @@ export class Engine {
         s.spots[a.i!] = PLANTED;
         this.spotFocus = a.i!;
         this.putDown(`spot-${a.i}`, a.x, a.y - 14, () => {
-          play('good');
+          play('thud', { vol: 0.6 });
+          play('good', { at: 0.1 });
           this.burst(a.x, a.y - 14, 8, '#5cc46a');
         });
         this.note(w.hints.thirsty);
@@ -1189,9 +1395,9 @@ export class Engine {
         this.arrive.set(`spot-${a.i}`, this.time + pouring);
         this.grown.set(a.i!, this.time + pouring);
         this.face(a.x, a.y);
-        play('tap');
         this.act('pour', pouring, { kind: 'can' }, () => {
           this.cheer(a.x, a.y - 30);
+          play('grow', { at: 0.1 });
           this.burst(a.x, a.y - 24, 14, '#3aa0e6');
           this.earn(M.POINTS.tree, a.x, a.y - 60);
           const all = this.treesDone() === M.SPOTS.length;
@@ -1206,7 +1412,6 @@ export class Engine {
         if (!s.spots.some((n) => n === PLANTED)) return this.hint(w.hints.needPlanted);
         s.carry = { kind: 'can' };
         this.face(a.x, a.y);
-        play('flip');
         // Dip the can into the pond.
         this.act('dip', 0.7, { kind: 'can' }, () => {
           play('good');
@@ -1219,14 +1424,16 @@ export class Engine {
         if (!this.workshopOpen()) return this.hint(w.workshop.closed);
         if (s.carry?.kind === 'kit') return this.hint(w.workshop.busy);
         if (s.carry) return this.hint(this.handsFull());
-        play('tap');
+        // One kit at a time: the one you put down comes first (or the puzzle would hand out a second).
+        if (this.droppedHere().some((d) => d.carry.kind === 'kit')) return this.hint(w.hints.kitLeft);
+        play('door');
         this.onPlace('workshop');
         break;
       }
       case 'house': {
         if (s.carry) return this.hint(this.handsFull());
         this.face(a.x, a.y);
-        play('tap');
+        play('door');
         this.onPlace('house', a.id);
         break;
       }
@@ -1237,7 +1444,7 @@ export class Engine {
         this.face(a.x, a.y);
         // The crate lands, then the windmill goes up part by part while you tighten the bolts.
         this.putDown(`mill-${i}`, a.x, a.y - 16, () => {
-          play('good');
+          play('thud');
           this.burst(a.x, a.y - 20, 10, '#ffffff');
           this.act('turn', RISE, { kind: 'wrench' });
         });
@@ -1246,6 +1453,8 @@ export class Engine {
           at: this.time + 0.42 + RISE + 0.2,
           run: () => {
             this.cheer(a.x, a.y - 150);
+            // The sails catch the wind.
+            play('power-up', { at: 0.2, vol: 0.7 });
             this.earn(M.POINTS.mill, a.x, a.y - 175);
             this.after(before, this.millsDone() === M.MILLS.length ? 'wind' : null);
             this.save();
@@ -1255,18 +1464,20 @@ export class Engine {
       }
       case 'lever': {
         if (this.millsDone() < M.MILLS.length) {
-          play('bad');
+          play('hmm');
           return this.say('bo', w.factoryEarly);
         }
         s.lever += 1;
         this.face(a.x, a.y);
         this.hopAt = this.time;
+        play('clunk');
         if (s.lever < PULLS) {
-          play('tap');
           this.burst(a.x, a.y - 50, 8, '#ffd23f');
           this.note(w.hints.pull);
         } else {
           s.factoryOff = true;
+          // The machines wind down, and then it is quiet.
+          play('power-down', { at: 0.1 });
           this.cheer(M.FACTORY.x, M.FACTORY.y - 150);
           this.earn(M.POINTS.factory, a.x, a.y - 110);
           this.after(before, 'factory');
@@ -1274,14 +1485,15 @@ export class Engine {
         break;
       }
       case 'talk': {
+        this.deed('talk');
         const lines = w.npc[a.npc!];
         const h = this.health();
         if (a.npc === 'sam' && !s.tools) {
           // Sam looks after the forest: he hands you his shovel and his watering can.
-          play('tap');
           this.say('sam', w.npc.sam.tools, () => {
             s.tools = true;
             play('good');
+            play('clank', { at: 0.4 });
             this.burst(a.x, a.y - 60, 12, '#ffd23f');
             const from = { x: a.x, y: a.y - 34 };
             // First the can (it goes into your backpack), then the shovel, which stays in your hands.
@@ -1294,13 +1506,13 @@ export class Engine {
           });
           break;
         }
-        play('tap');
         this.gossip(a.npc!, h < 35 ? lines.sick : h < 100 ? lines.mid : lines.well);
         break;
       }
       case 'greet': {
         s.animals.push(a.animal!);
         this.cheer(a.x, a.y - 40);
+        this.call(this.g.animals.find((one) => one.id === a.animal)?.art ?? '', a.x, a.y, 900, { at: 0.25 });
         this.earn(M.POINTS.animal, a.x, a.y - 70);
         // Bo tells about the animal, and then the player may make up a name for it.
         this.say('bo', [this.animalInfo(a.animal!).line], () => this.onPlace('name', a.animal));
@@ -1316,9 +1528,20 @@ export class Engine {
         this.appeared.set(key, this.time + 0.42);
         this.putDown(key, a.x, a.y - 10, () => {
           this.cheer(a.x, a.y - 30);
+          play('grow', { at: 0.15 });
           this.burst(a.x, a.y - 16, 10, '#5cc46a');
         });
         this.note(w.hints.sown);
+        break;
+      }
+      case 'grab': {
+        if (s.carry) return this.hint(this.handsFull());
+        const d = s.dropped?.[a.i!];
+        if (!d) return;
+        s.dropped!.splice(a.i!, 1);
+        this.appeared.delete(dropKey(d));
+        this.face(d.x, d.y);
+        this.pickUp(d.carry, d.x, d.y - 12);
         break;
       }
       case 'lift': {
@@ -1347,18 +1570,29 @@ export class Engine {
         break;
       case 'poke': {
         const p = a.poke!;
+        if (p.open) {
+          this.face(p.x, p.y);
+          play(this.openSound(p));
+          this.onPlace(p.open);
+          return;
+        }
         // Every press shakes it again; what it says and the chance of fruit come at most once per POKE_REST,
         // so pressing fast neither makes the message flicker nor rains fruit.
         const last = this.poked.get(p.key);
         const fresh = last?.said === undefined || this.time - last.said >= POKE_REST;
         this.face(p.x, p.y);
         this.poked.set(p.key, { t0: this.time, how: p.how, said: fresh ? this.time : last!.said, spun: p.how === 'spin' ? this.wob(p.key).spin : undefined });
-        play(p.how === 'hop' || p.verb === 'done' ? 'good' : p.how === 'spin' ? 'flip' : 'tap');
+        this.pokeSound(p);
         this.burst(p.x, p.y - Math.min(p.tall * 0.6, 90), fresh ? (p.how === 'hop' ? 10 : 7) : 4, p.colour ?? '#ffffff');
         if (fresh) {
           this.note(this.pokeSay(p));
           this.shakeFruit(p);
         }
+        // For the Doe-boek: what kind of thing it was, and what you did with it.
+        this.deed(`poke:${p.key.split(':')[0]}`);
+        this.deed(`art:${p.art}`);
+        if (p.verb === 'shake' && p.how === 'shake' && !p.key.startsWith('animal')) this.deed('shake');
+        if (p.animal) this.deed('pet');
         return;
       }
       case 'feed': {
@@ -1371,14 +1605,14 @@ export class Engine {
         if (!FOOD[pal.art]?.includes(food)) {
           // Not every animal eats everything: it shakes its head, and you hear who would like it.
           this.poked.set(`animal:${pal.id}`, { t0: this.time, how: 'shake' });
-          play('tap');
+          play('hmm');
           const other = this.eaters(food).sort((x, y) => dist(this.p.x, this.p.y, x.x, x.y) - dist(this.p.x, this.p.y, y.x, y.y))[0];
           return this.note(other ? fmt(t.tryOther, { ...vars, other: this.petName(other.id) }) : fmt(t.no, vars));
         }
         const item = s.carry!;
         s.carry = null;
         this.hopAt = this.time;
-        play('flip');
+        play('throw');
         const where = () => this.friends().find((f) => f.id === pal.id) ?? pal;
         // The fruit flies over; the animal catches it with a happy jump.
         this.flights.push({
@@ -1387,19 +1621,22 @@ export class Engine {
           done: () => {
             const now = where();
             this.poked.set(`animal:${pal.id}`, { t0: this.time, how: 'hop' });
-            play('good');
+            play('munch');
+            if (!voice(pal.art, { at: 0.4 })) play('good', { at: 0.4 });
             this.burst(now.x, now.y - 30, 12, '#ff6b8a');
             this.burst(now.x, now.y - 30, 6, '#ffd23f');
             const lines = [...t.thanks, ...(t.special[pal.art] ?? [])];
             this.note(fmt(lines[Math.floor(Math.random() * lines.length)], vars));
           },
         });
+        this.deed('feed');
         this.save();
         return;
       }
       case 'fruit': {
         const f = this.fruit.find((n) => n.id === a.id);
         if (!f) return;
+        this.deed('fruit');
         if (this.eaters(f.art).length) {
           // An animal you know likes this: it is something to bring over.
           if (s.carry) return this.hint(this.handsFull());
@@ -1411,7 +1648,8 @@ export class Engine {
         this.fruit = this.fruit.filter((n) => n !== f);
         this.face(f.x, f.y);
         this.hopAt = this.time;
-        play('good');
+        play('munch');
+        play('good', { at: 0.35 });
         this.burst(f.x, f.y - 14, 9, '#ffd23f');
         const lines = this.t.world.poke.fruit[f.art] ?? this.t.world.poke.other;
         this.note(lines[Math.floor(Math.random() * lines.length)]);
@@ -1511,7 +1749,8 @@ export class Engine {
       const stray = { id: `stray-${s.strayNo}`, item: kind, x, y };
       s.strays.push(stray);
       this.blown.set(stray.id, this.time);
-      play('flip');
+      this.sfx('whoosh', x, y, 900);
+      this.sfx('rustle', x, y, 900, { at: 0.5 });
       // Said once: after that the tumbling litter and its sound tell it well enough.
       if (!this.toldWind && (!this.toast || this.toast.until < this.time)) {
         this.toldWind = true;
@@ -1559,6 +1798,7 @@ export class Engine {
   protected say(who: Speaker, lines: readonly string[], then?: () => void) {
     // Everyone on the island knows the player's name.
     this.dialog = { who, lines: lines.map((line) => fmt(line, { name: this.name })), i: 0, then };
+    this.babble(who);
     this.releaseInput();
   }
 
@@ -1609,14 +1849,19 @@ export class Engine {
     return true;
   }
 
+  /** How long a line stays up: long enough for a young reader, about two words a second. */
+  private readTime(text: string): number {
+    return Math.min(9, Math.max(2.6, 1.2 + 0.45 * text.trim().split(/\s+/).length));
+  }
+
   protected hint(text: string) {
-    play('bad');
-    this.toast = { text, until: this.time + 2.6, good: false };
+    play('hmm');
+    this.toast = { text, until: this.time + this.readTime(text), good: false };
   }
 
   /** A short friendly note about what comes next. */
   protected note(text: string) {
-    this.toast = { text, until: this.time + 2.4, good: true };
+    this.toast = { text, until: this.time + this.readTime(text), good: true };
   }
 
   /** Climate points for a good deed, with a "+1" that floats up from where it happened. */
@@ -1624,6 +1869,7 @@ export class Engine {
     const s = this.s;
     s.points += n;
     this.pluses.push({ x, y, n, t0: this.time });
+    play('coin', { at: 0.22 });
     if (!s.toldPoints && !this.dialog) {
       // The very first points: Bo tells what they are for.
       s.toldPoints = true;
@@ -1682,6 +1928,20 @@ export class Engine {
     this.anim?.done?.();
     this.anim = { kind, t0: this.time, dur, item, done };
     this.hopAt = this.time;
+    this.actSound(kind, dur, item);
+  }
+
+  /** Island: the sound of the player's hands at work. A tool can have a sound of its own (see TOOL_SOUND). */
+  protected actSound(kind: Anim['kind'], dur: number, item: Held) {
+    const own = item.kind === 'tool' || item.kind === 'thing' ? TOOL_SOUND[item.art] : undefined;
+    if (own) {
+      // A tool that is used a few times in a row (three snips) sounds that often.
+      for (let at = 0; at < Math.max(0.1, dur - 0.15); at += 0.32) play(own, { at });
+    } else if (kind === 'dig') play('dig');
+    else if (kind === 'pour') play('pour', { dur });
+    else if (kind === 'dip') play('gurgle');
+    else if (kind === 'turn') play('ratchet', { dur: Math.min(dur, 2.4) });
+    else play('rattle');
   }
 
   /** The shovel is in your hands whenever they are free, as long as the forest needs planting. */
@@ -1697,7 +1957,7 @@ export class Engine {
   /** The thing hops from where it lies into the player's hands. */
   protected pickUp(item: Carry, x: number, y: number) {
     this.s.carry = item;
-    play('flip');
+    play(this.carrySound(item));
     this.hopAt = this.time;
     this.catching = this.time + 0.38;
     this.burst(x, y, 6, '#ffffff');
@@ -1712,6 +1972,70 @@ export class Engine {
     this.hopAt = this.time;
     this.arrive.set(key, this.time + 0.42);
     this.flights.push({ t0: this.time, dur: 0.42, from: this.hands(), to: () => ({ x, y }), item, done });
+  }
+
+  /** Puts what the player holds on the ground in front of their feet, to pick up again later. */
+  drop() {
+    const s = this.s;
+    const item = s.carry;
+    if (!this.canDrop() || !item) return;
+    const p = this.p;
+    const ahead = p.facing === 'side' ? [p.flip ? -26 : 26, 6] : p.facing === 'up' ? [26, -4] : [26, 10];
+    this.anim = null;
+    // An animal jumps out of your arms and is its lively self again.
+    if (this.release(p.x + ahead[0], p.y + ahead[1], true)) {
+      this.hopAt = this.time;
+      play('jump');
+      this.save();
+      return;
+    }
+    const at = this.layDown(item, p.x + ahead[0], p.y + ahead[1]);
+    this.putDown(dropKey(at), at.x, at.y - 10, () => {
+      this.burst(at.x, at.y - 6, 6, '#ffffff');
+      play(this.carrySound(item), { vol: 0.6, rate: 0.85 });
+    });
+    this.save();
+  }
+
+  /** May the player put down what they hold, right now? Seeds are planted instead (and need no button). */
+  protected canDrop(): boolean {
+    const item = this.s.carry;
+    return !!item && item.kind !== 'seed' && this.s.started && !this.paused && !this.dialog && !this.voyage && !this.anim && this.time >= this.catching;
+  }
+
+  /**
+   * Island: lets go of a carried animal, which is alive again rather than a thing on the ground.
+   * True when the island took care of it. With `fly` it hops from your hands to (x, y); without (sailing
+   * away) it is back at once, where it lives.
+   */
+  protected release(_x: number, _y: number, _fly: boolean): boolean {
+    return false;
+  }
+
+  /** Adds a thing to the ground of this island at (about) x, y; returns where it lies. */
+  protected layDown(item: Carry, x: number, y: number): Dropped {
+    const s = this.s;
+    s.dropped ??= [];
+    let at = { carry: item, x: Math.round(x), y: Math.round(y), isle: this.isleIndex };
+    // Two things never share one spot (they are known by it).
+    while (s.dropped.some((d) => d.isle === at.isle && dropKey(d) === dropKey(at))) at = { ...at, x: at.x + 3 };
+    s.dropped.push(at);
+    this.appeared.set(dropKey(at), this.time + 0.42);
+    return at;
+  }
+
+  /** The things lying around on this island. */
+  protected droppedHere(): Dropped[] {
+    return (this.s.dropped ?? []).filter((d) => d.isle === this.isleIndex);
+  }
+
+  /** With free hands, the arrow first points at the nearest thing you put down (not at fruit): you will need it. */
+  protected droppedGoal(): { x: number; y: number; h: number; wide?: boolean } | null {
+    if (this.s.carry) return null;
+    const here = this.droppedHere().filter((d) => !(d.carry.kind === 'thing' && d.carry.tag === FOOD_TAG));
+    let best: Dropped | null = null;
+    for (const d of here) if (!best || dist(this.p.x, this.p.y, d.x, d.y) < dist(this.p.x, this.p.y, best.x, best.y)) best = d;
+    return best && { x: best.x, y: best.y, h: 40 };
   }
 
   /** Where the player's hands are. */
@@ -1732,6 +2056,107 @@ export class Engine {
     this.burst(x, y, 6, '#ffffff');
   }
 
+  // ---------- sound ----------
+
+  /** How well something at (x, y) is heard from where the player stands: 1 right next to it, 0 beyond `reach`. */
+  protected hears(x: number, y: number, reach = 700): number {
+    const q = Math.max(0, 1 - dist(this.p.x, this.p.y, x, y) / reach);
+    // With a screen on top of the island, the island is heard from further away.
+    return q * q * (this.paused ? 0.3 : 1);
+  }
+
+  /** A sound made somewhere on the island: softer the further away it is, and from the side it is on. */
+  protected sfx(name: SoundName, x: number, y: number, reach = 700, opt: Opt = {}) {
+    const vol = this.hears(x, y, reach) * (opt.vol ?? 1);
+    if (vol >= 0.02) play(name, { ...opt, vol, pan: Math.max(-0.8, Math.min(0.8, (x - this.p.x) / 500)) });
+  }
+
+  /** The call of an animal (by its picture) somewhere on the island. False when that animal has no call. */
+  protected call(art: string, x: number, y: number, reach = 600, opt: Opt = {}): boolean {
+    const vol = this.hears(x, y, reach) * (opt.vol ?? 1);
+    return vol < 0.02 ? true : voice(art, { ...opt, vol, pan: Math.max(-0.8, Math.min(0.8, (x - this.p.x) / 500)) });
+  }
+
+  /** Somebody starts to speak: a few babbling syllables, each person in a voice of their own. */
+  protected babble(who: string) {
+    let n = 0;
+    for (const ch of who) n = (n * 31 + ch.charCodeAt(0)) % 997;
+    play('talk', { rate: who === 'bo' ? 1.7 : 0.8 + (n % 7) * 0.09 });
+  }
+
+  /** What picking a thing up (or putting it down) sounds like: by what it is made of. */
+  protected carrySound(item: Carry): SoundName {
+    if (item.kind === 'sapling') return 'rustle';
+    if (item.kind === 'kit') return 'thud';
+    if (item.kind === 'can') return 'clank';
+    if (item.kind === 'seed') return item.dug ? 'pluck' : 'rustle';
+    // Litter is mostly paper and plastic; a carrot here is a handful of peels.
+    if (item.kind === 'litter') {
+      const kind = litterItem(item);
+      return kind === 'box' ? 'rustle' : kind === 'carrot' ? 'squish' : CARRY_SOUND.find(([words]) => words.test(kind))?.[1] ?? 'rustle';
+    }
+    const what = item.art;
+    return CARRY_SOUND.find(([words]) => words.test(what))?.[1] ?? 'flip';
+  }
+
+  /** Poking something that opens a screen: a door for a building, a tap for anything else. */
+  protected openSound(_p: Poke): SoundName {
+    return 'tap';
+  }
+
+  /** What poking a thing sounds like: an animal calls, leaves rustle, a door is knocked on. */
+  protected pokeSound(p: Poke) {
+    if (p.animal || p.how === 'hop') {
+      if (!this.call(p.art, p.x, p.y, 900)) play('good');
+    } else if (p.verb === 'done') play('good');
+    else if (p.how === 'spin') play('whoosh');
+    else if (p.verb === 'shake') play('leaves');
+    else if (p.verb === 'knock' || p.verb === 'peek') play('knock');
+    else if (p.verb === 'splash' || p.verb === 'dive') play('plop');
+    else if (p.verb === 'push') play('clunk');
+    else if (p.key.startsWith('bin')) play('clang', { vol: 0.6 });
+    else play('tap');
+  }
+
+  /** What the player walks on right here. */
+  protected ground(): Ground {
+    const p = this.p;
+    const pier = this.g.pier;
+    if (p.x > pier.x && p.x < pier.x + pier.w && p.y > pier.y) return 'wood';
+    if (this.g.theme.snow) return 'snow';
+    if (!this.probe.isPointInPath(this.grass, p.x, p.y)) return 'sand';
+    return this.pathPts.some(([px, py]) => dist(p.x, p.y, px, py) < 30) ? 'sand' : 'grass';
+  }
+
+  /** The sound of getting about: footsteps. Islands add wheels, runners and engines. */
+  protected moveSound() {
+    if (!this.p.moving || this.riding()) return;
+    const n = Math.floor(this.p.phase / Math.PI);
+    if (n === this.stepNo) return;
+    this.stepNo = n;
+    step(this.ground(), 0.9);
+  }
+  private stepNo = 0;
+
+  /** Now and then an animal you know calls, when you are near enough to hear it. */
+  private chorus(dt: number) {
+    this.callWait -= dt;
+    if (this.callWait > 0) return;
+    this.callWait = 5 + Math.random() * 7;
+    const near = this.friends().filter((f) => dist(this.p.x, this.p.y, f.x, f.y) < 420);
+    const one = near[Math.floor(Math.random() * near.length)];
+    if (one) this.call(one.art, one.x, one.y, 520, { vol: 0.6 });
+  }
+  private callWait = 6;
+
+  /** The island got healthier: a little run of notes every quarter of the way. */
+  private healthChime() {
+    const q = Math.floor(this.health() / 25);
+    if (this.healthStep >= 0 && q > this.healthStep) play('chime', { at: 0.6 });
+    this.healthStep = q;
+  }
+  private healthStep = -1;
+
   protected burst(x: number, y: number, n: number, colour: string) {
     for (let i = 0; i < n; i++) {
       const a = Math.random() * Math.PI * 2;
@@ -1750,7 +2175,7 @@ export class Engine {
     // At sea there is no place on the island to remember.
     if (!this.voyage) this.storePlace();
     try {
-      localStorage.setItem(SAVE_KEY, JSON.stringify(this.s));
+      localStorage.setItem(scoped(SAVE_KEY), JSON.stringify(this.s));
     } catch {
       // Without storage the game still works; it just starts over next time.
     }
@@ -2036,12 +2461,26 @@ export class Engine {
     const offer: Offer = (kind, ix, iy, _range, extra = {}) => {
       const a: Inter = { kind, x: ix, y: iy, d: 0, ...extra };
       const tall = this.tallOf(a);
-      const wide = Math.min(58, Math.max(28, tall * 0.34)) * room;
-      // The thing stands on (ix, iy) and reaches `tall` up: how near the mouse is to that line.
-      a.d = dist(wx, wy, ix, Math.min(iy + 6, Math.max(iy - tall, wy))) / wide;
+      const half = this.wideOf(a, tall);
+      // A finger's extra room is for small things; a building is big enough as it is.
+      const wide = half * (half > 70 ? 1 + (room - 1) / 2 : room);
+      // The thing stands on (ix, iy), reaches `tall` up and `half` to each side. A narrow thing is a
+      // standing line with room around it; a wide one is a box with rounded corners.
+      const reach = Math.min(wide, 44 * room);
+      const dx = Math.max(0, Math.abs(wx - ix) - (wide - reach));
+      const dy = wy - Math.min(iy + 6, Math.max(iy - tall, wy));
+      a.d = Math.hypot(dx, dy) / reach;
       // The pond is one big thing to point at, and so is the boat next to the pier.
       if (kind === 'fill') a.d = this.inPond(wx, wy, 6) ? 0.5 : 9;
       if (kind === 'boat') a.d = Math.min(a.d, dist(wx, wy, boat.x + 30, boat.y - 50) / 100);
+      const hit = a.isle?.hit;
+      if (hit) {
+        const hw = (hit.wide ?? Math.min(90, Math.max(28, hit.tall * 0.4))) * room;
+        a.d = Math.min(a.d, dist(wx, wy, hit.x, Math.min(hit.y + 6, Math.max(hit.y - hit.tall, wy))) / hw);
+      }
+      // Its own ground: anywhere on it will do, but something standing on it still goes first.
+      const zone = a.isle?.zone;
+      if (zone && ((wx - zone.x) / zone.rx) ** 2 + ((wy - zone.y) / zone.ry) ** 2 < 1) a.d = Math.min(a.d, 0.9);
       if (a.d >= 1) return;
       if (kind === 'poke') a.d += 1;
       if (!best || a.d < best.d) best = a;
@@ -2070,6 +2509,14 @@ export class Engine {
       if (this.isleIndex === 0) {
         M.FLOWERS.forEach((f, i) => !s.wild.includes(i) && this.visible(`f${i}`, f.at) && offer('lift', f.x, f.y, LIFT_NEAR, { i, id: 'wild' }));
       }
+    }
+    // Things the player put down can be picked up again (with free hands; give them a moment first).
+    if (!s.carry) {
+      (s.dropped ?? []).forEach((d, i) => {
+        if (d.isle !== this.isleIndex || this.landing(dropKey(d))) return;
+        if (this.time - (this.appeared.get(dropKey(d)) ?? -9) < 1) return;
+        offer('grab', d.x, d.y, LIFT_NEAR, { i });
+      });
     }
     this.g.animals.forEach((a, i) => {
       if (s.animals.includes(a.id) || !this.reached(a.at)) return;
@@ -2110,11 +2557,11 @@ export class Engine {
       poke({ key: `spot:${i}`, x, y, tall: 132, art, verb: 'shake', how: 'shake', say: art, colour: '#5cc46a' }, 50);
     });
     M.STUMPS.forEach(([x, y], i) => poke({ key: `stump:${i}`, x, y, tall: 40, art: 'stump', verb: 'look', how: 'bounce', say: 'stump', colour: '#9b6b43' }, 44));
-    poke({ key: 'factory', x: M.FACTORY.x, y: M.FACTORY.y, tall: 215, art: 'factory', verb: s.factoryOff ? 'done' : 'look', how: 'bounce', say: s.factoryOff ? 'factory-off' : 'factory', colour: s.factoryOff ? '#3fbf63' : '#8a8f98' }, 110);
+    poke({ key: 'factory', x: M.FACTORY.x, y: M.FACTORY.y, tall: 215, wide: this.artWide('factory', 215), art: 'factory', verb: s.factoryOff ? 'done' : 'look', how: 'bounce', say: s.factoryOff ? 'factory-off' : 'factory', colour: s.factoryOff ? '#3fbf63' : '#8a8f98' }, 110);
     if (s.factoryOff) poke({ key: 'lever', x: M.LEVER.x, y: M.LEVER.y, tall: 100, art: 'tool-lever', verb: 'push', how: 'shake', say: 'lever', colour: '#ffd23f' }, 60);
     // Once all windmills stand the workshop is done: it says so, instead of doing nothing.
     const shedDone = this.millsDone() === M.MILLS.length;
-    poke({ key: 'shed', x: M.SHED.x, y: M.SHED.y, tall: 170, art: 'workshop', verb: shedDone ? 'done' : 'knock', how: 'bounce', say: shedDone ? 'done' : 'workshop', colour: shedDone ? '#3fbf63' : '#ffd23f' }, 80);
+    poke({ key: 'shed', x: M.SHED.x, y: M.SHED.y, tall: 170, wide: this.artWide('workshop', 170), art: 'workshop', verb: shedDone ? 'done' : 'knock', how: 'bounce', say: shedDone ? 'done' : 'workshop', colour: shedDone ? '#3fbf63' : '#ffd23f' }, 80);
     poke({ key: 'nursery', x: M.NURSERY.x, y: M.NURSERY.y, tall: 62, art: 'crate', verb: 'look', how: 'bounce', say: 'crate', colour: '#5cc46a' }, 70);
     M.MILLS.forEach(([x, y], i) => s.mills[i] >= 1 && poke({ key: `mill:${i}`, x, y, tall: 150, art: 'tool-lever', verb: 'push', how: 'spin', say: 'mill', colour: '#ffffff' }, 60));
     M.BINS.forEach((b) => poke({ key: `bin:${b.id}`, x: b.x, y: b.y, tall: 80, art: `bin-${b.id}`, verb: 'look', how: 'bounce', say: 'bin', bin: this.t.sorting.bins[b.id], colour: '#ffffff' }, 50));
@@ -2244,7 +2691,8 @@ export class Engine {
         this.poked.set(`animal:${id}`, { t0: t, how: 'hop' });
         this.burst(e.tx, e.ty - 20, 10, '#ff6b8a');
         if (dist(this.p.x, this.p.y, e.tx, e.ty) < 420) {
-          play('good');
+          this.sfx('munch', e.tx, e.ty, 600);
+          this.call(a.art, e.tx, e.ty, 600, { at: 0.4 });
           const w = this.t.world.poke.food;
           const lines = w.came;
           this.note(fmt(lines[Math.floor(Math.random() * lines.length)], { animal: this.petName(id), fruit: w.names[e.art] ?? '' }));
@@ -2274,6 +2722,7 @@ export class Engine {
     const y = p.y + 16 + Math.random() * 14;
     const top = Math.min(p.tall * 0.65, 100);
     this.fruit.push({ id: `fruit${++this.fruitCount}`, tree: p.key, art: kinds[Math.floor(Math.random() * kinds.length)], x, y, top: top + (y - p.y), t0: this.time + 0.15 });
+    play('thud', { at: 0.15 + FRUIT_FALL, vol: 0.5, rate: 1.4 });
   }
 
   /** The line a poked thing says, one after the other. */
@@ -2297,6 +2746,31 @@ export class Engine {
   }
 
   /** How tall the thing is that belongs to an action. */
+  /** Half the width of a picture that is drawn `h` tall (a little less: pictures have some air around them). */
+  protected artWide(art: string, h: number): number | undefined {
+    const img = this.imgs.get(art);
+    return img?.naturalWidth ? ((h * img.naturalWidth) / img.naturalHeight) * 0.44 : undefined;
+  }
+
+  /**
+   * How far a thing reaches to each side, for pointing at it. Most things are about a third as wide
+   * as they are tall; a building, a stall or a ship says how wide it really is, so that a tap on its
+   * corner counts just as much as one on its middle.
+   */
+  protected wideOf(a: Inter, tall: number): number {
+    const guess = Math.min(58, Math.max(28, tall * 0.34));
+    const set = a.wide ?? a.isle?.wide ?? a.poke?.wide;
+    if (set !== undefined) return Math.max(guess, set);
+    if (a.kind === 'shop') return 88;
+    // Something to poke at is drawn from its own picture, so that says how wide it is.
+    if (a.poke) return Math.max(guess, this.artWide(a.poke.art, a.poke.tall) ?? 0);
+    if (a.kind === 'house') {
+      const r = this.roomSpots().find((spot) => spot.key === a.id);
+      return Math.max(guess, (r && this.artWide(r.art, r.h)) ?? 0);
+    }
+    return guess;
+  }
+
   protected tallOf(a: Inter): number {
     const up = a.isle ? a.isle.tall : a.poke ? a.poke.tall : a.kind === 'house' ? (this.roomSpots().find((r) => r.key === a.id)?.h ?? TALL.house) : TALL[a.kind];
     if (a.kind !== 'greet' && a.kind !== 'feed') return up;
@@ -2312,7 +2786,7 @@ export class Engine {
     M.LITTER.forEach((l) => !s.picked.includes(l.id) && offer('pick', l.x, l.y, 54, { id: l.id }));
     s.strays.forEach((l) => offer('pick', l.x, l.y, 54, { id: l.id }));
     if (s.carry?.kind === 'litter') M.BINS.forEach((b) => offer('throw', b.x, b.y, 58, { bin: b.id }));
-    if (s.carry?.kind !== 'sapling' && s.spots.some((n) => n < PLANTED)) offer('take', M.NURSERY.x, M.NURSERY.y, 84);
+    if (s.carry?.kind !== 'sapling' && s.spots.some((n) => n < PLANTED)) offer('take', M.NURSERY.x, M.NURSERY.y, 84, { wide: this.artWide('crate', SIZE.crate) });
     M.SPOTS.forEach(([sx, sy], i) => {
       const n = s.spots[i];
       if (n < WATERED) offer(n < HOLE ? 'dig' : n < PLANTED ? 'plant' : 'water', sx, sy, 52, { i });
@@ -2321,7 +2795,7 @@ export class Engine {
       const edge = this.pondEdge();
       offer('fill', edge.x, edge.y, 70);
     }
-    if (this.millsDone() < M.MILLS.length) offer('enter', M.SHED.x, M.SHED.y, 72);
+    if (this.millsDone() < M.MILLS.length) offer('enter', M.SHED.x, M.SHED.y, 72, { wide: this.artWide('workshop', 170) });
     if (this.workshopOpen()) M.MILLS.forEach(([mx, my], i) => s.mills[i] < 1 && offer('build', mx, my, 62, { i }));
     if (!s.factoryOff) offer('lever', M.LEVER.x, M.LEVER.y, 72);
     // Sam is there for a chat (Oma Tine keeps the shop).
@@ -2413,6 +2887,11 @@ export class Engine {
 
   /** Just before the big button does something: an island can get the player off a bike first. */
   protected beforeAction(_a: Inter) {}
+
+  /** How high the player is off the ground beyond the usual little hops: jumping from one ice floe to the next. */
+  protected playerLift(): number {
+    return 0;
+  }
 
   /** How much more than usual it costs to walk over a place: 0 for plain ground. See IsleEngine. */
   protected stepCost(_x: number, _y: number): number {
@@ -2594,8 +3073,8 @@ export class Engine {
       // Not every pointer can be captured; walking still works without it.
     }
     this.joy = { id: e.pointerId, ox: e.offsetX, oy: e.offsetY, x: e.offsetX, y: e.offsetY, t0: this.time, moved: false };
-    this.goal = null;
-    this.want = null;
+    // Keep walking where you were going while the finger is down: a tap only changes the way when it is
+    // let go, and a drag takes over once it moves (see onMove). Stopping at every press feels sluggish.
     this.joyWay = null;
   };
 
@@ -2609,7 +3088,12 @@ export class Engine {
     if (!j || j.id !== e.pointerId) return;
     j.x = e.offsetX;
     j.y = e.offsetY;
-    if (Math.hypot(j.x - j.ox, j.y - j.oy) > 10) j.moved = true;
+    if (!j.moved && Math.hypot(j.x - j.ox, j.y - j.oy) > 10) {
+      j.moved = true;
+      // A drag: the stick steers now, not the place you tapped before.
+      this.goal = null;
+      this.want = null;
+    }
   };
 
   protected onUp = (e: PointerEvent) => {
@@ -2626,8 +3110,14 @@ export class Engine {
       // A place nobody can stand on (the sea, the pond): go as near as the way leads and stop there.
       const last = thing || this.standable(to.x, to.y, -1) ? undefined : path.pop();
       if (last) [to.x, to.y] = last;
-      this.goal = { ...to, stuck: 0, path, tries: 0, tall: thing ? this.tallOf(thing) : undefined };
+      const tall = thing ? this.tallOf(thing) : undefined;
+      const half = thing && tall !== undefined ? this.wideOf(thing, tall) : 0;
+      this.goal = { ...to, stuck: 0, path, tries: 0, tall, wide: half > 58 ? half : undefined, zone: thing?.isle?.zone };
       this.want = thing ? keyOf(thing) : null;
+    } else if (!j.moved) {
+      // Held down without moving: that means stop.
+      this.goal = null;
+      this.want = null;
     }
   };
 
@@ -2641,6 +3131,7 @@ export class Engine {
       return;
     }
     if (e.key.toLowerCase() === 'b' && !e.repeat) return this.ring();
+    if (e.key.toLowerCase() === 'q' && !e.repeat) return this.drop();
     if (e.key.startsWith('Arrow') || 'wasd'.includes(e.key.toLowerCase())) {
       if (e.key.startsWith('Arrow')) e.preventDefault();
       // A fresh press, not a key still held down from before the conversation began.
@@ -2663,8 +3154,35 @@ export class Engine {
     this.canvas.width = Math.round(this.vw * dpr);
     this.canvas.height = Math.round(this.vh * dpr);
     // The world grows with the screen: a phone and a big monitor show about the same piece of island.
-    this.zoom = Math.min(2.2, Math.max(0.8, Math.min(this.vw, this.vh) / 470));
+    this.baseZoom = Math.min(2.2, Math.max(0.8, Math.min(this.vw, this.vh) / 470));
+    this.zoom = this.baseZoom * ZOOMS[this.zoomStep];
   }
+
+  /** The player zooms in (+1) or out (-1); the view glides there. */
+  zoomBy(dir: 1 | -1) {
+    const step = Math.min(ZOOMS.length - 1, Math.max(0, this.zoomStep + dir));
+    if (step === this.zoomStep) return;
+    this.zoomStep = step;
+    try {
+      localStorage.setItem(ZOOM_KEY, String(step));
+    } catch {
+      /* private mode: the zoom is just not kept */
+    }
+  }
+
+  /** Whether there is room to zoom further in and out. */
+  zoomRoom() {
+    return { in: this.zoomStep < ZOOMS.length - 1, out: this.zoomStep > 0 };
+  }
+
+  protected onWheel = (e: WheelEvent) => {
+    e.preventDefault();
+    // A trackpad sends many small steps, a mouse wheel a few big ones: zoom once per notch.
+    this.wheel += e.deltaY * (e.deltaMode === 1 ? 40 : 1);
+    if (Math.abs(this.wheel) < 60) return;
+    this.zoomBy(this.wheel < 0 ? 1 : -1);
+    this.wheel = 0;
+  };
 
   // ---------- loop ----------
 
@@ -2685,9 +3203,10 @@ export class Engine {
     if (!v) return { x, y, riding: false };
     const since = this.time - v.t0;
     const ease = (q: number) => q * q * (3 - 2 * q);
-    // Out: 0.45 s to hop on, then the boat sails off. In: the boat sails in, then 0.45 s to hop off.
-    const away = v.kind === 'out' ? ease(Math.min(1, Math.max(0, (since - HOP) / SAIL))) : 1 - ease(Math.min(1, since / SAIL));
-    const riding = v.kind === 'out' ? since >= HOP : since < SAIL;
+    // Out: 0.45 s to hop on (or a bit longer to poof on), then the boat sails off. In: the boat sails in, then 0.45 s to hop off.
+    const hop = v.poof ? POOF_HOP : HOP;
+    const away = v.kind === 'out' ? ease(Math.min(1, Math.max(0, (since - hop) / SAIL))) : 1 - ease(Math.min(1, since / SAIL));
+    const riding = v.kind === 'out' ? since >= hop : since < SAIL;
     return { x: x + away * 360, y: y + away * 240, riding };
   }
 
@@ -2703,12 +3222,26 @@ export class Engine {
     const quay = { x: pier.x + pier.w / 2, y: pier.y + pier.h - 46 };
     p.moving = false;
     if (v.kind === 'out') {
-      const q = Math.min(1, since / HOP);
-      p.x = v.from.x + (seat.x - v.from.x) * q;
-      p.y = v.from.y + (seat.y - v.from.y) * q;
+      const hop = v.poof ? POOF_HOP : HOP;
+      if (v.poof) {
+        // Hidden in the puff, then over to the boat at once (the view glides after), and poof: on board.
+        if (since >= 0.15) {
+          p.x = seat.x;
+          p.y = seat.y;
+        }
+        if (since >= hop && v.poof === 'far') {
+          v.poof = 'aboard';
+          poofIn(this.look);
+          play('poof');
+        }
+      } else {
+        const q = Math.min(1, since / HOP);
+        p.x = v.from.x + (seat.x - v.from.x) * q;
+        p.y = v.from.y + (seat.y - v.from.y) * q;
+      }
       p.facing = 'side';
       p.flip = false;
-      if (since >= HOP + SAIL && v.done) {
+      if (since >= hop + SAIL && v.done) {
         const done = v.done;
         v.done = undefined;
         done();
@@ -2729,7 +3262,7 @@ export class Engine {
     if (q >= 1) {
       p.facing = 'up';
       this.voyage = null;
-      play('flip');
+      play('step-wood');
       const then = this.landed;
       this.landed = null;
       then?.();
@@ -2761,6 +3294,7 @@ export class Engine {
   weatherTip() {
     if (!this.wx) return;
     const w = this.t.world.weather[this.wx];
+    this.deed('weather', true);
     this.note(`${w.name}! ${w.tip}`);
     this.toast!.until = this.time + 4.5;
   }
@@ -2771,6 +3305,7 @@ export class Engine {
     this.sailOn();
     const frozen = !this.s.started || this.dialog !== null || this.paused || this.finished || this.voyage !== null;
     if (!frozen) this.gust(dt);
+    if (!frozen) this.stroll(dt);
     let dx = 0;
     let dy = 0;
 
@@ -2858,6 +3393,9 @@ export class Engine {
       this.restFor += dt;
     }
     p.time = this.time;
+    this.moveSound();
+    if (!frozen) this.chorus(dt);
+    this.healthChime();
 
     this.shown += (this.health() - this.shown) * (1 - Math.exp(-1.2 * dt));
     this.near = frozen ? null : this.findNear();
@@ -2876,12 +3414,22 @@ export class Engine {
     }
 
     // Camera
+    const zoomTo = this.baseZoom * ZOOMS[this.zoomStep];
+    this.zoom = Math.abs(zoomTo - this.zoom) < 0.002 ? zoomTo : this.zoom + (zoomTo - this.zoom) * Math.min(1, dt * 9);
     const viewW = this.vw / this.zoom;
     const viewH = this.vh / this.zoom;
     const clamp = (v: number, view: number, world: number) =>
       view >= world ? (world - view) / 2 : Math.min(world - view, Math.max(0, v));
-    this.cam.x = clamp(p.x - viewW / 2, viewW, this.g.w);
-    this.cam.y = clamp(p.y - 20 - viewH / 2, viewH, this.g.h);
+    // Poofing into the boat from far away: the view glides from where you vanished to the boat.
+    let focus = { x: p.x, y: p.y };
+    const trip = this.voyage;
+    if (trip?.kind === 'out' && trip.poof) {
+      const q = Math.min(1, Math.max(0, (this.time - trip.t0 - 0.15) / (POOF_HOP - 0.25)));
+      const e = q * q * (3 - 2 * q);
+      focus = { x: trip.from.x + (p.x - trip.from.x) * e, y: trip.from.y + (p.y - trip.from.y) * e };
+    }
+    this.cam.x = clamp(focus.x - viewW / 2, viewW, this.g.w);
+    this.cam.y = clamp(focus.y - 20 - viewH / 2, viewH, this.g.h);
 
     // What the mouse points at (the world moves under it while the player walks).
     const m = this.mouse;
@@ -2949,6 +3497,7 @@ export class Engine {
       if (first.until === 0) {
         first.until = this.time + 4;
         play('win');
+        voice(first.art, { at: 0.55 });
       } else if (this.time > first.until) {
         this.rewards.shift();
       }
@@ -2966,11 +3515,120 @@ export class Engine {
   /** Island: things that go on by themselves, like the smoke of the factory. */
   protected ambient(dt: number) {
     if (this.s.factoryOff) return;
+    // The factory rumbles, louder the nearer you come, and a little less with every pull of the lever.
+    hold('factory', this.hears(M.FACTORY.x, M.FACTORY.y, 1100) * (1 - (this.s.lever / PULLS) * 0.5));
     this.puffTimer -= dt;
     if (this.puffTimer <= 0) {
       this.puffTimer = 0.55 * (1 + this.s.lever * 1.2);
       this.puffs.push({ x: M.FACTORY.x - 34 + Math.random() * 30, y: M.FACTORY.y - 205, vx: 12 + Math.random() * 14, age: 0, size: 0.7 + Math.random() * 0.5 });
     }
+  }
+
+  // ---------- a sum before picking something up ----------
+
+  /** The pick-up waiting for its sum, and the sum. */
+  private gate: { a: Inter; spec: SumSpec } | null = null;
+  private passGate = false;
+
+  /**
+   * Island: what this action would pick up (its picture), if it is a pick-up that will work right now;
+   * null for anything else. Kanjereiland: litter, a sapling from the nursery, fallen fruit.
+   */
+  protected pickupArt(a: Inter): string | null {
+    const s = this.s;
+    if (s.carry) return null;
+    if (a.kind === 'pick') {
+      const stray = s.strays.find((l) => l.id === a.id);
+      return stray ? litterItem(stray) : litterById(a.id!).item;
+    }
+    if (a.kind === 'take') return s.spots.some((n) => n === HOLE) ? 'g-sprout' : null;
+    if (a.kind === 'fruit') {
+      const f = this.fruit.find((n) => n.id === a.id);
+      return f && this.eaters(f.art).length ? f.art : null;
+    }
+    return null;
+  }
+
+  /** Island: things from this island a sum may also count, next to what is picked up. */
+  protected sumThings(): string[] {
+    return [...new Set(M.LITTER.map((l) => l.item as string)), 'g-apple', 'g-acorn', 'g-sprout'];
+  }
+
+  /** Counts down the pick-ups; when it is time, keeps this one waiting and opens a sum. */
+  private sumGate(a: Inter): boolean {
+    const art = this.pickupArt(a);
+    if (!art) return false;
+    const s = this.s;
+    s.sumIn = (s.sumIn ?? 2) - 1;
+    if (s.sumIn > 0) return false;
+    this.gate = { a, spec: this.makeSum(art) };
+    play('tap');
+    this.onPlace('sum');
+    return true;
+  }
+
+  /** The sum on screen now. */
+  sumSpec(): SumSpec | null {
+    return this.gate?.spec ?? null;
+  }
+
+  /** The sum screen closed: when it was solved, the thing is picked up after all. */
+  sumDone(solved: boolean) {
+    const g = this.gate;
+    this.gate = null;
+    if (!g) return;
+    const s = this.s;
+    // Solved or not, the next few pick-ups go without a sum: closing it must not bring it straight back.
+    s.sumIn = 2 + Math.floor(Math.random() * 3);
+    if (!solved) return void this.save();
+    s.sums = (s.sums ?? 0) + 1;
+    this.paused = false;
+    this.near = g.a;
+    this.passGate = true;
+    try {
+      this.action();
+    } finally {
+      this.passGate = false;
+    }
+    this.save();
+  }
+
+  /**
+   * A sum about `art` (what is picked up) and one more thing from the island. It grows with the child:
+   * first plus up to 10, then up to 15 and minus within 10, then plus and minus up to 20, and for the
+   * older ones groups of the same (times tables). Where it starts and how far it goes depends on age:
+   * six starts at the beginning and stops at 20, eight starts at 20, nine and ten start with groups.
+   */
+  private makeSum(art: string): SumSpec {
+    const solved = this.s.sums ?? 0;
+    const g = grade();
+    const level = Math.min([3, 3, 4, 5, 5][g] ?? 3, ([1, 2, 3, 4, 4][g] ?? 2) + (solved < 4 ? 0 : solved < 12 ? 1 : 2));
+    const r = (lo: number, hi: number) => lo + Math.floor(Math.random() * (hi - lo + 1));
+    if (level >= 4 && Math.random() < (level === 4 ? 0.4 : 0.6)) {
+      // Groups of the same: at most thirty pictures, so they can still be counted.
+      const groups = level === 4 ? r(2, 4) : r(3, 6);
+      const each = level === 4 ? r(2, 5) : r(3, 5);
+      const product = groups * each;
+      const off = [...new Set([product - each, product + each, product - 1, product + 1, product + 2])].filter((n) => n > 0).sort(() => Math.random() - 0.5).slice(0, 2);
+      return { a: { art, n: groups }, b: { art, n: each }, op: '×', answer: product, choices: [product, ...off].sort((x, y) => x - y) };
+    }
+    const others = this.sumThings().filter((x) => x !== art);
+    const other = others.length ? others[Math.floor(Math.random() * others.length)] : art;
+    const minus = level > 1 && Math.random() < 0.4;
+    let a: number;
+    let b: number;
+    if (!minus) {
+      a = level === 1 ? r(1, 5) : level === 2 ? r(2, 9) : r(3, 12);
+      const max = level === 1 ? 10 : level === 2 ? 15 : 20;
+      b = level === 1 ? r(1, Math.min(5, max - a)) : r(1, max - a);
+    } else {
+      a = level === 2 ? r(4, 10) : r(8, 20);
+      b = r(1, a - (level === 2 ? 1 : 2));
+    }
+    const answer = minus ? a - b : a + b;
+    const wrong = [answer - 2, answer - 1, answer + 1, answer + 2].filter((n) => n >= 0).sort(() => Math.random() - 0.5).slice(0, 2);
+    const choices = [answer, ...wrong].sort((x, y) => x - y);
+    return { a: { art, n: a }, b: { art: minus ? art : other, n: b }, op: minus ? '-' : '+', answer, choices };
   }
 
   /** Island: how far the big lever is pulled, 0-1. */
@@ -3043,14 +3701,14 @@ export class Engine {
         return one(w.actions.enter, 'workshop');
       case 'house': {
         const spot = this.roomSpots().find((r) => r.key === a.id);
-        return one(spot ? w.houses.games[spot.room.game].button : '', spot?.art ?? 'house');
+        return one(spot ? roomText(w.houses, spot.room).button : '', spot?.art ?? 'house');
       }
       case 'build':
         return one(w.actions.build, 'kit');
       case 'lever':
         return { label: w.actions.lever, art: 'tool-lever', done: s.lever, of: PULLS };
       case 'talk':
-        return one(w.actions.talk, portrait(a.npc!));
+        return one(fmt(w.actions.talkTo, { who: this.speaker(a.npc!).name }), portrait(a.npc!));
       case 'greet':
         return one(w.actions.greet, this.g.animals.find((n) => n.id === a.animal)!.art);
       case 'boat':
@@ -3065,6 +3723,10 @@ export class Engine {
         return { label: a.isle!.label, art: a.isle!.art, done: a.isle!.done ?? 0, of: a.isle!.of ?? 1 };
       case 'poke':
         return one(w.poke.labels[a.poke!.verb], a.poke!.art);
+      case 'grab': {
+        const d = s.dropped?.[a.i!];
+        return one(w.actions.lift, d ? this.heldArt(d.carry) : 'kist');
+      }
       case 'fruit':
         return one(w.actions.lift, this.fruit.find((f) => f.id === a.id)?.art ?? 'g-apple');
       case 'feed': {
@@ -3160,12 +3822,15 @@ export class Engine {
       finished: this.finished,
       isle: this.isleIndex,
       isles: this.islesNow(),
+      zoom: this.zoomRoom(),
       points: s.points,
       owned: [...s.owned],
       bell: this.riding() !== null,
+      drop: this.canDrop() && s.carry ? { art: this.heldArt(s.carry) } : null,
       reward: this.rewards[0]?.until ? { art: this.rewards[0].art, title: this.rewards[0].title, text: this.rewards[0].text } : null,
       cursor: this.cursorNow(),
       weather: this.wx,
+      bookNew: (s.deeds?.length ?? 0) > (s.bookSeen ?? 0),
     };
     const json = JSON.stringify(hud);
     if (json !== this.hudJson) {
@@ -3315,20 +3980,28 @@ export class Engine {
       this.sprite(item.art, x - h * 0.02, y + h * 0.37, h * 0.6, { shadow: false });
       return;
     }
-    const art =
-      item.kind === 'litter' ? litterItem(item)
+    const h = this.heldSize(item) * size;
+    // The watering can is drawn mirrored, so its spout points the way the player looks.
+    this.sprite(this.heldArt(item), x, y + h / 2, h, { shadow: false, flip: item.kind === 'can' || (item.kind === 'thing' && item.art === 'watering-can') });
+  }
+
+  /** The picture of a thing in the hands. */
+  protected heldArt(item: Held): string {
+    return item.kind === 'litter' ? litterItem(item)
       : item.kind === 'sapling' ? 'g-sprout'
       : item.kind === 'seed' ? item.art
       : item.kind === 'can' ? 'watering-can'
       : item.kind === 'thing' || item.kind === 'tool' ? item.art
       : item.kind;
+  }
+
+  /** How tall a thing in the hands is drawn. */
+  protected heldSize(item: Held): number {
     // Fruit for an animal is small enough to hold in one hand.
     const food = item.kind === 'thing' && item.tag === FOOD_TAG;
-    const big = item.kind === 'kit' || item.kind === 'shovel' || item.kind === 'tool' || (item.kind === 'thing' && !food);
+    const big = item.kind === 'kit' || item.kind === 'shovel' || (item.kind === 'tool' && !SMALL_TOOLS.has(item.art)) || (item.kind === 'thing' && !food);
     // A flower lifted out of the ground keeps its own size.
-    const h = (food ? SIZE.heldFood : item.kind === 'seed' ? SIZE.gift : big ? SIZE.heldBig : SIZE.held) * size;
-    // The watering can is drawn mirrored, so its spout points the way the player looks.
-    this.sprite(art, x, y + h / 2, h, { shadow: false, flip: item.kind === 'can' });
+    return food ? SIZE.heldFood : item.kind === 'seed' ? SIZE.gift : big ? SIZE.heldBig : SIZE.held;
   }
 
   /** 0 → 1 with a little overshoot, for things that pop into the world. */
@@ -3365,6 +4038,17 @@ export class Engine {
     ctx.strokeStyle = `rgba(255,255,255,${0.3 + h * 0.3})`;
     ctx.lineWidth = 16 + Math.sin(t * 1.4 + 1) * 5;
     ctx.stroke(this.sand);
+    if (th.shelf) {
+      // An ice shelf: the land stands on a blue wall of ice.
+      ctx.save();
+      ctx.fillStyle = mix(tone(th.shelf), '#ffffff', 0.35);
+      ctx.translate(0, 30);
+      ctx.fill(this.sand);
+      ctx.fillStyle = tone(th.shelf);
+      ctx.translate(0, -12);
+      ctx.fill(this.sand);
+      ctx.restore();
+    }
     ctx.fillStyle = tone(th.sand);
     ctx.fill(this.sand);
     ctx.fillStyle = tone(th.grass);
@@ -3379,17 +4063,22 @@ export class Engine {
       ctx.fill();
     }
 
-    ctx.strokeStyle = tone(th.tuft);
-    ctx.lineWidth = 2.4;
-    ctx.lineCap = 'round';
-    ctx.beginPath();
-    for (const [x, y] of this.tufts) {
-      if (!inView(x, y, 20)) continue;
-      ctx.moveTo(x - 5, y - 6);
-      ctx.lineTo(x, y);
-      ctx.lineTo(x + 5, y - 7);
+    if (this.g.relief) drawRelief(ctx, this.g.relief, h, t, inView);
+
+    if (th.snow) drawSnowTufts(ctx, this.tufts, tone(th.tuft), h, t, inView);
+    else {
+      ctx.strokeStyle = tone(th.tuft);
+      ctx.lineWidth = 2.4;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      for (const [x, y] of this.tufts) {
+        if (!inView(x, y, 20)) continue;
+        ctx.moveTo(x - 5, y - 6);
+        ctx.lineTo(x, y);
+        ctx.lineTo(x + 5, y - 7);
+      }
+      ctx.stroke();
     }
-    ctx.stroke();
 
     // Paths
     for (const [width, colour] of [[50, tone(th.pathEdge)], [40, tone(th.path)]] as const) {
@@ -3476,6 +4165,15 @@ export class Engine {
       // Each flower sways to its own beat, wherever it stands in the list.
       add(g.x, g.y, () => this.sprite(g.art, g.x, g.y, plantH(g.art), { scale: since === undefined ? 1 : this.pop(since), rot: Math.sin(t * 1.5 + g.x) * 0.05 }));
     });
+    // Things the player put down, standing on the ground where they landed.
+    this.droppedHere().forEach((d) => {
+      const since = this.appeared.get(dropKey(d));
+      if (since !== undefined && since > t) return; // still on its way
+      add(d.x, d.y, () => {
+        if (d.carry.kind === 'seed' && !d.carry.dug) return this.drawItem(d.carry, d.x, d.y - 18);
+        this.sprite(this.heldArt(d.carry), d.x, d.y, this.heldSize(d.carry) * 1.1, { scale: since === undefined ? 1 : this.pop(since) });
+      });
+    });
     // Fallen fruit: a drop from the tree with two little bounces, and it fades away after a while.
     this.fruit = this.fruit.filter((f) => t < f.t0 + FRUIT_LIFE);
     this.fruit.forEach((f) => {
@@ -3499,7 +4197,7 @@ export class Engine {
           const h = (animalH(a) * 1.5 * img.naturalHeight) / img.naturalWidth;
           this.sprite(wing.id, pos.x, pos.y, h, { ...o, flip: pos.flip, squash: wing.squash });
         } else {
-          this.sprite(a.art, pos.x, pos.y, animalH(a), { ...o, flip: pos.flip !== FACES_LEFT.has(a.art) });
+          this.sprite(onFoot(a.art), pos.x, pos.y, animalH(a), { ...o, flip: pos.flip !== FACES_LEFT.has(a.art) });
         }
         if (!s.animals.includes(a.id)) {
           // A little "!" so children notice a new friend.
@@ -3515,12 +4213,14 @@ export class Engine {
         }
       });
     });
-    if (!boat.riding) things.push({
+    // Gone in a puff on the way to the boat: not drawn until it poofs up on board.
+    const vanished = this.voyage?.kind === 'out' && !!this.voyage.poof && this.time - this.voyage.t0 >= 0.12;
+    if (!boat.riding && !vanished) things.push({
       y: this.p.y,
       draw: () => {
         // A little jump when picking something up or putting it down.
         const hop = (t - this.hopAt) / 0.28;
-        const lift = hop >= 0 && hop < 1 ? Math.sin(Math.PI * hop) * 7 : 0;
+        const lift = (hop >= 0 && hop < 1 ? Math.sin(Math.PI * hop) * 7 : 0) + this.playerLift();
         const p = this.p;
         const anim = this.anim;
         // In the hands: the tool being used, else what is carried, else the tool of the job.
@@ -3547,16 +4247,20 @@ export class Engine {
             const dip = Math.sin(Math.PI * q);
             ctx.translate(4, dip * 15);
             ctx.rotate(dip * 0.6);
+          } else if (anim?.kind === 'shake') {
+            // Tipped forward over the ground with its opening down, wiggling quickly: shaking seeds out of a bag.
+            ctx.translate(9, -6);
+            ctx.rotate(Math.min(1, q * 6) * 0.95 + Math.sin(q * Math.PI * 12) * 0.16);
           } else if (anim?.kind === 'turn') {
             ctx.translate(8, -4);
             ctx.rotate(Math.sin(q * Math.PI * 3) * 0.9);
-          } else if (held.kind === 'shovel' || held.kind === 'tool') {
+          } else if (held.kind === 'shovel' || (held.kind === 'tool' && !SMALL_TOOLS.has(held.art))) {
             ctx.translate(8, 0);
             ctx.rotate(0.12);
           }
           // Tools are held by their handle: the shovel near the top of its shaft with the
           // blade down by the feet, the wrench by its grip with the jaw up.
-          const long = held.kind === 'shovel' || held.kind === 'tool';
+          const long = held.kind === 'shovel' || (held.kind === 'tool' && !SMALL_TOOLS.has(held.art));
           const grip = long ? 13 : held.kind === 'wrench' ? -9 : 0;
           this.drawItem(held, 0, grip, long ? 1.4 : 1.2);
         } : undefined;
@@ -3568,6 +4272,9 @@ export class Engine {
       },
     });
     things.sort((a, b) => a.y - b.y).forEach((thing) => thing.draw());
+    // Puffs where somebody vanished.
+    this.poofs = this.poofs.filter((f) => t - f.t0 < 1);
+    for (const f of this.poofs) drawPoof(ctx, f.x, f.y - 36, t - f.t0, 92);
 
     // Things on their way through the air: a clear arc, a bit bigger at the top.
     for (const f of this.flights) {
@@ -3575,7 +4282,7 @@ export class Engine {
       const q = Math.min(1, Math.max(0, (t - f.t0) / f.dur));
       const to = f.to();
       const arc = Math.sin(Math.PI * q);
-      this.drawItem(f.item, f.from.x + (to.x - f.from.x) * q, f.from.y + (to.y - f.from.y) * q - arc * 48, 1.2 + arc * 0.5);
+      this.drawItem(f.item, f.from.x + (to.x - f.from.x) * q, f.from.y + (to.y - f.from.y) * q - arc * 48, (1.2 + arc * 0.5) * (f.scale ?? 1));
     }
 
     // Come close to an animal you know and its name shows, on top of everything that stands in the way.
@@ -3692,8 +4399,9 @@ export class Engine {
       ctx.setTransform(dpr * z, 0, 0, dpr * z, -cam.x * dpr * z, -cam.y * dpr * z);
     }
 
-    // The yellow arrow: above the goal when it is on screen, at the edge when it is not.
-    const goal = s.started && !this.dialog && !this.finished ? this.target() : null;
+    // The yellow arrow: above the goal when it is on screen; when it is not, it circles the kid,
+    // pointing the way (at the screen edge it would hide behind the menus and buttons).
+    const goal = s.started && !this.dialog && !this.finished ? (this.droppedGoal() ?? this.target()) : null;
     if (goal && dist(this.p.x, this.p.y, goal.x, goal.y) > 95) {
       const bounce = Math.sin(t * 5) * 5;
       const sx = (goal.x - cam.x) * z;
@@ -3704,12 +4412,11 @@ export class Engine {
         // A whole group (the bins) gets no arrow on top: it would look like "drop it here".
         if (!goal.wide) drawArrow(ctx, goal.x, goal.y - goal.h - 20 + bounce, Math.PI / 2, 1.1);
       } else {
-        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-        const cx = this.vw / 2;
-        const cy = this.vh / 2;
-        const angle = Math.atan2(sy - cy, sx - cx);
-        const reach = Math.min((cx - margin) / Math.abs(Math.cos(angle) || 1e-6), (cy - 150) / Math.abs(Math.sin(angle) || 1e-6));
-        drawArrow(ctx, cx + Math.cos(angle) * (reach + bounce), cy + 30 + Math.sin(angle) * (reach + bounce), angle, 1.25);
+        const kx = this.p.x;
+        const ky = this.p.y - KID / 2;
+        const angle = Math.atan2(goal.y - goal.h / 2 - ky, goal.x - kx);
+        const reach = KID * 0.8 + bounce * 0.6;
+        drawArrow(ctx, kx + Math.cos(angle) * reach, ky + Math.sin(angle) * reach, angle, 0.7);
       }
     }
 
@@ -3743,11 +4450,12 @@ export class Engine {
     const a = this.hover;
     const m = this.mouse;
     const g = this.goal;
-    const ring = (x: number, y: number, tall: number) => {
-      const wide = Math.min(62, Math.max(30, tall * 0.42)) + pulse * 4;
+    const ring = (x: number, y: number, tall: number, half?: number, flat?: number) => {
+      const wide = (half !== undefined ? half + 8 : Math.min(62, Math.max(30, tall * 0.42))) + pulse * 4;
       ctx.strokeStyle = 'rgba(31,51,80,.3)';
       ctx.lineWidth = 8;
-      ellipse(ctx, x, y - 2, wide, wide * 0.4);
+      // A wide thing gets a flatter ring, so it stays at its feet instead of climbing up its front.
+      ellipse(ctx, x, y - 2, wide, flat !== undefined ? flat + pulse * 2 : Math.min(wide * 0.4, 30));
       ctx.stroke();
       ctx.strokeStyle = '#ffd23f';
       ctx.lineWidth = 4.5;
@@ -3755,7 +4463,10 @@ export class Engine {
     };
     if (g && g.tall !== undefined && this.want) {
       // On the way to a thing that was clicked or tapped: it keeps its ring until you get there.
-      if (!(a && this.want === keyOf(a))) ring(g.x, g.y, g.tall);
+      if (!(a && this.want === keyOf(a))) {
+        if (g.zone) ring(g.zone.x, g.zone.y, 0, g.zone.rx, g.zone.ry + 8);
+        else ring(g.x, g.y, g.tall, g.wide);
+      }
     } else if (g) {
       // Walking somewhere: rings close in on the place, like ripples running backwards.
       for (const shift of [0, 0.5]) {
@@ -3767,7 +4478,13 @@ export class Engine {
       }
     }
     if (a) {
-      ring(a.x, a.y, this.tallOf(a));
+      const hit = a.isle?.hit;
+      const zone = a.isle?.zone;
+      const tall = this.tallOf(a);
+      const half = this.wideOf(a, tall);
+      if (zone) ring(zone.x, zone.y, 0, zone.rx, zone.ry + 8);
+      else if (hit) ring(hit.x, hit.y, hit.tall, hit.wide);
+      else ring(a.x, a.y, tall, half > 58 ? half : undefined);
     } else if (this.hoverWalk && m && !g) {
       const at = this.toWorld(m.x, m.y);
       ctx.strokeStyle = 'rgba(255,255,255,.8)';
@@ -3937,10 +4654,7 @@ export class Engine {
     });
     // Oma stands in her shop (drawShop).
     M.NPCS.filter((n) => n.id !== 'oma').forEach((n) =>
-      add(n.x, n.y, () => {
-        const flip = this.p.x < n.x;
-        drawPerson(ctx, n.x, n.y, LOOKS[n.id], { facing: Math.abs(this.p.x - n.x) > 30 ? 'side' : 'down', flip, phase: 0, moving: false, time: t + n.x });
-      }),
+      add(n.x, n.y, () => drawPerson(ctx, n.x, n.y, LOOKS[n.id], poseOf(n, t))),
     );
   }
 }

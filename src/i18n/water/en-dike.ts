@@ -1,0 +1,92 @@
+import type { DikeText } from '../../world/water/dikeText';
+
+// English: look after the dike: five weak spots, the sheep, building the dike in cross-section.
+// Short sentences: a child of six should be able to read them. Keep nl-dike.ts and en-dike.ts in step.
+
+const text: DikeText = {
+  job: {
+    title: 'Look after the dike',
+    intro: ['A dike needs looking after. Jet is searching for the weak spots.', 'And the sea is coming higher. So the dike has to go up too. Go and see Jet!'],
+    done: ['The dike is strong again!', 'A dike needs care: looking, mending, and sheep on top. And when the sea rises, the dike has to rise too.'],
+    steps: [
+      'Ask Jet for her list',
+      'Find the weak spots. Close them with clay ({n} of {of})',
+      'Bring the sheep to the dike',
+      'Build the low part of the dike higher',
+    ],
+    labels: ['Talk', 'Close it', 'Let the sheep out', 'Build'],
+  },
+  give: [
+    'Good of you to help, {name}! A dike needs checking every day.',
+    'Here is my list. There are five weak spots on the dike.',
+    'Walk along the dike and look closely. See something odd? Close it with clay!',
+  ],
+  kinds: { mole: 'Mole hill', crack: 'Crack', wet: 'Wet patch', bare: 'Bare patch', hole: 'Hole' },
+  open: '{what}: found! Now put clay on it',
+  found: {
+    mole: 'A mole hill! The mole digs tunnels in the dike. Water can get through them.',
+    crack: 'A crack! The dry weather made the dike split. Now water can run in.',
+    wet: 'A wet patch! Water is seeping through the dike here.',
+    bare: 'A bare patch! Without grass the earth washes away.',
+    hole: 'A hole! An animal dug it. That makes the dike weak.',
+  },
+  labels: {
+    look: 'Look',
+    clay: 'Take clay',
+    fill: 'Close it',
+    gate: 'Let the sheep out',
+    call: 'Call the sheep',
+    build: 'Build the dike higher',
+    again: 'Build again',
+  },
+  hints: {
+    askJet: 'What is this? Ask Jet. She is by the dike watch house.',
+    gotList: "You have Jet's list! Cross the little bridge onto the dike and look around you.",
+    getClay: 'Close it with clay. The clay heap is on the dike, by the little bridge.',
+    needClay: 'This needs clay. Get some from the clay heap!',
+    noSpot: 'First find a weak spot on the dike. Then you know where the clay must go.',
+    gotClay: 'Clay keeps water out. Take it to the weak spot!',
+    fixed: 'Closed! Stamp, stamp. {n} more to go.',
+    allFixed: 'All five are closed! Now the sheep. Let them out by the dike watch house.',
+    tipWest: 'I saw something odd, further along to the west. Just follow the arrow!',
+    tipEast: 'I saw something odd, further along to the east. Just follow the arrow!',
+    sheepLater: 'The sheep come later. Close the weak spots first.',
+    follow: 'The sheep are walking with you! Cross the little bridge onto the dike.',
+    lost: 'The sheep have lost you. Walk back and call them!',
+    noPunt: 'Sheep do not go by boat. Walk them over the little bridge.',
+    onDike: 'The sheep are on the dike! Their hooves stamp the ground firm. And they keep the grass short and thick.',
+    buildLater: 'This part of the dike is too low. That comes later: first the weak spots and the sheep.',
+    lowHere: 'See the low part of the dike? High water runs right over it. Build it higher!',
+    raised: 'The low part is high and strong now!',
+    storm: 'Here comes the storm. Go and look at the dike!',
+    holds: 'The river is high. But the dike holds the water back!',
+  },
+  build: {
+    title: 'Build the dike',
+    back: 'Back',
+    intro: 'The water comes higher than the old dike. Build a new one! Drag the sand, the clay and the grass into the dike.',
+    foot: 'It is all in. How wide do you make the foot? Drag the yellow knob. Then test it with a wave!',
+    other: 'Drag it into the dike: inside, around it or on the outside.',
+    pick: 'Now tap the place in the dike where it goes: inside, around it or on the outside.',
+    parts: { sand: 'Sand', clay: 'Clay', grass: 'Grass' },
+    zones: { core: 'Inside', coat: 'Around it', skin: 'Outside' },
+    mark: 'The water comes this high',
+    narrower: 'Narrower',
+    wider: 'Wider',
+    test: 'Test with a wave',
+    wave: 'Here comes the high water. And a wave!',
+    why: {
+      skinSand: 'Oh no! The sand is on the outside. Loose sand washes away at once.',
+      skinClay: 'Oh no! The clay lies bare. Without grass it crumbles in the waves.',
+      coatSand: 'Oh no! There is sand under the grass. The water washes the sand out from under it.',
+      steep: 'Oh no! The dike is too steep and too narrow. The wave pounds it and pushes it over.',
+    },
+    again: 'Try again',
+    hintOrder: 'This is how it goes: sand inside, clay around it and grass on the outside.',
+    hintFoot: 'Make the foot wider. On a gentle slope the wave runs out calmly.',
+    held: 'The dike holds! The sand makes it thick, the clay keeps water out and the grass holds it all together. And on the wide foot the wave runs out calmly.',
+    done: 'Done',
+  },
+};
+
+export default text;

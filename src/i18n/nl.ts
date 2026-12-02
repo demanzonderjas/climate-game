@@ -24,6 +24,8 @@ export const nl = {
     best: 'Jouw record',
     soundOn: 'Geluid aan',
     soundOff: 'Geluid uit',
+    zoomIn: 'Inzoomen',
+    zoomOut: 'Uitzoomen',
     info: 'Informatie',
     stop: 'Stoppen',
     correct: 'Goed zo!',
@@ -53,6 +55,30 @@ export const nl = {
       'Twee sterren! Je bent al een echte kenner.',
       'Drie sterren! Jij bent een Klimaatkanjer!',
     ],
+  },
+
+  /** The screen at the start where brothers and sisters each pick their own character. */
+  players: {
+    title: 'Wie speelt er?',
+    add: 'Nieuwe speler',
+    /** Under a character that has no name yet. */
+    noName: 'Kanjer',
+    edit: 'Spelers wissen',
+    done: 'Klaar',
+    remove: '{name} wissen',
+    removeConfirm: 'Alles van {name} wissen? Dat kan niet terug.',
+    removeYes: 'Ja, wissen',
+    removeNo: 'Nee',
+    /** In the game: back to the screen with all players. */
+    switch: 'Andere speler',
+    /** Bo vraagt het aan elke speler: de sommen, woorden en tijden passen zich aan (src/state/age.ts). */
+    age: {
+      ask: 'Hoe oud ben je?',
+      why: 'Dan maak ik de sommen en de woorden precies goed voor jou.',
+      years: '{n} jaar',
+      change: 'Leeftijd van {name} veranderen',
+      back: 'Terug',
+    },
   },
 
   parents: {
@@ -114,8 +140,12 @@ export const nl = {
       lever: 'Trek!',
       sow: 'Plant hier',
       lift: 'Pak op',
+      /** The button that puts what you hold on the ground, to pick up again later. */
+      drop: 'Leg neer',
       shop: 'Winkel',
       talk: 'Praat',
+      /** On the button by a person: their name, so you know who you are going to talk to. */
+      talkTo: 'Praat met {who}',
       greet: 'Zeg hoi',
       boat: 'Aan boord',
     },
@@ -125,7 +155,7 @@ export const nl = {
      * {bin} is the name of a bin, {animal} the name of an animal.
      */
     poke: {
-      labels: { shake: 'Schud', pet: 'Aai', knock: 'Klop', smell: 'Ruik', look: 'Kijk', push: 'Duw', splash: 'Plons', done: 'Al klaar' },
+      labels: { shake: 'Schud', pet: 'Aai', knock: 'Klop', smell: 'Ruik', look: 'Kijk', push: 'Duw', splash: 'Plons', done: 'Al klaar', dive: 'Duik erin', peek: 'Kijk binnen' },
       /** For any animal, mixed in with its own `pet` lines. */
       animal: ['{animal} is blij dat je er bent!', '{animal} vindt het hier fijn.', 'Je bent vrienden met {animal}!', '{animal} kijkt je vrolijk aan.', '{animal} wil nog wel een aai!', 'Wat lief! {animal} vertrouwt je.'],
       things: {
@@ -162,6 +192,7 @@ export const nl = {
         paneel: ['Een zonnepaneel maakt stroom van zonlicht.'],
         tractor: ['Brrrm! De trekker ploegt het land.'],
         schuur: ['In de schuur slapen de dieren.'],
+        waag: ['De Waag! Hier wegen ze wat eten de aarde kost.', 'Kijk, een grote gouden weegschaal boven de deur.'],
         zaadkraam: ['Zaadjes voor groente en bloemen.'],
         molen: ['De molen maalt graan tot meel.', 'Kijk, de wieken draaien in de wind!', 'Een molen werkt op wind. Geen stroom nodig!'],
         stal: ['De stal is leeg. De koeien staan lekker in de wei.'],
@@ -170,17 +201,23 @@ export const nl = {
         kippenhok: ['Tok tok! Hier slapen de kippen.', 'Kijk goed, misschien ligt er een eitje!'],
         marktkraam: ['De marktkraam! Hier verkoop je eten van het eiland.'],
         vrachtwagen: ['Deze vrachtwagen brengt eten van heel ver.', 'Brommm… Zo’n lange reis maakt de lucht vies.'],
+        vrachtschip: ['Dit schip vaart van de andere kant van de wereld hierheen.', 'Een groot schip neemt heel veel tegelijk mee. Per banaan maakt dat weinig rook.', 'Bananen en cacao groeien hier niet. Die komen altijd met de boot.'],
         trekker: ['Brrrm! De trekker ploegt het land.', 'Je hebt de sleutel van boer Bram nodig.'],
         soja: ['Soja voor de koeien. Het komt met de boot van de andere kant van de wereld.', 'Waar deze soja groeit, stond eerst bos.'],
         vogelverschrikker: ['Boe! Hij houdt de vogels weg van de zaadjes.', 'Een vogelverschrikker. Hij staat hier dag en nacht.'],
         waterput: ['Een put vol water. Voorzichtig!'],
         bijenhotel: ['Een hotel voor bijen. Zoem zoem!'],
+        gifspuit: ['Gif! Daar blijf je liever vanaf.', 'Gif doodt niet alleen luizen, maar ook bijen, vlinders en lieveheersbeestjes.', 'Op deze boerderij helpen de lieveheersbeestjes. Gif is niet meer nodig!'],
         carrot: ['Een wortel. Knapperig!'],
         sla: ['Sla uit eigen tuin. Vers!'],
         tomaat: ['Een tomaat. Rood en sappig!'],
         snowman: ['Een sneeuwpop! Hij heeft het koud.', 'Brr! Zet je muts op.'],
+        kennel: ['Hier slapen de sledehonden van Olaf.', 'Sledehonden hebben een dikke vacht. Kou vinden ze heerlijk!'],
         generator: ['Dit ding maakt herrie en vieze lucht.'],
         ijsblok: ['Wat koud! Dit ijs smelt als het warm wordt.'],
+        sneeuwden: ['Een den vol sneeuw. Schud maar!', 'Dennen blijven de hele winter groen.'],
+        berg: ['Een hoge berg met sneeuw op de top.', 'Van de sneeuw op de bergen groeit de gletsjer.'],
+        'berg-twee': ['Twee bergtoppen vol sneeuw.', 'Hoe kouder het is, hoe meer sneeuw er blijft liggen.'],
         ijsberg: ['Een ijsberg. Er zit veel meer onder water!'],
         labtent: ['Hier meten ze hoe warm het is.'],
         station: ['Tuuut! Met de trein reis je schoon.'],
@@ -191,6 +228,15 @@ export const nl = {
         'koraal-wit': ['Het koraal is wit. Het water is te warm.'],
         koraal: ['Het koraal heeft weer kleur!'],
         afvoerpijp: ['Bah! Hier komt vies water uit.'],
+        dijkhuis: ['Hier woont Jet, de dijkwachter.', 'Vanuit dit huis let Jet op de dijk.'],
+        weerhut: ['De weerhut van Sami. Hier wordt het weer gemeten.', 'Regen, wind en warmte: Sami meet het allemaal.'],
+        poldermolen: ['Deze molen pompt het water uit het lage land.', 'Zonder de molen zou het land vollopen.'],
+        knotwilg: ['Een knotwilg. Hij staat graag met zijn voeten in het water.', 'Wilgen drinken veel water. Handig langs de sloot!'],
+        riet: ['Riet groeit waar het nat is.', 'In het riet verstoppen zich vogels.'],
+        'peil-laag': ['Het water staat laag. Het is al lang droog.'],
+        'peil-gewoon': ['Het water staat gewoon. Niks aan de hand.'],
+        'peil-hoog': ['Het water staat hoog! Het heeft flink geregend.'],
+        'peil-vol': ['Het water staat tot de rand! Houdt de dijk het?'],
         duikschool: ['Hier leer je duiken.'],
         strandhut: ['Een hutje aan het strand.'],
         net: ['Een oud visnet. Daar raken dieren in vast.'],
@@ -249,6 +295,8 @@ export const nl = {
      */
     houses: {
       /** By game: what the button says, the title inside, what Bo says first, and the thank-you when you leave. */
+      /** The word search in the barn on Boereneiland: farm words instead of climate words. */
+      farmSearch: { intro: 'Hoi! Zoek de boerderijwoorden. Veeg over de letters, of tik op de eerste en de laatste letter.', thanks: 'Knap gezocht! Jij weet al veel van de boerderij.' },
       games: {
         search: { button: 'Woordzoeker', title: 'Woordzoeker', intro: 'Hoi! Zoek de klimaatwoorden. Veeg over de letters, of tik op de eerste en de laatste letter.', thanks: 'Knap gezocht! Je kent al veel klimaatwoorden.' },
         quiz: { button: 'Klimaatquiz', title: 'De klimaatquiz', intro: 'Welkom! Weet jij het antwoord? Tik op het goede plaatje.', thanks: 'Wat weet jij veel! Kom gerust nog eens langs.' },
@@ -259,6 +307,7 @@ export const nl = {
         groepen: { button: 'Wat hoort waar?', title: 'Wat hoort waar?', intro: 'Waar hoort dit kaartje bij? Sleep het naar de goede groep, of tik op de groep.', thanks: 'Goed gesorteerd! Nu weet je weer wat meer.' },
         volgorde: { button: 'Op volgorde', title: 'Op volgorde', intro: 'Wat gebeurt er eerst? Sleep of tik de plaatjes in de goede volgorde.', thanks: 'Super! Jij snapt hoe het werkt.' },
         lab: { button: 'Broeikas-lab', title: 'Het broeikas-lab', intro: 'Welkom in het klimaatlab! Eerst laat ik je zien hoe het níet moet. Daarna mag jij het eiland redden.', thanks: 'Nu weet je hoe het broeikaseffect werkt!' },
+        waag: { button: 'De Waag', title: 'De Waag', intro: 'Welkom in de Waag! Hier wegen we wat eten de aarde kost. Een bord bonen maakt je net zo sterk als een bord vlees. Maar wat kost het aan planten, water, land en vieze lucht?', thanks: 'Knap gewogen! Een beetje minder vlees en wat meer bonen helpt de aarde al.' },
         memory: { button: 'Memory', title: 'Klimaat-memory', intro: 'Draai twee kaartjes om. Zoek de setjes!', thanks: 'Wat een goed geheugen heb jij!' },
       },
       /** Kriskras, Woordmix and Smeltend ijsje. */
@@ -277,6 +326,8 @@ export const nl = {
         melted: 'Oh nee, het ijsje is gesmolten! Het woord was {word}. {fact}',
         wrongLetter: 'De {letter} zit er niet in.',
         goodLetter: 'Ja, de {letter} zit erin!',
+        /** Woordmix: a wrong try, but some letters stand right. */
+        keep: 'Net niet! De goede letters blijven staan.',
       },
       /** Wat hoort waar? and Op volgorde. */
       sorts: {
@@ -294,6 +345,9 @@ export const nl = {
       score: '{n} van de {total} goed!',
       allFound: 'Alle woorden gevonden!',
       wrong: 'Dat is geen woord uit de lijst. Probeer het nog eens!',
+      /** Word search: part of a hidden word was swept, and the tip that shows where a word starts. */
+      almost: 'Bijna! Kijk goed waar het woord begint en ophoudt.',
+      searchTip: 'Kijk bij de letter die knippert. Daar begint {word}!',
       right: 'Goed zo!',
       notQuite: 'Net niet!',
       reward: 'Je krijgt {n} klimaatpunt',
@@ -304,6 +358,59 @@ export const nl = {
       quiz,
       tf,
       theme: 'Thema: {name}',
+      /**
+       * De Waag (Waag.tsx): bonen, kip, varken en koe gewogen. {plate} is "een bord {food}";
+       * one/many is wat je telt (1 emmer water, 3 emmers water).
+       */
+      waag: {
+        plate: 'een bord {food}',
+        foods: { plant: 'bonen', kip: 'kip', varken: 'varkensvlees', koe: 'rundvlees' },
+        measures: {
+          feed: {
+            name: 'planten',
+            one: 'bakje planten',
+            many: 'bakjes planten',
+            facts: [
+              'Een dier eet eerst zelf veel planten op, en pas dan heb jij vlees. Eet je de bonen zelf, dan blijft er veel meer eten over!',
+              'Kippen en varkens eten graan en soja. Koeien eten ook nog heel veel gras.',
+            ],
+          },
+          water: {
+            name: 'water',
+            one: 'emmer water',
+            many: 'emmers water',
+            facts: [
+              'Al het voer voor de dieren moet groeien, en daar is veel water voor nodig. En de dieren drinken zelf ook!',
+              'Een koe drinkt wel een badkuip vol water per dag.',
+            ],
+          },
+          land: {
+            name: 'land',
+            one: 'stukje land',
+            many: 'stukjes land',
+            facts: [
+              'Waar het voer voor de dieren groeit, kan geen bos of bloemenwei staan. Bonen hebben maar een klein stukje land nodig.',
+              'Voor soja voor koeien wordt soms heel ver weg bos gekapt.',
+            ],
+          },
+          co2: {
+            name: 'vieze lucht',
+            one: 'wolkje CO2',
+            many: 'wolkjes CO2',
+            facts: [
+              'Koeien laten boeren met methaan. Dat gas warmt de aarde op, net als CO2.',
+              'Kip en varken maken minder vieze lucht dan een koe. Maar bonen maken het minst!',
+            ],
+          },
+        },
+        weigh: 'Wat kost meer {name}: {a} of {b}? Sleep het plaatje naar dat bord.',
+        weighed: '{a} kost {x}, {b} maar {y}.',
+        count: 'Hoeveel {many} kost {plate}? Tel ze en sleep het goede getal naar het vraagteken.',
+        save: '{a} kost {x} {many}. {b} kost er {y}. Hoeveel {many} spaar je als je bonen kiest?',
+        double: 'Je eet twee keer {plate}. Hoeveel {many} kost dat samen?',
+        tryAgain: 'Tel nog eens goed. Ik zet er nummers bij!',
+        tryAgainSave: 'Tel nog eens goed. Tel de plaatjes met een kruis: die spaar je!',
+      },
     },
     /** Inside the workshop: the puzzle that earns a windmill kit. */
     workshop: {
@@ -312,7 +419,7 @@ export const nl = {
       busy: 'Bouw eerst deze windmolen op de heuvel.',
       pick: 'Welke drie dingen heb je nodig voor een windmolen? Tik ze aan.',
       right: 'Goed zo! Wat hoort er nog meer bij?',
-      wrong: 'Dat hoort niet bij een windmolen!',
+      wrong: 'Die heb je niet nodig. Kijk naar de drie plaatjes bovenaan!',
       test: 'Nu testen! Tik op de kabels om ze te draaien. Breng de stroom naar de lamp.',
       testMany: 'Nu testen! Tik op de kabels om ze te draaien. Laat alle lampen branden.',
       solved: 'Het werkt! De windmolen maakt stroom.',
@@ -320,6 +427,11 @@ export const nl = {
       later: 'Later verder',
       turn: 'Draai de kabel',
       slots: { 'part-blades': 'wieken', 'part-motor': 'dynamo', 'part-mast': 'paal' },
+      /** Under each name on the plan: what the part does, in a few words. */
+      slotHints: { 'part-blades': 'vangen de wind', 'part-motor': 'maakt stroom', 'part-mast': 'houdt alles hoog' },
+      /** The tip button of the cables, and what Bo says while a cable blinks. */
+      tip: 'Tip',
+      tipSay: 'Tik op de kabel die knippert. Draai tot hij past.',
     },
     points: 'Klimaatpunten',
     /** Oma Tine's shop, where climate points are spent. */
@@ -333,13 +445,18 @@ export const nl = {
       ],
       have: 'Jij hebt',
       earn: 'Elke goede daad geeft punten. Ruim afval op of plant een boom!',
-      flowers: 'Bloemen om te planten',
-      clothes: 'Kleren',
+      /** The shop's menu: what the newest island brought, then a shelf per kind of thing. */
+      tabs: { fresh: 'Nieuw', flowers: 'Bloemen', clothes: 'Kleren', colours: 'Kleuren' },
       buy: 'Koop',
       poor: 'Je hebt nog niet genoeg punten. Doe een klus!',
+      /** Not enough points: how many are still missing. */
+      poorOne: 'Nog 1 punt sparen! Doe een klus.',
+      poorBy: 'Nog {n} punten sparen! Doe een klus.',
       hands: 'Je handen zijn vol. Breng dat eerst weg.',
       bought: 'Gekocht! Je hebt het meteen aan.',
       soldOut: 'Je hebt alle kleren al. Knap hoor!',
+      /** On an island where Oma only sells what works there (see SHOPS in map.ts), by its place in the row. */
+      here: { 3: 'Op het ijs is het koud. Oma verkoopt hier alleen planten die tegen de vorst kunnen, en warme kleren.' } as Record<number, string>,
       /** New things in the shop: the ones from the last island that opened, and the ones still to come. */
       fresh: 'Nieuw van {isle}!',
       soon: 'Straks van {isle}',
@@ -373,6 +490,11 @@ export const nl = {
         'g-poppy': 'Klaproos',
         'g-snowdrop': 'Sneeuwklokje',
         'g-snowpine': 'Sneeuwden',
+        'g-reed': 'Riet',
+        'g-iris': 'Gele lis',
+        'g-kingcup': 'Dotterbloem',
+        'g-fritillary': 'Kievitsbloem',
+        'g-willow': 'Knotwilg',
         'g-palm': 'Palmboom',
         'g-hibiscus': 'Hibiscus',
       },
@@ -385,6 +507,8 @@ export const nl = {
       next: 'Verder',
       tabs: { me: 'Ik', hair: 'Haar', clothes: 'Kleren' },
       inShop: 'Meer kleren koop je bij oma Tine.',
+      /** On a cold island the wardrobe only has winter clothes. */
+      cold: 'Brr, op IJseiland is het koud! Hier draag je warme kleren. Een muts en een jas leent oma Tine je.',
       presets: 'Snel kiezen',
       name: 'Hoe heet je?',
       namePlaceholder: 'Typ je naam',
@@ -428,7 +552,9 @@ export const nl = {
       'Bouw eerst drie windmolens. Dan kan de fabriek uit.',
     ],
     hints: {
-      handsFull: 'Je handen zijn vol. Breng dit eerst weg.',
+      handsFull: 'Je handen zijn vol. Breng dit eerst weg, of leg het neer.',
+      /** At the workshop while the kit you made is still lying on the ground somewhere. */
+      kitLeft: 'Je bouwpakket ligt nog op de grond. Pak het eerst op!',
       sowFirst: 'Plant eerst je bloem.',
       sowBad: 'Hier kan het niet. Zoek een vrij plekje op het gras.',
       sown: 'Wat mooi!',
@@ -484,6 +610,78 @@ export const nl = {
       hint: 'Hoe gezonder het eiland, hoe meer dieren er terugkomen. Zeg ze gedag!',
       rename: 'Tik op een dier om het een naam te geven.',
     },
+    /** The Doe-boek: everything there is to do on every island (see src/world/doeboek.ts). */
+    doeboek: {
+      title: 'Doe-boek',
+      open: 'Doe-boek',
+      hint: 'Alles wat je op de eilanden kunt doen. Wat je al gedaan hebt, krijgt een vinkje!',
+      shopTab: 'Winkel',
+      progress: '{n} van de {total}',
+      fresh: 'Nieuw!',
+      tap: 'Tik op een plaatje om te zien hoe het werkt.',
+      states: { done: 'Gedaan!', now: 'Hier ben je mee bezig', open: 'Dit kun je doen', locked: 'Nog op slot' },
+      sections: { jobs: 'Klussen', games: 'Spelletjes', fun: 'Ontdekken', animals: 'Dieren', shop: 'Bij oma Tine en in je kast' },
+      jobNow: 'Kijk linksboven in je lijstje wat je moet doen.',
+      gameHow: 'Ga naar binnen in {place}.',
+      animalHere: 'Dit dier is al terug! Zoek het en zeg gedag.',
+      animalLater: 'Dit dier komt terug als het eiland {n}% gezond is.',
+      rename: 'Tik op een dier dat je kent om het een naam te geven.',
+      locked: {
+        isle: 'Maak eerst {isle} gezond. Dan mag de boot hierheen.',
+        after: 'Gaat open als deze klus klaar is: {job}.',
+        reach: 'Gaat open bij de klus: {job}.',
+        friend: 'Zeg eerst een dier gedag.',
+        healthy: 'Maak het eiland eerst helemaal gezond.',
+        bike: 'Maak eerst een fiets heel bij Mo.',
+        mill: 'Bouw eerst een windmolen.',
+        coral: 'Het koraal moet eerst weer kleur krijgen.',
+      },
+      buildings: {
+        house: 'een huis', flat: 'de flat', school: 'de school', klimaatlab: 'het klimaatlab', schuur: 'de schuur', waag: 'de Waag',
+        boerderij: 'de boerderij', station: 'het onderzoeksstation', labtent: 'de labtent', duikschool: 'de duikschool', strandhut: 'de strandhut',
+      },
+      places: {
+        compost: { name: 'Composthoop', how: 'Tik op de composthoop en duik erin. Wie woont daar?' },
+        hotel: { name: 'Bijenhotel', how: 'Gluur in het bijenhotel. Welke beestjes logeren er?' },
+        melken: { name: 'Koe melken', how: 'Melk een koe in de wei.' },
+        kaas: { name: 'Kaas maken', how: 'Breng de melk naar de kaasmakerij en maak zelf kaas.' },
+        slagerij: { name: 'De slagerij', how: 'Raad bij slager Ruud van welk dier het vlees komt. Dat kan zo vaak als je wilt.' },
+        market: { name: 'Marktdag', how: 'Verkoop je groente aan de klanten op de markt.' },
+        truck: { name: 'De haven', how: 'Tik op de containers in de haven. Hoe ver heeft ons eten gereisd?' },
+        race: { name: 'Schaatsrace', how: 'Ga naar het bevroren meer en race tegen de dieren.' },
+        snowman: { name: 'Sneeuwpop bouwen', how: 'Rol drie sneeuwballen bij de steiger en kleed je sneeuwpop aan.' },
+        lake: { name: 'IJs meten', how: 'Boor een gat in het ijs op het meer. Is het dik genoeg om te schaatsen?' },
+        thermo: { name: 'De thermometer', how: 'Tik op de thermometer in het kamp. Hoe koud is het hier?' },
+        power: { name: 'De stroommeter', how: 'Tik op de stroommeter in het kamp. Waar komt de stroom vandaan?' },
+      },
+      fun: {
+        shake: { name: 'Schud aan een boom', how: 'Tik op een boom. Hij wiebelt!' },
+        fruit: { name: 'Vang wat eruit valt', how: 'Schud een paar keer aan een boom. Soms valt er iets uit. Pak het op!' },
+        pet: { name: 'Aai een dier', how: 'Tik op een dier dat je kent.' },
+        feed: { name: 'Geef een dier te eten', how: 'Pak iets dat uit een boom viel en breng het naar een dier. Niet elk dier lust alles!' },
+        name: { name: 'Geef een dier een naam', how: 'Na het gedag zeggen mag je een naam verzinnen. Of tik op het dier hier in het boek.' },
+        talk: { name: 'Praat met iemand', how: 'Tik op iemand die op het eiland woont.' },
+        knock: { name: 'Klop aan bij een huis', how: 'Tik op een huis. Wie doet er open?' },
+        chat: { name: 'Zeg hoi op straat', how: 'Tik op iemand die over de stoep loopt.' },
+        ride: { name: 'Fiets een rondje', how: 'Stap op een fiets die je hebt gemaakt.' },
+        bell: { name: 'Tring tring!', how: 'Bel met de fietsbel terwijl je fietst.' },
+        pond: { name: 'Spetter in de vijver', how: 'Loop naar de rand van de vijver en tik erop.' },
+        mill: { name: 'Draai een windmolen', how: 'Tik op een windmolen die je hebt gebouwd.' },
+        scarecrow: { name: 'Zeg hoi tegen de vogelverschrikker', how: 'Hij staat bij de akkers.' },
+        snowman: { name: 'Bezoek de sneeuwpop', how: 'Zoek de sneeuwpop op het ijs en tik erop.' },
+        iceberg: { name: 'Bekijk een ijsberg', how: 'Er drijven ijsbergen in de zee. Tik erop.' },
+        coral: { name: 'Bewonder het koraal', how: 'Tik op het koraal dat weer kleur heeft.' },
+        plant: { name: 'Plant een bloem', how: 'Koop zaadjes bij oma Tine en plant ze hier.' },
+        rainbow: { name: 'Tik op de regenboog', how: 'Op een gezond eiland staat een regenboog.' },
+        seed: { name: 'Koop bloemzaadjes', how: 'Kies zaadjes in de winkel van oma Tine.' },
+        surprise: { name: 'Koop een verrassingspakket', how: 'Wat zit erin? Een bijzondere plant, of soms iets om aan te trekken!' },
+        plants: { name: 'Vind alle bijzondere planten', how: 'Ze zitten in de verrassingspakketten.' },
+        clothes: { name: 'Koop nieuwe kleren', how: 'Kies iets moois in de winkel van oma Tine.' },
+        look: { name: 'Kleed je kanjer aan', how: 'Tik rechtsboven op je eigen gezicht.' },
+        weather: { name: 'Vraag naar het weer', how: 'Tik rechtsboven op het weer.' },
+        sum: { name: 'Los een plaatjessom op', how: 'Soms moet je eerst rekenen voordat je iets oppakt.' },
+      },
+    },
     /** Giving an animal a name of your own (it does not have to). */
     pets: {
       title: 'Verzin een naam!',
@@ -511,10 +709,22 @@ export const nl = {
         { name: 'Stadseiland', about: 'Fietsen, bussen en zuinige huizen' },
         { name: 'Boereneiland', about: 'Eten, dieren en water' },
         { name: 'IJseiland', about: 'IJsberen en smeltend ijs' },
+        { name: 'Waterland', about: 'Dijken, regen en hete dagen' },
         { name: 'Koraalzee', about: 'Plastic in zee en kleurige vissen' },
       ],
     },
     /** Short texts that every later island uses. */
+    /** A sum before picking something up (Sum.tsx): every few pick-ups, on every island. */
+    sum: {
+      title: 'Even rekenen!',
+      plus: 'Hoeveel zijn het er samen? Sleep het goede getal naar het vraagteken.',
+      minus: 'Er gaan er een paar weg. Hoeveel blijven er over? Sleep het goede getal naar het vraagteken.',
+      times: 'Een paar groepjes van evenveel. Hoeveel zijn het er samen? Sleep het goede getal naar het vraagteken.',
+      wrong: 'Bijna! Tel nog eens. De getallen onder de plaatjes helpen je.',
+      right: 'Goed gerekend! Pak het maar op.',
+      take: 'Pak op',
+      later: 'Later',
+    },
     isle: {
       closed: 'Dat kan nog niet. Doe eerst: {job}.',
       doneHere: 'Hier ben je al klaar. Goed gedaan!',
@@ -564,13 +774,16 @@ export const nl = {
         far: 'Eén vakje tegelijk!',
       },
       slide: { moves: '{n} keer geschoven' },
-      order: { wrong: 'Dat klopt nog niet. Kijk nog eens goed!', undo: 'Tik op een plaatje in de rij om het terug te leggen.' },
-      switches: { meter: 'Stroom die verspild wordt' },
+      order: { wrong: 'Nog niet helemaal. Wat groen is, ligt goed. Probeer de rest nog eens!' },
+      switches: { meter: 'Zoveel wordt er verspild' },
+      pick: { found: '{n} van de {total} gevonden' },
       split: {
         more: 'Nog {n} erbij!',
         done: 'Joepie, {name} doet het! {sum} = {n}',
         over: 'Te veel! {sum} = {total}, maar {name} wil {n}.',
         back: 'Haal terug',
+        /** Nothing that is still free fits anywhere. */
+        stuck: 'Dat past niet meer. Tik op een paneel dat al vastzit. Dan komt het terug.',
       },
     },
     finish: {
@@ -693,9 +906,10 @@ export const nl = {
     things: { factory: 'Fabriek', car: 'Auto', wind: 'Windmolen', paneel: 'Zonnepaneel', bus: 'Bus', bike: 'Fiets', tree: 'Boom' },
     needs: { power: 'Stroom', travel: 'Vervoer', cool: 'Niet te warm' },
     say: {
-      intro: { title: 'Zo moet het niet…', text: 'Kijk: op dit eiland komen steeds meer fabrieken en auto’s. Let goed op de lucht, de zee en de ijsbeer!' },
-      hot: { title: 'Pff, veel te warm!', text: 'Fabrieken en auto’s maken CO₂. Dat hangt als een dikke deken om de aarde: de warmte kan er niet meer uit. Het ijs smelt en de zee stijgt. Kun jij het beter? Sleep vieze dingen van het eiland af, of sleep er iets schoners bovenop.' },
+      intro: { title: 'Zo moet het niet…', text: 'Kijk: op dit eiland komen steeds meer fabrieken en auto’s. Let goed op de lucht, het ijs op het land, de zee en de ijsbeer!' },
+      hot: { title: 'Pff, veel te warm!', text: 'Fabrieken en auto’s maken CO₂. Dat hangt als een dikke deken om de aarde: de warmte kan er niet meer uit. Het ijs op het land smelt en stroomt de zee in. Zo stijgt de zee. Kun jij het beter? Sleep vieze dingen van het eiland af, of sleep er iets schoners bovenop.' },
       almost: { title: 'Het wordt al koeler!', text: 'Nog een beetje te warm. Wat kun je nog weghalen? Een boom haalt zelfs CO₂ uit de lucht.' },
+      smoky: { title: 'Er rookt nog iets!', text: 'Bomen helpen, maar ze kunnen niet alle rook opruimen. Ruil wat rookt voor iets schoners.' },
       needPower: { title: 'De lucht is schoon, maar…', text: 'De lampen zijn uit! Geef de mensen stroom zonder rook.' },
       needTravel: { title: 'De lucht is schoon, maar…', text: 'Hoe komen de mensen naar school en werk? Geef ze vervoer dat geen rook maakt.' },
       full: { title: 'Het eiland is vol!', text: 'Sleep iets van het eiland af om plek te maken, of sleep iets nieuws er bovenop.' },

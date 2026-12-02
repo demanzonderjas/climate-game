@@ -150,10 +150,41 @@ export const SEEDS: { art: keyof Strings['world']['shop']['seeds']; price: numbe
   // IJseiland: plants that like the cold.
   { art: 'g-snowdrop', price: 6, isle: 3 },
   { art: 'g-snowpine', price: 7, isle: 3 },
+  // Waterland: plants of wet land.
+  { art: 'g-reed', price: 7, isle: 4 },
+  { art: 'g-iris', price: 7, isle: 4 },
+  { art: 'g-kingcup', price: 7, isle: 4 },
+  { art: 'g-fritillary', price: 8, isle: 4 },
+  { art: 'g-willow', price: 8, isle: 4 },
   // Koraalzee: from a warm beach.
-  { art: 'g-palm', price: 9, isle: 4 },
-  { art: 'g-hibiscus', price: 8, isle: 4 },
+  { art: 'g-palm', price: 9, isle: 5 },
+  { art: 'g-hibiscus', price: 8, isle: 5 },
 ];
+/**
+ * Where Oma's shop looks and sells differently. On an island where not everything works, the shop
+ * only sells the flowers and clothes in `only` (colours are fine anywhere), and no surprise package
+ * when its plants would not grow there. `art` is the stall's picture, measured like `winkel`:
+ * where its posts stand (`base`), the middle of its sign board (`sign`), and the opening Oma shows
+ * through, from under the awning (`open`) to the counter (`counter`); all in pixels of the 480 picture.
+ * `oma`: what Oma wears there (a look in LOOKS, draw.ts).
+ * Islands not listed (by their place in the row) have the ordinary shop.
+ */
+export type ShopLook = { art: string; base: number; sign: number; open: number; counter: number; oma?: 'omaWarm' };
+export const STALL: ShopLook = { art: 'winkel', base: 471, sign: 47, open: 200, counter: 345 };
+export const SHOPS: Record<number, { look: ShopLook; only?: string[]; surprise?: boolean }> = {
+  // IJseiland: only plants that stand the cold, and warm clothes.
+  3: {
+    look: { art: 'winkel-ijs', base: 473, sign: 60, open: 190, counter: 345, oma: 'omaWarm' },
+    // The woolly hat and coat are lent there by Oma (LENT in looks.ts), so she sells the other warm things.
+    only: ['g-snowdrop', 'g-snowpine', 'top-hoodie', 'bottom-overalls', 'bottom-wellies'],
+    surprise: false,
+  },
+};
+/** The cold islands, by their place in the row: there the kid only wears winter clothes (WINTER in looks.ts). */
+export const COLD = new Set([3]);
+/** Does the shop on island `here` sell this (a seed's or clothes' id)? Colours sell everywhere. */
+export const sellsHere = (here: number, id: string, colour = false) => colour || !SHOPS[here]?.only || SHOPS[here].only!.includes(id);
+
 /**
  * The surprise package: mostly a special plant that is not for sale on its own,
  * now and then a piece of clothing that costs at most `clothesUpTo` points.

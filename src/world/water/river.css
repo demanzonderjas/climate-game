@@ -1,0 +1,197 @@
+/* ---------- Waterland, room for the river: the sand table (RiverScreens.tsx) ---------- */
+/* Three rivers of sand, each in its own wooden tray with a glass front. On a tall or roomy screen they stand
+   under each other, as wide as can be; on a low, wide screen (a phone on its side) next to each other. */
+.wriver {
+  gap: 8px;
+}
+.wriver__models {
+  flex: 1 1 auto;
+  min-height: 0;
+  width: min(1500px, 100%);
+  display: grid;
+  grid-auto-rows: minmax(0, 1fr);
+  gap: clamp(6px, 1.2vmin, 14px);
+}
+@media (min-aspect-ratio: 3/2) and (max-height: 560px) {
+  .wriver__models {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+/* A cell is as big as the screen leaves; the tray in it keeps its shape and takes all the room it can. */
+.wriver__cell {
+  container-type: size;
+  min-width: 0;
+  min-height: 0;
+  display: grid;
+  place-items: center;
+}
+.wriver__model {
+  position: relative;
+  width: min(100cqw - 4px, (100cqh - 10px) * 400 / 150);
+  aspect-ratio: 400 / 150;
+  padding: 0;
+  border: 5px solid #a8743f;
+  border-radius: 16px;
+  background: linear-gradient(#cdeafa, #eef9ff 70%);
+  box-shadow: 0 5px 0 rgba(31, 51, 80, 0.22);
+  overflow: hidden;
+  cursor: default;
+  color: var(--ink);
+  transition: box-shadow 0.15s;
+}
+.wriver__model.is-pick {
+  cursor: pointer;
+  box-shadow: 0 5px 0 rgba(31, 51, 80, 0.22), 0 0 0 4px rgba(255, 255, 255, 0.85);
+}
+.wriver__model.is-pick:active {
+  transform: translateY(2px);
+}
+.wriver__model.is-best {
+  border-color: #3fbf63;
+  box-shadow: 0 5px 0 rgba(31, 51, 80, 0.22), 0 0 0 5px #b9f0c6;
+}
+.wriver__model.is-worst {
+  border-color: #ff6b5e;
+}
+.wriver__svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+/* What the river is called, top left, with your flag beside it once you have guessed. */
+.wriver__name {
+  position: absolute;
+  top: 5px;
+  left: 6px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 62%;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.92);
+  font-size: clamp(13px, 2.1vmin, 20px);
+  font-weight: 800;
+  line-height: 1.25;
+  text-align: left;
+  box-shadow: 0 2px 0 rgba(31, 51, 80, 0.15);
+}
+.wriver__flag.art {
+  flex: none;
+  width: 2.3em;
+  height: 2.3em;
+  margin: -0.7em 0 -0.4em -0.4em;
+  object-fit: contain;
+  animation: pop 0.3s ease-out;
+}
+/* How many stripes of the gauge got wet, top right, once the flood is in. */
+.wriver__high {
+  position: absolute;
+  top: 5px;
+  right: 6px;
+  padding: 2px 12px;
+  border-radius: 999px;
+  background: #2f7fd0;
+  color: #fff;
+  font-family: var(--display);
+  font-size: clamp(15px, 2.6vmin, 24px);
+  font-weight: 700;
+  box-shadow: 0 2px 0 rgba(31, 51, 80, 0.25);
+  animation: pop 0.3s ease-out;
+}
+/* Below: the thing to drag (your flag, the watering can) and the button to go on. */
+.wriver__bar {
+  flex: none;
+  min-height: clamp(64px, 11vmin, 96px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(12px, 4vw, 40px);
+}
+.wriver__thing {
+  width: clamp(64px, 11vmin, 96px);
+  aspect-ratio: 1;
+  border-radius: 22px;
+  background: rgba(255, 255, 255, 0.9);
+  box-shadow: 0 5px 0 rgba(31, 51, 80, 0.2), inset 0 0 0 4px #ffd23f;
+  cursor: grab;
+  touch-action: none;
+  display: grid;
+  place-items: center;
+}
+.wriver__thing .art {
+  width: 84%;
+  height: 84%;
+  object-fit: contain;
+  pointer-events: none;
+}
+.sci .wriver__ghost.art {
+  width: clamp(64px, 12vmin, 110px);
+  height: auto;
+}
+/* A screen that is wider than it is tall, with height to spare (a tablet, a desktop): what is said and what you
+   drag stand beside the trays instead of above and below them, so the trays can be a good deal bigger. */
+@media (min-aspect-ratio: 5/4) and (min-height: 561px) {
+  .wriver {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) clamp(210px, 27vw, 400px);
+    grid-template-rows: auto minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-areas:
+      'head head'
+      'models say'
+      'models bar';
+    align-items: center;
+    justify-items: center;
+    column-gap: clamp(10px, 2vw, 28px);
+  }
+  .wriver > .cp__head {
+    grid-area: head;
+  }
+  .wriver > .cp__say {
+    grid-area: say;
+    width: 100%;
+    align-self: end;
+    padding: 0.8em 0.9em;
+  }
+  .wriver__models {
+    grid-area: models;
+    height: 100%;
+  }
+  .wriver__bar {
+    grid-area: bar;
+    align-self: start;
+    min-height: clamp(96px, 22vmin, 220px);
+    flex-wrap: wrap;
+  }
+  .wriver__thing {
+    width: clamp(84px, 14vmin, 140px);
+  }
+}
+/* A phone on its side: everything a little tighter, so the trays keep their height. */
+@media (orientation: landscape) and (max-height: 560px) {
+  .wriver .cp__say {
+    padding: 0.3em 0.8em;
+    font-size: 0.9em;
+  }
+  .wriver__bar {
+    min-height: 54px;
+  }
+  .wriver__name {
+    font-size: 11px;
+    white-space: nowrap;
+    padding: 1px 8px;
+  }
+  .wriver__high {
+    font-size: 13px;
+    padding: 1px 9px;
+  }
+  .wriver__thing {
+    width: 54px;
+  }
+  .wriver__bar .btn--big {
+    min-height: 48px;
+    font-size: 20px;
+  }
+}

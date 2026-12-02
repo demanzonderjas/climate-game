@@ -1,6 +1,9 @@
 // Every illustration in the app, described once. `generate.mjs` turns these
 // into public/art/<id>.webp. Edit a prompt and re-run with that id to redo one.
 
+import { creature, OBJECT, plant, PLANTED, thing } from './kit.mjs';
+import waterAssets from './water/index.mjs';
+
 export const STYLE = [
   "Children's mobile game sticker illustration.",
   'Cute, friendly, modern flat cartoon style: bold rounded shapes, a clean thick dark-navy outline around everything,',
@@ -12,22 +15,6 @@ export const STYLE = [
   'Background: one perfectly flat solid magenta colour (#FF00FF) covering the whole image edge to edge, no gradient, no texture.',
 ].join(' ');
 
-const OBJECT = 'It is an object, so it has no face and no eyes.';
-
-const thing = (id, subject, extra = {}) => ({ id, prompt: `${subject} ${OBJECT}`, ...extra });
-/**
- * A plant the player puts in the ground somewhere on an island. It always stands outside, so it is
- * drawn as a whole living plant growing out of the ground, like the sunflower (its style reference):
- * never in a pot, planter or vase, never a cut branch, a picked flower or a loose fruit. Its stems end in a
- * small flat patch of earth, so it looks rooted in the ground instead of standing on top of it.
- */
-const PLANTED =
-  'Draw it as a whole living plant standing upright, growing straight out of the ground outdoors, the way the plant in the reference image stands. ' +
-  'At the very bottom the stems disappear into the ground: a small, flat, low oval patch of brown earth, seen from slightly above, so the plant clearly grows out of the ground and is rooted there. ' +
-  'No pot, no planter, no box, no vase, no raised mound, not cut, not picked, not lying down. ' +
-  'Same art style, outline thickness and colouring as the reference image.';
-const plant = (id, subject, extra = {}) => thing(id, `${subject} ${PLANTED}`, { ref: 'g-sunflower', ...extra });
-const creature = (id, subject, extra = {}) => ({ id, prompt: subject, ...extra });
 
 const BO =
   'The mascot "Bo": planet Earth as a cute round character. Round blue ocean body with green continents, ' +
@@ -56,6 +43,8 @@ export const assets = [
   creature('bo-happy', `${BO} Happy and smiling, waving hello with one hand.`, { size: 520 }),
   creature('bo-wow', `${SAME_BO} cheering with both arms up in the air, big open-mouth laugh, sparkling eyes, a few yellow stars around.`, { ref: 'bo-happy', size: 520 }),
   creature('bo-sad', `${SAME_BO} a little worried and sad, small frown, eyebrows raised, arms hanging down.`, { ref: 'bo-happy', size: 520 }),
+  // After a wrong answer in a learning game: Bo thinks along, he is not sad about it.
+  creature('bo-think', `${SAME_BO} thinking along, curious and friendly: head tilted a little, one hand on the chin, eyes looking up to one side, one eyebrow raised, a small closed smile. Not sad, not worried.`, { ref: 'bo-happy', size: 520 }),
   creature('bo-hot', `${SAME_BO} far too hot: sweating with big sweat drops, tongue out, tired half-closed eyes, the blue body tinted warm orange-red, fanning itself with one hand.`, { ref: 'bo-happy', size: 520 }),
   creature('bo-cold', `${SAME_BO} freezing cold: shivering, wearing a knitted orange scarf and a woolly hat, body pale icy blue with a little frost, chattering teeth, a few white snowflakes around.`, { ref: 'bo-happy', size: 520 }),
 
@@ -164,6 +153,8 @@ export const assets = [
   thing('ecar', 'A small green electric car with a charging cable and plug attached, front three-quarter view.'),
   thing('suv', 'A very big dark-grey off-road SUV with huge tyres and a large dark exhaust cloud behind it.'),
   thing('smoke', 'A dark grey puffy smoke cloud.'),
+  // A person pops into the world: a quick puff of magic cloud.
+  thing('poof', 'A cartoon magic poof: a round burst of fluffy white puffy cloud balls in a ring, bulging outward as if something just appeared in the middle, with very light blue-grey shading and four small bright yellow four-pointed sparkle stars around it. Seen straight from the front.'),
   thing('leaf', 'One single simple green leaf with a classic pointed oval shape, a short stem and a lighter central vein.'),
 
   // ---- bike game ----
@@ -210,6 +201,8 @@ export const assets = [
   plant('g-blossom', 'A young blossoming fruit shrub: a short brown trunk splitting into a few branches full of white blossoms and fresh green leaves.'),
   creature('g-hedgehog', 'A cute brown hedgehog walking on all four short legs, seen from the side and a little from the front, with its pointy nose forward and its spines on its back, the way a real hedgehog walks. Only the hedgehog: no ground, no grass, no patch or oval under its feet.'),
   thing('g-apple', 'A shiny red apple with a green leaf.'),
+  thing('peer', 'One ripe juicy yellow-green pear with a short brown stalk and one small green leaf.'),
+  thing('kersen', 'Two shiny dark-red cherries hanging together on their joined green stalks, with one small green leaf.'),
   // Things that drop out of a tree when you shake it (g-apple above is one of them too).
   thing('g-acorn', 'A brown acorn with its little textured cap and a short stem.'),
   thing('g-pear', 'A ripe yellow-green pear with a brown stem and one green leaf.'),
@@ -238,6 +231,7 @@ export const assets = [
   thing('g-palm', 'A small palm tree with a curved brown trunk, big green fronds and two brown coconuts.'),
   plant('g-hibiscus', 'A small hibiscus shrub: a bushy plant with glossy green leaves and three big orange-red hibiscus flowers with long yellow stamens.'),
   // On things in the shop that are not for sale yet.
+  thing('doeboek', 'A thick, chunky children\'s scrapbook sticker album, closed, seen slightly from the front at an angle: a leafy green hardcover with rounded corners, a big yellow star and a small green leaf on the cover, a red ribbon bookmark hanging out at the bottom, and a few colourful stickers (a tiny tree, a sun, a fish) peeking out from between the cream pages.'),
   thing('lock', 'A closed padlock seen from the front: a chunky golden-yellow body with a dark keyhole in the middle and a thick grey steel shackle on top.'),
 
   // ---- the island: things you carry and use ----
@@ -272,6 +266,8 @@ export const assets = [
   thing('busdepot', 'A bus garage: a wide low building with a rounded roof and one big open door, with the front of a friendly yellow bus looking out. Seen from the front, slightly from above.'),
   thing('klimaatlab', 'A cheerful small science lab building for children: a round white building with a big glass greenhouse dome on top with green plants growing inside it, a red weather vane on the dome, a big round red-and-white thermometer on the front wall, a small satellite dish, and an open light-blue door. Seen from the front, slightly from above.'),
   thing('ijsschots', 'A flat floating ice floe seen from slightly above: a wide, low, flat slab of white ice with light-blue sides and a few soft snow bumps on top. It is flat on top so something could sit on it.'),
+  // The greenhouse lab (src/games/Lab.tsx): ice that lies on land, far away. It shrinks as the island warms, and that makes the sea rise.
+  thing('landijs', 'A thick sheet of land ice, a small ice cap lying on the ground: one wide, low, rounded dome of white snow and light-blue ice, about three times as wide as it is tall, highest in the middle, with a few light-blue crevasse lines on top and a low rounded light-blue ice cliff along its front edge. Its bottom edge is wide, flat and straight, where the ice lies on the land. No water, no sea, no mountain, no rock, no animals.'),
   thing('zonnewinkel', 'A small workshop building with a sloping roof completely covered with blue solar panels, an open door and a yellow sun on a round sign above the door. Seen from the front, slightly from above.'),
   thing('pomp', 'A bicycle floor pump: an upright orange cylinder with a T-shaped handle on top, a small foot plate and a short black hose.'),
   thing('paneel', 'A blue solar panel with a white grid of cells, tilted on a small metal ground stand.'),
@@ -296,7 +292,11 @@ export const assets = [
 
   // ---- Boereneiland ----
   thing('schuur', 'A big red wooden farm barn with a white-trimmed wide open double door and a hayloft window. Seen from the front, slightly from above.'),
-  thing('waterput', 'A round stone water well with a small wooden roof, a rope and a wooden bucket.'),
+  // De Waag: the weigh house where you weigh what plant food and meat cost the earth (game 'waag').
+  thing('waag', 'A small, cosy old Dutch weigh house: a square building of warm orange-red bricks with a stepped gable on top, white window frames, a wide arched open wooden door in the middle with dark inside, and above the door a big golden balance scale hanging from a wooden beam, with two round golden pans. Seen from the front, slightly from above.', { size: 480 }),
+  thing('voerbak', 'A small round wooden feeding bowl for farm animals, filled to the top with yellow grain kernels, little brown feed pellets and a few soybeans. Seen slightly from above.', { size: 240 }),
+  thing('stuk-land', 'One square tile of farmland seen slightly from above: a thick slab of brown earth with fresh short green grass on top, like a little square piece cut out of a meadow. Nothing on it.', { size: 240 }),
+  thing('waterput','A round stone water well with a small wooden roof, a rope and a wooden bucket.'),
   thing('zaadkraam', 'A small wooden market cart with shelves full of colourful paper seed packets and little flower pots.'),
   thing('kist', 'An empty open wooden market crate, seen slightly from above.'),
   thing('tomaat', 'A ripe red tomato with a green stalk.'),
@@ -320,6 +320,7 @@ export const assets = [
   thing('honing', 'A glass jar of golden honey with a wooden honey dipper.'),
   thing('melk', 'A plain glass bottle full of white milk with a blue cap, next to a full glass of milk. The bottle has no label at all.'),
   thing('ei', 'A white egg in a blue egg cup.'),
+  thing('ei-los', 'One single fresh hen\'s egg standing upright, slightly tilted: a smooth oval egg, warm light-brown shell with a few tiny darker speckles and a small glossy highlight. Nothing else: no egg cup, no nest, no straw, no ground.', { size: 200 }),
   // ---- the bigger farm (Boereneiland 2): buildings, the tractor you drive, the mill, the market ----
   thing('boerderij', 'A cosy Dutch farmhouse: white walls, a big sloping thatched brown roof, a green front door, green shutters, a little chimney, a rain gutter with a downpipe at the corner. Seen from the front, slightly from above.', { size: 480 }),
   thing('stal', 'A long low wooden cow stable: dark red wooden walls, a grey corrugated roof, a big open stable door in the middle with dark inside, small square windows. Seen from the front, slightly from above.', { size: 480 }),
@@ -328,13 +329,25 @@ export const assets = [
   thing('molen', 'A Dutch grain windmill WITHOUT its sails: a tall eight-sided body covered in brown thatch on a round red brick base with a small green door, a little balcony around the middle, a pointed cap on top, and only a small round wooden hub at the top front where the sails would be attached. No sails, no blades.', { size: 480 }),
   thing('molen-wieken', 'Only the four sails of a Dutch windmill, seen exactly from the front, flat, forming a perfect plus-sign cross: four long wooden lattice sails of equal length, each a narrow rectangle of crossed wooden slats with a white cloth, meeting at a round dark wooden hub exactly in the centre of the image. Nothing else.', { size: 480 }),
   thing('trekker', 'A small friendly open farm tractor without a cabin, seen exactly from the side (flat side view, no perspective), driving to the right: front of the tractor on the right. Bright red bonnet, a big black rear wheel on the left and a small black front wheel on the right, an empty black seat on top above the rear wheel, a steering wheel in front of the seat, a short silver exhaust pipe. Nobody sits on it.', { size: 420 }),
+  // The tractor seen from the front and from behind, for driving up and down (like the bike).
+  thing('trekker-d', 'The same small open farm tractor as in the reference image, now seen exactly from the front, driving straight towards the viewer: the bright red bonnet with two round headlights in the middle, the two small black front wheels left and right below it, the two big black rear wheels sticking out wider behind it on both sides, and above the bonnet the steering wheel and the empty black seat behind it. Identical colours and art style. Nobody sits on it.', { ref: 'trekker', size: 420 }),
+  thing('trekker-u', 'The same small open farm tractor as in the reference image, now seen perfectly straight from behind (not at an angle, completely symmetrical, left and right exactly the same), driving straight away from the viewer: the two big black rear wheels seen edge-on as tall dark tyres on the far left and far right, with red mudguards over them, the empty black seat with its backrest exactly in the middle on top, the top of the steering wheel just visible above it, a small tow hitch in the middle at the bottom. No side of the tractor is visible. Identical colours and art style. Nobody sits on it.', { ref: 'trekker', size: 420 }),
+  // One wheel, drawn turning in the side view (the wheels are cut out of `trekker` in code).
+  thing('trekker-wheel', 'One single big black tractor tyre with deep chunky tread all around and a grey metal hub with round bolts in the middle, seen exactly from the side so it is a perfect circle, standing alone. Same art style and colours as the wheels in the reference image.', { ref: 'trekker', size: 320 }),
   // Oma Tine's shop on Kanjereiland. Oma herself is drawn behind the counter by the game, and the
   // name goes on the empty sign in code (so it can be translated).
   thing('winkel', 'A cosy small wooden shop stall seen straight from the front: two wooden posts holding a scalloped awning with broad red and cream stripes, and above the awning an empty plain light wooden sign board with nothing written on it. Below, a wide wooden counter at about a third of the height, with on top of it a neat stack of folded colourful T-shirts, a small basket of paper seed packets and a little woolly hat. Between the counter and the awning the stall is completely open and empty: nobody stands in it, and there is no back wall, so the plain background shows through.', { size: 480 }),
-  thing('marktkraam', 'A wooden market stall with a striped green and white awning, a wooden counter with empty wooden crates on it, seen from the front, slightly from above.', { size: 440 }),
+  // The same stall on IJseiland: it must keep the shape of `winkel` exactly, because the game measures
+  // where Oma stands and where the sign is on that picture.
+  thing('winkel-ijs', 'Exactly the same shop stall as in the reference image, with identical shape, size, proportions, position in the picture, camera angle and art style: the same two posts, the same scalloped awning at the same height, the same empty plain sign board above it with nothing written on it, the same wide counter at the same height. Only now it is an arctic version for a snowy polar island: the wood is a cooler, weathered grey-brown, the awning stripes are icy light blue and white, an even layer of soft white snow lies along the top of the awning and on top of the sign board (all snow rests on the stall itself, nothing floats), a row of small icicles hangs from the scalloped edge of the awning, and a little snow lies on the ends of the counter. On the counter: a neat stack of folded thick knitted woolly sweaters, a red woolly hat with a pompom, a pair of mittens, and a small basket of paper seed packets. Between the counter and the awning the stall is completely open and empty: nobody stands in it, and there is no back wall, so the plain background shows through.', { ref: 'winkel', size: 480 }),
+  thing('marktkraam','A wooden market stall with a striped green and white awning, a wooden counter with empty wooden crates on it, seen from the front, slightly from above.', { size: 440 }),
+  thing('marktkraam-kisten', 'The same wooden market stall as in the reference image (same wood, same green and white striped awning, same art style), seen straight from the front, but its counter is now a wide display: eight empty shallow open wooden crates in two neat rows of four, the back row standing a step higher than the front row, every crate completely empty and open on top so you can see inside. Nothing in the crates, nothing else on the counter.', { ref: 'marktkraam', size: 520 }),
   thing('vrachtwagen', 'A big white delivery lorry with a closed white box trailer, seen exactly from the side, driving to the left. A small globe sticker and an airplane sticker on the side of the box (no text). Grey exhaust pipe.', { size: 480 }),
   thing('regenton', 'A green plastic rain barrel standing on a low wooden stand, with a lid and a small brass tap near the bottom.'),
   thing('composthoop', 'An open wooden compost bin made of horizontal wooden slats, filled with a heap of dark compost, vegetable peels, leaves and an apple core, seen slightly from above.', { size: 400 }),
+  thing('composthoop-leeg', 'The same open wooden compost bin as in the reference image (identical slats, lid, angle and art style), but EMPTY: only a thin layer of brown earth on the bottom inside, no peels, no fruit, no leaves.', { ref: 'composthoop', size: 400 }),
+  thing('composthoop-half', 'The same open wooden compost bin as in the reference image (identical slats, lid, angle and art style), but only half full: a low layer of vegetable peels, a carrot top, eggshells and some brown cow manure with straw, well below the rim.', { ref: 'composthoop', size: 400 }),
+  thing('composthoop-klaar', 'The same open wooden compost bin as in the reference image (identical slats, lid, angle and art style), now full of finished compost: a heap of dark black-brown crumbly rich earth up to the rim, with two small pink earthworms peeking out. No peels and no fruit any more.', { ref: 'composthoop', size: 400 }),
   thing('vogelverschrikker', 'A friendly scarecrow on a wooden pole: straw hat, checked blue shirt with straw sticking out of the sleeves, a smiling sack face with button eyes. It is a decoration, a sack with a painted smile.', { size: 400 }),
   thing('sleutel', 'A big old-fashioned tractor key with a red rubber head on a little ring.'),
   plant('veld-aardappel', 'A potato plant growing in the vegetable garden: a bushy clump of dark green leaves with a few small white and yellow flowers, and two round light-brown potatoes peeking out of the earth at its foot.'),
@@ -347,21 +360,87 @@ export const assets = [
   thing('schillen', 'A small metal bucket full of vegetable peels, carrot tops, apple cores and eggshells, for the compost.'),
   thing('mest', 'A small metal bucket full of brown cow manure with a bit of straw sticking out, and a few little flies. Cartoon style, funny not dirty.'),
   thing('compost', 'A small metal bucket full of crumbly rich black-brown compost earth with a tiny earthworm on top.'),
+  // Inside the compost heap (Compost.tsx): the heap seen close up, its worms, and what you may (not) put in.
+  thing('hoop-binnen', 'A big wide low mound of compost seen from the side, much wider than tall, filling the whole width: crumbly rich dark-brown earth with lighter brown and black crumbs, little bits of half-rotten leaves, a few eggshell pieces, a bit of straw and a carrot peel mixed in. The top is a gentle rounded hill. Nothing else around it.', { aspect: '16:9', size: 1200 }),
+  creature('worm', 'A cute friendly earthworm standing upright, as if it just popped its head out of a hole in the ground: a soft round warm reddish-brown body with light ring segments and a lighter band near the top, big friendly dark eyes with a white sparkle, a small happy smile, rosy orange cheeks. Only its upper body is shown; the bottom is cut off straight and flat, as if the rest is still under the ground. No arms, no legs.', { size: 320 }),
+  // Inside the insect hotel (BeeHotel.tsx): the hotel opened up like a doll's house, and who lives there.
+  thing('bijenhotel-binnen', 'The same wooden insect hotel as in the reference image (same wood, roof and art style), but seen straight from the front, big and opened up like a doll\'s house: under the pointed roof a tall wooden frame divided by thick wooden planks into exactly six equal square rooms, in three rows of two. Every room is completely empty: a cosy warm dark-brown back wall made of the round ends of hollow bamboo tubes, with soft warm shadow, and nothing inside. No insects, no animals, no post, no ground.', { ref: 'bijenhotel', aspect: '3:4', size: 900 }),
+  creature('metselbij', 'A cute friendly fuzzy red mason bee (a wild solitary bee): round fluffy orange-brown body, black fuzzy head, small clear wings, big friendly dark eyes with a white sparkle, a happy smile, rosy cheeks, carrying a little yellow ball of pollen in its arms.', { size: 320 }),
+  creature('metselbij-slaap', 'The same cute fuzzy red mason bee as in the reference image (identical design and art style), now fast asleep curled up: eyes closed, a happy sleepy smile, wearing a tiny striped blue nightcap, wings folded.', { ref: 'metselbij', size: 320 }),
+  creature('oorworm', 'A cute friendly earwig insect: a long shiny chestnut-brown body, two little curved pincers at its tail, short legs, big friendly dark eyes with a white sparkle, a cheeky grin. Seen from the side.', { size: 320 }),
+  creature('gaasvlieg', 'A cute friendly green lacewing insect: a slim light-green body, big clear see-through lace wings with fine green veins, long thin feelers, big shiny golden eyes with a white sparkle, a sweet smile.', { size: 320 }),
+  creature('spinnetje', 'A cute small round friendly garden spider: a round light-brown body with a little cream cross pattern, eight thin legs, big friendly dark eyes with a white sparkle, waving one leg hello.', { size: 320 }),
+  thing('theezakje', 'A used tea bag with its little string and paper label (no text), a bit wet and brown.'),
+  thing('koffiedik', 'A round paper coffee filter full of dark brown used coffee grounds.'),
+  thing('batterij', 'One single AA battery, standing upright, with a green and silver wrapper and a small plus sign at the top.'),
   thing('emmer-klaver', 'A wooden bucket full of fresh green clover and grass.'),
-  thing('luizen', 'A small cluster of tiny green aphids crawling on a green leaf.'),
+  creature('luis', 'One single cute aphid seen from the side, walking: a small round pear-shaped soft body in a bright lime-yellow colour with a clear thick dark-navy outline, big friendly dark eyes with a white sparkle, a cheeky little smile, six thin dark legs, two long thin feelers. Bright yellow-green so it stands out against green leaves. No leaf, no plant, no ground.', { size: 200 }),
+  creature('luizen', 'A little crowd of seven tiny cute aphids, on their own with no leaf, no plant and no ground: small round pear-shaped soft bugs in a bright lime-yellow colour, each with a clear thick dark-navy outline, tiny black dot eyes, thin dark legs and two short feelers, some climbing over each other. Bright yellow-green so they stand out against green leaves.', { size: 240 }),
   thing('gifspuit', 'A garden pesticide spray bottle with a pump handle, a grey warning label with a black exclamation mark triangle.'),
   thing('lieveheersbeestjes', 'A small glass jar with a cork lid, with five cute red ladybugs with black spots inside.'),
+  thing('pot-leeg', 'The same small glass jar as in the reference image (identical glass, cork lid and art style), but completely empty: no ladybugs and nothing else inside, the cork lid off and lying tilted against the jar.', { ref: 'lieveheersbeestjes' }),
   thing('soja', 'A big jute sack of soy beans, open at the top showing yellow soy beans, with a small picture of a cargo ship on the sack (no text).'),
   thing('burger', 'A beef hamburger in a bun with lettuce and tomato.'),
   thing('worst', 'A grilled sausage.'),
+  // ---- the slaughterhouse and the butcher's on Boereneiland (job 'slager'): friendly, clean, nothing scary ----
+  thing('slachthuis', 'A small, clean, friendly country farm building: white plastered walls, a dark green sloping roof, a short chimney, a wide closed green wooden double door in the middle with a low ramp of planks leading up to it, a round window on each side of the door, and above the door a small wooden sign with a simple painted silhouette of a pig and a hen (no text). Neat and tidy, nothing scary. Seen from the front, slightly from above.', { size: 480 }),
+  thing('slachthuis-open', 'Exactly the same building as in the reference image (identical walls, roof, chimney, windows, ramp, sign and art style, same size and position), but now the green double door in the middle stands wide open, with plain dark shadow inside. Nothing visible inside, nothing else changes.', { ref: 'slachthuis', size: 480 }),
+  thing('slagerij', 'A cosy little village butcher\'s shop: a narrow brick shop front with a red and white striped awning, a big shop window with a clean display of sausages, hams and chops on white trays, a glass shop door with a little bell, and a small hanging sign with a painted pig silhouette (no text). Friendly and clean. Seen from the front, slightly from above.', { size: 480 }),
+  thing('toonbank', 'A wide, low, clean butcher\'s display counter with a sloping glass front, seen straight from the front: inside, three empty white trays side by side on a bed of fresh green leaves. The trays are completely empty. Light wood and stainless steel.', { size: 520, aspect: '16:9' }),
+  thing('ham', 'A whole cooked ham with a golden brown rind, with a little paper frill on the bone end.'),
+  thing('karbonade', 'Two raw pork chops on a small white tray, pink meat with a white fat edge, clean and fresh like in a shop.'),
+  thing('spek', 'A few slices of raw streaky bacon on a small white tray, pink and white stripes, clean and fresh like in a shop.'),
+  thing('kippenpoot', 'One roasted chicken drumstick, golden brown and crispy.'),
+  thing('kipfilet', 'Two raw chicken breast fillets on a small white tray, pale pink, clean and fresh like in a shop.'),
+  thing('biefstuk', 'A raw beef steak on a small white tray, red meat with a thin white fat edge, clean and fresh like in a shop.'),
+  thing('gehakt', 'A neat round heap of raw minced beef on a small white tray, red and pink, clean and fresh like in a shop.'),
+  thing('voerzak', 'A big paper sack of farm animal feed, open at the top showing yellow grain and brown feed pellets, with a small printed picture of a grain ear on the front (no text).'),
+  thing('zaadkar', 'The same wooden seed cart as in the reference image (same wood, wheels, handle and green and yellow striped awning, same art style), seen straight from the front, but now its display is EMPTY: under the awning, two long straight wooden shelves one above the other, each a plain flat plank with a low front lip, completely empty, wide enough for four seed packets side by side. No packets, no flower pots, nothing on the shelves.', { ref: 'zaadkraam', size: 520 }),
+  // ---- seed packets on the seed table of Boereneiland: one per crop, same packet, own picture ----
+  thing('zaad-wortel', 'A paper seed packet standing upright, seen straight from the front: a tall rectangular packet of light kraft paper with a folded top edge, and on its front a big clear printed picture of three orange carrots with green tops. Only that one vegetable picture on it, nothing else printed, no flowers, no text.'),
+  thing('zaad-sla', 'The same paper seed packet as in the reference image (identical shape, paper colour, fold and art style), but the printed picture on its front now shows a fresh green head of lettuce instead. Only that picture, no flowers, no text.', { ref: 'zaad-wortel' }),
+  thing('zaad-tomaat', 'The same paper seed packet as in the reference image (identical shape, paper colour, fold and art style), but the printed picture on its front now shows two ripe red tomatoes on the vine instead. Only that picture, no flowers, no text.', { ref: 'zaad-wortel' }),
+  thing('zaad-aardappel', 'The same paper seed packet as in the reference image (identical shape, paper colour, fold and art style), but the printed picture on its front now shows three light-brown potatoes instead. Only that picture, no flowers, no text.', { ref: 'zaad-wortel' }),
+  thing('zaad-bonen', 'The same paper seed packet as in the reference image (identical shape, paper colour, fold and art style), but the printed picture on its front now shows a bunch of long green bean pods instead. Only that picture, no flowers, no text.', { ref: 'zaad-wortel' }),
+  thing('zaad-tarwe', 'The same paper seed packet as in the reference image (identical shape, paper colour, fold and art style), but the printed picture on its front now shows golden ears of wheat instead. Only that picture, no flowers, no text.', { ref: 'zaad-wortel' }),
+  thing('zaad-pompoen', 'The same paper seed packet as in the reference image (identical shape, paper colour, fold and art style), but the printed picture on its front now shows a round orange pumpkin instead. Only that picture, no flowers, no text.', { ref: 'zaad-wortel' }),
+  thing('zaad-aardbei', 'The same paper seed packet as in the reference image (identical shape, paper colour, fold and art style), but the printed picture on its front now shows ripe red strawberries with green leaves instead. Only that picture, no flowers, no text.', { ref: 'zaad-wortel' }),
   thing('munt', 'A shiny round gold coin with a raised rim and a small leaf embossed in the middle. No numbers, no text.'),
+  // The market coin: a number goes on it, so its middle is plain (a leaf there makes the number hard to read).
+  thing('munt-leeg', 'A shiny round gold coin with a raised rim and a completely plain, smooth, flat middle. No picture, no leaf, no numbers, no text in the middle.', { ref: 'munt' }),
+  // ---- the cheese dairy on Boereneiland (Kaas.tsx): milk from the cows becomes cheese ----
+  thing('kaasmakerij', 'A cosy small Dutch farm cheese dairy: cream-white plastered walls, a red clay-tiled roof with a little chimney, a wide open wooden double door in the middle with dark inside, green window shutters, and beside the door a low wooden rack with three round yellow cheeses on it. Above the door a round wooden sign shaped like a yellow cheese wheel (no text). Seen from the front, slightly from above.', { size: 480 }),
+  thing('melkemmer', 'A shiny metal milking bucket with a curved metal handle, full to the brim with fresh white milk with a little foam on top. Seen slightly from above.', { size: 240 }),
+  // The milking screen (Melken.tsx): the cow seen from the side, so you can reach her udder; the teats are drawn in code.
+  creature('koe-zij', 'A cute friendly black and white dairy cow standing still, seen exactly from the side (a flat side view), facing left, her head turned a little towards the viewer with big friendly eyes and a calm happy smile, chewing a blade of grass. All four legs standing straight on the ground, long tail with a black tuft hanging down at the back. Under her belly, just in front of the back legs, a big round smooth light-peach udder hangs down, with NO teats on it: the bottom of the udder is smoothly rounded.', { ref: 'koe', size: 640 }),
+  thing('melkemmer-leeg', 'The same shiny metal milking bucket as in the reference image (identical shape, handle, angle and art style), but completely EMPTY: you can see the shiny metal inside and bottom, no milk.', { ref: 'melkemmer', size: 240 }),
+  thing('doek', 'A soft folded light-blue cotton cloth, a little damp, with a few water drops. Seen slightly from above.', { size: 200 }),
+  thing('kaasketel','A big round open cheese-making vat of shiny copper on short metal legs, seen from the front and slightly from above so you can look inside: it is filled to just below the rim with smooth fresh white milk.', { size: 520 }),
+  thing('kaasketel-leeg', 'The same copper cheese-making vat as in the reference image (identical shape, legs, angle and art style), but completely EMPTY inside: only the shiny copper bottom is visible, no milk.', { ref: 'kaasketel', size: 520 }),
+  thing('kaasketel-wrongel', 'The same copper cheese-making vat as in the reference image (identical shape, legs, angle and art style), but now the milk has turned into soft white cheese curd cut into many neat little cubes, floating in pale yellow-green whey.', { ref: 'kaasketel', size: 520 }),
+  thing('stremsel', 'A small brown glass bottle with a rubber dropper cap, half full of clear liquid. A plain label with no text, only a small drawn cow head on it.', { size: 240 }),
+  thing('kaasharp', 'A cheese harp: a tool for cutting cheese curd, a rectangular stainless steel frame strung with many thin tight parallel wires like a harp, with a long wooden handle on top. Seen from the front.', { size: 320 }),
+  thing('kaasvorm', 'An empty round cheese mould standing on its own: a white plastic cylinder, a bit wider than it is tall, with many small round holes in its side, open at the top so you can look inside and see it is empty. NO lid anywhere, nothing next to it. Seen from the front, slightly from above, centred.', { size: 320 }),
+  thing('kaasvorm-vol', 'The same round cheese mould as in the reference image (identical shape, holes, angle, size and art style), but now heaped full of soft lumpy white cheese curd that bulges up above the rim. Still NO lid and nothing next to it.', { ref: 'kaasvorm', size: 320 }),
+  thing('kaasvorm-geperst', 'The same round cheese mould as in the reference image (identical shape, holes, angle, size and art style), but now with a firm smooth flat round pale-cream young cheese pressed tight inside it, its flat top just below the rim. A few drops of pale whey drip out of the holes. Still NO lid and nothing next to it.', { ref: 'kaasvorm', size: 320 }),
+  thing('kaaspers', 'A wooden cheese press plunger: a thick round flat wooden disc (seen slightly from above, so it is an oval), with a sturdy straight wooden stick standing up from its middle and a round wooden knob handle on top of the stick. Simple, chunky, friendly. Nothing else.', { size: 300 }),
+  thing('pekelbad', 'A long low rectangular tub made of light wooden planks, filled with clear light-blue salty water, with a few white salt crystals on the rim. Seen from the front, slightly from above. Empty: nothing floats in it.', { size: 420 }),
+  thing('kaas-jong', 'A whole round young Dutch cheese wheel, pale creamy yellow, smooth and shiny, with a slightly rounded edge, whole and uncut. Seen slightly from the side.', { size: 280 }),
 
   // ---- IJseiland ----
   thing('station', 'A polar research station: a bright red cabin on short stilts with round windows, an antenna and a small satellite dish, snow on the roof. No smoke and no chimney. Seen from the front, slightly from above.'),
   thing('labtent', 'A yellow dome-shaped expedition tent with a round window and a small flag on top, standing on snow.'),
   thing('ijsberg', 'A big white and light blue iceberg floating, with a pointed top.'),
+  // The landscape around the edges: tall snowy pines and mountains. They stand in the snow, so their foot is a low patch of snow.
+  thing('sneeuwden', 'The same kind of snowy pine tree as in the reference image, same art style and outline, but taller and slimmer: a full-grown dark green spruce with thick white snow lying on its layered branches, a short brown trunk at the bottom that disappears into the ground: a small, flat, low oval patch of white snow seen from slightly above, so the tree is clearly rooted there. Not in a pot, not cut.', { ref: 'g-snowpine' }),
+  thing('berg', 'A big snowy mountain in the far north: one tall pointed peak of solid dark grey stone (rock, not ice: no blue, no translucent ice) with a thick white snow cap and white snow running down its gullies, a few dark rock ridges, wide at the bottom. Seen from the front, slightly from above. The mountain rises straight out of the ground: its foot is a wide, almost straight bottom edge where the rock and snow simply stop. No platform, no plinth, no disc, no oval or patch of ground or snow under or around it, nothing sticking out in front of the foot. A mountain, not a tree.', { size: 640 }),
+  thing('berg-twee', 'The same kind of snowy mountain as in the reference image, same art style, colours and outline, but with two peaks side by side of dark grey stone with white snow (rock, not ice), the left one taller, a saddle of snow between them, wider than it is tall. It rises straight out of the ground: a wide, almost straight bottom edge where the rock and snow simply stop. No platform, no disc, no patch of ground or snow under or around it.', { ref: 'berg', size: 640 }),
   creature('zeehond', 'A cute grey seal lying on its belly, head up.'),
   creature('poolvos', 'A cute white arctic fox sitting.'),
+  // The same animals on the move: how they look while they live on the island (walking about, running from you).
+  creature('polarbear-loopt', 'The same polar bear as in the reference image: identical design, colours, outline and art style. Only the pose changes: it is walking on all four legs, seen from the side and a little from the front, head forward and facing to the right, one front paw lifted mid-step, the way a real polar bear walks. Friendly, curious face. Only the bear: no ground, no snow, no shadow or oval under its feet.', { ref: 'polarbear' }),
+  creature('poolvos-loopt', 'The same arctic fox as in the reference image: identical design, colours, outline and art style. Only the pose changes: it is trotting on all four legs, seen from the side and a little from the front, head forward and facing to the right, one front paw lifted mid-step, bushy tail out behind it, the way a real fox trots. Only the fox: no ground, no snow, no shadow or oval under its feet.', { ref: 'poolvos' }),
+  creature('zeehond-loopt', 'The same seal as in the reference image: identical design, colours, outline and art style. Only the pose changes: it is moving forward over the ground, seen from the side, facing to the right: its long body stretched out low and horizontal, belly on the ground, the front half lifted a little on its front flippers mid-shuffle, head forward and up, back flippers trailing behind on the ground. Lively and on its way, not sitting and not posing. Only the seal: no ground, no ice, no water, no shadow or oval under it.', { ref: 'zeehond' }),
   creature('sneeuwuil', 'A cute white snowy owl with yellow eyes.'),
   creature('walrus', 'A cute brown walrus with two white tusks.'),
   creature('papegaaiduiker', 'A cute puffin with a colourful orange beak, standing.'),
@@ -397,6 +476,88 @@ export const assets = [
   thing('schaar', 'A pair of scissors with orange handles, standing upright, closed.'),
   creature('duiker', 'A cute child scuba diver swimming, with a diving mask, snorkel and flippers.'),
   thing('afvoerpijp', 'A big grey concrete drain pipe sticking out of a low wall, with dirty brown water pouring out of it.'),
+
+  // ---- Waterland ----
+  thing('dijkhuis', 'A small cosy Dutch dike keeper cottage: white plastered walls, a steep red tiled roof, green window shutters, a green front door, a little brass bell by the door and a pair of yellow rubber boots on the doorstep. Seen from the front, slightly from above.'),
+  thing('weerhut', 'A small weather station: a white wooden box with slatted louvre sides standing on four white wooden legs, with a little pointed roof, a spinning wind meter with three small cups and a red wind vane arrow on top, and a clear rain gauge tube on one leg. Seen from the front, slightly from above.'),
+  thing('poldermolen', 'A small old Dutch polder drainage windmill: a slim eight-sided body of dark green wooden planks on a low red brick base, a small thatched cap, four wooden lattice sails with white cloth in an X shape, and a wooden water wheel scoop at its foot. Seen from the front, slightly from above. No water and no ground around it.'),
+  plant('knotwilg', 'A pollard willow tree: a short, thick, knobbly grey-brown trunk with a fat round knot on top, from which a round bunch of many long thin upright green twigs with narrow light-green leaves grows.'),
+  plant('riet', 'A tuft of tall reed: many slender upright light-green stalks with long narrow leaves and soft brown feathery plumes on top, a few brown cattail cigars among them.'),
+  creature('ooievaar', 'A cute white stork standing, seen from the side: white body, black wing tips, long red legs and a long red beak.'),
+  creature('otter', 'A cute brown otter standing up on its hind legs, with a cream belly, small round ears, long whiskers and a thick tail.'),
+  creature('grutto', 'A cute black-tailed godwit, a meadow wading bird, standing, seen from the side: rusty orange head and chest, brown speckled back, white belly, long thin dark legs and a very long straight beak that is orange with a dark tip.'),
+  creature('lepelaar', 'A cute white spoonbill bird standing, seen from the side: all white, with a shaggy white crest at the back of its head, long black legs and a long black beak that ends in a flat round spoon shape with a yellow tip.'),
+  // Job 1: the punt, the life jackets and the height pole. Job 2: the rain gauge and the weather diary.
+  thing('punter', 'A Dutch punt: a long, low, flat-bottomed open wooden boat of dark brown tarred planks with a light wooden rim, both ends rising a little, completely empty. Seen exactly from the side, long and horizontal, its pointed bow to the right. Only the boat: no water, no people, no pole, no oars, no rope.'),
+  // The punt on a waterway that runs north-south: lengthways in the picture, and we look down into it.
+  thing('punter-op', 'The same Dutch punt as in the reference image: same dark brown tarred planks, same light wooden rim, same outline and art style. Now it stands upright in the picture: seen from high above and a little from behind, the boat is long and vertical, its pointed bow at the top of the picture and its blunt stern at the bottom. We look down into the open, empty boat and see its flat floor of wooden planks between the two rims. Tall and narrow, about three times as tall as it is wide, perfectly symmetrical left and right. Only the boat: no water, no people, no pole, no oars, no rope, no bench.', { ref: 'punter' }),
+  // Something that drifts into the waterways after a storm: fished out from the punt.
+  thing('drijftak', 'A broken-off tree branch floating flat on water, seen from above at an angle: a dark brown forked branch with a few green leaves still on it and a clump of green duckweed and reed stalks caught around it. Only the branch and the plants caught in it, no water around it, no ripples.'),
+  thing('zwemvest', 'A child\'s bright orange life jacket with a black strap and buckle across the front, a small collar and two grey reflective stripes. Seen from the front, lying flat. Just the life jacket: nobody wearing it.', { size: 200 }),
+  thing('vestenrek', 'A sturdy wooden rack: two upright wooden posts with a crossbar on top, three bright orange children\'s life jackets hanging side by side from hooks on the crossbar, and a small red-and-white lifebuoy ring hanging on one post. Seen from the front.'),
+  thing('peilpaal', 'A tall slim water level pole standing upright in the ground: a square wooden post painted in ten alternating red and white bands of equal height from bottom to top, a small yellow cap on top, and one small plain blue rectangular sign fixed to its side about two thirds of the way up. Very much taller than it is wide. No text and no numbers anywhere.'),
+  thing('regenmeter', 'A rain gauge standing on a short wooden post: a clear glass measuring cylinder with a wide funnel on top and thin measuring lines on its side (no numbers), a third full of light blue water. Seen from the front.', { size: 240 }),
+  // The lever beside each drawbridge over the canal: the game mirrors it while the bridge is up.
+  thing('hendel', 'A big bridge lever standing in the grass: a short sturdy wooden post with a grey metal slot on top, and out of it a long black metal handle that leans clearly to the left, ending in a big round shiny red ball knob. Seen from the front. Simple and chunky, like a toy.', { size: 220 }),
+  thing('weerdagboek', 'A small round wooden garden table with a thick old diary lying open on it and a pencil beside it; on the open pages small simple drawings of yellow suns and grey rain clouds in neat rows. Seen from the front, slightly from above. No text.', { size: 300 }),
+  // The height pole screen (src/world/HeightPole.tsx): a cut through the land, the sea behind the dike, and the
+  // same place without the dike. You and the pole are laid over the picture in the screen, on the empty street.
+  {
+    id: 'dijk-droog',
+    kind: 'scene',
+    aspect: '4:3',
+    prompt:
+      "Illustration for a children's game, landscape format: a cut-through side view (a cross-section) of a Dutch sea dike with the low land behind it. " +
+      'Strictly flat and two-dimensional, like a paper cut-out picture in a children\'s picture book: everything is seen exactly from the side, there is no perspective at all, nothing is seen from above and no top surfaces are visible. ' +
+      'The ground: along the whole bottom of the picture, about one fifth of its height, lies a band of brown earth with a few pebbles, the cut-through ground. On the right two thirds of the picture its top edge is one straight, perfectly horizontal line: the street, a thin strip of grey paving stones seen exactly from the side, so only its thin edge is visible. ' +
+      'Left quarter of the picture: the sea, seen from the side as a tall block of clear blue water. Its surface is a gently wavy, perfectly level line with small white foam caps, high in the picture, at about one quarter from the top. The water reaches down to a sandy sea bed that lies as low as the street. In the water swim two small orange fish and there is a little green seaweed on the sea bed. A small sailing boat with a red hull and a white sail floats on the surface at the far left. ' +
+      'Next to the sea, left of the middle: a big tall dike standing on the ground. Seen exactly from the side it is a simple flat trapezoid shape: a broad green grassy hill with two straight sloping sides and a short flat top, its top a little higher than the surface of the sea. It holds all the water back. The lowest part of its slope on the sea side is covered with rounded grey stones. The rest is bright green grass with a few white daisies and two tiny fluffy white sheep on the slope on the land side. ' +
+      'Directly to the right of the dike: a wide empty stretch of street, about a quarter of the picture wide, with nothing standing on it and only sky behind it. The land here is completely dry and lies far below the surface of the sea. ' +
+      'On the far right: one single small, low, one-storey Dutch cottage seen exactly from the front (a flat front view, no side wall visible), standing on the street line. White plastered wall, one big green front door, one window with green shutters beside the door, and a steep red tiled roof with a small chimney. The cottage is drawn big: its front door is about a quarter of the picture high, and the tip of its roof is a little higher than the surface of the sea. It may be cut off a little by the right edge of the picture. ' +
+      'The sky is light blue with two soft white clouds. ' +
+      'Modern flat cartoon style, bold rounded shapes with a clean dark-navy outline, bright cheerful colours, soft cel shading. No people, no text, no letters, no numbers, no arrows, no labels, no measuring pole.',
+  },
+  {
+    id: 'dijk-weg',
+    kind: 'scene',
+    aspect: '4:3',
+    ref: 'dijk-droog',
+    prompt:
+      'The same cut-through picture as the reference image: the same flat side view, the same sea on the left with its wavy surface at exactly the same height, the same cottage in exactly the same place and the same size, the same street line at the same height, the same band of earth along the bottom, the same sky, exactly the same art style and outline. But now there is no dike. Change exactly these four things and keep everything else the same. ' +
+      '1. The dike is completely gone: no hill, no grass, no stones, no sheep. Where it stood, the street line simply continues to the left. ' +
+      '2. The sea now fills the whole picture from the left edge to the right edge: one continuous, perfectly level wavy water surface with small white foam caps, at exactly the same height as the sea surface in the reference image. ' +
+      '3. The street and the cottage stand under water. The water is clear, see-through blue: the street, the wall, the door and the window of the cottage are still visible through the water, tinted blue. Only the top of the red roof and the chimney stick out above the water. ' +
+      '4. The small sailing boat now floats on the water in the middle of the picture, high above the street. The two orange fish swim above the street. ' +
+      'Modern flat cartoon style, bold rounded shapes with a clean dark-navy outline, soft cel shading. No people, no text, no letters, no numbers, no arrows, no labels, no measuring pole.',
+  },
+  // The instruments screen (src/world/Meter.tsx): Sami's weather meadow behind the rain gauge and the thermometer,
+  // which are drawn in the screen itself on a white board, as their scale has to be exact.
+  {
+    id: 'weerweide',
+    kind: 'scene',
+    aspect: '16:9',
+    prompt:
+      "Background illustration for a children's game, wide landscape format: a small weather station in a flat green Dutch polder meadow on a bright day. " +
+      'On the far left stands a white wooden weather hut on four legs with slatted sides and a little roof, with a wind meter with three small cups spinning on top. On the far right stands a tall pole with a red-and-white striped wind sock blowing, and beside it a low wooden fence with a few reeds. ' +
+      'The whole middle of the picture is empty: only soft green grass below and open light-blue sky above, with nothing standing there. ' +
+      'Far away on the horizon: a long low green dike, one tiny windmill and a row of tiny pollard willows. Three soft white clouds in the sky, and one darker grey rain cloud far away on the right with a few streaks of rain under it. ' +
+      'Modern flat cartoon style, bold rounded shapes with a clean dark-navy outline, bright cheerful colours, soft cel shading, low detail. No people, no animals, no text, no numbers.',
+  },
+  // The weather diary screen (src/world/WeatherBook.tsx): opa Koos's diary open on his garden table, seen from
+  // straight above. Its two pages are empty: the days and their drawings are laid over them in the screen.
+  {
+    id: 'dagboek-open',
+    kind: 'scene',
+    aspect: '16:9',
+    prompt:
+      "Illustration for a children's game, wide landscape format, seen from straight above (a flat top-down view): a big, thick old diary lying open on a wooden garden table. " +
+      'The open diary is very large: it fills almost the whole picture, nearly from the left edge to the right edge and from the top to the bottom, with only a narrow rim of the table visible around it. ' +
+      'It has a dark green hard cover showing as a thin border around the pages, a spine fold down the exact middle, and a red ribbon bookmark hanging out at the bottom. ' +
+      'Its two pages are completely empty: plain smooth cream-coloured paper with nothing on them at all, no lines, no writing, no drawings, no stains. Both pages are the same size and perfectly flat. ' +
+      'The table is made of warm brown wooden planks. In the narrow rim around the diary: a yellow pencil in the top right corner and two small green leaves in the bottom left corner. ' +
+      'Modern flat cartoon style, bold rounded shapes with a clean dark-navy outline, warm cheerful colours, soft cel shading. No people, no hands, no text, no letters, no numbers.',
+  },
+  creature('libel', 'A cute blue-green dragonfly seen from above and slightly from the side: a long slim shiny body, big round eyes and four long see-through wings spread out.'),
 ];
 
 // ---- the sea map: every island as a little world, healthy and sick ----
@@ -416,14 +577,17 @@ export const mapAssets = [
   mapIsle('map-stad', 'On it: a tiny friendly city: a few colourful apartment blocks and houses, a little train station with a yellow train, a red bus, a bike path with bicycles, a small park with trees, solar panels on roofs, a harbour pier.'),
   mapIsle('map-boer', 'On it: a farm: a red barn with a silo, patchwork fields of wheat, vegetables and green grass, a few cows and sheep in a meadow, a little old windmill for water, a pond, a tractor, hedges and fruit trees.'),
   mapIsle('map-ijs', 'On it: a snowy icy island: white snow and blue ice, a few snowy pine trees, a small red polar research station with an antenna, an ice floe edge with a polar bear and a seal, icebergs floating next to it.'),
+  mapIsle('map-water', 'On it: a low flat green Dutch delta island: a blue river winding across it with a small wooden bridge, a long green grassy dike along the river, straight little ditches between green meadows, a small old windmill, a few cosy brick houses with red roofs around a little square, pollard willows, reeds, a stork, and pale sand dunes along one shore.'),
   mapIsle('map-koraal', 'On it: a tropical island: palm trees, a white beach, a striped beach hut and a thatched dive hut, a little lagoon, and a bright colourful coral reef visible through the clear turquoise shallow water around it, a sea turtle swimming.'),
   sickIsle('map-kanjer-sick', 'map-kanjer', 'the grass is dull brown-grey, trees are bare stumps, litter and rubbish bags lie around, a grey smoking factory chimney stands where the turbines were, the pond is murky brown. No smoke covering the whole image.'),
   sickIsle('map-stad-sick', 'map-stad', 'traffic jams of grey cars, grey streets, no bikes, dull grey-brown parks, litter, a bit of brown exhaust haze near the roads. No smoke covering the whole image.'),
   sickIsle('map-boer-sick', 'map-boer', 'dry cracked brown fields, wilted crops, no animals, a muddy dried-up pond, litter, a grey dull barn. No smoke covering the whole image.'),
   sickIsle('map-ijs-sick', 'map-ijs', 'the ice is melting into slushy puddles and broken floes, patches of bare brown rock show, the pine trees are brownish, no polar bear, a noisy generator puffing dark smoke. No smoke covering the whole image.'),
+  sickIsle('map-water-sick', 'map-water', 'it is flooded and worn out: big brown muddy puddles lie over the meadows and the square, the river is wide, brown and over its banks, the dike has a broken gap, the dunes are washed away, part of the grass is dry yellow-brown and cracked, the trees are bare, a few small grey rain clouds hang low over one side. The island has the same dark outline as in the reference image: no white border, no white glow and no sticker edge around it. No smoke covering the whole image.'),
   sickIsle('map-koraal-sick', 'map-koraal', 'the coral reef is bleached white and grey, plastic bottles, bags and fishing nets float in the water and lie on the beach, the palm trees droop, the water is a dull greenish grey. No smoke covering the whole image.'),
 ];
 assets.push(...mapAssets);
+assets.push(...waterAssets);
 assets.push(thing('map', 'A cheerful open folded paper sea map, seen slightly from above: light blue sea with three small green islands, a dotted route line between them and a tiny red sailboat. Cream paper with a few folds.'));
 
 // Every bird also flies: two frames (wings up, wings down) drawn from its standing picture, all facing right.
@@ -441,3 +605,208 @@ for (const id of FLYING_BIRDS) {
     'DOWNSTROKE: both wings are swept far DOWN, below the belly, wing tips pointing to the ground and curving back; nothing of the wings sticks up above the back. ' +
     'Feet tucked in. Same cute art style. No ground, no shadow, no motion lines.', { ref: id }));
 }
+
+// The lorry on Boereneiland, opened up: where the food in it comes from, on a map of the world.
+assets.push(
+  {
+    id: 'wereldkaart',
+    kind: 'scene',
+    aspect: '16:9',
+    prompt:
+      "A simple cheerful world map for a children's game, the whole world flat in the usual layout (Americas on the left, Europe and Africa in the middle, " +
+      'Asia on the right, Australia and New Zealand bottom right), with the real shapes and sizes of the continents, drawn as soft rounded flat-cartoon land. ' +
+      'Land in warm green with a thin darker green coastline and a few tiny round trees; the north (Canada, Greenland, Scandinavia, Russia) and Antarctica a bit paler. ' +
+      'Light friendly blue sea, a few tiny white wave marks. No country borders, no grid, no compass, no animals, no people, no vehicles, no labels, no text, no letters, no frame. ' +
+      'Modern flat cartoon style, bold simple shapes, bright colours, low detail. The map fills the whole image edge to edge.',
+  },
+  thing('vrachtschip', 'A big red and dark-blue container ship loaded with colourful stacked shipping containers, seen exactly from the side, sailing to the right: the bow on the right. A white bridge tower at the back, a short funnel. No water, no smoke.', { size: 360 }),
+  thing('bananen', 'A bunch of five ripe yellow bananas still joined at the stem.'),
+  thing('cacao', 'A ripe orange-yellow cacao pod, cut open lengthwise so you see the pale cacao beans inside, with a small piece of a brown chocolate bar lying next to it.'),
+);
+
+// The harbour on Boereneiland (south-east): ships bring containers of food from far away, a crane lifts
+// them onto the quay and lorries drive them to the shop.
+assets.push(
+  thing('havenkraan', 'A big harbour container crane seen exactly from the side (flat side view, no perspective). On the LEFT it stands on two tall orange-red steel legs braced with cross beams. From the top a long straight horizontal steel boom sticks far out to the RIGHT, as long as the crane is tall, ending in thin air. A small white operator cabin hangs under the boom near the legs. No container, no hanging cable, no hook, no ship, no water, no ground.', { size: 560 }),
+  thing('container-rood', 'One closed red steel shipping container seen exactly from the long side (flat side view), with vertical ribbed walls and small grey corner blocks. No text, no logo.', { size: 240 }),
+  thing('container-blauw', 'One closed blue steel shipping container seen exactly from the long side (flat side view), with vertical ribbed walls and small grey corner blocks. No text, no logo.', { size: 240 }),
+  thing('container-groen', 'One closed green steel shipping container seen exactly from the long side (flat side view), with vertical ribbed walls and small grey corner blocks. No text, no logo.', { size: 240 }),
+);
+
+// IJseiland's research camp (src/world/ice.ts): the dog sled and its dogs, and the parts for the camp's clean power.
+assets.push(
+  creature('sledehond', 'A cute friendly husky sled dog standing on all four legs, seen exactly from the side (flat side view), facing right: thick grey-and-white fur, a white face mask, bright light-blue eyes, pointy ears up, a fluffy tail curled up over its back, a happy open-mouth smile. No harness, no collar.', { size: 420 }),
+  creature('sledehond-tuig', 'The same husky sled dog as in the reference image: identical design, fur colours, proportions and art style, seen exactly from the side facing right. Now it is running happily: front legs stretched forward, back legs pushing off, ears back a little, tongue out. It wears a bright red padded dog harness over its chest and back, with a small metal ring on top of its back.', { ref: 'sledehond', size: 420 }),
+  creature('sledehond-zit', 'The same husky sled dog as in the reference image, in exactly the same sitting pose: identical design, fur colours, proportions, pose and art style, seen from the side facing right, sitting on its hind legs. The only change: it wears NO harness at all, so its grey-and-white fur shows on its chest and back where the red harness was. No collar.', { ref: 'sledehond-tuig-zit', size: 420 }),
+  creature('sledehond-tuig-staan', 'The same husky sled dog as in the reference image: identical design, fur colours, proportions, red harness and art style, seen exactly from the side facing right. Now it stands still on all four legs, eager and alert: ears up, tail curled up high, mouth open in an excited smile, tongue a little out. It still wears the bright red padded harness with the metal ring on its back.', { ref: 'sledehond-tuig', size: 420 }),
+  creature('sledehond-tuig-zit', 'The same husky sled dog as in the reference image: identical design, fur colours, proportions, red harness and art style, seen exactly from the side facing right. Now it sits on its hind legs, front legs straight, head up, calm and happy, tail curled beside it. It still wears the bright red padded harness with the metal ring on its back.', { ref: 'sledehond-tuig', size: 420 }),
+  thing('hondenslee', 'A wooden dog sled seen exactly from the side (flat side view, no perspective), going to the right: the front on the right. Two long thin wooden runners along the bottom that curve up at the front, a low flat slatted wooden bed on top with a tied-down dark-blue canvas bundle on it, and at the back (left) a tall curved wooden handlebar for a driver who stands on the back ends of the runners. No dogs, no ropes in front, nobody on it.', { size: 420 }),
+  thing('tuig', 'A bright red padded dog harness for a sled dog, lying loosely folded, with a small metal ring and a short red strap. Nothing else.'),
+  thing('kennel', 'A row of three small wooden dog houses side by side, painted red, blue and yellow, each with a round door opening and thick white snow on its sloping roof, standing on a bit of snowy ground. No dogs.', { size: 480 }),
+  thing('turbine-kist', 'An open wooden crate with the parts of a small white wind turbine packed in it: three long white turbine blades sticking out of the top and a small white round hub. Nothing else.'),
+  // The power meter's explainer (src/world/Power.tsx): a turbine whose blades spin on their own, and the polar night.
+  thing('windturbine-mast', 'A modern white wind turbine WITHOUT blades: a tall slim white tapered tower standing on a small patch of snow, with a white streamlined nacelle box on top and a small round white hub at its front, seen exactly from the front. No blades at all, no rotor.', { size: 420 }),
+  thing('windturbine-wieken', 'Only the rotor of a modern white wind turbine, seen exactly from the front: three long slim white blades evenly spaced (120 degrees apart) around a small round white hub in the exact centre, one blade pointing straight up. No tower, nothing else.', { size: 420 }),
+  thing('wx-nacht', 'A dark night-sky round badge: a yellow crescent moon with three small twinkling yellow stars on a deep navy-blue circle.'),
+  // Gear crates by the research station: not plain market crates, but things an expedition brings along.
+  thing('poolkist', 'A sturdy closed expedition crate for a polar research camp: dark-green painted wooden planks with black metal corners and rope handles on the side, a bright orange stencilled snowflake symbol and a white paper shipping label with a red stripe on the front, a thick cap of fresh white snow on the lid with a few icicles hanging from its edge. Seen from the front, slightly from above. Nothing else.', { size: 360 }),
+  thing('poolkist-open', 'An open wooden expedition crate for a polar research camp, its lid leaning against the back, packed full of colourful gear spilling over the top: a coil of bright orange rope, two little red-and-white marker flags on thin sticks, a red thermos flask, a yellow measuring tape and a pair of ski goggles. A little white snow on the crate edges. Seen from the front, slightly from above. Nothing else.', { size: 360 }),
+);
+
+// IJseiland's science (src/world/ice.ts): measuring the glacier, drilling ice cores, the board in the camp.
+assets.push(
+  thing('smeltpaal', 'A thin straight wooden measuring stake painted in red and white bands, standing straight up out of glacier ice. At the very bottom the stake disappears into a small low flat patch of white-blue ice seen slightly from above. No foot, no stand, no flag, no sign, nothing on top.', { size: 360 }),
+  thing('ijsboor', 'A hand-operated ice core drill for scientists standing on the ice: a light metal tripod with a long silver drill tube hanging straight down in the middle into a small round hole in the ice, and a big crank handle with a red grip at the top. Seen from the side, slightly from above.', { size: 420 }),
+  thing('ijskern', 'One ice core: a long round cylinder of clear blue-white ice lying sideways, seen from the side, with a few tiny round air bubbles inside it and faint pale layers across it like rings. Nothing else.', { size: 420 }),
+  thing('vriezer', 'A white chest freezer standing outdoors in the snow, lid closed, with a big light-blue snowflake sticker on the front and a black power cable coming out of the back. A bit of frost on the lid. No text.', { size: 360 }),
+  thing('meetbord', 'A big wooden notice board standing outside on two sturdy wooden legs, with a small slanted wooden roof with snow on it, and one large blank white sheet of paper pinned on the board with four colourful pins. The paper is completely empty: no text, no drawing, no lines.', { size: 480 }),
+);
+
+// IJseiland's light and dark, the glass test and the new places (step 4): the harbour, the experiment hut, the ice cave.
+assets.push(
+  thing('roet', 'A flat patch of dirty grey-black soot lying on white snow, seen from above at an angle: an irregular smudge, darker in the middle and speckled at the edges, with a few black specks around it. Flat on the ground, no height. Nothing else.', { size: 360 }),
+  thing('bezem', 'A sturdy outdoor broom with a long wooden handle and a wide head of stiff yellow bristles, lying at a slant. Nothing else.', { size: 300 }),
+  thing('walstroom', 'A green metal shore power cabinet standing on a harbour quay: a sturdy upright box on a small concrete foot, with a lightning bolt sticker on the front and a big round socket for a thick ship cable. A bit of snow on top. No text.', { size: 360 }),
+  thing('stekker', 'A thick black power cable rolled up in a loose coil, with a big yellow-and-grey industrial plug at the end, for plugging a ship into the shore. Nothing else.', { size: 300 }),
+  thing('proefhut', 'A small polar science lab hut: a cosy wooden cabin painted light blue with a white door, one big square window with a microscope and glass bottles visible on a shelf inside, a small weather vane on the roof and thick snow on the roof. No smoke and no chimney. Seen from the front, slightly from above.', { size: 480 }),
+  thing('ijsgrot', 'The entrance of an ice cave in the front of a glacier: a big arched opening in a wall of thick glossy blue-white glacier ice, glowing deep turquoise blue inside, with a few icicles hanging from the top of the arch and snow on top of the ice wall. Seen from the front, slightly from above.', { size: 480 }),
+  thing('doek-zwart', 'A square piece of black cloth lying flat and smooth, seen from above at an angle, with a soft fold at one corner. Nothing else.', { size: 260 }),
+  thing('doek-wit', 'A square piece of bright white cloth lying flat and smooth, seen from above at an angle, with a soft fold at one corner and light grey shading. Nothing else.', { size: 260 }),
+  thing('warmtelamp', 'A lab heat lamp on a tall thin metal stand with a round foot, its big round lamp head tilted down, with a glowing orange-yellow bulb. Show the light only as a few short solid yellow lines under the lamp head: no glow, no halo, no transparency.', { size: 360 }),
+  {
+    id: 'grot-binnen',
+    kind: 'scene',
+    aspect: '4:3',
+    size: 1200,
+    prompt:
+      "Illustration for a children's game, landscape format: the inside of a glacier ice cave, seen from the front. " +
+      'The back wall is thick glacier ice with clear sections: on the LEFT third, many thin horizontal stripes of old snow layers, ' +
+      'light and darker grey-blue bands stacked like a layer cake; in the MIDDLE, a big patch of deep glowing clear blue ice; ' +
+      'one big round grey stone frozen into the ice on the RIGHT side of the wall, halfway up; a cluster of small round white air ' +
+      'bubbles frozen in the ice just left of the middle. Along the top edge a row of icicles with water drops falling from them. ' +
+      'Across the bottom of the picture a small stream of meltwater runs over the cave floor from left to right, light blue with ' +
+      'white ripples. Modern flat cartoon style, bold rounded shapes, cool blues and whites, soft light. No people, no animals, no text.',
+  },
+  thing('fotobord', 'A wooden notice board on two short legs standing in the snow, with two big printed landscape photos pinned next to each other on it: both show the same icy bay with a glacier. A little snow on top of the frame. No text.', { size: 380 }),
+  thing('steen', 'One rounded grey stone with a few darker speckles and a glossy highlight. Nothing else.', { size: 220 }),
+);
+
+// IJseiland's skating race on the frozen lake (src/world/Race.tsx): the three animals on the ice, the things to pick up, flags and the cup.
+assets.push(
+  creature('poolvos-schaats', 'The same arctic fox as in the reference image: identical design, colours, outline and art style. Now it is ice skating, seen from the side, facing to the right: standing on its hind legs, leaning forward low like a speed skater, one front paw swinging behind its back, one hind leg pushing out behind it. A small red knitted scarf flutters behind its neck. On each hind paw a small shiny silver ice skate blade. Lively and fast. Only the fox: no ice, no ground, no shadow.', { ref: 'poolvos-loopt' }),
+  creature('zeehond-glijdt', 'The same seal as in the reference image: identical design, colours, outline and art style. Now it slides fast over the ice on its belly, seen from the side, facing to the right: its long body stretched out flat and low, both front flippers pressed tight against its sides, head forward and up with a happy grin, back flippers lifted up a little behind it. A small yellow knitted scarf flutters behind its neck. Speedy and joyful. Only the seal: no ice, no water, no ground, no shadow, no speed lines.', { ref: 'zeehond-loopt' }),
+  creature('ijsbeer-schaats', 'The same polar bear as in the reference image: identical design, colours, outline and art style. Now it is ice skating, seen from the side, facing to the right: standing upright on its hind legs, big and strong, leaning forward, both front paws swinging, one hind leg pushing out behind it. A small blue knitted scarf flutters behind its neck. On each hind paw a shiny silver ice skate blade. Determined and friendly. Only the bear: no ice, no ground, no shadow.', { ref: 'polarbear-loopt' }),
+  thing('sneeuwvlok', 'One big sparkling snowflake: six arms with little branches, bright icy white and light blue, with a soft glow and a glossy highlight. Nothing else.', { size: 220 }),
+  thing('sneeuwbal', 'One round, packed snowball: white with soft light-blue shading and a few little clumps of snow on its surface. Nothing else.', { size: 220 }),
+  creature('koude-wind', 'A small cute cloud of cold wind: a round light-blue puffy cloud with a friendly face with puffed cheeks, blowing a strong gust to the right; the gust is drawn as three swirly white-blue wind curls with a few small snowflakes in them.', { size: 260 }),
+  thing('ijspakket', 'A magical pick-up for a race on the ice: a glittering, glowing cube of clear light-blue ice with rounded corners, floating, with a small snowflake shape frozen inside it and a few white sparkles around it. Nothing else.', { size: 220 }),
+  thing('logboek', 'A thick closed notebook lying flat at a slight angle, with a dark blue cloth cover, a red elastic band around it, a ribbon bookmark sticking out at the bottom and a small white snowflake shape on the cover. Slightly worn corners. No text.', { size: 300 }),
+  thing('radiopost', 'A small outdoor polar radio post standing in the snow: a sturdy little wooden table with a chunky old-fashioned green-grey radio transmitter on it, with round dials, a big round tuning knob and a microphone on a short stand, and right beside the table a tall thin metal antenna mast with a little red light on top. Some snow on the table and on the radio. Seen from the front, slightly from above. No text.', { size: 480 }),
+  thing('racevlag', 'A thin wooden pole standing straight up with a small triangular orange-red flag waving on top. At the very bottom the pole goes into a small low heap of snow. Nothing else.', { size: 260 }),
+  // The lake ice screen (src/world/LakeIce.tsx): a cut through the frozen lake. The ice itself is drawn in the screen, as its thickness changes.
+  {
+    id: 'meer-lucht',
+    kind: 'scene',
+    aspect: '21:9',
+    prompt:
+      "Illustration for a children's game, very wide panorama format: a calm winter landscape seen from the middle of a frozen lake. " +
+      'Pale blue sky with two soft white clouds. In the distance, across the whole width, a low far shore with rounded snowy hills and a row of small snow-covered pine trees, and one tiny red wooden cabin with a snowy roof. ' +
+      'The bottom quarter of the picture, edge to edge, is perfectly flat, smooth, clean white snow lying on the lake, with nothing on it: it must end in pure white along the whole bottom edge. ' +
+      'Modern flat cartoon style, bold rounded shapes with a clean dark-navy outline, cool blues and whites, soft cel shading. No people, no animals, no text.',
+  },
+  {
+    id: 'meer-onder',
+    kind: 'scene',
+    aspect: '4:3',
+    prompt:
+      "Illustration for a children's game, landscape format: under water in a cold lake in winter, seen from the side, like looking into an aquarium. " +
+      'The whole picture is water: clear blue at the top, getting deeper and darker blue towards the bottom, with a few soft pale rays of light slanting down from the top edge. ' +
+      'The top third is only open water with a few tiny air bubbles: nothing else there. ' +
+      'In the lower half: two cute round orange-and-yellow fish swimming on the right side, one small silver fish on the left, and along the bottom edge a lake bed of rounded grey pebbles and sand with three clumps of green water plants. ' +
+      'Modern flat cartoon style, bold rounded shapes with a clean dark-navy outline, soft cel shading. No ice, no surface, no people, no text.',
+  },
+  thing('handboor', 'A hand ice auger for drilling a hole in lake ice, standing perfectly upright and straight, seen from the side: at the very top a horizontal bright red handle bar with two round grips, below it a long straight silver metal shaft, and at the bottom a wide light-blue steel spiral screw blade with three turns that ends in a sharp point at the very bottom. Tall and narrow. Nothing else.', { size: 420 }),
+  // The photo wall (src/world/ThenNow.tsx): the same bay long ago and today. The polar bear is laid over the photos in the screen.
+  {
+    id: 'baai-toen',
+    kind: 'scene',
+    aspect: '3:2',
+    prompt:
+      "Illustration for a children's game, landscape format: a cold arctic bay about a hundred years ago, seen from a low hill on the shore. Pale blue sky. " +
+      'In the background on the left stands a tall grey rocky mountain with snow on its top. In the background on the right stands a tall grey mountain covered by a big thick white snow cap that reaches halfway down its sides. ' +
+      'Between the two mountains a huge white and light-blue glacier flows down the valley from the upper left and reaches far out into the sea in the middle of the picture, where it ends in a tall cliff of ice standing in the water. The surface of the glacier is clean white with a few light-blue crevasse lines and no water on it. ' +
+      'The sea is deep blue and fills the middle and the right of the lower half. On the sea float five big flat white ice floes, spread over the right half of the picture. ' +
+      'In the lower left corner is the foreground shore: a rounded hill completely covered in smooth white snow. ' +
+      'Modern flat cartoon style, bold rounded shapes with a clean dark-navy outline, cool blues and whites, soft cel shading. No animals, no people, no boats, no buildings, no text.',
+  },
+  {
+    id: 'baai-nu',
+    kind: 'scene',
+    aspect: '3:2',
+    ref: 'baai-toen',
+    prompt:
+      'The same arctic bay as in the reference image: the same viewpoint, the same two mountains in the same places, the same composition and exactly the same art style and outline, but today, after the climate has warmed. Change exactly these five things and keep everything else the same. ' +
+      '1. The glacier has shrunk: it is much shorter and thinner and ends high up in the valley on the left, far away from the sea. Where the glacier used to lie there is now bare grey-brown rock and gravel all the way down to the water. ' +
+      '2. On the small glacier that is left there are three bright blue pools of meltwater. ' +
+      '3. The mountain on the right has lost its snow cap: it is bare grey rock with only one tiny patch of snow at the very top. ' +
+      '4. The sea is almost empty: only one small ice floe is left, on the right. ' +
+      '5. The foreground hill in the lower left corner has no snow any more: it is brown earth with patches of green grass and a few tiny flowers. ' +
+      'No animals, no people, no boats, no buildings, no text.',
+  },
+  // The ice core screens (src/world/IceCore.tsx): the top of the glacier for drilling (the ice itself is drawn in the screen), the cold room for looking.
+  {
+    id: 'gletsjer-lucht',
+    kind: 'scene',
+    aspect: '21:9',
+    prompt:
+      "Illustration for a children's game, very wide panorama format: on top of a big glacier on a clear cold day. " +
+      'Pale blue sky with one soft white cloud. In the distance, across the whole width, a row of pointed icy mountain peaks in white and light blue. On the far left stands one small orange dome tent with a little red flag on a pole beside it; on the far right a wooden sledge with two boxes. The middle of the picture is empty. ' +
+      'The bottom quarter of the picture, edge to edge, is perfectly flat, smooth, clean white snow with nothing on it: it must end in pure white along the whole bottom edge. ' +
+      'Modern flat cartoon style, bold rounded shapes with a clean dark-navy outline, cool blues and whites, soft cel shading. No people, no animals, no text.',
+  },
+  {
+    id: 'vriezer-binnen',
+    kind: 'scene',
+    aspect: '16:9',
+    prompt:
+      "Illustration for a children's game, wide landscape format: inside the walk-in cold room of a polar research station, seen straight on. " +
+      'Frosty light-blue metal walls with a little white frost and a few small icicles along the top edge. On the far left and on the far right stand tall metal racks whose shelves hold long clear tubes with cylinders of ice in them. A cold white lamp hangs at the top in the middle. ' +
+      'The whole middle of the picture is an empty plain wall. Across the whole bottom third runs the top of a clean brushed-steel work table, seen slightly from above, completely empty. ' +
+      'Modern flat cartoon style, bold rounded shapes with a clean dark-navy outline, cool blues, whites and steel greys, soft cel shading. No people, no animals, no text, no letters, no numbers.',
+  },
+  thing('handwiel', 'A round hand wheel for turning a machine, seen exactly straight from the front so that it is a perfect circle: a thick bright red round rim, four straight grey steel spokes that meet in a round dark-grey hub in the exact centre, and one round red ball handle fixed on the rim at the very top. Nothing else.', { size: 420 }),
+  // The radio post (src/world/Radio.tsx): the hut the radio set stands in.
+  {
+    id: 'radiohut',
+    kind: 'scene',
+    aspect: '16:9',
+    prompt:
+      "Illustration for a children's game, wide landscape format: inside a small cosy wooden radio hut at a polar research station, seen straight on. " +
+      'A wall of warm brown horizontal wooden planks. In the upper left a square window with a wooden frame: through it a snowy landscape at dusk with a tall radio mast and green northern lights in a dark blue sky. In the upper right a small wooden shelf with a red thermos flask, a pair of headphones and a rolled-up map. A warm yellow lamp hangs at the top in the middle. ' +
+      'The whole middle of the wall is empty plain planks. Across the whole bottom quarter runs the top of a sturdy wooden desk, seen slightly from above, completely empty. ' +
+      'Modern flat cartoon style, bold rounded shapes with a clean dark-navy outline, warm browns with cool blue accents, soft cel shading. No radio, no people, no animals, no text, no letters, no numbers.',
+  },
+  thing('schaatsbeker', 'A shiny golden trophy cup with two big handles on a small light-blue base, and on top of the cup a small silver ice skate. Nothing else.', { size: 360 }),
+
+  // ---- IJseiland: build your own snowman (src/world/BuildSnowman.tsx) ----
+  // Building blocks that fit together, so only six drawings are new. Each is cut tight around its subject
+  // (`trim`), so the game knows exactly how big it is. The rest is made from pictures that were there already
+  // (`from`): the snowball, a lump of coal out of the grey stone, an upside-down bucket for a hat, and the
+  // knitwear in three more colours.
+  thing('pop-neus', "A carrot nose for a snowman, shown on its own: one single short, chunky orange carrot without any leaves and without any green, lying exactly horizontally, with its thick round end on the right and its pointed tip on the left. Seen exactly from the side. Nothing else.", { size: 200, trim: true }),
+  thing('pop-tak', "A bare brown tree branch that serves as a snowman's arm, shown on its own: one fairly straight, sturdy stick running diagonally from the bottom right corner of the image up to the top left corner, and at the top left end it splits into three short twigs spread like the fingers of a little hand. No leaves, no snow, nothing else.", { size: 360, trim: true }),
+  thing('pop-hoed', "A black top hat for a snowman, shown on its own, seen straight from the front and very slightly from above: a tall dark charcoal-black cylinder crown with a bright red band around its base, and a flat round brim at the bottom drawn as a wide, narrow ellipse. Empty, not worn by anyone, nothing under it.", { size: 320, trim: true }),
+  thing('pop-muts', "A knitted woolly winter hat (a beanie) for a snowman, shown on its own, seen straight from the front: bright pure red ribbed wool, a wide folded white brim along the bottom and a fluffy white pompom on top. Its bottom edge is one straight horizontal line. Empty, not worn by anyone: no head and nothing under it. Only red and white wool.", { size: 320, trim: true }),
+  thing('pop-sjaal', "A knitted winter scarf exactly as it sits around a snowman's neck, but shown completely on its own with nothing inside it: bright pure red wool with a few thin white stripes. It is one wide band running from the left side of the image to the right side, curving gently downwards in the middle like a shallow smile. At the right end there is a knot, and from the knot one short end of the scarf hangs straight down, ending in white fringe. No neck, no body, no head, no figure, no snowman: only the scarf.", { size: 420, trim: true }),
+  thing('pop-want', "One single knitted mitten, shown on its own: bright pure red wool with a white ribbed cuff. It is held up diagonally as if waving: the cuff at the bottom right, the rounded end for the fingers at the top left, and the thumb sticking out towards the top. Empty, no hand, no arm. Only red and white wool.", { size: 200, trim: true }),
+  { id: 'pop-bal', from: 'sneeuwbal', size: 420, trim: true },
+  { id: 'pop-kool', from: 'steen', size: 140, trim: true, dark: 0.3 },
+  { id: 'pop-emmer', from: 'melkemmer-leeg', size: 300, trim: true, turn: 180 },
+  { id: 'pop-bezem', from: 'bezem', size: 360, trim: true },
+  { id: 'pop-dennenappel', from: 'g-pinecone', size: 160, trim: true },
+  ...['pop-muts', 'pop-sjaal', 'pop-want'].flatMap((id) => [
+    { id: `${id}-blauw`, from: id, hue: 212 },
+    { id: `${id}-groen`, from: id, hue: 138 },
+    { id: `${id}-geel`, from: id, hue: 46 },
+  ]),
+);

@@ -1,0 +1,190 @@
+/* ---------- Waterland's coast: the fan test (DuneWind.tsx) and the tide gate (DuneTide.tsx) ---------- */
+/* In the dunes by the sea (public/art/duinzee.webp, set in the screen): the picture fills the screen. */
+.sci.wdune {
+  background: #bfe6fb center bottom / cover no-repeat;
+}
+/* The title can lie over the dunes of the picture (a low, wide screen): a pale glow keeps it readable. */
+.sci.wdune .cp__head h2 {
+  text-shadow:
+    0 0 3px #fff,
+    0 0 3px #fff,
+    0 0 8px #fff,
+    0 0 8px #fff,
+    0 0 16px #fff;
+}
+/* The buttons at the foot of both screens: in the flow, so they never lie over the picture. */
+.wdune-foot {
+  flex: 0 0 auto;
+  display: flex;
+  justify-content: center;
+  gap: clamp(10px, 3vw, 24px);
+  width: min(720px, 100%);
+  min-height: 64px;
+  padding-bottom: 6px;
+}
+.wdune-foot .btn {
+  flex: 0 1 auto;
+  min-width: min(240px, 44vw);
+}
+.wdune-foot .btn:disabled {
+  opacity: 0.35;
+}
+
+/* The fan test: two heaps, each on its own table with its own fan. One above the other; side by side where the
+   screen is low and wide. */
+.wdune-heaps {
+  flex: 1 1 0;
+  min-height: 0;
+  width: min(900px, 100%);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: clamp(8px, 1.6vmin, 16px);
+}
+.wdune-heap {
+  position: relative;
+  flex: 1 1 0;
+  min-height: 0;
+  max-height: 340px;
+  padding: 0;
+  border: 5px solid #fff;
+  border-radius: 24px;
+  background: linear-gradient(rgba(214, 240, 252, 0.92), rgba(255, 246, 214, 0.92));
+  box-shadow: 0 6px 0 rgba(31, 51, 80, 0.25);
+  overflow: hidden;
+  cursor: pointer;
+}
+.wdune-heap:disabled {
+  cursor: default;
+}
+.wdune-heap.is-picked {
+  border-color: #ffd23f;
+  box-shadow:
+    0 6px 0 rgba(31, 51, 80, 0.25),
+    0 0 0 4px rgba(255, 210, 63, 0.55);
+}
+.wdune-heap.is-answer {
+  border-color: #3fbf63;
+}
+.wdune-heap__pic {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.wdune-heap__name {
+  position: absolute;
+  top: 8px;
+  right: 10px;
+  padding: 0.15em 0.7em;
+  border-radius: 999px;
+  background: #fff;
+  color: var(--ink);
+  font-weight: 800;
+  font-size: 0.85em;
+  box-shadow: 0 3px 0 rgba(31, 51, 80, 0.18);
+}
+@media (orientation: landscape) and (max-height: 560px) {
+  .wdune-heaps {
+    flex-direction: row;
+    width: 100%;
+  }
+}
+
+/* The tide gate: Sami's forecast above the cut through the river mouth; beside it where the screen is wide. */
+.wdune-tide {
+  flex: 1 1 0;
+  min-height: 0;
+  width: min(1100px, 100%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: clamp(8px, 1.6vmin, 14px);
+}
+.wdune-cast {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 0.6em;
+  max-width: 100%;
+  padding: 0.4em 0.9em 0.4em 0.5em;
+  border-radius: 20px;
+  background: #fff8dc;
+  color: var(--ink);
+  box-shadow: 0 5px 0 rgba(31, 51, 80, 0.2);
+  animation: pop 0.3s ease-out;
+}
+.wdune-cast.is-storm {
+  background: #e3e9f6;
+}
+.wdune-cast__who.art {
+  flex: none;
+  width: clamp(40px, 7vmin, 64px);
+  height: clamp(40px, 7vmin, 64px);
+  border-radius: 50%;
+  background: #fff;
+  object-fit: cover;
+}
+.wdune-cast__wx.art {
+  flex: none;
+  width: clamp(44px, 8vmin, 72px);
+  height: clamp(44px, 8vmin, 72px);
+}
+.wdune-cast__text {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.25;
+  text-align: left;
+}
+.wdune-cast__text b {
+  font-size: 0.75em;
+  opacity: 0.7;
+}
+.wdune-cast__text span {
+  font-weight: 800;
+}
+/* One arrow up for every mark the wind pushes the water. */
+.wdune-cast__push {
+  display: flex;
+  gap: 4px;
+}
+.wdune-cast__push i {
+  width: 0;
+  height: 0;
+  border-left: 0.55em solid transparent;
+  border-right: 0.55em solid transparent;
+  border-bottom: 1em solid var(--ink);
+}
+.wdune-scene {
+  position: relative;
+  flex: 1 1 0;
+  min-height: 0;
+  width: 100%;
+  max-height: 620px;
+  border: 5px solid #fff;
+  border-radius: 24px;
+  background: linear-gradient(#bfe6fb, #e6f6ff 70%);
+  box-shadow: 0 6px 0 rgba(31, 51, 80, 0.25);
+  overflow: hidden;
+}
+.wdune-scene__pic {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+@media (orientation: landscape) and (max-height: 560px) {
+  .wdune-tide {
+    flex-direction: row;
+    align-items: stretch;
+  }
+  .wdune-cast {
+    flex-direction: column;
+    justify-content: center;
+    width: 30%;
+    text-align: center;
+  }
+  .wdune-cast__text {
+    text-align: center;
+  }
+}

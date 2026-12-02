@@ -47,7 +47,7 @@ export type Look = {
   pants: string;
   shoes: string;
   /** The haircut; short when left out. */
-  cut?: 'short' | 'long' | 'curls' | 'tails' | 'curly' | 'bun';
+  cut?: 'short' | 'long' | 'curls' | 'tails' | 'curly' | 'bun' | 'spiky' | 'buzz' | 'mop';
   cap?: string;
   /** The kind of hat; `cap` is its colour. Without it a `cap` colour means a plain cap. */
   hat?: 'cap' | 'straw' | 'crown' | 'helmet' | 'wreath' | 'beanie' | 'goggles';
@@ -59,11 +59,15 @@ export type Look = {
   /** Clothes over the T-shirt and instead of the trousers (doll.ts); a T-shirt and trousers when left out. */
   top?: 'stripes' | 'hoodie' | 'raincoat' | 'coat';
   bottom?: 'shorts' | 'skirt' | 'overalls' | 'wellies' | 'flippers';
+  /** Worn over the clothes, whatever they are: Waterland's life jacket. */
+  over?: 'vest';
 };
 
 export const LOOKS = {
   player: { skin: '#ffd2a6', hair: '#6b3f22', shirt: '#ffd23f', pants: '#2f6fd0', shoes: '#ff6b5e', cap: '#3fbf63', pack: '#ff8a3d' },
   oma: { skin: '#f6cfae', hair: '#cfd3dc', shirt: '#19a7a0', pants: '#7a5ea8', shoes: '#55698a', bun: true, glasses: true, body: 'adult', bottom: 'skirt' },
+  // Oma in her stall on IJseiland: a warm coat, a woolly hat and boots.
+  omaWarm: { skin: '#f6cfae', hair: '#cfd3dc', shirt: '#c8434f', pants: '#7a5ea8', shoes: '#55698a', bun: true, glasses: true, body: 'adult', top: 'coat', bottom: 'wellies', cap: '#19a7a0', hat: 'beanie' },
   // Sam the forester: dungarees and a cap.
   sam: { skin: '#ffd9b5', hair: '#f28a1e', shirt: '#35b257', pants: '#8a5a34', shoes: '#ffffff', body: 'adult', bottom: 'overalls', cap: '#3b4f7a', hat: 'cap' },
 } satisfies Record<string, Look>;

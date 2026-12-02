@@ -1,16 +1,19 @@
 import { fmt, type Strings } from '../i18n';
-import { play } from '../lib/sound';
+import { play, voice, type Ground } from '../lib/sound';
 import { drawLever, drawMill, drawSpot, drawThirst, ellipse, INK, LOOKS, mix, type Look, type Pose } from './draw';
 import { dollTall, drawPerson, faceOf } from './doll';
-import { bubbles, dist, halves, Engine, type Circle, type Held, type Hud, type Inter, type IsleAct, type IsleState, type Offer, type Place, type Poke } from './engine';
+import { poseOf } from './wander';
+import { bubbles, dist, halves, Engine, FACES_LEFT, onFoot, type Circle, type Held, type Hud, type Inter, type IsleAct, type IsleState, type Offer, type Place, type Poke } from './engine';
 import { activeJob, count, freshJob, fullJob, isDone, isleHealth, stageAt, stateOf, tendTotal } from './isles/progress';
 import type { CraftJob, EscortJob, IsleDef, IsleText, Job, JobText, Pic, PuzzleSpec, PuzzleText, SortJob, SwitchJob, TendJob } from './isles/types';
 
 /** How big the little kids you bring to school are, next to you. */
 const LITTLE = 0.72;
-import type { Style } from './looks';
+import { COLD, SHOPS } from './map';
+import { dressFor, lookOf, type Style } from './looks';
 import type { RoomSpot } from './rooms';
-import { plantH, SIZE } from './sizes';
+import { animalH, plantH, SIZE } from './sizes';
+import { runner, scurry, type Runner, type TagRules } from './tag';
 import { Traffic, trafficArt, type Person, type VKind } from './traffic';
 import { randomLook, Walkers } from './walkers';
 
@@ -23,8 +26,10 @@ import { randomLook, Walkers } from './walkers';
 export type PuzzleInfo = { spec: PuzzleSpec; text: PuzzleText; round: number; kit?: string; levels?: boolean[] };
 
 /** Pictures that sway when you poke them, and buildings you knock on; everything else you look at. */
-const SWAYS = new Set(['tree', 'palm', 'g-pine', 'sla', 'carrot', 'tomaat', 'koraal', 'koraal-wit']);
-const KNOCKS = new Set(['house', 'flat', 'school', 'klimaatlab', 'schuur', 'station', 'labtent', 'duikschool', 'strandhut', 'busdepot', 'zonnewinkel', 'zaadkraam']);
+const SWAYS = new Set(['tree', 'palm', 'g-pine', 'sneeuwden', 'sla', 'carrot', 'tomaat', 'koraal', 'koraal-wit', 'knotwilg', 'riet']);
+/** An iceberg floats far out at sea: it answers from the shore nearest to it. */
+const BERG_REACH = 480;
+const KNOCKS = new Set(['house', 'flat', 'school', 'klimaatlab', 'schuur', 'waag', 'station', 'labtent', 'duikschool', 'strandhut', 'busdepot', 'zonnewinkel', 'zaadkraam', 'dijkhuis', 'weerhut', 'poldermolen']);
 const pokeHow = (art: string): Pick<Poke, 'verb' | 'how' | 'colour'> =>
   SWAYS.has(art) ? { verb: 'shake', how: 'shake', colour: '#5cc46a' }
   : KNOCKS.has(art) ? { verb: 'knock', how: 'bounce', colour: '#ffd23f' }
@@ -34,6 +39,16 @@ const pokeHow = (art: string): Pick<Poke, 'verb' | 'how' | 'colour'> =>
 const isHome = (art: string) => art === 'house' || art.startsWith('huis-');
 
 const tagOf = (kind: 'sort' | 'bring' | 'kit', job: number, id = '') => `${kind}:${job}:${id}`;
+
+/**
+ * Young animals to catch (a sort job with `catch`), a game of tag like the ladybugs on the farm: how close
+ * you may come before they run, how close is caught, how fast they amble, run (slower than you) and jump
+ * aside, and how far from where they started they may roam.
+ */
+const PUP: Omit<TagRules, 'free' | 'inside' | 'home'> & { roam: number } = { scare: 170, catch: 42, walk: 30, run: 140, hopSpeed: 330, hop: 0.45, roam: 380 };
+type Pup = Runner & { moving: boolean };
+/** Seconds a click on a young animal keeps you running after it. */
+const CHASE_BURST = 1.5;
 
 export class IsleEngine extends Engine {
   protected def: IsleDef;
@@ -59,6 +74,18 @@ export class IsleEngine extends Engine {
     job: number; i: number; x: number; y: number; trail: [number, number][]; stuck: boolean;
     pose: Pose; say: string; sayUntil: number;
   } | null = null;
+  /** sort with `catch`: where each young animal is (by `job:item`), running loose or trotting after its mother. */
+  protected pups = new Map<string, Pup>();
+  /** Young animals just put down (by `job:item`): until this moment they cannot be caught. */
+  protected loosed = new Map<string, number>();
+  /** The young animal the arrow points at (it sticks with one until it is caught). */
+  protected aimPup = '';
+  /** The young animal you offered to the wrong mother: now the arrow shows the right one. */
+  protected wrongFor = '';
+  protected toldChase = false;
+  /** A click on a young animal: which walk that was, and until when you keep after it. */
+  protected chaseGoal: object | null = null;
+  protected chaseUntil = 0;
 
   constructor(
     canvas: HTMLCanvasElement, t: Strings, style: Style, onHud: (hud: Hud) => void, onPlace: (place: Place, animal?: string) => void,
@@ -67,15 +94,17 @@ export class IsleEngine extends Engine {
     super(canvas, t, style, onHud, onPlace, def.geo);
     this.def = def;
     this.isleIndex = index;
+    this.look = lookOf(dressFor(style, COLD.has(index)));
     this.txt = t.isles[def.id];
     this.st = stateOf(this.s.isles[def.id], def);
     this.s.isles[def.id] = this.st;
     this.p.x = this.st.x;
     this.p.y = this.st.y;
+    this.straysHome();
 
-    const arts = ['wrench', 'tool-lever', ...def.props.flatMap((p) => [p.art, p.art2 ?? p.art])];
+    const arts = ['wrench', 'tool-lever', ...(SHOPS[index] ? [SHOPS[index].look.art] : []), ...def.props.flatMap((p) => [p.art, p.art2 ?? p.art])];
     for (const job of def.jobs) {
-      if (job.kind === 'sort') arts.push(...job.items.flatMap((i) => (i.grows ? [i.art, i.grows] : [i.art])), ...job.bins.map((b) => b.art));
+      if (job.kind === 'sort') arts.push(...job.items.flatMap((i) => (i.grows ? [i.art, i.grows] : [i.art, onFoot(i.art)])), ...job.bins.map((b) => b.art));
       if (job.kind === 'tend') {
         arts.push(...job.stations.map((s) => s.art), ...(job.spotArt ?? []), ...job.looks.flatMap((l) => (l && l.art !== '$' ? [l.art] : [])));
         arts.push(...job.stages.map((s) => (s.kind === 'work' ? s.tool : s.item)));
@@ -184,6 +213,7 @@ export class IsleEngine extends Engine {
     this.arrive.clear();
     this.appeared.clear();
     this.focus = -1;
+    this.pups.clear();
     this.shown = this.health();
     this.rewards = [];
     this.known.clear();
@@ -256,6 +286,188 @@ export class IsleEngine extends Engine {
     return look.art === '$' ? { ...look, art: job.spotArt?.[i] ?? '' } : look;
   }
 
+  // ---------- young animals to catch ----------
+
+  /** Where a place of a sort job is now: an animal walks about, anything else stays put. */
+  protected binAt(b: SortJob['bins'][number]): { x: number; y: number; h: number } {
+    const i = b.animal ? this.g.animals.findIndex((a) => a.id === b.animal) : -1;
+    if (i < 0) return { x: b.x, y: b.y, h: b.h };
+    const a = this.g.animals[i];
+    const pos = this.animalAt(a, i);
+    return { x: pos.x, y: pos.y, h: animalH(a) };
+  }
+
+  /** Where a thing to sort is now: a young animal runs about. */
+  protected itemAt(j: number, item: SortJob['items'][number]): { x: number; y: number } {
+    return this.pups.get(`${j}:${item.id}`) ?? item;
+  }
+
+  /** A young animal that is back with its mother (not in your hands, not flying over to her). */
+  protected pupHome(j: number, id: string): boolean {
+    const hold = this.carried();
+    return this.st.picked.includes(tagOf('sort', j, id)) && !(hold?.kind === 'sort' && hold.job === j && hold.id === id) && !this.landing(`pup:${j}:${id}`);
+  }
+
+  /** The young animals run from you when you come close; those back home trot after their mother. */
+  protected pupsOn(dt: number) {
+    const t = this.time;
+    const j = this.active();
+    let solids: Circle[] | null = null;
+    this.def.jobs.forEach((job, k) => {
+      if (job.kind !== 'sort' || !job.catch) return;
+      const text = this.jt(job);
+      job.items.forEach((item, n) => {
+        const key = `${k}:${item.id}`;
+        if (this.pupHome(k, item.id)) {
+          // Behind its mother, one on either side; it hurries to keep up.
+          const bin = job.bins.find((b) => b.id === item.to)!;
+          const m = this.binAt(bin);
+          const twin = job.items.filter((it) => it.to === item.to).indexOf(item);
+          let pup = this.pups.get(key);
+          if (!pup) {
+            pup = { ...runner(m.x, m.y + 6, 0, 1, -9), moving: false };
+            this.pups.set(key, pup);
+          }
+          const tx = m.x + (twin % 2 ? -1 : 1) * (m.h * 0.5 + 14);
+          const ty = m.y + 10 + twin * 4;
+          const d = dist(pup.x, pup.y, tx, ty);
+          pup.moving = d > 6;
+          if (pup.moving) {
+            const step = Math.min(d, Math.max(40, d * 2.5) * dt);
+            pup.x += ((tx - pup.x) / d) * step;
+            pup.y += ((ty - pup.y) / d) * step;
+            if (Math.abs(tx - pup.x) > 3) pup.vx = tx > pup.x ? 1 : -1;
+          }
+          return;
+        }
+        if (k !== j || this.st.picked.includes(tagOf('sort', k, item.id))) return;
+        let pup = this.pups.get(key);
+        if (!pup) {
+          const a = (n * 2.4) % (Math.PI * 2);
+          pup = { ...runner(item.x, item.y, a, n % 2 ? 1 : -1, -9), moving: false };
+          this.pups.set(key, pup);
+        }
+        if (this.dialog || this.paused) return;
+        solids ??= this.solids();
+        const sol = solids;
+        const rules: TagRules = {
+          ...PUP,
+          // Only where you can stand too, so you can always get to it.
+          free: (x, y) => this.standable(x, y, 4, sol) && this.animalMay(x, y),
+          inside: (x, y) => dist(x, y, item.x, item.y) < PUP.roam,
+          home: [item.x, item.y],
+        };
+        // With your hands full they are not afraid of you: they just amble about.
+        const free = !this.s.carry;
+        const from = { x: pup.x, y: pup.y };
+        // Just put down: it cannot be caught for a moment.
+        const shy = (this.loosed.get(key) ?? 0) > t;
+        const caught = scurry(pup, dt, free && !shy ? this.p : { x: -1e5, y: -1e5 }, t, rules);
+        pup.moving = dist(from.x, from.y, pup.x, pup.y) > 0.5;
+        if (free && !this.toldChase && dist(pup.x, pup.y, this.p.x, this.p.y) < PUP.scare) {
+          this.toldChase = true;
+          if (text.hints?.chase) this.note(text.hints.chase);
+        }
+        if (caught && free && !shy) this.catchPup(k, item);
+      });
+    });
+    // Clicked on a young animal: you go after it, but only for a short burst (it is a game of tag, not a
+    // free catch). Each new click gives another burst.
+    const want = this.want?.split('|');
+    const g = this.goal;
+    if (want && want[6] === 'pick' && g) {
+      const pup = this.pups.get(`${want[7]}:${want[9]}`);
+      if (pup) {
+        if (g !== this.chaseGoal) {
+          this.chaseGoal = g;
+          this.chaseUntil = t + CHASE_BURST;
+        }
+        if (t < this.chaseUntil) {
+          g.x = pup.x;
+          g.y = pup.y;
+        } else {
+          // Out of breath: stop here.
+          this.goal = null;
+          this.want = null;
+        }
+      }
+    }
+  }
+
+  /**
+   * Young animals to catch never lie on the ground like a thing. An older save may still have one there, or in
+   * your hands under a job number that is now another job (the island got jobs in front of it): it goes back to
+   * running loose, so the arrow does not point at it while you are busy with something else.
+   */
+  protected straysHome() {
+    const pups = new Set(this.def.jobs.flatMap((job) => (job.kind === 'sort' && job.catch ? job.items.map((i) => i.art) : [])));
+    if (!pups.size) return;
+    const stray = (c: { kind: string; art?: string; tag?: string } | null | undefined) =>
+      c?.kind === 'thing' && !!c.tag?.startsWith('sort:') && pups.has(c.art ?? '');
+    const s = this.s;
+    if (s.dropped) s.dropped = s.dropped.filter((d) => !(d.isle === this.isleIndex && stray(d.carry)));
+    const hold = this.carried();
+    if (stray(s.carry) && hold) {
+      const job = this.def.jobs[hold.job];
+      const real = job?.kind === 'sort' && job.catch && job.items.some((i) => i.id === hold.id && s.carry?.kind === 'thing' && i.art === s.carry.art);
+      if (!real) s.carry = null;
+    }
+    // A pup counts as caught only while it is in your hands or with its mother: a stray tag from an old job number goes.
+    this.st.picked = this.st.picked.filter((tag) => {
+      const [kind, j, id] = tag.split(':');
+      const job = this.def.jobs[Number(j)];
+      return kind !== 'sort' || (job?.kind === 'sort' && job.items.some((i) => i.id === id));
+    });
+  }
+
+  /** A young animal put down: it hops away from you and runs loose again, to be caught once more. */
+  protected override release(x: number, y: number, fly: boolean): boolean {
+    const hold = this.carried();
+    const job = hold?.kind === 'sort' ? this.def.jobs[hold.job] : null;
+    if (!hold || job?.kind !== 'sort' || !job.catch) return false;
+    const key = `${hold.job}:${hold.id}`;
+    const tag = tagOf('sort', hold.job, hold.id);
+    const loose = () => {
+      const i = this.st.picked.indexOf(tag);
+      if (i >= 0) this.st.picked.splice(i, 1);
+      this.save();
+    };
+    if (!fly) {
+      // Sailing away: it is back where it lives (loose young animals are not kept in the save anyway).
+      this.s.carry = null;
+      this.pups.delete(key);
+      loose();
+      return true;
+    }
+    this.putDown(`pup:${key}`, x, y - 10, () => {
+      // A startled hop away from you first, so it is not caught again on the spot.
+      this.pups.set(key, { ...runner(x, y, Math.atan2(y - this.p.y, x - this.p.x), 1, this.time), moving: false });
+      this.loosed.set(key, this.time + 1.2);
+      this.burst(x, y - 10, 6, '#ffffff');
+      loose();
+    });
+    return true;
+  }
+
+  /** Tagged: the young animal is in your arms. */
+  protected catchPup(j: number, item: SortJob['items'][number]) {
+    const tag = tagOf('sort', j, item.id);
+    const pup = this.pups.get(`${j}:${item.id}`);
+    const at = pup ?? item;
+    this.st.picked.push(tag);
+    this.pups.delete(`${j}:${item.id}`);
+    this.aimPup = '';
+    this.wrongFor = '';
+    this.burst(at.x, at.y - 14, 10, '#ffffff');
+    play('good');
+    // Caught: the little one squeaks (its mother's call, a good deal higher).
+    voice(this.def.jobs[j].kind === 'sort' ? this.motherArt(j, item.id) : '', { rate: 1.6, at: 0.2, vol: 0.7 });
+    this.pickUp({ kind: 'thing', art: item.art, tag }, at.x, at.y - 12);
+    const hints = this.jt(this.def.jobs[j]).hints;
+    if (hints?.caught) this.note(hints.caught);
+    this.save();
+  }
+
   // ---------- island: rules ----------
 
   protected override health(): number {
@@ -309,6 +521,7 @@ export class IsleEngine extends Engine {
 
   /** No factory here; but there may be traffic, and a child walking with you. */
   protected override ambient(dt: number) {
+    this.pupsOn(dt);
     // Bikes stay on land: at the pier you get off.
     const pier = this.g.pier;
     if (this.ride && this.p.y > pier.y - 6 && Math.abs(this.p.x - (pier.x + pier.w / 2)) < pier.w) this.dismount();
@@ -346,8 +559,10 @@ export class IsleEngine extends Engine {
     const honks = tr.update(dt, people);
     // Only what is near is heard.
     const heard = honks.filter((h) => dist(h.x, h.y, this.p.x, this.p.y) < 600);
-    if (heard.some((h) => !h.bike && !(this.ride && h.who.player))) play('honk');
-    if (heard.some((h) => h.bike)) play('bell');
+    const car = heard.find((h) => !h.bike && !(this.ride && h.who.player));
+    if (car) this.sfx('honk', car.x, car.y, 800);
+    const bike = heard.find((h) => h.bike);
+    if (bike) this.sfx('bell', bike.x, bike.y, 800);
     if (honks.length) {
       // On a bike you belong on the street: the cars only wait for you.
       if (honks.some((h) => h.who.player && !h.bike) && !this.ride && this.time - this.honkTold > 8 && !this.dialog) {
@@ -457,7 +672,7 @@ export class IsleEngine extends Engine {
   protected kidSays(text: string, sad: boolean) {
     const L = this.lead!;
     if (L.say === text && this.time < L.sayUntil) return;
-    if (sad) play('bad');
+    if (sad) play('hmm');
     L.say = text;
     L.sayUntil = this.time + 3;
   }
@@ -481,6 +696,30 @@ export class IsleEngine extends Engine {
 
   protected override riding(): string | null {
     return this.ride ? 'bike' : null;
+  }
+
+  /** On a street you walk on stone. */
+  protected override ground(): Ground {
+    return this.traffic?.onRoad(this.p.x, this.p.y, 0) ? 'stone' : super.ground();
+  }
+
+  /** On a bike the freewheel ticks, faster the faster you go. */
+  protected override moveSound() {
+    if (!this.ride) return super.moveSound();
+    const n = Math.floor(this.rideDist / 24);
+    if (n === this.tickNo) return;
+    this.tickNo = n;
+    if (this.p.moving) play('tick', { vol: 0.35 });
+  }
+  private tickNo = 0;
+
+  /** The picture of the mother a young animal of a catching job belongs to (for its voice). */
+  private motherArt(j: number, id: string): string {
+    const job = this.def.jobs[j];
+    if (job.kind !== 'sort') return '';
+    const to = job.items.find((i) => i.id === id)?.to;
+    const mother = job.bins.find((b) => b.id === to)?.animal;
+    return this.g.animals.find((one) => one.id === mother)?.art ?? '';
   }
 
   protected override inertia(): number {
@@ -509,7 +748,33 @@ export class IsleEngine extends Engine {
     if (this.traffic?.onRoad(x, y, 30) || !this.walkable(x, y)) this.parked.delete(key);
     else this.parked.set(key, [x, y]);
     this.hopAt = this.time;
-    play('flip');
+    // The kickstand.
+    play('click');
+  }
+
+  /** Pick-ups on this island that get a sum first now and then: things to sort, and fetching from a station. */
+  protected override pickupArt(a: Inter): string | null {
+    if (a.kind !== 'isle') return super.pickupArt(a);
+    const act = a.isle!;
+    const job = this.def.jobs[act.job];
+    if (this.s.carry || !job) return null;
+    if (job.kind === 'sort' && act.op === 'pick') return job.catch ? null : job.items.find((i) => i.id === act.id)?.art ?? null;
+    if (job.kind === 'tend' && act.op === 'fetch' && this.hasTool(act.job)) {
+      const stage = job.stages.find((k) => k.kind === 'bring' && k.from === act.id);
+      return stage?.kind === 'bring' ? stage.item : null;
+    }
+    return null;
+  }
+
+  /** What else a sum may count here: the things of this island's jobs and its animals. */
+  protected override sumThings(): string[] {
+    const arts = new Set<string>();
+    for (const job of this.def.jobs) {
+      if (job.kind === 'sort') job.items.forEach((i) => arts.add(i.art));
+      if (job.kind === 'tend') job.stages.forEach((k) => k.kind === 'bring' && arts.add(k.item));
+    }
+    this.g.animals.forEach((an) => arts.add(an.art));
+    return [...arts];
   }
 
   protected override leverNow(): number {
@@ -534,7 +799,7 @@ export class IsleEngine extends Engine {
       // A building with a game inside has a button of its own; a house that gets solar panels has the job's.
       if (p.room || this.roofSite(p.x, p.y)) return;
       const art = p.heal !== undefined && this.reached(p.heal) ? p.art2! : p.art;
-      poke({ key: `prop:${i}`, x: p.x, y: p.y, tall: p.h, art, say: art, ...pokeHow(art) }, (p.r ?? 20) + 34);
+      poke({ key: `prop:${i}`, x: p.x, y: p.y, tall: p.h, art, say: art, ...pokeHow(art), ...(p.open ? { open: p.open } : {}) }, art === 'ijsberg' ? BERG_REACH : (p.r ?? 20) + 34);
     });
     this.def.jobs.forEach((job, j) => {
       const done = st.jobs[j];
@@ -559,7 +824,7 @@ export class IsleEngine extends Engine {
         job.stations.forEach((s) => poke({ key: `station:${j}:${s.id}`, x: s.x, y: s.y, tall: s.h, art: s.art, say: s.art, ...pokeHow(s.art) }, (s.r ?? 30) + 30));
       }
       if (job.kind === 'sort') {
-        job.bins.forEach((b) => poke({ key: `bin:${j}:${b.id}`, x: b.x, y: b.y, tall: b.h, art: b.art, say: finished ? 'done' : b.art, ...pokeHow(b.art), ...(finished ? { verb: 'done' as const } : {}) }, 50));
+        job.bins.forEach((b) => !b.animal && poke({ key: `bin:${j}:${b.id}`, x: b.x, y: b.y, tall: b.h, art: b.art, say: finished ? 'done' : b.art, ...pokeHow(b.art), ...(finished ? { verb: 'done' as const } : {}) }, 50));
       }
       if (job.kind === 'switch' && finished) tick(`switch:${j}`, job.x, job.y, 100, 'tool-lever', 60);
     });
@@ -622,6 +887,10 @@ export class IsleEngine extends Engine {
     return this.traffic?.zebraEnds() ?? [];
   }
 
+  protected override people() {
+    return this.def.npcs;
+  }
+
   protected override solids(): Circle[] {
     const list: Circle[] = [...this.shopSolids()];
     const active = this.active();
@@ -630,7 +899,7 @@ export class IsleEngine extends Engine {
     }
     this.def.npcs.forEach((n) => list.push({ x: n.x, y: n.y - 4, r: 13 }));
     this.def.jobs.forEach((job, j) => {
-      if (job.kind === 'sort') job.bins.forEach((b) => list.push({ x: b.x, y: b.y - 10, r: 24 }));
+      if (job.kind === 'sort') job.bins.forEach((b) => !b.animal && list.push({ x: b.x, y: b.y - 10, r: 24 }));
       if (job.kind === 'tend') job.stations.forEach((s) => s.r && list.push({ x: s.x, y: s.y - s.r * 0.4, r: s.r }));
       if (job.kind === 'craft') {
         job.doors.forEach((d) => list.push({ x: d.x, y: d.y - d.r * 0.7, r: d.r }));
@@ -649,7 +918,7 @@ export class IsleEngine extends Engine {
   protected override blocked(): [number, number, number][] {
     const list: [number, number, number][] = this.def.props.map((p) => [p.x, p.y, (p.r ?? 20) + 24]);
     for (const job of this.def.jobs) {
-      if (job.kind === 'sort') job.bins.forEach((b) => list.push([b.x, b.y, 50]));
+      if (job.kind === 'sort') job.bins.forEach((b) => !b.animal && list.push([b.x, b.y, 50]));
       if (job.kind === 'tend') {
         job.spots.forEach(([x, y]) => list.push([x, y, 46]));
         job.stations.forEach((s) => list.push([s.x, s.y, 70]));
@@ -672,7 +941,7 @@ export class IsleEngine extends Engine {
     const w = this.t.world.actions;
     const hold = this.carried();
 
-    this.def.npcs.forEach((n) => isle(n.x, n.y, 62, { op: 'talk', id: n.id, label: w.talk, art: faceOf(n.look), tall: dollTall(n.look) + 8 }));
+    this.def.npcs.forEach((n) => isle(n.x, n.y, 62, { op: 'talk', id: n.id, label: fmt(w.talkTo, { who: this.txt.npcs[n.id].name }), art: faceOf(n.look), tall: dollTall(n.look) + 8 }));
     // Bikes that are whole again: hop on. On a bike: get off (only when nothing else is in reach).
     if (this.ride) offer('isle', this.p.x, this.p.y, 1, { isle: { op: 'unride', job: this.ride.j, label: this.gen().unride, art: 'bike', tall: 96 } });
     this.def.jobs.forEach((other, k) => {
@@ -688,7 +957,7 @@ export class IsleEngine extends Engine {
     if (this.carried()?.kind !== 'kit') {
       this.def.props.forEach((p, i) => {
         if (p.room || !isHome(p.art) || (p.gone !== undefined && (j < 0 || j > p.gone))) return;
-        isle(p.x, p.y, (p.r ?? 40) + 30, { op: 'knock', i, label: this.gen().knock, art: p.art, tall: p.h });
+        isle(p.x, p.y, (p.r ?? 40) + 30, { op: 'knock', i, label: this.gen().knock, art: p.art, tall: p.h, wide: this.artWide(p.art, p.h) });
       });
     }
     // Everybody can be talked to: people walking around, and the children at school.
@@ -711,10 +980,10 @@ export class IsleEngine extends Engine {
       if (other.kind === 'switch' && k !== j && !isDone(other, st.jobs[k])) isle(other.x, other.y, 72, { op: 'closed', label: this.jt(other).labels[0], art: 'tool-lever', tall: 100 }, k);
       if (other.kind === 'craft' && k !== j && isDone(other, st.jobs[k]) && this.replayable(other)) {
         const d = other.doors[0];
-        isle(d.x, d.y, d.r + 22, { op: 'replay', label: this.gen().replay, art: d.art, tall: d.h }, k);
+        isle(d.x, d.y, d.r + 22, { op: 'replay', label: this.gen().replay, art: d.art, tall: d.h, wide: this.artWide(d.art, d.h) }, k);
       }
       if (other.kind !== 'craft' || k === j || isDone(other, st.jobs[k])) return;
-      other.doors.forEach((d) => isle(d.x, d.y, d.r + 22, { op: 'closed', label: w.enter, art: d.art, tall: d.h }, k));
+      other.doors.forEach((d) => isle(d.x, d.y, d.r + 22, { op: 'closed', label: w.enter, art: d.art, tall: d.h, wide: this.artWide(d.art, d.h) }, k));
     });
     if (!job) return;
     const text = this.jt(job);
@@ -722,10 +991,15 @@ export class IsleEngine extends Engine {
 
     if (job.kind === 'sort') {
       if (hold?.kind === 'sort') {
-        job.bins.forEach((b) => isle(b.x, b.y, 60, { op: 'drop', id: b.id, label: fmt(text.labels[1], { bin: text.bins?.[b.id] ?? '' }), art: b.art, tall: b.h + 24 }));
+        // A mother walking about: a little more reach, so the drop wins from saying hello to her.
+        job.bins.forEach((b) => {
+          const at = this.binAt(b);
+          isle(at.x, at.y, b.animal ? 96 : 60, { op: 'drop', id: b.id, label: fmt(text.labels[1], { bin: text.bins?.[b.id] ?? '' }), art: b.art, tall: at.h + 24 });
+        });
       }
       job.items.forEach((item) => {
-        if (!st.picked.includes(tagOf('sort', j, item.id))) isle(item.x, item.y, 54, { op: 'pick', id: item.id, label: text.labels[0], art: item.art, tall: item.growsH ?? 46 });
+        const at = this.itemAt(j, item);
+        if (!st.picked.includes(tagOf('sort', j, item.id))) isle(at.x, at.y, 54, { op: 'pick', id: item.id, label: text.labels[0], art: item.art, tall: item.growsH ?? 46 });
       });
     }
 
@@ -744,7 +1018,7 @@ export class IsleEngine extends Engine {
         const stage = job.stages.findIndex((s) => s.kind === 'bring' && s.from === station.id);
         const s = job.stages[stage];
         if (s?.kind !== 'bring' || hold?.id === station.id) return;
-        isle(station.x, station.y, (station.r ?? 30) + 36, { op: 'fetch', id: station.id, label: text.labels[this.lineOf(job, stage)], art: s.item, tall: station.h });
+        isle(station.x, station.y, (station.r ?? 30) + 36, { op: 'fetch', id: station.id, label: text.labels[this.lineOf(job, stage)], art: s.item, tall: station.h, wide: this.artWide(station.art, station.h) });
       });
     }
 
@@ -752,7 +1026,7 @@ export class IsleEngine extends Engine {
       const rounds = job.puzzles.length;
       job.doors.forEach((d, k) => {
         const solved = job.doors.length > 1 ? done[k] : done.slice(0, rounds).every(Boolean);
-        if (!solved) isle(d.x, d.y, d.r + 22, { op: 'enter', i: k, label: text.labels[0], art: d.art, tall: d.h });
+        if (!solved) isle(d.x, d.y, d.r + 22, { op: 'enter', i: k, label: text.labels[0], art: d.art, tall: d.h, wide: this.artWide(d.art, d.h) });
       });
       if (hold?.kind === 'kit') {
         job.sites?.forEach(([x, y], i) => !done[rounds + i] && isle(x, y, job.roofs ? 96 : 64, { op: 'build', i, label: text.labels[1], art: job.kit!, tall: job.roofs?.[i].h ?? 30 }));
@@ -777,10 +1051,11 @@ export class IsleEngine extends Engine {
       // Knock knock: a moment later somebody opens the door and has a chat.
       const i = act.i!;
       const p = this.def.props[i];
+      this.deed('knock');
       this.face(p.x, p.y);
       this.poked.set(`prop:${i}`, { t0: this.time, how: 'bounce' });
-      play('tap');
-      this.later.push({ at: this.time + 0.18, run: () => play('tap') });
+      play('knock');
+      play('door', { at: 0.6 });
       this.atDoor = { i, t0: this.time + 0.6 };
       this.later.push({ at: this.time + 0.7, run: () => this.chat(`home:${i}`, this.banter(this.passerby(`home:${i}`)!.kind, this.health() < 35)) });
       return;
@@ -788,8 +1063,8 @@ export class IsleEngine extends Engine {
     if (act.op === 'chat') {
       const who = this.passerby(act.id!);
       if (!who) return;
+      this.deed('chat');
       this.face(a.x, a.y);
-      play('tap');
       return this.chat(act.id!, this.banter(who.kind, this.health() < 35));
     }
     if (act.op === 'ride') {
@@ -798,35 +1073,38 @@ export class IsleEngine extends Engine {
       const [x, y] = this.bikeAt(act.job, act.i!);
       this.parked.delete(`${act.job}:${act.i}`);
       this.ride = { j: act.job, i: act.i! };
+      this.deed('ride');
       // Up onto the saddle.
       this.p.x = x;
       this.p.y = y;
       this.p.facing = 'side';
       this.hopAt = this.time;
-      play('good');
+      play('jump');
       return;
     }
     if (act.op === 'button') {
       this.face(a.x, a.y);
       this.hopAt = this.time;
       if (this.traffic?.press(act.i!)) {
-        play('tap');
+        play('click');
         this.note(this.gen().pressed);
       } else {
         this.note(this.traffic?.walkGreen(act.i!) ? this.gen().green : this.gen().pressed);
       }
       return;
     }
+    // Talking needs no job: between jobs (or with none active, as on the farm) there is none to look up.
+    if (act.op === 'talk') return this.talk(act.id!, a);
     const s = this.s;
     const st = this.st;
     const j = act.job;
     const job = this.def.jobs[j];
+    if (!job) return;
     const text = this.jt(job);
     const done = st.jobs[j];
     const hold = this.carried();
     const gen = this.gen();
 
-    if (act.op === 'talk') return this.talk(act.id!, a);
     if (act.op === 'closed') {
       const now = this.active();
       return this.hint(isDone(job, done) || now < 0 ? gen.doneHere : fmt(gen.closed, { job: this.jt(this.def.jobs[now]).title }));
@@ -836,6 +1114,7 @@ export class IsleEngine extends Engine {
       if (act.op === 'pick') {
         if (s.carry) return this.hint(this.handsFull());
         const item = job.items.find((i) => i.id === act.id)!;
+        if (job.catch) return this.catchPup(j, item);
         st.picked.push(tagOf('sort', j, item.id));
         this.pickUp({ kind: 'thing', art: item.art, tag: tagOf('sort', j, item.id) }, a.x, a.y - 12);
         return;
@@ -843,8 +1122,24 @@ export class IsleEngine extends Engine {
       if (act.op === 'drop' && hold?.kind === 'sort') {
         const item = job.items.find((i) => i.id === hold.id)!;
         const bin = job.bins.find((b) => b.id === act.id)!;
-        if (item.to !== bin.id) return this.hint(fmt(text.wrong ?? '', { bin: text.bins?.[item.to] ?? '' }));
+        if (item.to !== bin.id) {
+          this.wrongFor = item.id;
+          return this.hint(fmt(text.wrong ?? '', { bin: text.bins?.[item.to] ?? '' }));
+        }
         done[0] += 1;
+        if (bin.animal) {
+          // Back with its mother: she gives a happy jump, and from now on it trots after her.
+          const m = this.binAt(bin);
+          this.wrongFor = '';
+          this.face(m.x, m.y);
+          this.putDown(`pup:${j}:${item.id}`, m.x, m.y - 10, () => {
+            this.poked.set(`animal:${bin.animal}`, { t0: this.time, how: 'hop' });
+            this.call(this.g.animals.find((one) => one.id === bin.animal)?.art ?? '', m.x, m.y, 900, { at: 0.3 });
+            this.burst(m.x, m.y - m.h * 0.6, 12, '#ff6b8a');
+            this.reward(j, m.x, m.y - m.h);
+          });
+          return;
+        }
         this.putDown(`bin:${j}:${bin.id}`, bin.x, bin.y - bin.h * 0.8, () => this.reward(j, bin.x, bin.y - bin.h));
       }
       return;
@@ -865,7 +1160,6 @@ export class IsleEngine extends Engine {
         if (station.dip) {
           s.carry = item;
           this.face(a.x, a.y);
-          play('flip');
           this.act('dip', 0.7, item, () => play('good'));
           this.burst(a.x, a.y - 30, 12, '#3aa0e6');
         } else {
@@ -895,8 +1189,8 @@ export class IsleEngine extends Engine {
         this.face(x, y);
         this.act(now.anim, 0.42, { kind: 'tool', art: now.tool });
         this.burst(x, y - 10, 7, job.soil ? '#9b6b43' : '#ffffff');
-        if (within + 1 < now.taps) play('tap');
-        else finish();
+        // The tool makes its own sound with every go (see actSound).
+        if (within + 1 >= now.taps) finish();
         return;
       }
       if (act.op === 'use' && now.kind === 'bring') {
@@ -909,7 +1203,6 @@ export class IsleEngine extends Engine {
           const item = s.carry!;
           s.carry = null;
           this.arrive.set(key, this.time + 1);
-          play('tap');
           this.act('pour', 1, item, finish);
         } else {
           this.putDown(key, x, y - 14, finish);
@@ -923,7 +1216,7 @@ export class IsleEngine extends Engine {
       if (act.op === 'replay') {
         // Every level is done: play them again from the first, just for fun (no reward a second time).
         if (s.carry) return this.hint(this.handsFull());
-        play('tap');
+        play('door');
         this.open = { job: j, round: 0 };
         this.onPlace('puzzle');
         return;
@@ -931,9 +1224,12 @@ export class IsleEngine extends Engine {
       if (act.op === 'enter') {
         if (hold?.kind === 'kit') return this.hint(text.hints?.busy ?? gen.doneHere);
         if (s.carry) return this.hint(this.handsFull());
+        // One kit at a time: the one you put down comes first.
+        const kit = tagOf('kit', j);
+        if (this.droppedHere().some((d) => d.carry.kind === 'thing' && d.carry.tag === kit)) return this.hint(this.t.world.hints.kitLeft);
         const round = job.doors.length > 1 ? act.i! : done.slice(0, rounds).findIndex((n) => !n);
         if (round < 0) return;
-        play('tap');
+        play('door');
         this.open = { job: j, round };
         this.onPlace('puzzle');
         return;
@@ -946,7 +1242,7 @@ export class IsleEngine extends Engine {
         const key = `site:${j}:${i}`;
         // Onto a roof: the kit flies up there, high on the building.
         this.putDown(key, x, job.roofs ? y - job.roofs[i].h * 0.75 : y - 16, () => {
-          play('good');
+          play('thud');
           this.burst(x, y - 20, 10, '#ffffff');
           this.act('turn', 1.2, { kind: 'wrench' });
         });
@@ -977,8 +1273,8 @@ export class IsleEngine extends Engine {
       this.traffic?.flash(1.6);
       this.face(job.x, job.y);
       this.hopAt = this.time;
+      play('clunk');
       if (done[0] < job.pulls) {
-        play('tap');
         this.burst(job.x, job.y - 50, 8, '#ffd23f');
         if (text.hints?.again) this.note(text.hints.again);
       } else {
@@ -989,15 +1285,16 @@ export class IsleEngine extends Engine {
 
   /** Someone on the island: they hand you the tool for the job at hand, or just chat. */
   protected talk(id: string, a: Inter) {
+    this.deed('talk');
     const j = this.active();
     const job = this.def.jobs[j];
     const lines = this.txt.npcs[id];
     if (job?.kind === 'tend' && job.giver === id && !this.hasTool(j)) {
       const tool = job.stages.find((s) => s.kind === 'work');
-      play('tap');
       this.say(id, this.jt(job).give ?? [], () => {
         this.st.tools.push(j);
         play('good');
+        play('clank', { at: 0.4 });
         this.burst(a.x, a.y - 60, 12, '#ffd23f');
         if (tool?.kind === 'work') {
           this.flights.push({ t0: this.time, dur: 0.45, from: { x: a.x, y: a.y - 34 }, to: () => this.hands(), item: { kind: 'tool', art: tool.tool } });
@@ -1009,7 +1306,6 @@ export class IsleEngine extends Engine {
       return;
     }
     const h = this.health();
-    play('tap');
     this.gossip(id, h < 35 ? lines.sick : h < 100 ? lines.mid : lines.well);
   }
 
@@ -1023,6 +1319,26 @@ export class IsleEngine extends Engine {
     const hold = this.carried();
 
     if (job.kind === 'sort') {
+      if (hold?.kind === 'sort' && job.catch) {
+        // The nearest mother; after a wrong one, the right one.
+        const item = job.items.find((i) => i.id === hold.id);
+        const right = job.bins.find((b) => b.id === item?.to);
+        const m = this.wrongFor === hold.id && right ? this.binAt(right) : this.nearest(job.bins.map((b) => this.binAt(b)));
+        return m && { x: m.x, y: m.y, h: m.h + 20 };
+      }
+      if (job.catch) {
+        // One young animal at a time (picking the nearest every frame makes the arrow jump about).
+        const loose = job.items.filter((item) => !this.st.picked.includes(tagOf('sort', j, item.id)));
+        let aim = loose.find((item) => item.id === this.aimPup);
+        if (!aim) {
+          const near = this.nearest(loose.map((item) => ({ ...this.itemAt(j, item), id: item.id })));
+          aim = loose.find((item) => item.id === near?.id);
+          this.aimPup = aim?.id ?? '';
+        }
+        if (!aim) return null;
+        const at = this.itemAt(j, aim);
+        return { x: at.x, y: at.y, h: (aim.h ?? 34) + 20 };
+      }
       if (hold?.kind === 'sort') {
         const xs = job.bins.map((b) => b.x);
         return { x: (Math.min(...xs) + Math.max(...xs)) / 2, y: job.bins[0].y, h: 110, wide: job.bins.length > 1 };
@@ -1095,7 +1411,7 @@ export class IsleEngine extends Engine {
       steps = [{ text: this.t.world.steps.sow, done: false }];
     } else if (job.kind === 'sort') {
       steps = [{ text: text.steps[0], done: hold?.kind === 'sort' }, { text: text.steps[1], done: false }];
-      if (hold?.kind === 'sort' && job.bins.length > 1 && job.bins.some((b) => dist(this.p.x, this.p.y, b.x, b.y) < 210)) {
+      if (hold?.kind === 'sort' && job.bins.length > 1 && job.bins.some((b) => { const at = this.binAt(b); return dist(this.p.x, this.p.y, at.x, at.y) < 210; })) {
         const item = job.items.find((i) => i.id === hold.id)!;
         holding = { art: item.art, name: text.items?.[item.art] ?? '', ask: text.ask ?? '' };
       }
@@ -1154,8 +1470,11 @@ export class IsleEngine extends Engine {
       }
       if (k !== j) return;
       if (job.kind === 'sort') {
-        if (hold?.kind === 'sort') job.bins.forEach((b) => ring(b.x, b.y - 2, 38, 14, true));
-        job.items.forEach((item) => !st.picked.includes(tagOf('sort', k, item.id)) && inView(item.x, item.y) && ring(item.x, item.y - 2, 26, 11));
+        if (hold?.kind === 'sort') job.bins.forEach((b) => { const at = this.binAt(b); ring(at.x, at.y - 2, b.animal ? at.h * 0.5 : 38, 14, true); });
+        job.items.forEach((item) => {
+          const at = this.itemAt(k, item);
+          if (!st.picked.includes(tagOf('sort', k, item.id)) && inView(at.x, at.y)) ring(at.x, at.y - 2, 26, 11);
+        });
       }
       if (job.kind === 'tend' && !job.soil) {
         const total = tendTotal(job);
@@ -1200,7 +1519,7 @@ export class IsleEngine extends Engine {
     this.def.props.forEach((p, i) => {
       if (p.gone !== undefined && (active < 0 || active > p.gone)) return;
       const art = this.roofAt(p.x, p.y) ?? (p.heal !== undefined && this.reached(p.heal) ? p.art2! : p.art);
-      add(p.x, p.y, () => this.sprite(art, p.x, p.y, p.h, { base: p.base, alpha: p.h > 100 && p.r ? seeThrough(p.x, p.y, p.h) : 1, ...wob(`prop:${i}`) }));
+      add(p.x, p.y, () => this.sprite(art, p.x, p.y, p.h, { base: p.base, shadow: p.shadow, alpha: p.h > 100 && p.r ? seeThrough(p.x, p.y, p.h) : 1, ...wob(`prop:${i}`) }));
     });
 
     this.drawStreet(add);
@@ -1226,10 +1545,7 @@ export class IsleEngine extends Engine {
     }
 
     this.def.npcs.forEach((n) =>
-      add(n.x, n.y, () => {
-        const flip = this.p.x < n.x;
-        drawPerson(ctx, n.x, n.y, n.look, { facing: Math.abs(this.p.x - n.x) > 30 ? 'side' : 'down', flip, phase: 0, moving: false, time: t + n.x });
-      }),
+      add(n.x, n.y, () => drawPerson(ctx, n.x, n.y, n.look, poseOf(n, t))),
     );
     // Oma Tine keeps the shop on every island too: she stands in it (drawShop).
 
@@ -1237,7 +1553,25 @@ export class IsleEngine extends Engine {
       const done = st.jobs[j];
       const text = this.jt(job);
 
-      if (job.kind === 'sort') {
+      if (job.kind === 'sort' && job.catch) {
+        // The mothers are animals of the island (the engine draws them); here only their young.
+        job.bins.forEach((b) => {
+          if (j !== active || !b.animal || job.bins.length < 2 || !text.bins?.[b.id]) return;
+          const at = this.binAt(b);
+          add(at.x, at.y, () => label(text.bins![b.id], at.x, at.y));
+        });
+        job.items.forEach((item, i) => {
+          const pup = this.pups.get(`${j}:${item.id}`);
+          const home = this.pupHome(j, item.id);
+          if (!pup || (!home && (j !== active || st.picked.includes(tagOf('sort', j, item.id))))) return;
+          const h = t - pup.hop;
+          const jump = h < PUP.hop ? Math.sin((h / PUP.hop) * Math.PI) * 20 : 0;
+          const trot = pup.moving ? Math.abs(Math.sin(t * 13 + i)) * 4 : 0;
+          add(pup.x, pup.y, () => this.sprite(onFoot(item.art), pup.x, pup.y, item.h ?? 34, {
+            flip: pup.vx < 0 !== FACES_LEFT.has(item.art), lift: jump + trot, rot: pup.moving && !home ? Math.sin(t * 16 + i) * 0.08 : 0,
+          }));
+        });
+      } else if (job.kind === 'sort') {
         job.bins.forEach((b) =>
           add(b.x, b.y, () => {
             const near = this.near?.isle;

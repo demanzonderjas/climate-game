@@ -104,6 +104,10 @@ function body(name, only = {}) {
     return variants(`${slot}-${kind}`, `the ${noun} now wears ${text} instead. ${keep} Still bald.`, (view) =>
       `the ${noun} now wears exactly the same clothes as in the second image (${text}), ${SEEN[view]}. ${keep} Still bald.`, { slot });
   };
+  /** Something worn over the clothes, in its own colours: it goes on top of whatever top the person has on. */
+  const over = (kind, text) =>
+    variants(`over-${kind}`, `the ${noun} now wears ${text}, over the T-shirt. ${KEEP_TOP} ${KEEP_BOTTOM} Still bald.`, (view) =>
+      `the ${noun} now wears exactly the same thing over the T-shirt as in the second image (${text}), ${SEEN[view]}. ${KEEP_TOP} ${KEEP_BOTTOM} Still bald.`, { slot: 'over' });
   const pick = (list, key) => list.filter(([k]) => !only[key] || only[key].includes(k));
   return [
     { id: id('base'), body: name, refs: BODIES[name].ref ? [BODIES[name].ref] : [], prompt: `${BODIES[name].base} ${BASE_HEAD}` },
@@ -112,6 +116,7 @@ function body(name, only = {}) {
     ...pick(HATS, 'hat').flatMap(([kind, text, front, extra]) => hat(kind, text, front, extra)),
     ...pick(TOPS, 'top').flatMap(([kind, text]) => wear(kind, 'top', text)),
     ...pick(BOTTOMS, 'bottom').flatMap(([kind, text]) => wear(kind, 'bottom', text)),
+    ...pick(OVERS, 'over').flatMap(([kind, text]) => over(kind, text)),
     // On the bike, seen from the side: the arm reaches for the handlebar (the legs pedal in code).
     {
       id: id('ride', 'side'), body: name, view: 'side', refs: [id('base', 'side')], slot: 'ride',
@@ -133,6 +138,9 @@ const HAIRS = [
   ['tails', 'two pigtails: hair with a fringe, tied into two bunches that stick out on the left and right side of the head, at ear height.'],
   ['curly', 'a big round fluffy afro of short tight curls all around the top and sides of the head, like a round cloud.'],
   ['bun', 'hair combed back with a small fringe, tied into one round bun on the very top of the head.'],
+  ['spiky', 'short spiky hair: the hair on top stands straight up in a few chunky soft spikes, short at the sides, the ears free.'],
+  ['buzz', 'a very short buzz cut: a thin even layer of hair close to the scalp over the top, back and sides of the head, following its round shape, with a straight hairline on the forehead, the ears free.'],
+  ['mop', 'a thick shaggy mop of straight hair, cut in a rounded shape, a fringe that ends just above the eyebrows so the eyes stay fully visible, and the hair covering the ears and the back of the neck.'],
 ];
 const HATS = [
   ['cap', 'a baseball cap with a small white button on top', 'seen from the front, the peak pointing straight at the viewer'],
@@ -157,11 +165,17 @@ const BOTTOMS = [
   ['flippers', 'swimming shorts in pure bright blue (#2266FF) ending above the knees, bare legs, and big orange diving flippers on the bare feet'],
 ];
 
+// Worn over the clothes. Waterland lends a life jacket to whoever goes on the water.
+const OVERS = [
+  ['vest', 'a chunky padded life jacket in bright orange (#FF8A1E): a sleeveless vest that covers the chest and belly down to the waist, with a thick padded orange collar around the neck, one black strap with a grey buckle across the chest and two light-grey reflective stripes. The arms and the short green sleeves of the T-shirt stay completely free and visible'],
+];
+
 export const KID_ASSETS = [
   ...body('kid'),
   ...body('adult', {
     hat: ['cap', 'straw', 'beanie', 'helmet'],
     bottom: ['shorts', 'skirt', 'overalls', 'wellies'],
+    over: [],
   }),
 ];
 

@@ -55,7 +55,9 @@ export function Sorting({ onFinish }: GameProps) {
     if (feedback) return;
     const ok = bin === item.bin;
     if (ok) correct.current += 1;
-    play(ok ? 'good' : 'bad');
+    // Into the right bin it lands with a clang.
+    if (ok) play('clang', { vol: 0.5 });
+    play(ok ? 'good' : 'bad', { at: ok ? 0.15 : 0 });
     setFeedback({
       ok,
       bin: item.bin,

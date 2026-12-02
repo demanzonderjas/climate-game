@@ -3,6 +3,7 @@ import { Art } from '../components/Art';
 import { IconBack, IconCheck } from '../components/Icons';
 import { fmt } from '../i18n';
 import { play } from '../lib/sound';
+import { patience } from '../state/age';
 import { useWindowSize } from '../lib/useWindowSize';
 import { shuffle } from '../lib/util';
 import { about, draw, useRemember, type Game, type H, type Note } from './houseKit';
@@ -127,10 +128,13 @@ export function Kriskras({ h, tell, finish, plays, topics }: Game) {
   const dragNow = useRef(drag);
   dragNow.current = drag;
   const misses = useRef(new Set<number>());
+  /** Every word lies right: the green button to go on shows. */
+  const [done, setDone] = useState(false);
 
   useEffect(() => {
     setLaid(new Map());
     setPicked(null);
+    setDone(false);
     misses.current.clear();
   }, [slots]);
 
@@ -197,15 +201,16 @@ export function Kriskras({ h, tell, finish, plays, topics }: Game) {
     if (k !== i) {
       // Allowed, but wrong: it shows red with a button to take it back. A fair guess is not a mistake.
       if (!couldFit(i, k)) misses.current.add(i);
-      play('bad');
+      play('tok');
+      play('bad', { at: 0.15 });
       tell(w.wrongPlace, 'wrong');
       return;
     }
-    play('good');
+    play('tok');
+    play('good', { at: 0.15 });
     tell(fmt(w.fits, { word: slots[i].word.word, fact: slots[i].word.fact }), 'good');
-    if (slots.every((_, n) => next.get(n) === n)) {
-      window.setTimeout(() => finish(slots.filter((_, n) => !misses.current.has(n)).length, slots.length), 1400);
-    }
+    // All words lie right: the fact of the last one stays until the child presses the green button.
+    if (slots.every((_, n) => next.get(n) === n)) setDone(true);
   };
   /** Takes a wrong word out of its place again. */
   const undo = (k: number) => {
@@ -344,6 +349,13 @@ export function Kriskras({ h, tell, finish, plays, topics }: Game) {
             </li>
           );
         })}
+        {done && (
+          <li className="hs__more">
+            <button className="btn btn--big btn--green btn--pulse" onClick={() => finish(slots.filter((_, n) => !misses.current.has(n)).length, slots.length)}>
+              {h.done}
+            </button>
+          </li>
+        )}
       </ul>
       {drag?.moved && over === null && (
         <div className="hg__ghost hg__ghost--word" style={{ left: drag.x, top: drag.y }}>
@@ -389,6 +401,7 @@ export function Woordmix({ h, tell, finish, plays, topics }: Game) {
   useEffect(() => {
     setPut(Array(word.length).fill(null));
     setSolved(false);
+    setShake(0);
     clean.current = true;
   }, [word]);
 
@@ -397,21 +410,24 @@ export function Woordmix({ h, tell, finish, plays, topics }: Game) {
     if (next.map((t) => tiles[t!]).join('') === word) {
       setSolved(true);
       if (clean.current) score.current += 1;
-      play('good');
+      // A moment after the letter lands.
+      play('good', { at: 0.15 });
       tell(`${h.right} ${words[n].fact}`, 'good');
     } else {
       // Trying again is fine; only a tip means the word was not all your own.
-      play('bad');
+      play('bad', { at: 0.15 });
       setShake((k) => k + 1);
-      tell(h.notQuite, 'wrong');
-      window.setTimeout(() => setPut(Array(word.length).fill(null)), 500);
+      // The letters that stand right stay (that is the hint); only the wrong ones go back to the pile.
+      const keep = next.map((t, i) => (t !== null && tiles[t] === word[i] ? t : null));
+      tell(keep.some((t) => t !== null) ? w.keep : h.notQuite, 'wrong');
+      window.setTimeout(() => setPut(keep), 500);
     }
   };
   const tapTile = (t: number) => {
     if (solved || put.includes(t)) return;
     const k = put.indexOf(null);
     if (k < 0) return;
-    play('tap');
+    play('tok');
     const next = [...put];
     next[k] = t;
     setPut(next);
@@ -436,6 +452,7 @@ export function Woordmix({ h, tell, finish, plays, topics }: Game) {
   const dragged = useRef(false);
   const grab = (tile: number, from: number | null, e: ReactPointerEvent) => {
     if (solved || tile < 0) return;
+    play('tap', { vol: 0.6 });
     dragged.current = false;
     setDrag({ tile, from, x: e.clientX, y: e.clientY, moved: false });
   };
@@ -452,7 +469,7 @@ export function Woordmix({ h, tell, finish, plays, topics }: Game) {
     const there = next[to];
     if (from !== null) next[from] = there; // two squares swap
     next[to] = tile;
-    play('tap');
+    play('tok');
     setPut(next);
     check(next);
   };
@@ -493,7 +510,7 @@ export function Woordmix({ h, tell, finish, plays, topics }: Game) {
     const old = next.indexOf(t);
     if (old >= 0) next[old] = null;
     next[k] = t;
-    play('flip');
+    play('sparkle', { vol: 0.5 });
     setPut(next);
     check(next);
   };
@@ -511,7 +528,7 @@ export function Woordmix({ h, tell, finish, plays, topics }: Game) {
     <div className="hs__quiz">
       <p className="hs__count">{fmt(w.letters, { n: n + 1, total: words.length })}</p>
       <Art id={words[n].art} className="hg__pic" />
-      <div className={solved ? 'hg__slots hg__slots--right' : 'hg__slots'} key={shake} style={{ fontSize: Math.round(size * 0.55) }}>
+      <div className={solved ? 'hg__slots hg__slots--right' : shake ? 'hg__slots hg__slots--miss' : 'hg__slots'} key={shake} style={{ fontSize: Math.round(size * 0.55) }}>
         {put.map((t, k) => (
           <button
             key={k}
@@ -561,7 +578,8 @@ export function Woordmix({ h, tell, finish, plays, topics }: Game) {
 
 const ICE_WORDS = 3;
 /** How many wrong letters the ice cube can take. */
-const MELT = 6;
+/** How many wrong letters melt the ice: the youngest get a few more. */
+const melt = () => Math.round(6 * patience());
 const ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
 
 export function Ijsje({ h, tell, finish, plays, topics }: Game) {
@@ -578,7 +596,7 @@ export function Ijsje({ h, tell, finish, plays, topics }: Game) {
   const { word, art, fact } = words[n];
   const wrong = tried.filter((l) => !word.includes(l)).length;
   const won = [...word].every((l) => tried.includes(l));
-  const lost = wrong >= MELT;
+  const lost = wrong >= melt();
   const over = won || lost;
 
   const guess = (l: string) => {
@@ -590,14 +608,18 @@ export function Ijsje({ h, tell, finish, plays, topics }: Game) {
       score.current += 1;
       play('win');
       tell(fmt(w.saved, { fact }), 'good');
-    } else if (nowWrong >= MELT) {
-      play('bad');
+    } else if (nowWrong >= melt()) {
+      // The last of the ice runs away.
+      play('splash', { vol: 0.5 });
+      play('bad', { at: 0.2 });
       tell(fmt(w.melted, { word, fact }), 'wrong');
     } else if (word.includes(l)) {
       play('good');
       tell(fmt(w.goodLetter, { letter: l }));
     } else {
-      play('bad');
+      // The cube melts a little more.
+      play('drip');
+      play('bad', { at: 0.15 });
       tell(fmt(w.wrongLetter, { letter: l }), 'wrong');
     }
   };
@@ -630,7 +652,7 @@ export function Ijsje({ h, tell, finish, plays, topics }: Game) {
   });
 
   // The ice cube gets smaller with every wrong letter and the puddle under it grows.
-  const left = 1 - Math.min(wrong, MELT) / (MELT + 1);
+  const left = 1 - Math.min(wrong, melt()) / (melt() + 1);
   const { vw } = useWindowSize();
   const key = Math.floor(Math.max(40, Math.min(58, (Math.min(vw, 900) - 60) / 9 - 6)));
 
@@ -712,7 +734,8 @@ export function Groepen({ h, tell, finish, topics }: Game) {
     setChose(side);
     const right = side === card.group;
     if (right) score.current += 1;
-    play(right ? 'good' : 'bad');
+    play('page', { vol: 0.6 });
+    play(right ? 'good' : 'bad', { at: 0.15 });
     tell(`${right ? h.right : h.notQuite} ${card.why}`, right ? 'good' : 'wrong');
     const put = (zone: 0 | 1, item: Filed) => setFiled((f) => (zone === 0 ? [[...f[0], item], f[1]] : [f[0], [...f[1], item]]));
     put(side, { card, wrong: !right });
@@ -723,7 +746,7 @@ export function Groepen({ h, tell, finish, topics }: Game) {
           out[card.group] = [...out[card.group], { card, wrong: false }];
           return out;
         });
-        play('flip');
+        play('whoosh', { vol: 0.6 });
       }, 1100);
     }
   };
@@ -859,7 +882,7 @@ export function Volgorde({ h, tell, finish, plays, topics }: Game) {
     if (solved || row.includes(step)) return;
     const k = row.findIndex((v, i) => v === null && !locked[i]);
     if (k < 0) return;
-    play('tap');
+    play('tok');
     const next = [...row];
     next[k] = step;
     setRow(next);
@@ -890,6 +913,7 @@ export function Volgorde({ h, tell, finish, plays, topics }: Game) {
   };
   const grab = (step: number, from: number | null, e: ReactPointerEvent) => {
     if (solved || (from !== null && locked[from])) return;
+    play('tap', { vol: 0.6 });
     dragged.current = false;
     setDrag({ step, from, x0: e.clientX, y0: e.clientY, dx: 0, dy: 0, over: null });
   };
@@ -903,7 +927,7 @@ export function Volgorde({ h, tell, finish, plays, topics }: Game) {
       if (from === to) return;
       if (from !== null) next[from] = next[to]; // two places swap
       next[to] = step;
-      play('tap');
+      play('tok');
     }
     setRow(next);
     setBad([]);

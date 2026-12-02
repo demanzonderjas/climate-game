@@ -1,6 +1,8 @@
 import type { Look } from '../draw';
+import type { WaterParts } from '../water/texts';
 import type { Geo, P } from '../geo';
 import type { Room } from '../rooms';
+import type { Place } from '../engine';
 import type { VKind } from '../traffic';
 
 // How a later island is described. An island is its shape (Geo), what stands on it,
@@ -31,6 +33,8 @@ export type Prop = {
   r?: number;
   /** For buildings drawn at an angle: see Engine.sprite. */
   base?: number;
+  /** No shadow under it: a mountain gets a snow drift at its foot instead (relief.ts). */
+  shadow?: false;
   /** Gone once this job (by its place in the row) is done: cars that no longer drive. */
   gone?: number;
   /** From this health (0-100) on it shows `art2` instead: coral that gets its colour back. */
@@ -38,6 +42,8 @@ export type Prop = {
   art2?: string;
   /** A building you can go into for a learning game (see House.tsx). */
   room?: Room;
+  /** Tapping it opens a screen of its own (the thermometer on IJseiland). */
+  open?: Place;
 };
 
 export type Npc = { id: string; x: number; y: number; look: Look; face: string };
@@ -57,7 +63,10 @@ export type SortJob = JobBase & {
    * there, `growsH` tall, and becomes `art` in your hands. Without it, it lies on the ground like litter.
    */
   items: { id: string; art: string; x: number; y: number; to: string; h?: number; grows?: string; growsH?: number }[];
-  bins: { id: string; art: string; x: number; y: number; h: number }[];
+  /** `animal`: the place is an animal of the island (by id), wherever it roams; x and y are only where it starts. */
+  bins: { id: string; art: string; x: number; y: number; h: number; animal?: string }[];
+  /** The things are young animals that run away from you: tag one to catch it. Once home they follow their mother. */
+  catch?: boolean;
 };
 
 /** One step at a place: work with a tool (a few presses), or bring something from a station. */
@@ -126,11 +135,36 @@ export type EscortJob = JobBase & {
  *   compost  fill the heap, turn it, spread it on the beds  pests    ladybugs on the beds with aphids (no poison)
  *   harvest  pick what is ripe and bring it to the market   herd     lead the cows out to the meadow
  *   market   market day: customers, prices and coins
+ *   cheese   milk the cows in the meadow, bring the milk to the cheese dairy, make cheese there (Kaas.tsx)
  */
-export type FarmTask = 'plough' | 'sow' | 'compost' | 'pests' | 'harvest' | 'herd' | 'market';
+export type FarmTask = 'plough' | 'sow' | 'compost' | 'pests' | 'harvest' | 'herd' | 'market' | 'cheese' | 'butcher';
+// butcher: lead a pig (then a hen) to the slaughterhouse; what comes out goes to the butcher's (Slagerij.tsx).
 export type FarmJob = JobBase & { kind: 'farm'; task: FarmTask; need: number };
 
-export type Job = SortJob | TendJob | CraftJob | SwitchJob | EscortJob | FarmJob;
+/**
+ * A job on the ice island that its own engine runs (ice.ts):
+ *   sled   put a harness on each dog, then drive the sled to the camp (dogs + 1)
+ *   power  bring wind turbines and solar panels from the ship and set them up, then switch the diesel off (sites + 1)
+ *   measure  read every melt stake on the glacier, then put the readings on the board in the camp (stakes + 1)
+ *   core   drill an ice core, get it into the freezer before it melts, and look at its air bubbles (cores)
+ */
+export type IceTask = 'sled' | 'power' | 'measure' | 'core' | 'white' | 'glass' | 'report';
+export type IceJob = JobBase & { kind: 'ice'; task: IceTask; need: number };
+
+/**
+ * A job on Waterland that its own engine runs (waterland.ts). Every job makes the island cope better with
+ * water or heat; see docs/waterland-plan.md for what each one will be.
+ *   punt     the flat boat and the height pole       weather  the weather station: measuring, then and now
+ *   sponge   tiles out, plants in, the wadi          rain     catch the rain: barrels, gutters, a green roof
+ *   dike     check and raise the dike                river    room for the river: the side channel
+ *   dune     marram grass, sand fences, the tide gate
+ *   heat     a hot day: shade, water, the neighbours  drought  hold the water: weirs, the marsh, using less
+ *   drill    the big storm drill: everything together
+ */
+export type WaterTask = 'punt' | 'weather' | 'sponge' | 'rain' | 'dike' | 'river' | 'dune' | 'heat' | 'drought' | 'drill';
+export type WaterJob = JobBase & { kind: 'water'; task: WaterTask; need: number };
+
+export type Job = SortJob | TendJob | CraftJob | SwitchJob | EscortJob | FarmJob | IceJob | WaterJob;
 
 /** An area with a fence around it: `gate` is where the opening is, on the fence. */
 export type Pen = { x: number; y: number; w: number; h: number; gate?: P };
@@ -150,8 +184,14 @@ export type FarmDef = {
   /** The windmill: bring wheat, get flour. The kitchen: bring flour, get bread (Anna's farmhouse door). */
   mill: P;
   kitchen: P;
-  /** Where the peels come from (the kitchen door) and the manure (the stable). */
+  /** The stable: the cows, and where you lead them out from. */
   stable: P;
+  /**
+   * What goes on the compost heap, lying about the farm one of each (you look for them; the arrow helps):
+   * a bucket of peels, a bucket of manure, a pile of leaves, eggshells. Each is taken once. As many as the
+   * heap takes (LOADS in farm.ts).
+   */
+  scraps: { art: string; at: P }[];
   /** The insect hotel where the ladybugs live, and the shelf in the barn with the poison nobody should use. */
   bugs: P;
   poison: P;
@@ -160,12 +200,127 @@ export type FarmDef = {
   sty: Pen;
   /** Fruit trees in the orchard: shake them for apples. */
   orchard: P[];
-  /** The market: the stall (customers come here), the crates behind it (your harvest), the lorry from far away. */
+  /** The market: the stall (customers come here, your harvest goes in its crates). */
   stall: P;
-  crates: P;
-  lorry: P;
+  /**
+   * The harbour, where food from far away comes in: the quay (you can walk on it), the crane (its legs),
+   * the stack of containers it puts down, where the ship moors, and the road the lorries take to the shop
+   * (from the quay to the shop).
+   */
+  harbour: { quay: { x: number; y: number; w: number; h: number }; crane: P; stack: P; ship: P; road: P[] };
   /** How many cows: in the stable at first, and how many of them go out to the meadow. */
   cows: number;
+  /** The slaughterhouse (an animal goes in, the meat comes out) and the butcher's shop (see the job 'butcher'). */
+  slaughter?: P;
+  butcher?: P;
+  /** The cheese dairy (kaasmakerij): where the milk goes, and where you go in to make cheese. */
+  dairy: P;
+};
+
+/** A floe of sea ice: where it lies, and how big it is at its best (its size shrinks as the island gets warmer). */
+export type Floe = { x: number; y: number; r: number };
+
+/** What the ice island has besides the usual (see ice.ts). */
+export type IceDef = {
+  /** The floes in the bay. The first lies against the shore: from there you can walk out over the others. */
+  floes: Floe[];
+  /** The floe the polar bear likes best, by its place in `floes`. */
+  bearFloe: number;
+  /** Where the bear ends up on land when the ice is too small to carry it. */
+  bearLand: P;
+  /** The middle of the research camp: drive the sled here. */
+  camp: P;
+  /** The dog kennel (the dogs play around it until they are in harness), and where the sled waits at first. */
+  kennel: P;
+  dogs: number;
+  sled: P;
+  /** Where the ship left the crates for the camp: wind turbines and solar panels. */
+  cargo: P;
+  /** Where the wind turbines go (on the ridge) and the solar panels (by the station). */
+  turbines: P[];
+  panels: P[];
+  /** The diesel generator, where you switch it off; and the camp's power meter. */
+  generator: P;
+  meter: P;
+  /**
+   * The melt stakes on the glacier: how many of their stripes stick out of the ice now, and how many did a
+   * year ago. More stripes showing means the ice around it melted away.
+   */
+  stakes: { x: number; y: number; now: number; before: number }[];
+  /** The ice drill on the glacier, the freezer by the station, and the measuring board in the camp. */
+  drill: P;
+  freezer: P;
+  board: P;
+  /** The experiment hut, where the cloth test and the glass test are done. */
+  hut: P;
+  /** The ice cave's entrance, in the glacier tongue. */
+  cave: P;
+  /**
+   * The harbour: the container ship at sea, the shore-power post on the quay (the cable and the broom are
+   * there), the spot on the quay where you plug the ship in, and the soot its funnel left on the snow.
+   */
+  ship: P;
+  post: P;
+  quay: P;
+  soot: P[];
+  /** The photo wall by the station: the same bay long ago and now (ThenNow.tsx). */
+  photo: P;
+  /** The radio post by the station, where the report goes out to the other islands (Radio.tsx). */
+  radio: P;
+  /** The heap of snow where you build your own snowman (BuildSnowman.tsx): it stands here afterwards. */
+  snowman: P;
+};
+
+/** A rectangle on the ground. */
+export type Box = { x: number; y: number; w: number; h: number };
+
+/**
+ * A low place where water comes to stand when there is more of it than the island can cope with.
+ * `from`: what fills it: the rain itself, the river or the sea once it is higher than `at` (0-1).
+ * `fix`: the job that stops it; without one it always fills (a floodplain: getting wet is what it is for).
+ */
+export type Basin = { id: string; x: number; y: number; rx: number; ry: number; from: 'rain' | 'river' | 'sea'; at?: number; fix?: WaterTask };
+
+/** What Waterland has besides the usual (see waterland.ts). */
+export type WaterDef = {
+  /** The river: the middle of its bed from coast to coast, and half the width of that bed. */
+  river: { line: P[]; half: number };
+  /**
+   * The waterways you can punt on (their places in `ditches`; each a straight line from west to east or from north
+   * to south), and half their width. The first is the canal of job 1: `mooring` and `landing` lie on it.
+   */
+  canal: { ditches: number[]; half: number };
+  /** Wide places in the waterways (ovals): where one ends, so the punt has room to lie and turn. */
+  pools: { x: number; y: number; rx: number; ry: number }[];
+  /** Landing stages besides the two of job 1: the middle of each jetty on the bank, `tall` when it lies along a waterway that runs north-south. */
+  stages: { x: number; y: number; tall?: boolean }[];
+  /** Where branches drift into the waterways in a storm (on a waterway, clear of bridges and landing stages). */
+  drift: P[];
+  /** Job 1: the rack with the life jackets, where the punt lies at first (x along the canal), where it has to go, and the height pole on the square. */
+  rack: P;
+  mooring: number;
+  landing: number;
+  pole: P;
+  /** Job 2: the rain gauge, the weather hut with its thermometer, and the table with opa Koos's weather diary. */
+  rainGauge: P;
+  hut: P;
+  diary: P;
+  /** The ditches of the polder, each a line; all are `ditchHalf` wide on both sides. */
+  ditches: P[][];
+  ditchHalf: number;
+  /** Where you can walk over the water: the bridge over the river, planks over the ditches. */
+  crossings: (Box & { over: 'river' | 'ditch' })[];
+  /** The dike between the river and the town: the middle of its crest, and half its width. */
+  dike: { line: P[]; half: number };
+  /** Where a path goes over the dike (the path is drawn again on top of it). */
+  dikePaths: P[];
+  basins: Basin[];
+  /** The fields of the polder: they crack when it is dry for long. */
+  fields: Box[];
+  /** The dunes along the sea, as humps of sand. */
+  dunes: { x: number; y: number; rx: number; ry: number }[];
+  /** The water gauge in the river, by the bridge. */
+  gauge: P;
 };
 
 /**
@@ -192,6 +347,8 @@ export type IsleDef = {
   jobs: Job[];
   roads?: Roads;
   farm?: FarmDef;
+  ice?: IceDef;
+  water?: WaterDef;
 };
 
 // ---------- puzzles ----------
@@ -270,6 +427,355 @@ export type IsleText = {
   jobs: Record<string, JobText>;
   /** On a farm island: the names of the crops, the buttons, short messages and what people say (see farm.ts). */
   farm?: FarmText;
+  /** On the ice island: the buttons and short messages of its own jobs (see ice.ts). */
+  ice?: IceText;
+  /** On Waterland: the buttons and short messages of its own things (see waterland.ts). */
+  water?: WaterText;
+};
+
+export type WaterText = {
+  labels: Record<string, string>;
+  hints: Record<string, string>;
+  /** The later jobs and the pole-jump game, each with its own texts (src/world/water, src/i18n/water). */
+  parts: WaterParts;
+  /** The height pole on the square (HeightPole.tsx). */
+  pole: {
+    title: string; back: string; count: string; wrong: string; together: string; sea: string; seaWrong: string; seaRight: string;
+    show: string; flood: string; next: string; dike: string; done: string;
+    signs: { sea: string; dike: string };
+  };
+  /** Reading the rain gauge and the thermometer (Meter.tsx). */
+  meter: {
+    back: string; wrong: string; done: string;
+    rain: { title: string; ask: string; right: string; empty: string; emptied: string; unit: string };
+    temp: { title: string; ask: string; right: string; unit: string };
+  };
+  /** Opa Koos's weather diary (WeatherBook.tsx): two picture charts. */
+  book: {
+    title: string; back: string; then: string; now: string; wrong: string; next: string; done: string; other: string;
+    charts: { name: string; intro: string; ask: string; right: string }[];
+  };
+};
+
+export type IceText = {
+  labels: Record<string, string>;
+  hints: Record<string, string>;
+  stake: StakeText;
+  board: BoardText;
+  core: CoreText;
+  albedo: AlbedoText;
+  glass: GlassText;
+  cave: CaveText;
+  match: MatchText;
+  thenNow: ThenNowText;
+  lake: LakeText;
+  logbook: LogbookText;
+  radio: RadioText;
+  thermo: ThermoText;
+  power: PowerText;
+  snowman: SnowmanText;
+};
+
+/** Build your own snowman (BuildSnowman.tsx): roll three balls, then dress it. */
+export type SnowmanText = {
+  title: string;
+  back: string;
+  /** What to do for each ball in turn: the body, the belly, the head. */
+  roll: string[];
+  /** The ball cannot get any bigger. */
+  big: string;
+  /** On the ring where the first ball goes; and what the ball is called (for a screen reader). */
+  spot: string;
+  ball: string;
+  /** The three balls are stacked: dress it. `thaw` comes after it on a day that it thaws. */
+  dress: string;
+  thaw: string;
+  /** Something is on already. */
+  more: string;
+  /** A thing was tapped: now tap where it goes. */
+  tap: string;
+  /** A thing from the tray was let go beside the snowman. */
+  off: string;
+  /** The things in the tray, by their picture. */
+  names: Record<string, string>;
+  /** The colours of the knitwear. */
+  colour: string;
+  colours: Record<'rood' | 'blauw' | 'groen' | 'geel', string>;
+  again: string;
+  done: string;
+};
+
+/** The thermometer by the station (Thermo.tsx): how cold the winter was here, then and now. `{t}` degrees, `{d}` the difference. */
+export type ThermoText = {
+  title: string;
+  back: string;
+  intro: string;
+  eras: Record<'opa' | 'mama' | 'nu', { label: string; say: string }>;
+  /** Said after the first time picked: was that the coldest one? */
+  guess: { right: string; other: string };
+  done: string[];
+  close: string;
+};
+
+/** The power meter (Power.tsx): pick the weather and see which source makes power. */
+export type PowerText = {
+  title: string;
+  back: string;
+  intro: string;
+  diesel: string;
+  modes: Record<'sun' | 'wind' | 'both' | 'night', { label: string; say: string }>;
+  /** The weather is there, but nothing is built yet that makes power of it. */
+  missing: Record<'sun' | 'wind' | 'both' | 'night', string>;
+  names: { diesel: string; turbine: string; turbines: string; panel: string; panels: string; battery: string };
+  state: { on: string; off: string; todo: string; charge: string; give: string; dirty: string };
+  close: string;
+};
+
+/** Reading a melt stake (StakeRead.tsx). `{n}` the stake's number, `{now}`/`{before}` stripes, `{d}` the difference. */
+export type StakeText = {
+  title: string;
+  back: string;
+  count: string;
+  right: string;
+  wrong: string;
+  /** After a second wrong number the stripes are counted for you. */
+  together: string;
+  before: string;
+  thinner: string;
+  /** The button from "last year it was higher" to how much melted. */
+  next: string;
+  write: string;
+};
+
+/**
+ * The measuring board in the camp (Board.tsx): each note shows a stake's two readings; drag it to the slot
+ * for how many stripes the ice went down there. `{n}` a stake's number, or a number of stripes in `melted`.
+ */
+export type BoardText = {
+  title: string;
+  back: string;
+  drag: string;
+  wrong: string;
+  stake: string;
+  before: string;
+  now: string;
+  melted: string;
+  /** Said once every note hangs on the board, one bubble per line. */
+  done: string[];
+  /** On the board after that, when you come to look again. */
+  again: string;
+};
+
+/** The blanket test in the experiment hut (Albedo.tsx): two heaps of ice cubes, a black and a white blanket. */
+export type AlbedoText = {
+  title: string;
+  back: string;
+  /** Lay the two cloths on the snow. */
+  lay: string;
+  /** Which snow melts first? Tap a cloth. */
+  guess: string;
+  /** Switch the lamp on (said), and the button for it. */
+  lamp: string;
+  switch: string;
+  /** While the lamp shines, and when it is done: lift the blankets. */
+  watch: string;
+  lift: string;
+  right: string;
+  wrong: string;
+  /** What happened, one bubble per line. */
+  done: string[];
+  /** Labels on the screen. */
+  black: string;
+  white: string;
+};
+
+/** The ice-cube test (Glass.tsx): round 0 the two glasses, round 1 the little map. */
+export type GlassText = {
+  title: string;
+  back: string;
+  /** Round 0: put one cube in the water, one on the stone. */
+  place: string;
+  /** Drag the red line to the water in each glass. */
+  mark: string;
+  guess: string;
+  lamp: string;
+  switch: string;
+  watch: string;
+  right: string;
+  wrong: string;
+  done: string[];
+  /** The button from the glasses to the map. */
+  next: string;
+  sea: string;
+  land: string;
+  /** Round 1: which ice raises the sea? */
+  map: string;
+  glacier: string;
+  floe: string;
+  mapRight: string;
+  mapWrong: string;
+  mapDone: string[];
+  /** A second cube on a glass that has one already. */
+  taken: string;
+};
+
+/**
+ * The ice cave (IceCave.tsx): a label-the-picture game. Drag each word onto the right spot of the cave wall.
+ * `names` and `facts` by key: layers, bubbles, blue, stone, drips, stream.
+ */
+export type CaveText = {
+  title: string;
+  back: string;
+  intro: string;
+  wrong: string;
+  /** After two misses with a word its spot blinks. `{word}` the word. */
+  hint: string;
+  /** The button from the last label's fact to the closing words. */
+  next: string;
+  count: string;
+  names: Record<string, string>;
+  facts: Record<string, string>;
+  /** Said once everything has its label; `stream` is added when the glass job wanted the meltwater found. */
+  done: string;
+  stream: string;
+};
+
+/**
+ * Matching cause and effect (Match.tsx), at the shore-power post: draw a line from each cause on the left
+ * to what it leads to on the right. Pairs in order: soot, diesel, shore, snow, water.
+ */
+export type MatchText = {
+  title: string;
+  back: string;
+  intro: string;
+  causes: string[];
+  effects: string[];
+  right: string;
+  wrong: string;
+  /** After two misses with a cause its effect blinks. */
+  hint: string;
+  /** An effect was tapped before a cause. */
+  first: string;
+  done: string[];
+};
+
+/**
+ * Spot the difference (ThenNow.tsx), at the photo wall: the bay long ago and now. Tap what changed.
+ * `found` by key: glacier, floes, bear, snow, pools, seals, flowers.
+ */
+export type ThenNowText = {
+  title: string;
+  back: string;
+  intro: string;
+  then: string;
+  now: string;
+  count: string;
+  miss: string;
+  /** After a few taps beside everything a ring blinks round a difference. */
+  hint: string;
+  found: Record<string, string>;
+  done: string[];
+};
+
+/**
+ * Measuring the lake ice before you skate (LakeIce.tsx): drill a hole, lower the stick till its hook clicks
+ * out under the ice, read the thickness and decide with the safety rule. `{n}` centimetres.
+ */
+export type LakeText = {
+  title: string;
+  back: string;
+  /** The four steps, numbered at the top: drill, measure, read, is it safe? */
+  steps: string[];
+  /** Two holes: the first close to the bank (too thin), the second in the middle. What to do at each. */
+  first: string;
+  second: string;
+  /** "Hole {n} of 2", and where each hole is. */
+  hole: string;
+  spots: string[];
+  lower: string;
+  read: string;
+  right: string;
+  wrong: string;
+  /** The question with the rule, and the sign that shows the rule. */
+  rule: string;
+  sign: string;
+  yes: string;
+  no: string;
+  cm: string;
+  ice: string;
+  water: string;
+  /** Answered right: one bubble per line. */
+  done: string[];
+  /** Said "no" although it was thick enough. */
+  tooCareful: string;
+  /** Said "yes" by the bank, where it is too thin; and saying "no" there, which is right ({n} cm). */
+  tooBold: string;
+  thin: string;
+  /** The button that takes you from the first hole to the second. */
+  onward: string;
+};
+
+/**
+ * Noor's logbook (Logbook.tsx): fill in the blanks. Each line has one blank, written `___`; `words` are the
+ * right words for the lines in order, `extra` words that fit none of them.
+ */
+export type LogbookText = {
+  title: string;
+  back: string;
+  intro: string;
+  right: string;
+  wrong: string;
+  /** After two wrong words in one gap its own word blinks. */
+  hint: string;
+  /** After three wrong words in all, the extra words are taken away. */
+  fewer: string;
+  lines: string[];
+  words: string[];
+  extra: string[];
+  /** Every blank filled: one bubble per line. */
+  done: string[];
+};
+
+/**
+ * The radio post (Radio.tsx): tune in to each island and send the report. `{isle}` the island's name.
+ * `calls` per island id: what its islander says back (one bubble per line).
+ */
+export type RadioText = {
+  title: string;
+  back: string;
+  intro: string;
+  near: string;
+  /** Added to an island's answer while others have not heard the report yet. */
+  next: string;
+  /** "{n} of {of} islands". */
+  count: string;
+  /** The button from the last island's answer to the closing words. */
+  more: string;
+  found: string;
+  send: string;
+  sending: string;
+  calls: Record<string, string[]>;
+  done: string[];
+};
+
+/** Drilling an ice core and looking at it (IceCore.tsx). */
+export type CoreText = {
+  title: string;
+  back: string;
+  turn: string;
+  pull: string;
+  got: string;
+  take: string;
+  look: string;
+  /** The button from the last bubble's fact to how old this core's air is. */
+  next: string;
+  count: string;
+  /** How old the three layers of the glacier are, from the top down: each core comes from one layer deeper. */
+  ages: string[];
+  /** What each air bubble tells you, in turn: a list per core (the first is young, each next one older). */
+  bubbles: string[][];
+  /** After the last bubble of each core: the deeper it came from, the older. One line per core. */
+  done: string[];
 };
 
 export type FarmText = {
@@ -280,6 +786,171 @@ export type FarmText = {
   /** Longer things people say, one bubble per line. */
   lines: Record<string, string[]>;
   market: MarketText;
+  compost: CompostText;
+  hotel: HotelText;
+  /** Inside the lorry (Truck.tsx); a language without it speaks Dutch there. */
+  truck?: TruckText;
+  /** Behind the butcher's counter (Slagerij.tsx). */
+  slagerij?: SlagerijText;
+  cheese: CheeseText;
+  milking: MilkText;
+};
+
+/** Inside the lorry (Truck.tsx): where the food in it comes from, on a map of the world. */
+export type TruckText = {
+  title: string;
+  back: string;
+  intro: string;
+  /** The island on the map. */
+  home: string;
+  /** The two sides to drag a crate to. */
+  here: string;
+  far: string;
+  /** After a trip: drag the crate to a side. */
+  drag: string;
+  /** The trip starts: `{thing}`, `{land}`, `{km}`, `{by}`. */
+  trip: string;
+  by: { plane: string; boat: string; truck: string };
+  /** You grew and sold it yourself: `{thing}`. */
+  local: string;
+  /** After sorting something that grows here: grow it and sell it. */
+  sell: string;
+  /** The last question, and what is said to the answers (by picture, or `other`). */
+  quiz: string;
+  quizRight: string;
+  quizWrong: Record<string, string>;
+  /** Every food in the lorry, by picture: its name, where it comes from, a fact, and what is said when sorted. */
+  foods: Record<string, { name: string; land: string; fact: string; right: string; wrong: string }>;
+};
+
+/** Inside the insect hotel (BeeHotel.tsx): six rooms with the lights off; tap one to meet who lives there. */
+/** Milking a cow (Melken.tsx): bucket under her, wash the udder, then pull the teats in turn. */
+export type MilkText = {
+  title: string;
+  back: string;
+  /** What to do, step by step. */
+  bucket: string;
+  wash: string;
+  washed: string;
+  pull: string;
+  /** Pulled the same teat twice: take turns. */
+  turns: string;
+  /** Pulled sideways or up instead of down. */
+  down: string;
+  /** How much is in the bucket: `{l}` litres. */
+  litres: string;
+  /** Said by the cow now and then. */
+  moo: string[];
+  full: string;
+  take: string;
+};
+
+/**
+ * Inside the cheese dairy (Kaas.tsx): from a vat of milk to a cheese, step by step. Between the steps a
+ * question to think about (`guess`), a sum (`sum`) and a puzzle (ripening cheeses on the shelf by age).
+ */
+export type CheeseQuestion = { ask: string; right: string; wrong: string };
+
+export type CheeseText = {
+  title: string;
+  back: string;
+  /** What to do in each step, and what you learn once it is done: by step id (see STEPS in Kaas.tsx). */
+  do: Record<string, string>;
+  learn: Record<string, string>;
+  /**
+   * The questions, by id (FACTS, SUMS and SHELVES in Kaas.tsx): every new cheese asks the next one of each.
+   * A fact to think about first, a sum after the pressing, and an order puzzle on the shelf at the end.
+   * The wrong line is a tip, never the answer. `{l}` litres of milk, `{n}` kilos of cheese.
+   */
+  facts: Record<string, CheeseQuestion>;
+  sums: Record<string, CheeseQuestion>;
+  /** The shelf: `labels` under the places (in the right order), `notes` said when each thing is put right. */
+  shelves: Record<string, CheeseQuestion & { labels: string[]; notes: string[] }>;
+  /** Words after the numbers, for one and for more: litre, kilo, stomachs, hours, and whey (what is left of the milk). */
+  units: Record<'litre' | 'kilo' | 'stomachs' | 'hours' | 'whey', [string, string]>;
+  /** The hold button under the vat, the thermometer. */
+  warm: string;
+  press: string;
+  /** The button under what you just learned: on to the next step (nothing moves on by itself). */
+  next: string;
+  /** The cross, halfway a cheese: do you really want to stop? And the two answers. */
+  stop: { ask: string; stay: string; go: string };
+  /** At the end, in two bubbles: the first two lines (the cheese is ready, what it took), then the rest (what that means). */
+  done: string[];
+};
+
+export type HotelText = {
+  title: string;
+  back: string;
+  intro: string;
+  /** What each resident says when you tap its room, by picture; the lines take turns. */
+  residents: Record<string, string[]>;
+  /** A bumblebee that flies past: it does not live here. */
+  visitor: string;
+  count: string;
+  /** Everyone met: one question (who eats the aphids?), asked again after a wrong room, and what each resident answers, by picture. */
+  ask: string;
+  askAgain: string;
+  answers: Record<string, string>;
+  /** After the right answer: the wrap-up. */
+  done: string;
+};
+
+/**
+ * Behind the butcher's counter (Slagerij.tsx), with the crate from the slaughterhouse: sort the meat onto
+ * the tray of the animal it comes from, work out how much feed it cost, and think about how often you eat meat.
+ * `{animal}`: the animal you brought (by `animals`), `{thing}`: a cut (by `names`).
+ */
+export type SlagerijText = {
+  title: string;
+  back: string;
+  /** The sorting (there is always meat of all three animals), and the tray of each animal, by picture (varken, kip, koe). */
+  sort: string;
+  animals: Record<string, string>;
+  names: Record<string, string>;
+  /** One line per cut, by picture: where on the animal it comes from, or what is in it. */
+  facts: Record<string, string>;
+  wrong: string;
+  /** The sum, by the animal you brought (varken, kip): `{kg}` kilo of meat, `{per}` kilo of feed per kilo. */
+  sum: Record<string, string>;
+  right: string;
+  /** A wrong answer to the sum: `again` when it was close (one or two off), `far` when it was not. Same tip. */
+  again: string;
+  far: string;
+  /** After the sum: plants need no feed. */
+  beans: string;
+  /** How often meat? Three answers, and what the butcher says to each. */
+  ask: string;
+  choices: string[];
+  replies: string[];
+  /** The butcher's last words, by the animal you brought. */
+  done: Record<string, string[]>;
+  count: string;
+  /**
+   * Playing again without a crate (the shop stays open once the job is reached): only the sorting. The last
+   * words: `{n}` of the `{of}` pieces were right at the first try (`all`: every one of them).
+   */
+  replay: { done: string; all: string };
+};
+
+/** Inside the compost heap (Compost.tsx): first sort what may go in, then feed the worms. */
+export type CompostText = {
+  title: string;
+  back: string;
+  feed: string;
+  crate: string;
+  /** Something that rots was put in the crate; something that does not was dropped on the heap. */
+  keep: string;
+  notIn: string;
+  /** One line per thing, by picture. */
+  facts: Record<string, string>;
+  worms: string;
+  /** Things to know about worms: one of them is told at the end, after `done` (not while you tap). */
+  wormFacts: string[];
+  /** A bit of plastic popped up instead of a worm. */
+  trash: string;
+  count: string;
+  done: string[];
 };
 
 export type MarketText = {
@@ -297,6 +968,9 @@ export type MarketText = {
   /** After a right answer, and after a wrong one ({sum} shows how to add it up). */
   right: string[];
   wrong: string;
+  /** A wrong check: more coins on the counter than it should be, or fewer. */
+  tooMany: string;
+  tooFew: string;
   sum: string;
   thanks: string[];
   coin: string;
@@ -304,4 +978,32 @@ export type MarketText = {
   later: string;
   /** The names of what is sold, one and more. */
   names: Record<string, [string, string]>;
+  /** A wish the stall may not have: `{ask}` is what they want (`want`, joined). */
+  ask: string;
+  /** Over the stall's contents. */
+  inStall: string;
+  yes: string;
+  no: string;
+  /** Said yes but it is not there (enough): `{name}`, `{thing}`. */
+  notThere: string;
+  /** Said no: they ask you to arrange it. */
+  sorry: string;
+  /** The button: you will arrange it, and it goes on the order board. */
+  promise: string;
+  /** Leaving with a wish on the board (bubble), and the note after: `{name}`. */
+  bye: string;
+  ordered: string;
+  /** Where to get it: `{thing}` (more), `{crop}` (the crop's name). */
+  howTo: { crop: string; fruit: string; brood: string; ei: string };
+  /** Back for a wish: `{ask}`. */
+  back: string;
+  /** Back, but it is still not (all) there: `{name}`, `{thing}`. */
+  stillShort: string;
+  /** Sold a wish you arranged: `{name}`. */
+  arranged: string;
+  /**
+   * The job card while you arrange a wish (the oldest on the order board goes first). `{name}` who asked,
+   * `{thing}` what (more), `{crop}` the crop's name, `{n}` how many lie in the stall, `{of}` how many they want. `also` is one line for each other wish on the board.
+   */
+  errand: { title: string; seed: string; sow: string; pick: string; wheat: string; mill: string; bake: string; fruit: string; egg: string; stall: string; sell: string; also: string };
 };

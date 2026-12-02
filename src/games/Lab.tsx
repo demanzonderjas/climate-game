@@ -7,9 +7,11 @@ import { lerp, type Stars } from '../lib/util';
 import type { GameProps } from './types';
 
 // The climate lab: a little island in a glass case. First it shows how NOT to do it: factories and
-// cars pop onto the island one by one, smog thickens into a "blanket", the ice floe with the polar
-// bear melts and the sea climbs up the beach. Then the child takes over and drags things on and off
-// the island, until it is healthy again while the people still have power and transport.
+// cars pop onto the island one by one, smog thickens into a "blanket", the ice on the land far away
+// melts into the sea and the sea climbs up the beach (the polar bear's floe melts too, but floating ice
+// does not raise the sea: see the ice cube test in src/world/Glass.tsx). Then the child takes over and
+// drags things on and off the island, until it is healthy again while the people still have power and
+// transport, and nothing on the island smokes any more.
 // After that: three questions.
 
 type Kind = 'factory' | 'wind' | 'paneel' | 'car' | 'bus' | 'bike' | 'tree';
@@ -36,13 +38,18 @@ const SLOTS: [number, number][] = [
   [118, 252], [196, 238], [412, 238], [488, 252], [226, 290], [384, 290],
 ];
 const HOT_AT = 8;
+/** From here on it is too warm: one factory or one car is already too much, a bus is not. */
+const WARM_AT = 2;
 const MAX_CO2 = 12;
 // Index of the right answer for each question in the language files.
 const ANSWER_KEY = [1, 0, 2];
 
-const zoneOf = (co2: number): Zone => (co2 >= HOT_AT ? 'hot' : co2 >= 4 ? 'warm' : 'good');
+const zoneOf = (co2: number): Zone => (co2 >= HOT_AT ? 'hot' : co2 >= WARM_AT ? 'warm' : 'good');
 const co2Of = (slots: (Kind | null)[]) => slots.reduce((sum, k) => sum + (k ? KINDS[k].co2 : 0), 0);
 const has = (slots: (Kind | null)[], need: Need) => slots.some((k) => k && KINDS[k].gives === need);
+/** Something on the island still smokes. Trees can make up for its CO₂, but that is not the way out. */
+const smokes = (slots: (Kind | null)[]) => slots.some((k) => k === 'factory' || k === 'car');
+const isSolved = (slots: (Kind | null)[]) => zoneOf(co2Of(slots)) === 'good' && has(slots, 'power') && has(slots, 'travel') && !smokes(slots);
 
 type RGB = [number, number, number];
 const mix = (a: RGB, b: RGB, p: number) => `rgb(${a.map((v, i) => Math.round(lerp(v, b[i], p))).join(',')})`;
@@ -135,7 +142,14 @@ function Scene({ slots, co2, svgRef, drag, onGrab, onTap, solved }: SceneProps) 
         ))}
       </g>
 
-      {/* the ice floe with the polar bear */}
+      {/* land far away, with a mountain and a thick sheet of ice on it: that ice melts into the sea */}
+      <ellipse cx="318" cy="170" rx="150" ry="8" fill="#a9c7a2" stroke="#1f3350" strokeWidth="3" />
+      <image href={artUrl('berg')} x="232" y="98" width="78" height="78" />
+      <g style={{ transform: `translate(372px, 171px) scale(${ice})` }} className="lab__floe">
+        <image href={artUrl('landijs')} x="-54" y="-81" width="110" height="110" />
+      </g>
+
+      {/* the ice floe with the polar bear: it melts as well, but it floats, so it does not raise the sea */}
       <g style={{ transform: `translate(580px, 214px) scale(${ice})` }} className="lab__floe">
         <image href={artUrl('ijsschots')} x="-58" y="-30" width="116" height="116" />
       </g>
@@ -217,7 +231,7 @@ function Thermometer({ t }: { t: number }) {
   const top = 22;
   const bottom = 128;
   const level = lerp(bottom - 30, top + 4, t);
-  const colour = t >= HOT_AT / MAX_CO2 ? '#ff5a4e' : t >= 4 / MAX_CO2 ? '#ffb020' : '#3fbf63';
+  const colour = t >= HOT_AT / MAX_CO2 ? '#ff5a4e' : t >= WARM_AT / MAX_CO2 ? '#ffb020' : '#3fbf63';
   return (
     <g transform="translate(-60 0)">
       <rect x="640" y="12" width="44" height="152" rx="22" fill="#fff" stroke="#1f3350" strokeWidth="3.5" opacity="0.92" />
@@ -250,7 +264,8 @@ export function LabIsland({ onSolved, button }: { onSolved: () => void; button?:
   const power = has(slots, 'power');
   const travel = has(slots, 'travel');
   const showing = intro < INTRO.length;
-  const solved = !showing && zone === 'good' && power && travel;
+  const smoky = smokes(slots);
+  const solved = !showing && isSolved(slots);
 
   // How not to do it: the island fills up by itself first.
   useEffect(() => {
@@ -259,7 +274,8 @@ export function LabIsland({ onSolved, button }: { onSolved: () => void; button?:
       const [spot, kind] = INTRO[intro];
       setSlots((s) => s.map((k, i) => (i === spot ? kind : k)));
       setIntro(intro + 1);
-      play(intro + 1 === INTRO.length ? 'bad' : 'tap');
+      play('pop');
+      if (intro + 1 === INTRO.length) play('bad', { at: 0.15 });
     }, intro === 0 ? 1400 : INTRO_STEP_MS);
     return () => window.clearTimeout(timer);
   }, [intro, showing]);
@@ -275,7 +291,7 @@ export function LabIsland({ onSolved, button }: { onSolved: () => void; button?:
   function update(next: (Kind | null)[]) {
     setSlots(next);
     setFull(false);
-    if (zoneOf(co2Of(next)) === 'good' && has(next, 'power') && has(next, 'travel') && !solved) play('win');
+    if (isSolved(next) && !solved) play('win');
   }
 
   function place(kind: Kind) {
@@ -285,7 +301,7 @@ export function LabIsland({ onSolved, button }: { onSolved: () => void; button?:
       play('bad');
       return;
     }
-    play('tap');
+    play('tok');
     update(slots.map((k, i) => (i === free ? kind : k)));
   }
 
@@ -340,7 +356,7 @@ export function LabIsland({ onSolved, button }: { onSolved: () => void; button?:
     const next = [...slots];
     if (d.from !== null) next[d.from] = next[to];
     next[to] = d.kind;
-    play('tap');
+    play('tok');
     update(next);
   }
 
@@ -355,10 +371,12 @@ export function LabIsland({ onSolved, button }: { onSolved: () => void; button?:
           ? L.say.hot
           : zone === 'warm'
             ? L.say.almost
-            : !power
-              ? L.say.needPower
-              : L.say.needTravel;
-  const tone = showing ? 'warm' : solved ? 'good' : full ? 'info' : zone === 'hot' ? 'hot' : zone === 'warm' ? 'warm' : 'info';
+            : smoky
+              ? L.say.smoky
+              : !power
+                ? L.say.needPower
+                : L.say.needTravel;
+  const tone = showing ? 'warm' : solved ? 'good' : full ? 'info' : zone === 'hot' ? 'hot' : zone === 'warm' || smoky ? 'warm' : 'info';
 
   return (
     <div className="lab">

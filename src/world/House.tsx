@@ -1,13 +1,14 @@
 import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { Art } from '../components/Art';
-import { IconCheck, IconClose } from '../components/Icons';
+import { IconBulb, IconCheck, IconClose } from '../components/Icons';
 import { ANSWERS } from '../games/TrueFalse';
 import { fmt, useT, type Strings } from '../i18n';
 import { play } from '../lib/sound';
+import { skill } from '../state/age';
 import { useWindowSize } from '../lib/useWindowSize';
 import { shuffle, starsFor } from '../lib/util';
 import { POINTS } from './map';
-import type { Room, Topic } from './rooms';
+import { roomText, type Room, type Topic } from './rooms';
 
 // Inside a building (a house on Kanjereiland, or a building on another island): a small learning game.
 // A building has one of three games (see rooms.ts): a word search with climate words, a picture quiz,
@@ -20,6 +21,7 @@ import { Lab } from '../games/Lab';
 import { Memory } from '../games/Memory';
 import type { GameProps } from '../games/types';
 import { Groepen, Ijsje, Kriskras, Volgorde, Woordmix } from './HouseGames';
+import { Waag } from './Waag';
 import { about, draw, useRemember, type Game, type H, type Note } from './houseKit';
 
 /** One of the earlier mini-games (src/games) inside a building: its stars count as the score, out of 3. */
@@ -121,6 +123,14 @@ function WordSearch({ h, tell, finish, plays, topics }: Game) {
   }, [h, cols, count, slant, topics]);
   useRemember(notes);
   const [found, setFound] = useState<number[]>([]);
+  /** Where each found word was marked: mostly where it was hidden, but the same letters may stand somewhere else by chance. */
+  const [where, setWhere] = useState<Record<number, number[]>>({});
+  /** Misses in a row: after three the tip button asks for attention. */
+  const [misses, setMisses] = useState(0);
+  /** The square a tip points at (the first letter of a word that is not found yet). */
+  const [tip, setTip] = useState<number | null>(null);
+  const tipTimer = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(tipTimer.current), []);
   /** The square where the finger went down, and where it is now. */
   const [from, setFrom] = useState<number | null>(null);
   const [to, setTo] = useState<number | null>(null);
@@ -136,7 +146,8 @@ function WordSearch({ h, tell, finish, plays, topics }: Game) {
   const size = Math.floor(Math.max(32, Math.min(76, room / cols)));
 
   const selection = from !== null && to !== null ? line(from, to, cols) : anchor !== null ? [anchor] : [];
-  const owner = (cell: number) => found.find((k) => words[k].cells.includes(cell));
+  const owner = (cell: number) => found.find((k) => (where[k] ?? words[k].cells).includes(cell));
+  const all = found.length === words.length;
 
   const cellAt = (e: ReactPointerEvent) => {
     const el = document.elementFromPoint(e.clientX, e.clientY)?.closest<HTMLElement>('[data-cell]');
@@ -144,17 +155,39 @@ function WordSearch({ h, tell, finish, plays, topics }: Game) {
   };
 
   const check = (cells: number[]) => {
-    const k = words.findIndex((w, i) => !found.includes(i) && w.cells.length === cells.length && (w.cells.every((c, j) => c === cells[j]) || w.cells.every((c, j) => c === cells[cells.length - 1 - j])));
+    // The letters that were swept count, not the squares: a word from the list that also stands
+    // somewhere else by chance is just as right (forwards or backwards).
+    const said = cells.map((c) => letters[c]).join('');
+    const back = [...said].reverse().join('');
+    const k = words.findIndex((w, i) => !found.includes(i) && (w.word === said || w.word === back));
     if (k < 0) {
       play('bad');
-      tell(h.wrong, 'wrong');
+      // Part of a word that is hidden there: nearly right, so say that instead of "not a word".
+      const near = words.some((w, i) => !found.includes(i) && w.cells.filter((c) => cells.includes(c)).length >= 2);
+      tell(near ? h.almost : h.wrong, 'wrong');
+      setMisses((n) => n + 1);
       return;
     }
     const next = [...found, k];
     setFound(next);
+    setWhere((now) => ({ ...now, [k]: cells }));
+    setMisses(0);
+    setTip(null);
     play(next.length === words.length ? 'win' : 'good');
+    // After the last word the fact stays until the child presses the green button (see below).
     tell(`${words[k].word}! ${words[k].fact}`, 'good');
-    if (next.length === words.length) setTimeout(() => finish(words.length, words.length), 1600);
+  };
+  /** A tip: the first letter of a word that is not found yet lights up for a while. */
+  const askTip = () => {
+    const k = words.findIndex((_, i) => !found.includes(i));
+    if (k < 0) return;
+    play('sparkle', { vol: 0.5 });
+    setMisses(0);
+    setAnchor(null);
+    setTip(words[k].cells[0]);
+    tell(fmt(h.searchTip, { word: words[k].word }));
+    window.clearTimeout(tipTimer.current);
+    tipTimer.current = window.setTimeout(() => setTip(null), 6000);
   };
 
   const down = (e: ReactPointerEvent) => {
@@ -211,7 +244,7 @@ function WordSearch({ h, tell, finish, plays, topics }: Game) {
             <span
               key={i}
               data-cell={i}
-              className={selection.includes(i) ? 'hs__cell hs__cell--on' : 'hs__cell'}
+              className={selection.includes(i) ? 'hs__cell hs__cell--on' : tip === i ? 'hs__cell hs__cell--tip' : 'hs__cell'}
               style={k !== undefined ? { background: MARKS[found.indexOf(k) % MARKS.length] } : undefined}
             >
               {l}
@@ -227,6 +260,18 @@ function WordSearch({ h, tell, finish, plays, topics }: Game) {
             {found.includes(i) && <IconCheck size={22} />}
           </li>
         ))}
+        <li className="hs__more">
+          {all ? (
+            <button className="btn btn--big btn--green btn--pulse" onClick={() => finish(words.length, words.length)}>
+              {h.done}
+            </button>
+          ) : (
+            // Always there for who is stuck; after three misses in a row it asks for attention.
+            <button className={misses >= 3 ? 'btn btn--ghost btn--pulse' : 'btn btn--ghost'} onClick={askTip}>
+              <IconBulb size={22} /> {h.words.tip}
+            </button>
+          )}
+        </li>
       </ul>
     </div>
     </>
@@ -381,7 +426,7 @@ type Props = {
 export function House({ room, plays, onDone, onClose, debug }: Props) {
   const t = useT();
   const h = t.world.houses;
-  const info = h.games[room.game];
+  const info = roomText(h, room);
   const [note, setNote] = useState<{ text: string; mood?: 'good' | 'wrong' }>({ text: info.intro });
   const [result, setResult] = useState<{ score: number; of: number } | null>(null);
   const { vw, vh } = useWindowSize();
@@ -389,7 +434,8 @@ export function House({ room, plays, onDone, onClose, debug }: Props) {
   const game: Game = {
     h,
     topics: room.topics,
-    plays,
+    // How big the game is: it grows with the visits, and age shifts that (see state/age.ts).
+    plays: skill(plays),
     tell: (text, mood) => setNote({ text, mood }),
     finish: (score, of) => {
       play('win');
@@ -400,7 +446,7 @@ export function House({ room, plays, onDone, onClose, debug }: Props) {
   const Board = {
     search: WordSearch, quiz: Quiz, tf: TrueOrNot,
     kriskras: Kriskras, woordmix: Woordmix, ijsje: Ijsje, groepen: Groepen, volgorde: Volgorde,
-    lab: LabRoom, memory: MemoryRoom,
+    lab: LabRoom, memory: MemoryRoom, waag: Waag,
   }[room.game];
   const earned = plays === 0 ? POINTS.house : POINTS.houseAgain;
   const stars = result ? (result.score === result.of ? 3 : starsFor(result.score / result.of, [0.01, 0.5, 0.8])) : 0;
@@ -410,12 +456,13 @@ export function House({ room, plays, onDone, onClose, debug }: Props) {
       <div className="ws__room hs" style={{ width: Math.min(vw - 20, 980), fontSize: Math.round(Math.max(16, Math.min(22, Math.min(vw, vh) / 40))) }}>
         <header className="ws__head">
           <h2>{info.title}</h2>
-          <button className="icon-btn" onClick={onClose} aria-label={h.later}>
+          {/* Once the game is over, the cross is the same as "Klaar!": the points are yours. */}
+          <button className="icon-btn" onClick={() => (play('door-shut'), (result ? onDone : onClose)())} aria-label={h.later}>
             ✕
           </button>
         </header>
         <div className="hs__bo">
-          <Art id={result ? 'bo-wow' : note.mood === 'wrong' ? 'bo-sad' : 'bo-happy'} />
+          <Art id={result ? 'bo-wow' : note.mood === 'wrong' ? 'bo-think' : 'bo-happy'} />
           <p className={note.mood === 'wrong' ? 'ws__say ws__say--wrong' : note.mood === 'good' ? 'ws__say hs__say--good' : 'ws__say'} key={note.text}>
             {note.text}
           </p>

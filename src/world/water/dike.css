@@ -1,0 +1,293 @@
+/* ---------- Waterland, look after the dike: the build screen (DikeScreens.tsx) ---------- */
+/* The picture of the land cut through fills what room there is; under it (beside it on a phone on its side) lie
+   the three things to build with, the buttons for the foot and the big button. */
+/* Room for two lines of talk (three on a phone), so the picture does not jump when the words change while you build. */
+.wdike > .cp__say {
+  min-height: calc(2 * 1.35em + 1.2em);
+  display: grid;
+  place-items: center;
+}
+@media (max-width: 520px) {
+  .wdike > .cp__say {
+    min-height: calc(3 * 1.35em + 1.2em);
+  }
+}
+.wdike-main {
+  flex: 1 1 auto;
+  min-height: 0;
+  width: min(1200px, 100%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+.wdike-frame {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
+  /* Never taller than the picture has to show. */
+  max-height: min(74vw, 620px);
+  overflow: hidden;
+  border: 5px solid #fff;
+  border-radius: 24px;
+  box-shadow: 0 6px 0 rgba(31, 51, 80, 0.25);
+  /* Where the picture ends: sky above it, earth under it. */
+  background: linear-gradient(#86d6f8 0 50%, #7b4f33 50%);
+}
+.wdike-svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  touch-action: none;
+}
+
+/* As high as the water will come. */
+.wdike-mark {
+  pointer-events: none;
+}
+.wdike-mark line {
+  stroke: #1d6fb8;
+  stroke-width: 4;
+  stroke-dasharray: 16 12;
+  stroke-linecap: round;
+}
+.wdike-mark text {
+  font-family: var(--display);
+  font-weight: 600;
+  font-size: 27px;
+  fill: #1d5c9c;
+  paint-order: stroke;
+  stroke: #fff;
+  stroke-width: 7px;
+  stroke-linejoin: round;
+}
+.wdike-frame.is-held .wdike-mark,
+.wdike-frame.is-broke .wdike-mark {
+  opacity: 0.45;
+}
+
+/* The three parts of the dike, inside each other. */
+.wdike-zone {
+  stroke: #22304f;
+  stroke-width: 5;
+  stroke-linejoin: round;
+}
+.wdike-zone.is-empty {
+  stroke-dasharray: 14 10;
+}
+.wdike-frame.is-build .wdike-zone:not(.is-empty) {
+  cursor: grab;
+}
+/* While you drag, the empty parts ask for it. */
+.wdike-zone.is-empty.is-ready {
+  fill: rgba(255, 244, 190, 0.85);
+  stroke: #e0a400;
+}
+/* Picked with a tap: it lights up until you tap where it goes. */
+.wdike-zone.is-picked {
+  stroke: #fff;
+  stroke-width: 9;
+}
+/* What went wrong at the test, and (after a second miss) what lies in the wrong place. */
+.wdike-zone.is-lost,
+.wdike-zone.is-help {
+  stroke: #ff6b5e;
+  stroke-width: 8;
+  animation: wdike-blink 0.9s ease-in-out infinite;
+}
+@keyframes wdike-blink {
+  50% {
+    stroke: #ffd23f;
+  }
+}
+.wdike-old {
+  fill: none;
+  stroke: rgba(255, 255, 255, 0.9);
+  stroke-width: 4;
+  stroke-dasharray: 5 9;
+  stroke-linecap: round;
+  pointer-events: none;
+}
+.wdike-wide {
+  fill: rgba(255, 210, 63, 0.18);
+  stroke: #ffd23f;
+  stroke-width: 6;
+  stroke-dasharray: 16 12;
+  stroke-linejoin: round;
+  pointer-events: none;
+  animation: wdike-blink-soft 0.9s ease-in-out infinite;
+}
+@keyframes wdike-blink-soft {
+  50% {
+    opacity: 0.45;
+  }
+}
+.wdike-tip {
+  pointer-events: none;
+  filter: drop-shadow(0 0 5px #fff) drop-shadow(0 0 5px #fff);
+  animation: wdike-blink-soft 0.9s ease-in-out infinite;
+}
+.wdike-sheep {
+  pointer-events: none;
+  animation: pop 0.4s ease-out;
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+}
+
+/* The river when it is high, and the wave. */
+.wdike-water {
+  stroke: #22304f;
+  stroke-width: 4;
+  stroke-linejoin: round;
+  opacity: 0.9;
+  pointer-events: none;
+}
+.wdike-drop {
+  fill: #dff4ff;
+  stroke: #22304f;
+  stroke-width: 2.5;
+  pointer-events: none;
+}
+
+/* The knob at the foot of the dike. */
+.wdike-knob {
+  cursor: ew-resize;
+  touch-action: none;
+}
+.wdike-knob__room {
+  fill: transparent;
+}
+.wdike-knob__face {
+  fill: #ffd23f;
+  stroke: #22304f;
+  stroke-width: 5;
+}
+.wdike-knob__arrows {
+  fill: #22304f;
+}
+.wdike-knob.is-help .wdike-knob__face {
+  animation: wdike-knob 0.9s ease-in-out infinite;
+}
+@keyframes wdike-knob {
+  50% {
+    fill: #fff;
+    stroke: #ff6b5e;
+  }
+}
+
+/* Under the picture. */
+.wdike-side {
+  flex: 0 0 auto;
+  width: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 10px 14px;
+  min-height: 64px;
+}
+.wdike-tray {
+  display: flex;
+  gap: clamp(6px, 1.6vw, 12px);
+}
+.wdike-part {
+  position: relative;
+  width: clamp(74px, 15vmin, 118px);
+  aspect-ratio: 1;
+  padding: 4px 4px 20px;
+  border: 0;
+  border-radius: 18px;
+  background: #fff;
+  box-shadow: 0 5px 0 rgba(31, 51, 80, 0.22);
+  display: grid;
+  place-items: center;
+  cursor: grab;
+  touch-action: none;
+}
+.wdike-part .art {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  pointer-events: none;
+}
+.wdike-part span {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 3px;
+  font-family: var(--display);
+  font-weight: 600;
+  font-size: clamp(13px, 2.2vmin, 17px);
+  color: var(--ink);
+  text-align: center;
+}
+/* In the dike (or in your hand): its place at the side stays, empty (the shell's `.sci .is-gone` hides it). */
+.wdike-part.is-help {
+  animation: sci-hint 0.9s ease-in-out infinite;
+}
+.wdike-foot {
+  display: flex;
+  gap: 8px;
+}
+.wdike-foot .btn {
+  flex: 0 0 auto;
+  min-height: 48px;
+  padding: 8px 14px 10px;
+  font-size: clamp(15px, 2.4vmin, 19px);
+}
+.wdike .wdike-go {
+  flex: 0 0 auto;
+  min-height: 56px;
+  padding: 10px 26px 12px;
+  font-size: clamp(18px, 3vmin, 24px);
+}
+.wdike-ghost {
+  width: clamp(70px, 14vmin, 120px);
+}
+
+/* A narrow phone: the parts and the foot buttons each get a row, the big button a row of its own. */
+@media (max-width: 520px) {
+  .wdike .wdike-go {
+    flex: 1 1 100%;
+  }
+}
+/* A phone on its side: no height to spare, so everything to build with goes beside the picture. */
+@media (orientation: landscape) and (max-height: 520px) {
+  .wdike-main {
+    flex-direction: row;
+    align-items: stretch;
+  }
+  .wdike-frame {
+    max-height: none;
+  }
+  .wdike-side {
+    width: clamp(150px, 24vw, 230px);
+    flex-direction: column;
+    flex-wrap: nowrap;
+    justify-content: center;
+    gap: 8px;
+  }
+  .wdike-tray {
+    justify-content: center;
+    gap: 5px;
+  }
+  .wdike-part {
+    width: clamp(50px, 7.4vw, 70px);
+    padding: 3px 3px 16px;
+    border-radius: 14px;
+  }
+  .wdike-part span {
+    font-size: 12px;
+    bottom: 2px;
+  }
+  .wdike .wdike-go {
+    min-height: 46px;
+    padding: 6px 12px 8px;
+  }
+  .wdike-foot .btn {
+    min-height: 40px;
+    padding: 4px 10px 6px;
+  }
+}

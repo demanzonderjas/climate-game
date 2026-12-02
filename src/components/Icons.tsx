@@ -63,6 +63,18 @@ export const IconInfo = (p: P) => (
   </Icon>
 );
 
+export const IconZoomIn = (p: P) => (
+  <Icon {...p}>
+    <path d="M12 5v14M5 12h14" />
+  </Icon>
+);
+
+export const IconZoomOut = (p: P) => (
+  <Icon {...p}>
+    <path d="M5 12h14" />
+  </Icon>
+);
+
 export const IconSoundOn = (p: P) => (
   <Icon {...p}>
     <path d="M4 9.500v5h3.500L12 19V5L7.500 9.500z" fill="currentColor" strokeWidth="2" />

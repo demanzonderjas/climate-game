@@ -1,12 +1,14 @@
 // Checks every later island: is everything on land, off the paths, reachable and not hidden;
 // are all texts and pictures there; can every puzzle be solved.
-//   npx esbuild scripts/check-isles.ts --bundle --platform=node --format=esm --outfile=/tmp/check-isles.mjs && node /tmp/check-isles.mjs
+//   npx esbuild scripts/check-isles.ts --bundle --platform=node --format=esm --outfile=node_modules/.check-isles.mjs && node node_modules/.check-isles.mjs
 import fs from 'node:fs';
 import { ISLES } from '../src/world/isles';
 import { isles as TEXT } from '../src/i18n/nl-isles';
 import { parse, routeBest, slideBest } from '../src/world/puzzles/grid';
 import { makeCables, powered, random, turned, E } from '../src/world/cables';
 import { ROAD, WALK } from '../src/world/traffic';
+import { toLine, watersOf } from '../src/world/waterGeo';
+import { WATER_ART, WATER_THINGS } from '../src/world/water/places';
 
 const ART = new URL('../public/art', import.meta.url).pathname;
 let problems = 0;
@@ -73,7 +75,9 @@ for (const def of ISLES) {
   const toPath = (x: number, y: number) => Math.min(...pathPts.map(([px, py]) => Math.hypot(px - x, py - y)));
   const inPond = (x: number, y: number, pad = 0) => g.ponds.some((p) => ((x - p.x) / (p.rx + pad)) ** 2 + ((y - p.y) / (p.ry + pad)) ** 2 < 1);
   const pier = g.pier;
-  const walk = (x: number, y: number) => (x > pier.x + 8 && x < pier.x + pier.w - 8 && y > pier.y && y < pier.y + pier.h - 10) || (inside(sand, x, y) && !inPond(x, y, 8));
+  // Waterland (waterland.ts): you cannot walk in the river or in a ditch, only over a bridge or a plank.
+  const waters = def.water ? watersOf(def.water) : null;
+  const walk = (x: number, y: number) => (x > pier.x + 8 && x < pier.x + pier.w - 8 && y > pier.y && y < pier.y + pier.h - 10) || (inside(sand, x, y) && !inPond(x, y, 8) && !waters?.wet(x, y));
 
   // everything that is placed
   type Thing = { n: string; x: number; y: number; r: number; tall: number; kind: 'solid' | 'touch' | 'look'; water?: boolean };
@@ -87,6 +91,21 @@ for (const def of ISLES) {
   things.push({ n: 'shop', x: g.shop.x, y: g.shop.y, r: 58, tall: 140, kind: 'solid' });
   solids.push({ x: g.shop.x - 32, y: g.shop.y - 14, r: 26 }, { x: g.shop.x + 32, y: g.shop.y - 14, r: 26 });
   g.animals.forEach((a) => things.push({ n: `animal ${a.id}`, x: a.x, y: a.y, r: 0, tall: 46, kind: 'touch', water: a.swim }));
+  // Waterland's own things (waterland.ts): they stand where its definition says, not among the props.
+  if (def.water) {
+    const wd = def.water;
+    const own: [string, P, number, number, 'solid' | 'touch'][] = [['rack', wd.rack, 14, 88, 'touch'], ['pole', wd.pole, 10, 190, 'touch'], ['rain gauge', wd.rainGauge, 10, 74, 'touch'], ['weather hut', wd.hut, 48, 170, 'solid'], ['diary', wd.diary, 22, 62, 'touch']];
+    for (const [n, [x, y], r, tall, kind] of own) {
+      things.push({ n: `water ${n}`, x, y, r, tall, kind });
+      solids.push({ x, y: y - (kind === 'solid' ? 22 : 4), r });
+    }
+    // The things of the later jobs, each from its own map (src/world/water/<task>Map.ts).
+    for (const t of WATER_THINGS) {
+      const [x, y] = t.at;
+      things.push({ n: `water ${t.n}`, x, y, r: t.r, tall: t.tall, kind: t.kind });
+      if (t.r > 0) solids.push({ x, y: y - (t.kind === 'solid' ? Math.min(22, t.r / 2) : 4), r: t.r });
+    }
+  }
   let heal = 0;
   def.jobs.forEach((job, j) => {
     heal += job.heal;
@@ -150,7 +169,7 @@ for (const def of ISLES) {
           if (best < pz.goal) bad(id, `${tag}: sunroof best ${best} < goal ${pz.goal}`);
           else console.log(`  ${id} ${tag}: sunroof best ${best}, goal ${pz.goal}`);
         }
-        const arts: string[] = pz.kind === 'sunroof' ? ['tree', 'flat'] : pz.kind === 'order' ? pz.items : pz.kind === 'pairs' ? pz.pairs.flat() : pz.kind === 'switches' || pz.kind === 'pick' ? pz.things.map((t) => t.art) : pz.kind === 'cables' ? [pz.from, pz.to] : [pz.mover, pz.goal, pz.wall, ...('stop' in pz ? [pz.stop] : [])];
+        const arts: string[] = pz.kind === 'sunroof' ? ['tree', 'flat'] : pz.kind === 'order' ? pz.items : pz.kind === 'pairs' ? pz.pairs.flat() : pz.kind === 'switches' || pz.kind === 'pick' ? pz.things.map((t) => t.art) : pz.kind === 'cables' ? [pz.from, pz.to] : pz.kind === 'split' ? pz.devices.map((d) => d.art) : pz.kind === 'lab' ? [] : [pz.mover, pz.goal, pz.wall, ...('stop' in pz ? [pz.stop] : [])];
         arts.forEach((a) => !fs.existsSync(`${ART}/${a}.webp`) && bad(id, `${tag}: art ${a} missing`));
         if (pz.kind === 'order') pz.items.forEach((a) => !jt.puzzle?.names?.[a] && bad(id, `${tag}: no name for ${a}`));
         if (pz.kind === 'switches') pz.things.forEach((t) => { if (!jt.puzzle?.names?.[t.art]) bad(id, `${tag}: no name for ${t.art}`); if (t.keep && !jt.puzzle?.why?.[t.art]) bad(id, `${tag}: no why for ${t.art}`); });
@@ -178,29 +197,29 @@ for (const def of ISLES) {
       if (kind === 'solid') solids.push({ x, y: y - r * 0.5, r });
     };
     fd.beds.forEach((b, i) => put(`bed ${i}`, b, 40, 70, 'look'));
-    put('seeds', fd.seeds, 40, 110);
+    put('seeds', fd.seeds, 60, 240);
     fd.barrels.forEach((b, i) => put(`barrel ${i}`, b, 18, 74));
     put('heap', fd.heap, 36, 96);
     put('mill', fd.mill, 52, 270);
-    put('stable', fd.stable, 70, 175);
+    put('stable', fd.stable, 110, 280);
     put('bugs', fd.bugs, 16, 86);
     put('poison', fd.poison, 0, 46, 'touch');
     put('stall', fd.stall, 60, 150);
-    put('crates', fd.crates, 34, 50);
-    put('lorry', fd.lorry, 70, 150);
+    // The harbour stands on the beach and the quay, not on the grass.
+    put('container stack', fd.harbour.stack, 40, 90);
     put('tractor', fd.tractor, 34, 92, 'touch');
     fd.orchard.forEach((p, i) => put(`tree ${i}`, p, 16, 140));
+    fd.scraps.forEach((sc, i) => { put(`scrap ${sc.art}`, sc.at, 0, 48, 'touch'); if (!fs.existsSync(`${ART}/${sc.art}.webp`)) bad(id, `scrap art ${sc.art} missing`); });
+    if (fd.scraps.length !== 4) bad(id, `the heap takes 4 scraps, there are ${fd.scraps.length}`);
     for (const [n, pen] of Object.entries({ meadow: fd.meadow, coop: fd.coop, sty: fd.sty })) {
       for (const [x, y] of [[pen.x, pen.y], [pen.x + pen.w, pen.y], [pen.x, pen.y + pen.h], [pen.x + pen.w, pen.y + pen.h]] as [number, number][]) {
         if (!inside(grass, x, y)) bad(id, `farm ${n} corner (${x},${y}) is not on the green`);
       }
       if (pen.gate && toPath(pen.gate[0], pen.gate[1]) > 400) bad(id, `farm ${n} gate is far from any path`);
     }
-    // Packets lie in a row in front of the seed cart (see FarmEngine.packetAt).
-    fd.crops.forEach((c, k) => things.push({ n: `farm packet ${c}`, x: fd.seeds[0] - ((fd.crops.length - 1) * 42) / 2 + k * 42, y: fd.seeds[1] + 62, r: 0, tall: 40, kind: 'touch' }));
     if (ft) {
       fd.crops.forEach((c) => !ft.crops[c] && bad(id, `no name for crop ${c}`));
-      for (const l of ['drive', 'park', 'packet', 'sow', 'fill', 'water', 'egg', 'shoo', 'peels', 'manure', 'heap', 'turn', 'scoop', 'spread', 'ladybugs', 'poison', 'free', 'pick', 'mill', 'flour', 'bake', 'bread', 'crate', 'call', 'serve']) if (!ft.labels[l]) bad(id, `no farm label ${l}`);
+      for (const l of ['drive', 'park', 'packet', 'sow', 'fill', 'water', 'egg', 'shoo', 'peels', 'manure', 'heap', 'turn', 'scoop', 'spread', 'ladybugs', 'poison', 'free', 'pick', 'mill', 'flour', 'bake', 'bread', 'crate', 'call', 'serve', 'putBack', 'leaves', 'eggshells']) if (!ft.labels[l]) bad(id, `no farm label ${l}`);
       for (const l of ['key', 'clover', 'poison', 'compostReady', 'burp']) if (!ft.lines[l]) bad(id, `no farm lines ${l}`);
     }
     const steps: Record<string, number> = { plough: 3, sow: 4, compost: 4, pests: 2, harvest: 3, herd: 3, market: 1 };
@@ -235,7 +254,7 @@ for (const def of ISLES) {
       const need = 25 + Math.max(t.r, 14) + 4;
       if (d < need) bad(id, `${t.n} (${t.x},${t.y}) is on a path: ${d.toFixed(0)} < ${need}`);
     }
-    if (t.kind === 'solid' && !inside(grass, t.x, t.y) && !t.n.startsWith('prop afvoerpijp') && !t.n.startsWith('prop palm')) bad(id, `${t.n} (${t.x},${t.y}) is not on the green`);
+    if (t.kind === 'solid' && !inside(grass, t.x, t.y) && !t.n.startsWith('prop afvoerpijp') && !t.n.startsWith('prop palm') && !t.n.startsWith('farm container')) bad(id, `${t.n} (${t.x},${t.y}) is not on the green`);
     if (t.kind === 'touch' || t.n.startsWith('door') || t.n.startsWith('station') || t.n === 'shop') {
       // can the player stand near enough?
       const range = t.n.startsWith('door') ? t.r + 22 : t.n.startsWith('station') ? t.r + 36 : t.n === 'shop' ? 74 : t.n.startsWith('animal') ? 78 : 54;
@@ -265,6 +284,130 @@ for (const def of ISLES) {
     const sameSpot = (A.n.startsWith('spot') && B.n.startsWith('item')) || (A.n.startsWith('item') && B.n.startsWith('spot'));
     const d = Math.hypot(A.x - B.x, A.y - B.y);
     if (!sameSpot && d < Math.max(A.r, 16) + Math.max(B.r, 16) + 6) bad(id, `${A.n} and ${B.n} are too close: ${d.toFixed(0)}`);
+  }
+  // Waterland (waterland.ts): nothing stands in the river or a ditch, every path crosses water over a bridge
+  // or a plank, and the whole island can be walked to from the pier.
+  if (def.water && waters) {
+    const wd = def.water;
+    for (const t of things) if (!t.water && t.kind !== 'look' && waters.wet(t.x, t.y, Math.max(t.r, 10) + 6)) bad(id, `${t.n} (${t.x},${t.y}) stands in the river or a ditch`);
+    pathPts.forEach(([x, y]) => waters.wet(x, y) && bad(id, `a path runs through water at (${x.toFixed(0)},${y.toFixed(0)}) without a bridge`));
+    wd.crossings.forEach((c, i) => { if (!inside(sand, c.x + c.w / 2, c.y + c.h / 2)) bad(id, `crossing ${i} is not on land`); });
+    // The gauge stands in the river, next to the bridge: you read it from there.
+    if (![0, 1, 2, 3, 4, 5, 6, 7].some((a) => walk(wd.gauge[0] + Math.cos(a * Math.PI / 4) * 40, wd.gauge[1] + Math.sin(a * Math.PI / 4) * 40))) bad(id, 'the gauge cannot be reached');
+    wd.basins.forEach((b) => { if (!inside(sand, b.x, b.y)) bad(id, `basin ${b.id} is not on land`); });
+    // flood fill from the start, in steps of 16
+    const STEP = 16;
+    const key = (cx: number, cy: number) => cy * 4096 + cx;
+    const seen = new Set<number>();
+    const todo: [number, number][] = [[Math.round(g.start.x / STEP), Math.round(g.start.y / STEP)]];
+    seen.add(key(todo[0][0], todo[0][1]));
+    while (todo.length) {
+      const [cx, cy] = todo.pop()!;
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const nx = cx + dx;
+        const ny = cy + dy;
+        if (seen.has(key(nx, ny)) || !free(nx * STEP, ny * STEP)) continue;
+        seen.add(key(nx, ny));
+        todo.push([nx, ny]);
+      }
+    }
+    const near = (x: number, y: number, reach: number) => { for (let dx = -reach; dx <= reach; dx += STEP) for (let dy = -reach; dy <= reach; dy += STEP) if (seen.has(key(Math.round((x + dx) / STEP), Math.round((y + dy) / STEP)))) return true; return false; };
+    for (const t of things) if ((t.kind === 'touch' || t.n === 'shop') && !t.water && !near(t.x, t.y, t.n === 'shop' ? 80 : t.n.startsWith('animal') ? 80 : 56)) bad(id, `${t.n} (${t.x},${t.y}) cannot be walked to from the pier`);
+    g.paths.forEach((path, i) => path.forEach(([x, y]) => !near(x, y, 32) && bad(id, `path ${i} point (${x},${y}) cannot be walked to from the pier`)));
+    if (!text.water) bad(id, 'water island without water texts');
+    for (const h of [...new Set(wd.basins.map((b) => `wade-${b.fix ?? b.from}`))]) if (!text.water?.hints[h]) bad(id, `no water hint ${h}`);
+    for (const k of ['dijkhuis', 'weerhut', 'poldermolen', 'knotwilg', 'riet', 'punter', 'zwemvest', 'vestenrek', 'peilpaal', 'regenmeter', 'weerdagboek', 'hendel', 'dijk-droog', 'dijk-weg', 'sun', 'wx-rain']) if (!fs.existsSync(`${ART}/${k}.webp`)) bad(id, `water art ${k} missing`);
+    for (const k of WATER_ART) if (!fs.existsSync(`${ART}/${k}.webp`)) bad(id, `water art ${k} missing`);
+    // The punt: its waterways run straight (west-east or north-south), the first one west-east with a bank to step
+    // out on at both landing stages of job 1.
+    const ways = wd.canal.ditches.map((k) => wd.ditches[k]);
+    ways.forEach((w, k) => { if (w.length !== 2 || (w[0][0] !== w[1][0] && w[0][1] !== w[1][1])) bad(id, `waterway ${k} does not run straight`); });
+    const canal = ways[0];
+    const cy = canal[0][1];
+    if (canal.some((p) => p[1] !== cy)) bad(id, 'the canal does not run straight from west to east');
+    // Every other waterway can be reached from the first.
+    const joined = new Set([0]);
+    for (let n = 0; n < ways.length; n++) ways.forEach((w, k) => { if (!joined.has(k) && [...joined].some((m) => w.some(([x, y]) => toLine(ways[m], x, y) < 2) || ways[m].some(([x, y]) => toLine(w, x, y) < 2))) joined.add(k); });
+    ways.forEach((_, k) => { if (!joined.has(k)) bad(id, `waterway ${k} is not joined to the canal`); });
+    for (const [n, x] of [['mooring', wd.mooring], ['landing', wd.landing]] as const) {
+      if (x < Math.min(canal[0][0], canal[canal.length - 1][0]) + 60 || x > Math.max(canal[0][0], canal[canal.length - 1][0]) - 60) bad(id, `the ${n} is not on the canal`);
+      if (!free(x, cy - wd.canal.half - 16)) bad(id, `no bank to step out on at the ${n}`);
+      if (wd.crossings.some((c) => c.over === 'ditch' && x + 70 > c.x && x - 70 < c.x + c.w && Math.abs(c.y + c.h / 2 - cy) < c.h)) bad(id, `the ${n} lies under a bridge`);
+    }
+    if (Math.hypot(wd.rack[0] - wd.mooring, wd.rack[1] - cy) > 120) bad(id, 'the life jackets are too far from the punt');
+    // The drawbridges (waterland.ts): the ride to the square opens at least one, each lever stands on the bank
+    // where nothing else is, and two bridges over the canal are far enough apart for the punt to lie between them.
+    const draw = wd.crossings.filter((c) => c.over === 'ditch' && c.y < cy && c.y + c.h > cy);
+    if (!draw.some((c) => c.x > Math.min(wd.mooring, wd.landing) && c.x < Math.max(wd.mooring, wd.landing))) bad(id, 'no drawbridge between the punt and the landing');
+    for (const c of draw) {
+      const [lx, ly] = [c.x + c.w + 22, c.y + 2];
+      if (!free(lx, ly - 14)) bad(id, `the lever of the bridge at ${c.x} stands in something`);
+      if (Math.abs(wd.landing - (c.x + c.w / 2)) < c.w / 2 + 80) bad(id, `the landing is too close to the bridge at ${c.x}`);
+    }
+    draw.forEach((a, i) => draw.slice(i + 1).forEach((b) => Math.abs(a.x - b.x) < 400 && bad(id, `the bridges at ${a.x} and ${b.x} are too close together`)));
+    // Those over a waterway that runs north: the lever stands on the east bank, and there is room for the punt
+    // between the bridge and the corner with the canal.
+    for (const w of ways.slice(1)) {
+      if (w[0][0] !== w[1][0]) continue;
+      for (const c of wd.crossings) {
+        if (c.over !== 'ditch' || c.x > w[0][0] || c.x + c.w < w[0][0] || c.y + c.h < Math.min(w[0][1], w[1][1]) || c.y > Math.max(w[0][1], w[1][1])) continue;
+        if (!free(c.x + c.w + 14, c.y + c.h + 10)) bad(id, `the lever of the bridge at (${c.x},${c.y}) stands in something`);
+        if (Math.abs(cy - (c.y + c.h / 2)) < c.h / 2 + 130) bad(id, `the bridge at (${c.x},${c.y}) is too close to the canal`);
+      }
+    }
+    // Pools, landing stages and drifting branches: the pools on land, a bank to stand on by every stage, and
+    // each branch on a waterway, clear of the bridges.
+    wd.pools.forEach((o, k) => { for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) if (!inside(sand, o.x + dx * (o.rx + 8), o.y + dy * (o.ry + 8))) bad(id, `pool ${k} is not on land`); });
+    wd.stages.forEach((g, k) => { if (![[-1, 0], [1, 0], [0, -1], [0, 1]].some(([dx, dy]) => free(g.x + dx * 30, g.y + dy * 30))) bad(id, `no bank to stand on by stage ${k}`); });
+    wd.drift.forEach(([x, y], k) => {
+      if (!ways.some((w) => toLine(w, x, y) < 2)) bad(id, `branch ${k} is not on a waterway`);
+      if (wd.crossings.some((c) => x > c.x - 90 && x < c.x + c.w + 90 && y > c.y - 90 && y < c.y + c.h + 90)) bad(id, `branch ${k} lies too close to a bridge`);
+    });
+    for (const k of ['punter-op', 'drijftak']) if (!fs.existsSync(`${ART}/${k}.webp`)) bad(id, `water art ${k} missing`);
+    for (const l of ['jacket', 'board', 'moor', 'lever', 'fish', 'pole', 'gauge', 'temp', 'diary']) if (!text.water?.labels[l]) bad(id, `no water label ${l}`);
+    for (const h of ['jacketOn', 'toSquare', 'landed', 'noBank', 'bridgeShut', 'leverFoot', 'fishFoot', 'fishWhy', 'fished', 'allClear', 'stormDrift', 'poleLater', 'toKoos', 'measureFirst']) if (!text.water?.hints[h]) bad(id, `no water hint ${h}`);
+    for (const j of ['punter', 'weer']) if ((text.jobs[j]?.steps.length ?? 0) < 3) bad(id, `${j}: needs 3 steps`);
+    if ((text.water?.book.charts.length ?? 0) !== 2) bad(id, 'the weather diary needs two charts');
+  }
+  // The ice island (ice.ts): its floes lie in the sea, the bear's spot ashore is on land.
+  if (def.ice) {
+    const ice = def.ice;
+    ice.floes.forEach((f, i) => { if (inside(sand, f.x, f.y)) bad(id, `floe ${i} (${f.x},${f.y}) lies on land`); if (f.x + f.r * 1.05 > g.w) bad(id, `floe ${i} sticks out of the map`); });
+    if (!ice.floes[ice.bearFloe]) bad(id, 'bear floe does not exist');
+    if (inside(sand, ice.ship[0], ice.ship[1])) bad(id, 'the ship lies on land');
+    if (Math.hypot(ice.ship[0] - ice.quay[0], ice.ship[1] - ice.quay[1]) > 260) bad(id, 'the quay is too far from the ship');
+    if (!walk(ice.bearLand[0], ice.bearLand[1])) bad(id, `bear land spot (${ice.bearLand}) is not on land`);
+    if (!inside(grass, ice.camp[0], ice.camp[1])) bad(id, 'camp is not on the green');
+    const spots: [string, P][] = [['sled', ice.sled], ['cargo', ice.cargo], ['meter', ice.meter], ...ice.turbines.map((p, i): [string, P] => [`turbine ${i}`, p]), ...ice.panels.map((p, i): [string, P] => [`panel ${i}`, p]), ...ice.stakes.map((k, i): [string, P] => [`stake ${i}`, [k.x, k.y]]), ['drill', ice.drill], ['freezer', ice.freezer], ['board', ice.board], ['hut', ice.hut], ['cave', ice.cave], ['post', ice.post], ['quay', ice.quay], ...ice.soot.map((p, i): [string, P] => [`soot ${i}`, p]), ['photo', ice.photo], ['snowman', ice.snowman]];
+    for (const [n, [x, y]] of spots) {
+      if (!walk(x, y)) bad(id, `ice ${n} (${x},${y}) is not on land`);
+      if (inPond(x, y, 20)) bad(id, `ice ${n} (${x},${y}) is in a pond`);
+      if (n !== 'sled' && toPath(x, y) < 44) bad(id, `ice ${n} (${x},${y}) is on a path`);
+      for (const t of things) if (t.kind !== 'look' && Math.hypot(t.x - x, t.y - y) < Math.max(t.r, 16) + 30) bad(id, `ice ${n} (${x},${y}) is too close to ${t.n}`);
+    }
+    const jt = def.jobs.filter((job) => job.kind === 'ice');
+    if (!text.ice) bad(id, 'ice island without ice texts');
+    for (const l of ['harness', 'hitch', 'drive', 'park', 'crate', 'panel', 'build', 'genoff', 'read', 'board', 'drill', 'freeze', 'hut', 'cable', 'plug', 'broom', 'sweep', 'cave', 'post', 'photo']) if (!text.ice?.labels[l]) bad(id, `no ice label ${l}`);
+    for (const l of ['harness', 'ready', 'toCamp', 'allBuilt', 'notYet', 'toBoard', 'hurry', 'melted']) if (!text.ice?.hints[l]) bad(id, `no ice hint ${l}`);
+    jt.forEach((job) => (text.jobs[job.id]?.steps.length ?? 0) < 3 && bad(id, `${job.id}: ice job needs 3 steps`));
+    // The science: a stake shows more stripes now than a year ago; the screens have their texts.
+    ice.stakes.forEach((k, i) => { if (k.now <= k.before) bad(id, `stake ${i}: no more stripes now than before`); if (k.now > 8) bad(id, `stake ${i}: too many stripes to count`); });
+    const melts = ice.stakes.map((k) => k.now - k.before).sort((a, b) => a - b);
+    if (melts.some((m, i) => m !== i + 1)) bad(id, `stakes must melt 1 to ${ice.stakes.length} stripes, one each (board puzzle): ${melts}`);
+    for (let i = 0; i < ice.stakes.length; i++) for (let j = i + 1; j < ice.stakes.length; j++) if (Math.hypot(ice.stakes[i].x - ice.stakes[j].x, ice.stakes[i].y - ice.stakes[j].y) < 120) bad(id, `stakes ${i} and ${j} too close`);
+    const core = def.jobs.find((job) => job.kind === 'ice' && job.task === 'core');
+    if (core?.kind === 'ice' && (text.ice?.core.done.length ?? 0) < core.need) bad(id, 'fewer core done lines than cores');
+    // A set of five bubble facts for every core.
+    const sets = text.ice?.core.bubbles ?? [];
+    if (core?.kind === 'ice' && (sets.length < core.need || sets.some((set) => set.length < 5))) bad(id, 'core needs 5 bubble lines for every core');
+    for (const k of ['layers', 'stone', 'bubbles', 'blue', 'drips', 'stream']) if (!text.ice?.cave?.facts[k] || !text.ice?.cave?.names[k]) bad(id, `no cave name or fact ${k}`);
+    for (const k of ['glacier', 'floes', 'bear', 'snow', 'pools', 'green']) if (!text.ice?.thenNow?.found[k]) bad(id, `no then-and-now text ${k}`);
+    const mt = text.ice?.match;
+    if (!mt || mt.causes.length !== 5 || mt.effects.length !== 5) bad(id, 'the matching game needs five causes and five effects');
+    for (const h of ['toCable', 'toQuay', 'plugged', 'toSoot', 'swept']) if (!text.ice?.hints[h]) bad(id, `no ice hint ${h}`);
+    const measure = def.jobs.find((job) => job.kind === 'ice' && job.task === 'measure');
+    if (measure?.kind === 'ice' && measure.need !== ice.stakes.length + 1) bad(id, 'measure job need is not stakes + board');
+    for (const a of ['sledehond', 'sledehond-tuig', 'hondenslee', 'tuig', 'kennel', 'turbine-kist', 'paneel', 'generator', 'smeltpaal', 'ijsboor', 'ijskern', 'vriezer', 'meetbord', 'roet', 'bezem', 'walstroom', 'stekker', 'proefhut', 'ijsgrot', 'doek-zwart', 'doek-wit', 'warmtelamp', 'steen', 'vrachtschip', 'grot-binnen', 'fotobord', 'ijsblok', 'ijsschots', 'sneeuwvlok', 'polarbear-sad']) if (!fs.existsSync(`${ART}/${a}.webp`)) bad(id, `ice art ${a} missing`);
   }
   if (!free(g.start.x, g.start.y)) bad(id, 'start is blocked');
 }

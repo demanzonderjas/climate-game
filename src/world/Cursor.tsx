@@ -53,7 +53,9 @@ export function Cursor({ hint, scale }: { hint: Hud['cursor']; scale: number }) 
       root.classList.add('has-mouse');
       setShown(true);
       setOver(overOf(e.target));
-      const x = e.clientX > window.innerWidth - 190 * size.current;
+      // How wide the label is (names make it long), plus the hand it hangs from.
+      const tip = el.current?.querySelector<HTMLElement>('.cursor__tip')?.offsetWidth ?? 160;
+      const x = e.clientX > window.innerWidth - (tip + 36) * size.current;
       const y = e.clientY > window.innerHeight - 90 * size.current;
       setFlip((now) => (now.x === x && now.y === y ? now : { x, y }));
     };

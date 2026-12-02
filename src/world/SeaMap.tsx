@@ -4,7 +4,7 @@ import { fmt, useT } from '../i18n';
 import { play } from '../lib/sound';
 import { useWindowSize } from '../lib/useWindowSize';
 import { type Look } from './draw';
-import { playerFace, useDollReady } from './doll';
+import { playerKid, useDollReady } from './doll';
 import type { Hud } from './engine';
 import type { P } from './geo';
 
@@ -17,7 +17,7 @@ import type { P } from './geo';
 // would take and shows what is going on there; a click sails. With a finger the
 // first tap does the pointing and the second tap sails.
 
-const ART = ['kanjer', 'stad', 'boer', 'ijs', 'koraal'];
+const ART = ['kanjer', 'stad', 'boer', 'ijs', 'water', 'koraal'];
 
 type Layout = {
   w: number;
@@ -32,14 +32,14 @@ type Layout = {
 
 /** Side by side on a wide screen, one below the other on a tall one. */
 const WIDE: Layout = {
-  w: 1200, h: 760, size: 220,
-  at: [[145, 520], [380, 200], [610, 520], [840, 200], [1060, 510]],
-  fish: [[40, 110, 1], [600, 330, 1], [340, 710, -1], [1160, 360, -1], [530, 70, 1]],
+  w: 1200, h: 760, size: 205,
+  at: [[125, 525], [310, 200], [505, 525], [695, 200], [890, 525], [1075, 205]],
+  fish: [[40, 110, 1], [600, 350, 1], [310, 720, -1], [1150, 420, -1], [500, 70, 1]],
 };
 const TALL: Layout = {
-  w: 640, h: 1200, size: 205,
-  at: [[175, 1000], [465, 790], [175, 580], [465, 370], [190, 160]],
-  fish: [[470, 1110, 1], [600, 600, -1], [480, 110, 1], [30, 380, 1], [40, 830, 1]],
+  w: 640, h: 1200, size: 190,
+  at: [[175, 1050], [465, 870], [175, 690], [465, 510], [175, 330], [465, 150]],
+  fish: [[470, 1130, 1], [330, 610, -1], [150, 110, 1], [320, 420, 1], [330, 960, 1]],
 };
 const FISH_COLOURS = [['#ff9f43', '#ff6b5e'], ['#ffd23f', '#ff9f43'], ['#5ec8f2', '#3a7bd5'], ['#ff8fb1', '#e85d8a'], ['#7bd389', '#3aa25e']];
 
@@ -54,8 +54,10 @@ const BOAT = (() => {
   const x = -320 * k;
   const y = 8 - 607 * k;
   const rail = [[-20, 421], [200, 421], [200, 446], [349, 443], [660, 376], [660, 660], [-20, 660]];
-  return { k, x, y, size: 640 * k, hull: rail.map(([px, py]) => `${x + px * k},${y + py * k}`).join(' ') };
+  return { k, x, y, size: 640 * k, seat: x + 270 * k, rail: y + 446 * k, hull: rail.map(([px, py]) => `${x + px * k},${y + py * k}`).join(' ') };
 })();
+/** How tall the kid on board is, on the map. */
+const KID = 48;
 
 /** A gentle bend between two docks, so the boat sails around the islands instead of over them. */
 function bendOf(a: P, b: P): P {
@@ -155,7 +157,9 @@ export function SeaMap({ hud, look, names, trip, onSail, onArrived, onClose, hin
     if (!hud.isles[i].open) {
       setNope(i);
       window.setTimeout(() => setNope((now) => (now === i ? null : now)), 500);
-      play('bad');
+      play('hmm');
+      // Point at it, so the line above the map says why it is locked (a finger has no hover).
+      setPicked(i);
       return;
     }
     play('tap');
@@ -177,7 +181,14 @@ export function SeaMap({ hud, look, names, trip, onSail, onArrived, onClose, hin
     ? names[trip.to].about
     : focus === null
       ? w.body
-      : `${names[focus].name}: ${hud.isles[focus].open ? names[focus].about : w.locked}`;
+      : `${names[focus].name}: ${
+          hud.isles[focus].open
+            ? names[focus].about
+            : // Locked: say which island has to be healthy first.
+              focus > 0
+              ? fmt(t.world.doeboek.locked.isle, { isle: names[focus - 1].name })
+              : w.locked
+        }`;
 
   return (
     <div className="sea" onPointerDown={(e) => (finger.current = e.pointerType === 'touch')}>
@@ -303,7 +314,8 @@ export function SeaMap({ hud, look, names, trip, onSail, onArrived, onClose, hin
               <g transform={`rotate(${trip ? Math.sin(along * 26) * 3 : 0}) scale(${heading} 1)`} style={{ transition: 'transform .35s ease' }}>
                 <ellipse cx={0} cy={8} rx={46} ry={8} className="sea__wake" />
                 <image href={artUrl('boat-world')} x={BOAT.x} y={BOAT.y} width={BOAT.size} height={BOAT.size} />
-                <image href={playerFace(look)} x={-30} y={BOAT.y + 446 * BOAT.k - 34} width={40} height={40} />
+                {/* The whole kid (a portrait is cropped too tight), feet in the hull so only head and shoulders show. */}
+                <image href={playerKid(look)} x={BOAT.seat - KID * 0.475} y={BOAT.rail + KID * 0.45 - KID * 1.2} width={KID * 0.95} height={KID * 1.2} />
                 {/* The hull again, over your shoulders: you stand in the boat. */}
                 <clipPath id="sea-hull">
                   <polygon points={BOAT.hull} />
