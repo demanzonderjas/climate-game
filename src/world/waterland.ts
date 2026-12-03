@@ -122,6 +122,7 @@ const WX_WATER: Record<Wx, Levels> = {
   smog: CALM,
   snow: CALM,
   wind: { ...CALM, sea: 0.68 },
+  drizzle: { ...CALM, river: 0.42, ditch: 0.54, rain: 0.25, dry: 0 },
   rain: { river: 0.7, ditch: 0.82, sea: 0.45, rain: 0.7, dry: 0 },
   storm: { river: 1, ditch: 1, sea: 1, rain: 1, dry: 0 },
   heat: { river: 0.18, ditch: 0.1, sea: 0.3, rain: 0, dry: 1 },

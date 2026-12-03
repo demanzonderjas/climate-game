@@ -47,8 +47,12 @@ const CUT_SPAN = 0.38;
  */
 type Unit = 'litre' | 'kilo' | 'stomachs' | 'hours';
 /** A picture above a question: things (a few of the same, or half of one) and short bits of text. */
-type Pic = { art: string; n?: number; half?: boolean } | { text: string } | { arrow: true };
-type Quiz = { id: string; right: number; choices: number[]; unit: Unit; pic: (u: (unit: Unit | 'whey', n?: number) => string) => Pic[] };
+type Pic = { art: string; n?: number; half?: boolean; small?: boolean; tag?: string } | { text: string } | { arrow: true };
+/**
+ * A picture is one row, or several: then the first row is the worked example (the rule), the last the question.
+ * `solved` is true once the right answer is picked, so the picture can show the answer.
+ */
+type Quiz = { id: string; right: number; choices: number[]; unit: Unit; pic: (u: (unit: Unit | 'whey', n?: number) => string, solved: boolean) => Pic[] | Pic[][] };
 const FACTS: Quiz[] = [
   { id: 'milk', right: 25, choices: [2, 25, 200], unit: 'litre', pic: () => [{ art: 'koe' }, { arrow: true }, { art: 'melkemmer' }, { text: '?' }] },
   { id: 'water', right: 100, choices: [10, 100, 1000], unit: 'litre', pic: () => [{ art: 'koe' }, { text: '?' }] },
@@ -56,7 +60,24 @@ const FACTS: Quiz[] = [
   { id: 'eat', right: 8, choices: [1, 8, 20], unit: 'hours', pic: () => [{ art: 'koe' }, { text: '?' }] },
 ];
 const SUMS: Quiz[] = [
-  { id: 'kilo', right: KILOS, choices: [KILOS, LITRES, 10], unit: 'kilo', pic: (u) => [{ art: 'melkemmer', n: 4 }, { text: `${LITRES} ${u('litre')}` }, { arrow: true }, { art: 'kaas-jong' }, { text: `? ${u('kilo')}` }] },
+  {
+    id: 'kilo',
+    right: KILOS,
+    choices: [KILOS, LITRES, 10],
+    unit: 'kilo',
+    // The rule (one bucket of 10 litres makes one small cheese of 1 kilo), then the same picture with four buckets.
+    // Once answered, the cheese at the end turns into four small ones: one for every bucket.
+    pic: (u, solved) => [
+      [{ art: 'melkemmer' }, { text: `10 ${u('litre')}` }, { arrow: true }, { art: 'kaas-jong', small: true }, { text: `1 ${u('kilo', 1)}` }],
+      [
+        { art: 'melkemmer', n: 4, tag: `10 ${u('litre')}` },
+        { text: `${LITRES} ${u('litre')}` },
+        { arrow: true },
+        solved ? { art: 'kaas-jong', n: KILOS, small: true, tag: `1 ${u('kilo', 1)}` } : { art: 'kaas-jong', small: true },
+        { text: `${solved ? KILOS : '?'} ${u('kilo')}` },
+      ],
+    ],
+  },
   { id: 'buckets', right: LITRES, choices: [14, LITRES, 400], unit: 'litre', pic: (u) => [{ art: 'melkemmer', n: 4 }, { text: `4 × 10 ${u('litre')} = ?` }] },
   { id: 'whey', right: LITRES - KILOS, choices: [KILOS, LITRES - KILOS, LITRES + KILOS], unit: 'litre', pic: (u) => [{ text: `${LITRES} ${u('litre')}` }, { arrow: true }, { art: 'kaas-jong' }, { text: `${KILOS} ${u('kilo')} + ? ${u('litre')} ${u('whey')}` }] },
   { id: 'half', right: KILOS / 2, choices: [KILOS / 2, KILOS * 2, KILOS - 1], unit: 'kilo', pic: (u) => [{ art: 'kaas-jong' }, { text: `${KILOS} ${u('kilo')}` }, { arrow: true }, { art: 'kaas-jong', half: true, n: 2 }, { text: `? ${u('kilo')}` }] },
@@ -97,6 +118,36 @@ const shuffle = <T,>(list: T[]) => {
   return a;
 };
 const inMilk = ([u, v]: Pt, pad = 1.1) => ((u - MILK.x) / MILK.rx) ** 2 + ((v - MILK.y) / MILK.ry) ** 2 <= pad;
+
+/** One part of a question's picture: a thing (alone, a few, or two halves), a bit of text, or an arrow. */
+function renderPic(p: Pic, k: number) {
+  if ('text' in p) return <b key={`pic${k}`}>{p.text}</b>;
+  if ('arrow' in p)
+    return (
+      <span key={`pic${k}`} className="kz__arrow">
+        →
+      </span>
+    );
+  if (p.half)
+    return (
+      <span key={`pic${k}`} className="kz__halves">
+        <Art id={p.art} className="kz__half kz__half--l" />
+        <Art id={p.art} className="kz__half kz__half--r" />
+      </span>
+    );
+  if (p.n || p.tag)
+    return (
+      <span key={`pic${k}`} className={['kz__buckets', p.small && 'is-small', (p.n ?? 1) === 1 && 'is-one', (p.n ?? 1) > 2 && 'is-many'].filter(Boolean).join(' ')}>
+        {Array.from({ length: p.n ?? 1 }, (_, i) => (
+          <span key={i} className="kz__thing">
+            <Art id={p.art} />
+            {p.tag && <small>{p.tag}</small>}
+          </span>
+        ))}
+      </span>
+    );
+  return <Art key={`pic${k}`} id={p.art} className={p.small ? 'is-small' : ''} />;
+}
 
 export function Kaas({ onDone, debug, round = 0 }: Props) {
   const t = useT();
@@ -585,32 +636,21 @@ export function Kaas({ onDone, debug, round = 0 }: Props) {
       <div className="kz__stage">
         {(step === 'guess' || step === 'sum') && (
           <div className="kz__quiz">
-            <div className="kz__quiz-pic">
-              {(step === 'guess' ? fact : sum).pic(unitOf).map((p, k) =>
-                'art' in p ? (
-                  p.half ? (
-                    <span key={`pic${k}`} className="kz__halves">
-                      <Art id={p.art} className="kz__half kz__half--l" />
-                      <Art id={p.art} className="kz__half kz__half--r" />
-                    </span>
-                  ) : p.n ? (
-                    <span key={`pic${k}`} className="kz__buckets">
-                      {Array.from({ length: p.n }, (_, i) => (
-                        <Art key={i} id={p.art} className={p.half ? 'kz__half' : ''} />
-                      ))}
-                    </span>
-                  ) : (
-                    <Art key={`pic${k}`} id={p.art} className={p.half ? 'kz__half' : ''} />
-                  )
-                ) : 'text' in p ? (
-                  <b key={`pic${k}`}>{p.text}</b>
-                ) : (
-                  <span key={`pic${k}`} className="kz__arrow">
-                    →
-                  </span>
-                ),
-              )}
-            </div>
+            {(() => {
+              const pic = (step === 'guess' ? fact : sum).pic(unitOf, rightPick !== null);
+              const rows = Array.isArray(pic[0]) ? (pic as Pic[][]) : [pic as Pic[]];
+              if (rows.length === 1) return <div className="kz__quiz-pic">{rows[0].map((p, k) => renderPic(p, k))}</div>;
+              // Several rows share their columns, so the example and the question line up part for part.
+              return (
+                <div className="kz__quiz-rows" style={{ gridTemplateColumns: `repeat(${Math.max(...rows.map((r) => r.length))}, auto)` }}>
+                  {rows.map((row, r) => (
+                    <div key={r} className={['kz__quiz-pic', 'kz__quiz-pic--row', r === 0 && 'is-example'].filter(Boolean).join(' ')}>
+                      {row.map((p, k) => renderPic(p, k))}
+                    </div>
+                  ))}
+                </div>
+              );
+            })()}
             <div className="kz__choices">
               {(step === 'guess' ? guessChoices : sumChoices).map((n) => (
                 <button

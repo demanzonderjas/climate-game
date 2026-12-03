@@ -2,7 +2,7 @@ import { fmt, type Strings } from '../i18n';
 import { eatsFruit, kanjerHealth, type Save } from './engine';
 import { KANJER } from './geo';
 import { ISLES, ISLE_HEALTH } from './isles';
-import { activeJob, count, isDone, stateOf } from './isles/progress';
+import { activeJob, count, isDone, puzzlesDone, stateOf } from './isles/progress';
 import type { IsleDef } from './isles/types';
 import * as M from './map';
 import { roomText, type Room } from './rooms';
@@ -110,7 +110,7 @@ const TREES: Record<number, { tree: string; fruit: string } | undefined> = {
 /** Little things that belong to one island only. */
 const OWN: Record<number, { id: FunId; art: string; deed: string; opens?: (c: Ctx) => string | null }[]> = {
   0: [
-    { id: 'pond', art: 'g-duck', deed: 'poke:pond' },
+    { id: 'pond', art: 'watering-can', deed: 'fill' },
     { id: 'mill', art: 'wind', deed: 'poke:mill', opens: (c) => (c.s.mills.some((m) => m >= 1) ? null : 'mill') },
   ],
   1: [
@@ -203,7 +203,7 @@ function kanjerJobs(c: Ctx, t: Strings): Entry[] {
     { id: 'litter', art: 'bottle', n: s.sorted.length, of: M.LITTER.length },
     { id: 'trees', art: 'g-sprout', n: s.spots.filter((n) => n >= 5).length, of: M.SPOTS.length },
     { id: 'wind', art: 'wind', n: s.mills.filter((m) => m >= 1).length, of: M.MILLS.length },
-    { id: 'factory', art: 'factory', n: s.factoryOff ? 1 : 0, of: 1 },
+    { id: 'factory', art: 'kolencentrale', n: s.factoryOff ? 1 : 0, of: 1 },
   ];
   const first = parts.findIndex((p) => p.n < p.of);
   return parts.map((p, k) =>
@@ -246,7 +246,7 @@ function games(def: IsleDef | undefined, c: Ctx, t: Strings): Entry[] {
     if (job.kind !== 'craft') return;
     job.doors.forEach((d, k) => {
       if (!d.room) return;
-      const solved = job.doors.length > 1 ? st.jobs[j][k] >= 1 : st.jobs[j].slice(0, job.puzzles.length).every(Boolean);
+      const solved = job.doors.length > 1 ? st.jobs[j][k] >= 1 : puzzlesDone(job, st.jobs[j]);
       list.push(room(`${def.id}:door:${j}:${k}`, d.art, d.room, solved ? null : fmt(b.locked.after, { job: t.isles[def.id].jobs[job.id].title })));
     });
   });

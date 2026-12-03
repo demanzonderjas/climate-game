@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { drawKid, faceUrl, kidUrl, RIDE_CRANK, type Look, type Pose } from './draw';
+import { drawFace, emote, faceNow, type Emote, type Face } from './face';
 
 // Everybody in the game as painted, generated parts instead of shapes drawn in code.
 // The parts and kid.json come from scripts/art/kid-build.mjs: for two bodies (kid and grown-up) and
@@ -110,7 +111,7 @@ const canvas = (w: number, h: number) => {
  * A shading layer in `colour`: the key colour's own lightness `ref` becomes the colour's lightness,
  * darker and lighter shading stays darker and lighter (squeezed so black stays black, white white).
  */
-function tinted(img: HTMLImageElement, ref: number, colour: string): HTMLCanvasElement {
+function tinted(img: HTMLImageElement | HTMLCanvasElement, ref: number, colour: string): HTMLCanvasElement {
   const c = canvas(img.width, img.height);
   const ctx = c.getContext('2d')!;
   ctx.drawImage(img, 0, 0);
@@ -147,6 +148,44 @@ function partsOf(look: Look, v: View, ride: boolean) {
   if (v.parts[hair]) list.push({ name: hair, under: hat && v.parts[hat]?.clip ? hat : undefined });
   if (hat && v.parts[hat]) list.push({ name: hat });
   return list;
+}
+
+/** Paints one part of a look (its fixed colours and its tinted layers) where it goes on a sprite. Its pictures must be loaded. */
+function paint(c: CanvasRenderingContext2D, look: Look, view: ViewName, name: string) {
+  const body = bodyOf(look);
+  const v = meta!.bodies[body].views[view];
+  const part = v.parts[name];
+  const colours: Record<Tint, string> = { skin: look.skin, shirt: look.shirt, pants: look.pants, hair: look.hair, cap: look.cap ?? '#3fbf63' };
+  // Small bits of skin or clothes in other parts use the base's lightness, so they match.
+  const base = v.parts.base.tints;
+  const refs: Partial<Record<Tint, number>> = { skin: base.skin, shirt: base.shirt, pants: base.pants };
+  c.drawImage(images.get(`${file(body, view, name)}.webp`)!, part.x, part.y);
+  for (const [tint, ref] of Object.entries(part.tints) as [Tint, number][]) {
+    c.drawImage(tinted(images.get(`${file(body, view, name, tint)}.png`)!, refs[tint] ?? ref, colours[tint]), part.x, part.y);
+  }
+}
+
+/** Just the glasses of a look, on a sheet of the sprite's size: put back over a face drawn anew (see face.ts). */
+const glassSheets = new Map<string, HTMLCanvasElement>();
+function glassesOf(look: Look, view: ViewName): HTMLCanvasElement | null {
+  if (!look.glasses || !meta) return null;
+  const v = meta.bodies[bodyOf(look)].views[view];
+  if (!v.parts.glasses) return null;
+  const key = `${view}:${JSON.stringify(look)}`;
+  let sheet = glassSheets.get(key);
+  if (!sheet) {
+    sheet = canvas(v.w, v.h);
+    paint(sheet.getContext('2d')!, look, view, 'glasses');
+    glassSheets.set(key, sheet);
+  }
+  return sheet;
+}
+
+/** The face of this look right now, drawn over its sprite in the sprite's own pixels. */
+function faceOver(ctx: CanvasRenderingContext2D, s: HTMLCanvasElement, look: Look, view: ViewName, face: Face, bob: number) {
+  if (view === 'back') return;
+  const glasses = glassesOf(look, view);
+  drawFace(ctx, s, bodyOf(look), view, face, bob, performance.now() / 1000, glasses ? () => ctx.drawImage(glasses, 0, -bob) : undefined);
 }
 
 const sprites = new Map<string, HTMLCanvasElement>();
@@ -189,17 +228,7 @@ function sprite(look: Look, view: ViewName, ride = false): HTMLCanvasElement | n
 
   const out = canvas(v.w, v.h);
   const ctx = out.getContext('2d')!;
-  const colours: Record<Tint, string> = { skin: look.skin, shirt: look.shirt, pants: look.pants, hair: look.hair, cap: look.cap ?? '#3fbf63' };
-  // Small bits of skin or clothes in other parts use the base's lightness, so they match.
-  const base = v.parts.base.tints;
-  const refs: Partial<Record<Tint, number>> = { skin: base.skin, shirt: base.shirt, pants: base.pants };
-  const draw = (c: CanvasRenderingContext2D, name: string) => {
-    const part = v.parts[name];
-    c.drawImage(images.get(`${file(body, view, name)}.webp`)!, part.x, part.y);
-    for (const [tint, ref] of Object.entries(part.tints) as [Tint, number][]) {
-      c.drawImage(tinted(images.get(`${file(body, view, name, tint)}.png`)!, refs[tint] ?? ref, colours[tint]), part.x, part.y);
-    }
-  };
+  const draw = (c: CanvasRenderingContext2D, name: string) => paint(c, look, view, name);
   for (const { name, under } of list) {
     const part = v.parts[name];
     if (part.erase) {
@@ -305,6 +334,47 @@ export function dollClothesUrl(look: Look): string | null {
   });
 }
 
+/**
+ * A shop picture of a piece of clothing (public/art/wear-*.webp) with its plain grey fabric in `colour`,
+ * shaded as painted: the same tinting as the people, so it matches what the kid will wear. Pixels with
+ * colour of their own (outlines, buttons, a red band) and pure white stay as they are. Null while it loads.
+ */
+export function wearUrl(art: string, colour?: string): string | null {
+  return remember(`wear:${art}:${colour ?? ''}`, () => {
+    // `need` loads from art/kid/: the shop pictures are one folder up.
+    const src = `../${art}.webp`;
+    if (!need([src])) return null;
+    const img = images.get(src)!;
+    const out = canvas(img.width, img.height);
+    const ctx = out.getContext('2d')!;
+    ctx.drawImage(img, 0, 0);
+    if (!colour) return out;
+    // The grey fabric on a sheet of its own; its most common lightness is the key that becomes `colour`.
+    const pixels = ctx.getImageData(0, 0, out.width, out.height);
+    const d = pixels.data;
+    const fabric = new Uint8ClampedArray(d.length);
+    const count = new Array(256).fill(0);
+    for (let i = 0; i < d.length; i += 4) {
+      const max = Math.max(d[i], d[i + 1], d[i + 2]);
+      const min = Math.min(d[i], d[i + 1], d[i + 2]);
+      if (d[i + 3] < 40 || max < 70 || max > 246 || max - min > 18) continue;
+      const v = Math.round((d[i] + d[i + 1] + d[i + 2]) / 3);
+      fabric.set([v, v, v, d[i + 3]], i);
+      count[v]++;
+    }
+    const key = count.indexOf(Math.max(...count));
+    const sheet = canvas(out.width, out.height);
+    sheet.getContext('2d')!.putImageData(new ImageData(fabric, out.width, out.height), 0, 0);
+    ctx.drawImage(tinted(sheet, (key / 255) * 100, colour), 0, 0);
+    return out;
+  });
+}
+
+/** A shop picture of clothes as a picture: painted once loaded, empty while it loads. */
+export function playerWear(art: string, colour?: string): string {
+  return wearUrl(art, colour) ?? EMPTY;
+}
+
 /** For React: renders again whenever more pictures have loaded. */
 export function useDollReady(): number {
   const [version, setVersion] = useState(0);
@@ -371,7 +441,7 @@ export function dollTall(look: Look): number {
  * saddle 16 units above it, the arm reaches for the handlebar and the legs pedal round `RIDE_CRANK`.
  * Seen from the front or the back the legs just pump up and down.
  */
-export function drawDoll(ctx: CanvasRenderingContext2D, x: number, y: number, look: Look, pose: Pose, held?: () => void): boolean {
+export function drawDoll(ctx: CanvasRenderingContext2D, x: number, y: number, look: Look, pose: Pose, held?: () => void, shape = false): boolean {
   const view: ViewName = pose.facing === 'side' ? 'side' : pose.facing === 'up' ? 'back' : 'front';
   const sideRide = !!pose.ride && view === 'side';
   const s = sprite(look, view, sideRide);
@@ -379,12 +449,14 @@ export function drawDoll(ctx: CanvasRenderingContext2D, x: number, y: number, lo
   const v = meta.bodies[bodyOf(look)].views[view];
   const k = TALL[bodyOf(look)] / v.tall; // world units per picture pixel
   const moving = pose.moving || !!pose.ride;
+  // Only the outline (for the glow around somebody pointed at): no face, no shadow.
+  const face = shape ? null : faceNow(ctx, JSON.stringify(look), x, y, pose.moving, !!pose.ride, pose.facing);
   const swing = moving ? Math.sin(pose.phase) : 0;
   const bob = pose.ride ? 0 : (moving ? Math.abs(Math.cos(pose.phase)) * 2.5 : Math.sin(pose.time * 2.2) * 0.6) / k;
 
   ctx.save();
   ctx.translate(x, y);
-  if (!pose.ride) {
+  if (!pose.ride && !shape) {
     ctx.fillStyle = 'rgba(20,40,60,.2)';
     ctx.beginPath();
     ctx.ellipse(0, 0, 18, 6, 0, 0, Math.PI * 2);
@@ -392,7 +464,7 @@ export function drawDoll(ctx: CanvasRenderingContext2D, x: number, y: number, lo
   }
   if (pose.flip) ctx.scale(-1, 1);
   if (sideRide) {
-    drawRider(ctx, s, v, k, pose.phase);
+    drawRider(ctx, s, v, k, pose.phase, () => face && faceOver(ctx, s, look, view, face, 0));
     if (held) {
       ctx.translate(14, -24);
       ctx.scale(HELD, HELD);
@@ -440,6 +512,7 @@ export function drawDoll(ctx: CanvasRenderingContext2D, x: number, y: number, lo
   }
   // The body above the legs, bobbing.
   ctx.drawImage(s, 0, 0, v.w, v.legs + 1, 0, -bob, v.w, v.legs + 1);
+  if (face) faceOver(ctx, s, look, view, face, bob);
   if (held && view !== 'back') hands();
   ctx.restore();
   return true;
@@ -450,7 +523,7 @@ export function drawDoll(ctx: CanvasRenderingContext2D, x: number, y: number, lo
  * and bends so the foot stays on its pedal: a little two-bone reach from the hip to the pedal.
  * Painted legs are short, so they are drawn a bit longer to reach the pedals of the bike.
  */
-function drawRider(ctx: CanvasRenderingContext2D, s: HTMLCanvasElement, v: View, k: number, phase: number) {
+function drawRider(ctx: CanvasRenderingContext2D, s: HTMLCanvasElement, v: View, k: number, phase: number, face: () => void) {
   const { legs, far } = legsOf(s, v);
   const legH = v.feet.y + 4 - v.legs;
   const half = legH / 2;
@@ -485,6 +558,8 @@ function drawRider(ctx: CanvasRenderingContext2D, s: HTMLCanvasElement, v: View,
   ctx.translate(hip[0], hip[1]);
   ctx.scale(k, k);
   ctx.drawImage(s, 0, 0, v.w, v.legs + 1, -v.feet.x, -v.legs, v.w, v.legs + 1);
+  ctx.translate(-v.feet.x, -v.legs);
+  face();
   ctx.restore();
 }
 
@@ -572,13 +647,168 @@ export function drawPerson(ctx: CanvasRenderingContext2D, x: number, y: number, 
     return;
   }
   if (start !== undefined) poofed.delete(key);
-  if (drawDoll(ctx, x, y, look, pose, held)) return;
+  if (isLit(ctx, x, y)) drawOutline(ctx, x, y, look, pose, tall);
+  if (drawDoll(ctx, x, y, look, pose, held)) {
+    rememberDrawn(ctx, x, y, look, pose, tall);
+    return;
+  }
   if (broken) drawKid(ctx, x, y, look, pose, held);
   else waiting.add(key);
 }
 
+// ---- the outline around somebody pointed at ----
+
+/** Where the person pointed at stands, on the canvas (device pixels), or null. */
+let lit: { canvas: HTMLCanvasElement; x: number; y: number } | null = null;
+let litPulse = 0;
+
+/**
+ * Lights up whoever is drawn standing at (x, y) in this world (with the transform `ctx` has now):
+ * a yellow outline around their picture, as around a house you point at. Null: nobody.
+ */
+export function lightPerson(ctx: CanvasRenderingContext2D, at: { x: number; y: number } | null, pulse = 0) {
+  if (!at) {
+    lit = null;
+    return;
+  }
+  const p = ctx.getTransform().transformPoint(new DOMPoint(at.x, at.y));
+  lit = { canvas: ctx.canvas, x: p.x, y: p.y };
+  litPulse = pulse;
+}
+
+function isLit(ctx: CanvasRenderingContext2D, x: number, y: number): boolean {
+  if (!lit || lit.canvas !== ctx.canvas) return false;
+  const m = ctx.getTransform();
+  const p = m.transformPoint(new DOMPoint(x, y));
+  return Math.hypot(p.x - lit.x, p.y - lit.y) < 6 * (Math.hypot(m.a, m.b) || 1);
+}
+
+/** Somebody drawn lately: where on which canvas, for pointing at their picture (see `onPerson`). */
+type Drawn = { canvas: HTMLCanvasElement; m: DOMMatrix; x: number; y: number; look: Look; pose: Pose; tall: number; at: number };
+const drawn: Drawn[] = [];
+
+function rememberDrawn(ctx: CanvasRenderingContext2D, x: number, y: number, look: Look, pose: Pose, tall: number) {
+  const at = now();
+  while (drawn.length && (at - drawn[0].at > 0.3 || drawn.length > 200)) drawn.shift();
+  drawn.push({ canvas: ctx.canvas, m: ctx.getTransform(), x, y, look, pose: { ...pose }, tall, at });
+}
+
+let shapeCanvas: HTMLCanvasElement | null = null;
+
+/**
+ * The person's shape (no face, no shadow) on a canvas of its own, drawn with the transform `m`,
+ * with their feet at (fx, fy) on it. Null while their picture is not there.
+ */
+function silhouette(m: DOMMatrix, x: number, y: number, look: Look, pose: Pose, tall: number) {
+  const sc = Math.hypot(m.a, m.b) || 1;
+  const w = Math.ceil(tall * 1.3 * sc);
+  const h = Math.ceil(tall * 1.4 * sc);
+  const c = (shapeCanvas ??= document.createElement('canvas'));
+  if (c.width < w || c.height < h) {
+    c.width = Math.max(c.width, w);
+    c.height = Math.max(c.height, h);
+  }
+  const o = c.getContext('2d', { willReadFrequently: true })!;
+  o.setTransform(1, 0, 0, 1, 0, 0);
+  o.globalCompositeOperation = 'source-over';
+  o.clearRect(0, 0, c.width, c.height);
+  // The same transform as on screen, moved so the feet land low in the middle of the canvas.
+  const feet = m.transformPoint(new DOMPoint(x, y));
+  const fx = w / 2;
+  const fy = h - tall * 0.15 * sc;
+  o.setTransform(m.a, m.b, m.c, m.d, m.e + fx - feet.x, m.f + fy - feet.y);
+  if (!drawDoll(o, x, y, look, pose, undefined, true)) return null;
+  o.setTransform(1, 0, 0, 1, 0, 0);
+  return { c, o, w, h, fx, fy, feet, sc };
+}
+
+/**
+ * Whether the canvas point (px, py), in device pixels, is on the picture of the person last drawn
+ * standing at (fx, fy) on that canvas: within `pad` pixels of it, or with a negative `pad` at least
+ * that far inside its edge. Undefined: nobody drawn there lately.
+ */
+export function onPerson(canvas: HTMLCanvasElement, fx: number, fy: number, px: number, py: number, pad: number): boolean | undefined {
+  let d: Drawn | null = null;
+  const t = now();
+  for (let i = drawn.length - 1; i >= 0; i--) {
+    const e = drawn[i];
+    if (t - e.at > 0.25) break;
+    if (e.canvas !== canvas) continue;
+    const at = e.m.transformPoint(new DOMPoint(e.x, e.y));
+    if (Math.hypot(at.x - fx, at.y - fy) < 6 * (Math.hypot(e.m.a, e.m.b) || 1)) {
+      d = e;
+      break;
+    }
+  }
+  if (!d) return undefined;
+  const s = silhouette(d.m, d.x, d.y, d.look, d.pose, d.tall);
+  if (!s) return undefined;
+  const r = Math.ceil(Math.abs(pad));
+  const qx = Math.round(px - s.feet.x + s.fx);
+  const qy = Math.round(py - s.feet.y + s.fy);
+  const size = r * 2 + 1;
+  const data = s.o.getImageData(qx - r, qy - r, size, size).data;
+  const solid = (dx: number, dy: number) => {
+    const ix = Math.round(dx) + r;
+    const iy = Math.round(dy) + r;
+    return data[(iy * size + ix) * 4 + 3] > 90;
+  };
+  if (pad < 0) {
+    if (!solid(0, 0)) return false;
+    for (let i = 0; i < 8; i++) {
+      const ang = (i / 8) * Math.PI * 2;
+      if (!solid(Math.cos(ang) * r, Math.sin(ang) * r)) return false;
+    }
+    return true;
+  }
+  if (solid(0, 0)) return true;
+  for (let i = 0; i < 8; i++) {
+    const ang = (i / 8) * Math.PI * 2;
+    if (solid(Math.cos(ang) * r, Math.sin(ang) * r)) return true;
+  }
+  return false;
+}
+
+/** The person's shape in yellow, a few times around them, under them. */
+function drawOutline(ctx: CanvasRenderingContext2D, x: number, y: number, look: Look, pose: Pose, tall: number) {
+  const s = silhouette(ctx.getTransform(), x, y, look, pose, tall);
+  if (!s) return;
+  s.o.globalCompositeOperation = 'source-in';
+  s.o.fillStyle = '#ffd23f';
+  s.o.fillRect(0, 0, s.w, s.h);
+  s.o.globalCompositeOperation = 'source-over';
+  const e = (3.5 + litPulse * 1.5) * s.sc;
+  ctx.save();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.globalAlpha *= 0.9;
+  for (let i = 0; i < 12; i++) {
+    const ang = (i / 12) * Math.PI * 2;
+    ctx.drawImage(s.c, 0, 0, s.w, s.h, s.feet.x - s.fx + Math.cos(ang) * e, s.feet.y - s.fy + Math.sin(ang) * e, s.w, s.h);
+  }
+  ctx.restore();
+}
+
+/** Whose portrait a picture is, so whoever is talking in a dialog can move their mouth (see `speaks`). */
+const portraits = new Map<string, string>();
+
 /** Anybody's portrait: painted once their parts are there, drawn in code until then. */
-export const faceOf = playerFace;
+export function faceOf(look: Look): string {
+  const url = playerFace(look);
+  if (url !== EMPTY) portraits.set(url, JSON.stringify(look));
+  return url;
+}
+
+/** Makes the person in this look laugh, be amazed or talk for a moment, in the world (see face.ts). */
+export function lookEmote(look: Look, kind: Emote, seconds: number) {
+  emote(JSON.stringify(look), kind, seconds);
+}
+
+/** The person with this portrait (as `faceOf` gave it) talks for `seconds`; false if the portrait is nobody's. */
+export function speaks(portrait: string, seconds: number): boolean {
+  const key = portraits.get(portrait);
+  if (key) emote(key, 'talk', seconds);
+  return !!key;
+}
 
 /**
  * Where the fist of a side-view rider is (the arm reaching for a handlebar), from the rider's own
@@ -614,6 +844,7 @@ export function drawSkater(ctx: CanvasRenderingContext2D, x: number, y: number, 
   const hipY = -reach * 2 * 0.84 + Math.abs(stroke) * 1.5;
   const hip: [number, number] = [-2, hipY];
   const lean = moving ? 0.36 : 0.12;
+  const face = faceNow(ctx, JSON.stringify(look), x, y, moving, false, 'side');
 
   ctx.save();
   ctx.translate(x, y);
@@ -669,6 +900,8 @@ export function drawSkater(ctx: CanvasRenderingContext2D, x: number, y: number, 
   ctx.rotate(lean + stroke * 0.03);
   ctx.scale(k, k);
   ctx.drawImage(s, 0, 0, v.w, v.legs + 1, -v.feet.x, -v.legs, v.w, v.legs + 1);
+  ctx.translate(-v.feet.x, -v.legs);
+  faceOver(ctx, s, look, 'side', face, 0);
   ctx.restore();
   ctx.restore();
   return true;

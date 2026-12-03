@@ -3,7 +3,7 @@ import { Art } from '../components/Art';
 import { IconBack, IconCheck } from '../components/Icons';
 import { fmt } from '../i18n';
 import { play } from '../lib/sound';
-import { patience } from '../state/age';
+import { patience, young } from '../state/age';
 import { useWindowSize } from '../lib/useWindowSize';
 import { shuffle } from '../lib/util';
 import { about, draw, useRemember, type Game, type H, type Note } from './houseKit';
@@ -395,6 +395,11 @@ export function Woordmix({ h, tell, finish, plays, topics }: Game) {
   const [put, setPut] = useState<(number | null)[]>(() => Array(word.length).fill(null));
   const [solved, setSolved] = useState(false);
   const [shake, setShake] = useState(0);
+  /**
+   * The picture gives the word away, so from eight on it stays hidden until the child asks for a tip;
+   * six- and seven-year-olds, still learning to read, see it from the start.
+   */
+  const [pic, setPic] = useState(young);
   const clean = useRef(true);
   const score = useRef(0);
 
@@ -402,6 +407,7 @@ export function Woordmix({ h, tell, finish, plays, topics }: Game) {
     setPut(Array(word.length).fill(null));
     setSolved(false);
     setShake(0);
+    setPic(young());
     clean.current = true;
   }, [word]);
 
@@ -496,9 +502,17 @@ export function Woordmix({ h, tell, finish, plays, topics }: Game) {
     };
   });
 
-  /** Puts the right letter in the first square that is empty or wrong. */
+  /**
+   * The first tip shows the picture (free: the word still counts as your own); after that a tip puts
+   * the right letter in the first square that is empty or wrong.
+   */
   const tip = () => {
     if (solved) return;
+    if (!pic) {
+      play('sparkle', { vol: 0.5 });
+      setPic(true);
+      return;
+    }
     clean.current = false;
     const k = put.findIndex((t, i) => t === null || tiles[t] !== word[i]);
     if (k < 0) return;
@@ -527,7 +541,7 @@ export function Woordmix({ h, tell, finish, plays, topics }: Game) {
   return (
     <div className="hs__quiz">
       <p className="hs__count">{fmt(w.letters, { n: n + 1, total: words.length })}</p>
-      <Art id={words[n].art} className="hg__pic" />
+      {pic || solved ? <Art id={words[n].art} className="hg__pic hg__pic--shown" /> : <div className="hg__pic hg__pic--hidden">?</div>}
       <div className={solved ? 'hg__slots hg__slots--right' : shake ? 'hg__slots hg__slots--miss' : 'hg__slots'} key={shake} style={{ fontSize: Math.round(size * 0.55) }}>
         {put.map((t, k) => (
           <button
@@ -664,8 +678,8 @@ export function Ijsje({ h, tell, finish, plays, topics }: Game) {
           <Art id="ijsblok" />
         </div>
         <div className="hg__puddle" style={{ transform: `scaleX(${0.3 + (1 - left) * 1.4})`, opacity: wrong ? 0.85 : 0 }} />
-        {/* After two wrong letters the picture helps. */}
-        {(wrong >= 2 || over) && <Art id={art} className="hg__hint" />}
+        {/* With only two wrong letters left the picture helps. */}
+        {(wrong >= melt() - 2 || over) && <Art id={art} className="hg__hint" />}
       </div>
       <div className="hg__slots" style={{ fontSize: 28 }}>
         {[...word].map((l, k) => (

@@ -101,7 +101,7 @@ export const WATER: IsleDef = {
       smog: false,
       // Unlike on the other islands, the rough weather does not go away as the island heals: getting ready
       // for a storm does not stop the storm. It only comes a little less often.
-      weather: { sick: { storm: 3, rain: 3, heat: 3, cloudy: 1.5 }, well: { sun: 3, partly: 3, rain: 2.5, wind: 2, storm: 1, heat: 1, cloudy: 1 } },
+      weather: { sick: { storm: 3, rain: 3, heat: 3, cloudy: 1.5 }, well: { sun: 3, partly: 3, drizzle: 2, rain: 2.5, wind: 2, storm: 1, heat: 1, cloudy: 1 } },
     },
   },
   water: {

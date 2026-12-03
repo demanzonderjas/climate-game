@@ -15,8 +15,10 @@ import { picOf, type Deal } from './farm';
 // Supply and demand are real: you can only sell what lies in your stall. Sometimes a customer asks for
 // something that isn't there (enough). You look in the stall and say so; the wish goes on the order board,
 // and once you grew it (or baked it, or picked it) and put it in the stall, they come back for it.
+// Milk and cheese are different: few ask for them, and when the stall has none you can tell them to try
+// vegetables instead (better for the earth), and they buy those.
 
-export type MarketResult = 'paid' | 'order' | 'later';
+export type MarketResult = 'paid' | 'order' | 'later' | 'swap';
 type Props = { deal: Deal; onDone: (result: MarketResult) => void; debug?: boolean };
 type Drag = { from: 'tray' | number; value: number; x: number; y: number; sx: number; sy: number; moved: boolean; over: boolean };
 
@@ -54,7 +56,9 @@ export function Market({ deal, onDone, debug }: Props) {
   const name = (art: string, n: number) => m.names[art]?.[n === 1 ? 0 : 1] ?? art;
   const want = deal.items.map((it) => fmt(m.want, { n: it.n, thing: name(it.art, it.n) }));
   const ask = want.length > 1 ? `${want.slice(0, -1).join(', ')} ${m.and} ${want[want.length - 1]}` : want[0];
-  const thing = name(deal.items[0].art, 2);
+  // What they ask about, by name: all of it ("carrots and apples").
+  const names = deal.items.map((it) => name(it.art, 2));
+  const thing = names.length > 1 ? `${names.slice(0, -1).join(', ')} ${m.and} ${names[names.length - 1]}` : names[0];
   const question = deal.pays ? fmt(m.change, { name: deal.name, pays: deal.pays }) : fmt(m.pay, { name: deal.name });
   // How to add it up, for after a wrong answer.
   const parts = deal.items.flatMap((it) => Array.from({ length: it.n }, () => it.price));
@@ -239,9 +243,8 @@ function Missing({ deal, ask, thing, onDone }: { deal: Deal; ask: string; thing:
   const t = useT();
   const m = (t.isles.boer.farm ?? NL.boer.farm!).market;
   const { vw, vh } = useWindowSize();
-  const [answer, setAnswer] = useState<'yes' | 'no' | null>(null);
+  const [answer, setAnswer] = useState<'yes' | 'no' | 'veg' | null>(null);
   const [tries, setTries] = useState(0);
-  const want = deal.items[0];
   const stock = Object.entries(deal.stock ?? {});
   const say = deal.back
     ? fmt(m.stillShort, { thing })
@@ -249,7 +252,9 @@ function Missing({ deal, ask, thing, onDone }: { deal: Deal; ask: string; thing:
       ? fmt(m.notThere, { name: deal.name, thing })
       : answer === 'no'
         ? m.sorry
-        : fmt(m.ask, { ask });
+        : answer === 'veg'
+          ? m.vegSay
+          : fmt(m.ask, { ask });
 
   return (
     <div className="ws ws--market">
@@ -269,13 +274,15 @@ function Missing({ deal, ask, thing, onDone }: { deal: Deal; ask: string; thing:
         </div>
 
         <div className="mk__items">
-          <div className="mk__item mk__item--wish">
-            <div className="mk__pics">
-              {Array.from({ length: want.n }, (_, k) => (
-                <Art key={k} id={picOf(want.art)} />
-              ))}
+          {deal.items.map((want) => (
+            <div className="mk__item mk__item--wish" key={want.art}>
+              <div className="mk__pics">
+                {Array.from({ length: want.n }, (_, k) => (
+                  <Art key={k} id={picOf(want.art)} />
+                ))}
+              </div>
             </div>
-          </div>
+          ))}
         </div>
 
         <div className={answer === 'yes' ? 'mk__stall is-shake' : 'mk__stall'} key={tries}>
@@ -284,7 +291,7 @@ function Missing({ deal, ask, thing, onDone }: { deal: Deal; ask: string; thing:
             {stock.map(([art, n]) => (
               <span className="mk__have" key={art}>
                 <Art id={picOf(art)} />
-                {art === 'melk' || art === 'kaas' ? null : <b>{n}</b>}
+                <b>{n}</b>
               </span>
             ))}
           </div>
@@ -293,6 +300,10 @@ function Missing({ deal, ask, thing, onDone }: { deal: Deal; ask: string; thing:
         {deal.back ? (
           <button className="btn btn--big btn--green" onClick={() => onDone('order')}>
             {m.later}
+          </button>
+        ) : answer === 'veg' ? (
+          <button className="btn btn--big btn--green btn--pulse" onClick={() => onDone('swap')}>
+            {m.vegOk}
           </button>
         ) : answer === 'no' ? (
           <button className="btn btn--big btn--green btn--pulse" onClick={() => { play('good'); onDone('order'); }}>
@@ -303,9 +314,15 @@ function Missing({ deal, ask, thing, onDone }: { deal: Deal; ask: string; thing:
             <button className="btn btn--big" onClick={() => { play('bad'); setAnswer('yes'); setTries((n) => n + 1); }}>
               {m.yes}
             </button>
-            <button className="btn btn--big" onClick={() => { play('tap'); setAnswer('no'); }}>
-              {m.no}
-            </button>
+            {deal.swap ? (
+              <button className="btn btn--big" onClick={() => { play('good'); setAnswer('veg'); }}>
+                {m.veg}
+              </button>
+            ) : (
+              <button className="btn btn--big" onClick={() => { play('tap'); setAnswer('no'); }}>
+                {m.no}
+              </button>
+            )}
           </div>
         )}
       </div>

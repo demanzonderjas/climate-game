@@ -83,7 +83,7 @@ const HOT = { sea: 21, water: 22, shade: 27, marsh: 28, planted: 28, sail: 31, g
 const AIR = 30;
 /** What each kind of weather makes of that: how warm the air is, and how much of the sun's work shows (0-1). */
 const WX_HEAT: Record<Wx, [air: number, sun: number]> = {
-  heat: [AIR, 1], sun: [24, 0.7], partly: [21, 0.5], wind: [18, 0.4], smog: [20, 0.3], cloudy: [18, 0.25], fog: [14, 0.12], rain: [16, 0.08], storm: [14, 0.04], snow: [0, 0.1],
+  heat: [AIR, 1], sun: [24, 0.7], partly: [21, 0.5], wind: [18, 0.4], smog: [20, 0.3], cloudy: [18, 0.25], fog: [14, 0.12], drizzle: [17, 0.15], rain: [16, 0.08], storm: [14, 0.04], snow: [0, 0.1],
 };
 const heatCss = (deg: number) => `rgb(${heatRgb(deg).map(Math.round).join(',')})`;
 

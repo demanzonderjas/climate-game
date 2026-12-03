@@ -1,4 +1,5 @@
 import type { P } from '../geo';
+import { BARROW_VIEWS } from '../barrow';
 import type { WaterThing } from './kit';
 
 // Where everything of this layer stands, and what it needs: plain data, no engine (scripts/check-isles.ts reads it too).
@@ -59,7 +60,7 @@ export const SPONGE_PLANTS = ['g-iris', 'g-kingcup', 'g-daisy', 'g-fritillary', 
 
 /** The pictures this layer uses: the engine loads them, the check makes sure they exist. */
 export const SPONGE_ART: string[] = [
-  'koevoet', 'kruiwagen', 'kruiwagen-vol', 'plantenkrat', 'shovel', 'tegelstapel', 'tegelhoop', 'gietproef', 'watering-can',
+  'koevoet', 'kruiwagen', 'kruiwagen-vol', ...BARROW_VIEWS, 'kruiwagen-vol-achter', 'kruiwagen-vol-voor', 'plantenkrat', 'shovel', 'tegelstapel', 'tegelhoop', 'gietproef', 'watering-can',
   'tuintegel', 'tuindeur', 'tuinschuurtje', 'tuinhek', 'wx-rain', 'tree',
   ...SPONGE_PLANTS,
 ];

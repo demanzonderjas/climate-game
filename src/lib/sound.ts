@@ -60,6 +60,60 @@ type Recipe = (k: Kit) => void;
 
 const rnd = (from: number, to: number) => from + Math.random() * (to - from);
 
+// ---------- recordings ----------
+// A few sounds are real recordings (CC0, in public/sounds), where a synthesised one never sounds right.
+// Each is loaded once per audio context; until it is there, the recipe plays its synthesised stand-in.
+
+/** The recordings: their file. Car horn: BigSoundBank #0258 "Recent Car Horn #2", CC0. */
+const RECORDINGS = { 'car-horn': '/sounds/car-horn.mp3' } as const;
+type Recording = keyof typeof RECORDINGS;
+
+const loaded = new WeakMap<BaseAudioContext, Map<Recording, AudioBuffer | 'loading' | 'failed'>>();
+
+function recording(ac: BaseAudioContext, name: Recording): AudioBuffer | null {
+  let mine = loaded.get(ac);
+  if (!mine) loaded.set(ac, (mine = new Map()));
+  const got = mine.get(name);
+  if (got instanceof AudioBuffer) return got;
+  if (!got) {
+    mine.set(name, 'loading');
+    fetch(RECORDINGS[name])
+      .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(String(r.status)))))
+      .then((data) => ac.decodeAudioData(data))
+      .then((buf) => mine.set(name, buf), () => mine.set(name, 'failed'));
+  }
+  return null;
+}
+
+/** Loads the recordings ahead, so the first time one is needed it is already there. */
+export function preloadRecordings() {
+  const ac = audio()?.ac;
+  if (ac) for (const name of Object.keys(RECORDINGS) as Recording[]) recording(ac, name);
+}
+
+/**
+ * A piece of a recording: from `from` seconds, `len` long, ending in a short fade. False when the
+ * recording is not loaded (yet), so the recipe can play its stand-in.
+ */
+function sample(k: Kit, name: Recording, at: number, from: number, len: number, vol = 1): boolean {
+  const buf = recording(k.ac, name);
+  if (!buf) return false;
+  const src = k.ac.createBufferSource();
+  src.buffer = buf;
+  src.playbackRate.value = k.rate;
+  const gain = k.ac.createGain();
+  const t = k.t0 + at;
+  const real = len / k.rate;
+  const fade = Math.min(0.06, real * 0.3);
+  gain.gain.setValueAtTime(vol, t);
+  gain.gain.setValueAtTime(vol, t + real - fade);
+  gain.gain.linearRampToValueAtTime(0.0001, t + real);
+  src.connect(gain).connect(k.into);
+  src.start(t, from, len);
+  src.stop(t + real + 0.02);
+  return true;
+}
+
 /** A tone; with `to` it glides there. */
 function tone(k: Kit, freq: number, at: number, dur: number, type: OscillatorType = 'sine', vol = 0.12, to?: number, attack = 0.015) {
   const { ac } = k;
@@ -556,12 +610,22 @@ const SOUNDS = {
       for (let i = 0; i < 4; i++) ring(k, group + i * 0.045, 1480, i === 3 ? 0.9 : 0.55 + i * 0.1);
     }
   },
-  /** Toet toet: a little car horn. A lower `rate` is a lorry. */
+  /** Toet toet: a car horn, two short toots (the recording). A lower `rate` is a lorry. */
   honk: (k) => {
+    if (sample(k, 'car-horn', 0, 0.05, 0.16, 0.55) && sample(k, 'car-horn', 0.24, 0.05, 0.24, 0.55)) return;
     tone(k, 415, 0, 0.12, 'square', 0.035);
     tone(k, 330, 0, 0.12, 'square', 0.035);
     tone(k, 415, 0.17, 0.16, 'square', 0.035);
     tone(k, 330, 0.17, 0.16, 'square', 0.035);
+  },
+  /** You rode into a car: a bump, and straight away one hard, long blast of its horn. */
+  'honk-hard': (k) => {
+    tone(k, 85, 0, 0.14, 'sine', 0.14, 50, 0.003);
+    hiss(k, 0, 0.04, 900, 0.12, { kind: 'lowpass', attack: 0.002 });
+    if (sample(k, 'car-horn', 0.02, 0, 0.85, 1)) return;
+    tone(k, 420, 0.03, 0.55, 'square', 0.07, undefined, 0.004);
+    tone(k, 528, 0.03, 0.55, 'square', 0.06, undefined, 0.004);
+    tone(k, 840, 0.03, 0.55, 'sawtooth', 0.02, undefined, 0.004);
   },
   /** The horn of a ship. */
   horn: (k) => {

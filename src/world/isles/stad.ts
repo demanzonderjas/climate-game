@@ -57,7 +57,7 @@ export const STAD: IsleDef = {
       hazeMax: 0.36,
       smog: true,
       // A sick city has smog; once it is clean the sun comes through.
-      weather: { sick: { smog: 5, cloudy: 2, rain: 2 }, well: { sun: 3, partly: 3, cloudy: 2, rain: 2, fog: 1 } },
+      weather: { sick: { smog: 5, cloudy: 2, rain: 2 }, well: { sun: 3, partly: 3, cloudy: 2, drizzle: 2, rain: 2, fog: 1 } },
     },
   },
   roads: {
@@ -110,7 +110,7 @@ export const STAD: IsleDef = {
       kind: 'tend',
       heal: 16,
       points: 1,
-      spots: [[480, 640], [540, 1110], [1260, 330], [2250, 600], [2240, 1160], [1150, 1700]],
+      spots: [[480, 640], [540, 1110], [1260, 330], [2290, 650], [2240, 1160], [1150, 1700]],
       stages: [{ kind: 'work', tool: 'pomp', taps: 3, anim: 'dig' }],
       stations: [],
       giver: 'mo',
@@ -123,6 +123,8 @@ export const STAD: IsleDef = {
       heal: 16,
       points: 4,
       doors: [{ art: 'busdepot', x: 1040, y: 1300, h: 170, r: 58 }],
+      // Seven routes to play; how many finish the job grows with age (6 → 3 routes, 10 → all 7).
+      need: [3, 4, 5, 6, 7],
       puzzles: [
         { kind: 'route', rows: ['S..o', '..o.', '.#.G'], max: 9, mover: 'bus', stop: 'kid-1', riders: ['kid-1', 'kid-2', 'kid-3'], goal: 'school', wall: 'house' },
         { kind: 'route', rows: ['S.o.', '.#..', 'o..G'], max: 11, mover: 'bus', stop: 'kid-1', riders: ['kid-1', 'kid-2', 'kid-3'], goal: 'school', wall: 'house' },
@@ -145,12 +147,13 @@ export const STAD: IsleDef = {
       ],
       puzzles: [
         { kind: 'switches', things: [{ art: 'lamp' }, { art: 'tv' }, { art: 'koelkast', keep: true }, { art: 'radio' }] },
-        { kind: 'switches', things: [{ art: 'tv' }, { art: 'koelkast', keep: true }, { art: 'charger' }, { art: 'console' }, { art: 'kachel' }, { art: 'lamp' }] },
+        // Not only the fridge stays on: the freezer, the fish tank's pump and the smoke alarm too.
+        { kind: 'switches', things: [{ art: 'tv' }, { art: 'diepvries', keep: true }, { art: 'charger' }, { art: 'console' }, { art: 'aquarium', keep: true }, { art: 'lamp' }] },
         {
           kind: 'switches',
           things: [
             { art: 'laptop' }, { art: 'koelkast', keep: true }, { art: 'tap' }, { art: 'radio' },
-            { art: 'kachel' }, { art: 'charger' }, { art: 'tv' }, { art: 'lamp' },
+            { art: 'kachel' }, { art: 'rookmelder', keep: true }, { art: 'charger' }, { art: 'lamp' },
           ],
         },
       ],
@@ -165,14 +168,41 @@ export const STAD: IsleDef = {
       puzzles: [
         // Not the cables of the workshop on Kanjereiland: here you split numbers (12 = 6 + 6).
         // Checked: whichever exact split a child picks first, the other devices can still be done.
-        { kind: 'split', devices: [{ art: 'lamp', need: 5 }], panels: [1, 2, 3, 4] },
-        { kind: 'split', devices: [{ art: 'tv', need: 8 }, { art: 'radio', need: 4 }], panels: [6, 2, 5, 3, 4, 1, 2] },
-        { kind: 'split', devices: [{ art: 'koelkast', need: 12 }, { art: 'laptop', need: 6 }], panels: [6, 5, 4, 6, 3, 2, 1] },
+        // The numbers grow with age (scripts/check-isles.ts checks every set).
+        {
+          kind: 'split',
+          devices: [{ art: 'lamp', need: 5 }],
+          panels: [1, 2, 3, 4],
+          ages: [
+            { from: 8, devices: [{ art: 'lamp', need: 9 }], panels: [2, 3, 4, 5, 6] },
+            { from: 9, devices: [{ art: 'lamp', need: 14 }], panels: [2, 5, 7, 9, 3, 4] },
+          ],
+        },
+        {
+          kind: 'split',
+          devices: [{ art: 'tv', need: 8 }, { art: 'radio', need: 4 }],
+          panels: [6, 2, 5, 3, 4, 1, 2],
+          ages: [
+            { from: 8, devices: [{ art: 'tv', need: 13 }, { art: 'radio', need: 7 }], panels: [6, 1, 1, 4, 2, 1, 5] },
+            { from: 9, devices: [{ art: 'tv', need: 17 }, { art: 'radio', need: 11 }], panels: [3, 2, 7, 5, 3, 4, 2, 2] },
+          ],
+        },
+        {
+          kind: 'split',
+          devices: [{ art: 'koelkast', need: 12 }, { art: 'laptop', need: 6 }],
+          panels: [6, 5, 4, 6, 3, 2, 1],
+          ages: [
+            { from: 8, devices: [{ art: 'koelkast', need: 16 }, { art: 'laptop', need: 9 }], panels: [4, 5, 1, 7, 2, 3, 2, 1] },
+            { from: 9, devices: [{ art: 'koelkast', need: 20 }, { art: 'laptop', need: 13 }, { art: 'tv', need: 9 }], panels: [6, 7, 3, 2, 4, 5, 3, 3, 9] },
+          ],
+        },
       ],
       kit: 'paneel',
       // On the roofs of three houses that stand there just for this (see the props).
       sites: [[1420, 330], [1650, 1720], [2460, 1010]],
       roofs: [{ art: 'huis-a-zon', h: 205 }, { art: 'huis-b-zon', h: 170 }, { art: 'huis-c-zon', h: 190 }],
+      // With the sun's power on the roofs, the town no longer needs coal: the last step turns the plant off.
+      plant: { art: 'kolencentrale', x: 2290, y: 450, h: 200, r: 64, lever: [2205, 625], pulls: 3 },
     },
     {
       id: 'veilig',
@@ -182,9 +212,9 @@ export const STAD: IsleDef = {
       goal: { x: 1080, y: 905 },
       play: [[925, 760], [1240, 700], [930, 900]],
       kids: [
-        { id: 'noor', x: 540, y: 820, face: 'kid-2', look: { skin: '#ffe0c7', hair: '#f2c94c', shirt: '#4ec3ff', pants: '#3b4f7a', shoes: '#ff6b5e', cut: 'tails' } },
-        { id: 'sem', x: 1180, y: 1240, face: 'kid-1', look: { skin: '#a8714a', hair: '#1f1611', shirt: '#7bd389', pants: '#55698a', shoes: '#ffffff', cut: 'short', cap: '#ff6b5e' } },
-        { id: 'lina', x: 1720, y: 880, face: 'kid-3', look: { skin: '#e8b48a', hair: '#5a3825', shirt: '#ffd23f', pants: '#6b4f9a', shoes: '#2b1d14', cut: 'bun' } },
+        { id: 'noor', x: 990, y: 420, face: 'kid-2', look: { skin: '#ffe0c7', hair: '#f2c94c', shirt: '#4ec3ff', pants: '#3b4f7a', shoes: '#ff6b5e', cut: 'tails' } },
+        { id: 'sem', x: 1560, y: 1770, face: 'kid-1', look: { skin: '#a8714a', hair: '#1f1611', shirt: '#7bd389', pants: '#55698a', shoes: '#ffffff', cut: 'short', cap: '#ff6b5e' } },
+        { id: 'lina', x: 2370, y: 1090, face: 'kid-3', look: { skin: '#e8b48a', hair: '#5a3825', shirt: '#ffd23f', pants: '#6b4f9a', shoes: '#2b1d14', cut: 'bun' } },
       ],
     },
     {
@@ -197,6 +227,68 @@ export const STAD: IsleDef = {
       doors: [{ art: 'klimaatlab', x: 470, y: 1000, h: 175, r: 58, room: { game: 'lab' } }],
       puzzles: [{ kind: 'lab' }],
     },
-    { id: 'stoplicht', kind: 'switch', heal: 8, points: 8, x: 1500, y: 1195, pulls: 3 },
+    {
+      // Each pull of the lever first asks who gets green: count the people, not the vehicles.
+      id: 'stoplicht',
+      kind: 'switch',
+      heal: 8,
+      points: 8,
+      x: 1430,
+      y: 1215,
+      pulls: 3,
+      // Three levels, one per pull, each harder than the one before:
+      //   1  three lanes, far apart: just find the biggest number
+      //   2  the longest row is not the most people, and the numbers are close
+      //   3  four lanes to put in order, close together
+      // From 8 cars carry two (doubling and adding up), from 9 more people per car and the numbers lie
+      // within a few of each other (times tables). scripts/check-isles.ts checks that no two lanes tie.
+      puzzles: [
+        {
+          kind: 'green',
+          lanes: [{ art: 'drive-car-r', n: 3, riders: 1 }, { art: 'drive-bus-r', n: 1, riders: 12 }, { art: 'bike', n: 5, riders: 1 }],
+          ages: [
+            { from: 8, lanes: [{ art: 'drive-car-r', n: 4, riders: 2 }, { art: 'drive-bus-r', n: 1, riders: 20 }, { art: 'bike', n: 6, riders: 1 }] },
+            { from: 9, lanes: [{ art: 'drive-car-r', n: 4, riders: 3 }, { art: 'drive-bus-r', n: 2, riders: 7 }, { art: 'bike', n: 9, riders: 1 }] },
+          ],
+        },
+        {
+          kind: 'green',
+          lanes: [{ art: 'drive-car-r', n: 6, riders: 1 }, { art: 'bike', n: 9, riders: 1 }, { art: 'drive-bus-r', n: 1, riders: 7 }],
+          ages: [
+            { from: 8, lanes: [{ art: 'drive-car-r', n: 5, riders: 2 }, { art: 'bike', n: 9, riders: 1 }, { art: 'drive-bus-r', n: 1, riders: 11 }] },
+            { from: 9, lanes: [{ art: 'drive-car-r', n: 6, riders: 2 }, { art: 'bike', n: 11, riders: 1 }, { art: 'drive-bus-r', n: 1, riders: 13 }] },
+          ],
+        },
+        {
+          kind: 'green',
+          lanes: [
+            { art: 'drive-ecar-r', n: 3, riders: 1 },
+            { art: 'bike', n: 8, riders: 1 },
+            { art: 'drive-bus-r', n: 2, riders: 10 },
+            { art: 'drive-car-r', n: 5, riders: 1 },
+          ],
+          ages: [
+            {
+              from: 8,
+              lanes: [
+                { art: 'drive-ecar-r', n: 4, riders: 2 },
+                { art: 'bike', n: 10, riders: 1 },
+                { art: 'drive-bus-r', n: 2, riders: 9 },
+                { art: 'drive-car-r', n: 6, riders: 2 },
+              ],
+            },
+            {
+              from: 9,
+              lanes: [
+                { art: 'drive-ecar-r', n: 4, riders: 2 },
+                { art: 'bike', n: 9, riders: 1 },
+                { art: 'drive-bus-r', n: 3, riders: 4 },
+                { art: 'drive-car-r', n: 5, riders: 2 },
+              ],
+            },
+          ],
+        },
+      ],
+    },
   ],
 };

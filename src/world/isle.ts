@@ -1,11 +1,11 @@
 import { fmt, type Strings } from '../i18n';
-import { play, voice, type Ground } from '../lib/sound';
-import { drawLever, drawMill, drawSpot, drawThirst, ellipse, INK, LOOKS, mix, type Look, type Pose } from './draw';
+import { hold as holdSound, play, preloadRecordings, voice, type Ground } from '../lib/sound';
+import { drawMill, drawSpot, drawThirst, ellipse, INK, LOOKS, mix, type Look, type Pose } from './draw';
 import { dollTall, drawPerson, faceOf } from './doll';
 import { poseOf } from './wander';
 import { bubbles, dist, halves, Engine, FACES_LEFT, onFoot, type Circle, type Held, type Hud, type Inter, type IsleAct, type IsleState, type Offer, type Place, type Poke } from './engine';
-import { activeJob, count, freshJob, fullJob, isDone, isleHealth, stageAt, stateOf, tendTotal } from './isles/progress';
-import type { CraftJob, EscortJob, IsleDef, IsleText, Job, JobText, Pic, PuzzleSpec, PuzzleText, SortJob, SwitchJob, TendJob } from './isles/types';
+import { activeJob, allBuilt, count, freshJob, fullJob, isDone, isleHealth, plantOff, plantPulls, puzzlesDone, stageAt, stateOf, tendTotal } from './isles/progress';
+import type { CraftJob, EscortJob, IsleDef, IsleText, Job, JobText, Pic, Plant, Prop, PuzzleSpec, PuzzleText, SortJob, SwitchJob, TendJob } from './isles/types';
 
 /** How big the little kids you bring to school are, next to you. */
 const LITTLE = 0.72;
@@ -29,6 +29,8 @@ export type PuzzleInfo = { spec: PuzzleSpec; text: PuzzleText; round: number; ki
 const SWAYS = new Set(['tree', 'palm', 'g-pine', 'sneeuwden', 'sla', 'carrot', 'tomaat', 'koraal', 'koraal-wit', 'knotwilg', 'riet']);
 /** An iceberg floats far out at sea: it answers from the shore nearest to it. */
 const BERG_REACH = 480;
+/** escort: how long a child takes to go in through the school door, in seconds. */
+const ENTER_T = 0.7;
 const KNOCKS = new Set(['house', 'flat', 'school', 'klimaatlab', 'schuur', 'waag', 'station', 'labtent', 'duikschool', 'strandhut', 'busdepot', 'zonnewinkel', 'zaadkraam', 'dijkhuis', 'weerhut', 'poldermolen']);
 const pokeHow = (art: string): Pick<Poke, 'verb' | 'how' | 'colour'> =>
   SWAYS.has(art) ? { verb: 'shake', how: 'shake', colour: '#5cc46a' }
@@ -74,6 +76,8 @@ export class IsleEngine extends Engine {
     job: number; i: number; x: number; y: number; trail: [number, number][]; stuck: boolean;
     pose: Pose; say: string; sayUntil: number;
   } | null = null;
+  /** escort: children who let go of your hand at the school and walk in through the front door. */
+  protected entering: { job: number; i: number; x: number; y: number; pose: Pose; inAt: number }[] = [];
   /** sort with `catch`: where each young animal is (by `job:item`), running loose or trotting after its mother. */
   protected pups = new Map<string, Pup>();
   /** Young animals just put down (by `job:item`): until this moment they cannot be caught. */
@@ -102,7 +106,7 @@ export class IsleEngine extends Engine {
     this.p.y = this.st.y;
     this.straysHome();
 
-    const arts = ['wrench', 'tool-lever', ...(SHOPS[index] ? [SHOPS[index].look.art] : []), ...def.props.flatMap((p) => [p.art, p.art2 ?? p.art])];
+    const arts = ['wrench', 'schakel-kast', 'schakel-stok', 'schakel-stok-groen', ...(SHOPS[index] ? [SHOPS[index].look.art] : []), ...def.props.flatMap((p) => [p.art, p.art2 ?? p.art])];
     for (const job of def.jobs) {
       if (job.kind === 'sort') arts.push(...job.items.flatMap((i) => (i.grows ? [i.art, i.grows] : [i.art, onFoot(i.art)])), ...job.bins.map((b) => b.art));
       if (job.kind === 'tend') {
@@ -110,10 +114,11 @@ export class IsleEngine extends Engine {
         arts.push(...job.stages.map((s) => (s.kind === 'work' ? s.tool : s.item)));
         if (job.cover) arts.push(job.cover.art);
       }
-      if (job.kind === 'craft') arts.push(...job.doors.map((d) => d.art), ...(job.kit ? [job.kit] : []), ...(job.built ? [job.built.art] : []), ...(job.roofs ?? []).map((r) => r.art));
+      if (job.kind === 'craft') arts.push(...job.doors.map((d) => d.art), ...(job.kit ? [job.kit] : []), ...(job.built ? [job.built.art] : []), ...(job.roofs ?? []).map((r) => r.art), ...(job.plant ? [job.plant.art, 'smoke', 'tool-lever'] : []));
     }
     if (def.roads) {
       this.traffic = new Traffic(def.roads);
+      preloadRecordings(); // the car horn
       this.walkers = new Walkers(def.roads);
       arts.push(...trafficArt());
       // No flowers on the street.
@@ -129,11 +134,11 @@ export class IsleEngine extends Engine {
     if (!this.st.seen) {
       // The first time on this island: Bo tells what is wrong here. It only counts as told
       // once the player has heard it all, so closing the app halfway does not lose it.
+      // What to do first he does not tell here: that floats above its goal afterwards (see tip).
       this.s.started = true;
-      const first = this.def.jobs[0];
       // When arriving by boat, Bo waits until you have stepped ashore.
       this.onceAshore(() =>
-        this.say('bo', bubbles([...halves(this.txt.intro), this.txt.jobs[first.id].intro]), () => {
+        this.say('bo', bubbles(halves(this.txt.intro)), () => {
           this.st.seen = true;
           this.save();
         }),
@@ -146,7 +151,14 @@ export class IsleEngine extends Engine {
   /** The puzzle that was just opened. */
   puzzle(): PuzzleInfo | null {
     if (!this.open) return null;
-    const job = this.def.jobs[this.open.job] as CraftJob;
+    const any = this.def.jobs[this.open.job];
+    // A lever that asks for a puzzle before each pull: one round per pull, nothing to carry out.
+    // The rounds are levels in a row: a solved level pulls the lever and the next one comes straight after.
+    if (any.kind === 'switch') {
+      const pulled = this.st.jobs[this.open.job][0];
+      return { spec: any.puzzles![this.open.round], text: this.txt.jobs[any.id].puzzle!, round: this.open.round, levels: any.puzzles!.map((_, k) => k < pulled) };
+    }
+    const job = any as CraftJob;
     const rounds = job.puzzles.length;
     const text = this.txt.jobs[job.id].puzzle!;
     // Played again after the job is done: levels in a row, and nothing to carry out (the kits were all built).
@@ -180,12 +192,23 @@ export class IsleEngine extends Engine {
     const now = this.open;
     if (!stay) this.open = null;
     if (!now) return;
-    const job = this.def.jobs[now.job] as CraftJob;
+    const any = this.def.jobs[now.job];
+    if (any.kind === 'switch') {
+      // Solved: now the lever goes down one notch.
+      if (this.st.jobs[now.job][0] === now.round) this.pullSwitch(now.job, any);
+      return this.save();
+    }
+    const job = any as CraftJob;
     const done = this.st.jobs[now.job];
     if (done[now.round]) return;
+    // A route past the number the player's age asks for (job.need): a bonus, so no "job done" a second time.
+    const bonus = isDone(job, done);
     done[now.round] = 1;
     const door = job.doors[job.doors.length > 1 ? now.round : 0];
-    if (job.kit) {
+    if (bonus && !job.kit) {
+      this.cheer(door.x, door.y - door.h * 0.5);
+      this.earn(job.points, door.x, door.y - door.h * 0.5 - 26);
+    } else if (job.kit) {
       // You walk out with a kit; the job moves on when it is built.
       this.pickUp({ kind: 'thing', art: job.kit, tag: tagOf('kit', now.job) }, door.x, door.y - 40);
       this.note(this.jt(job).hints?.kit ?? '');
@@ -202,6 +225,7 @@ export class IsleEngine extends Engine {
     this.s.carry = null;
     this.s.toldPoints = true;
     st.seen = true;
+    st.told = undefined;
     st.jobs = this.def.jobs.map((job, i) => (i < to ? fullJob(job) : freshJob(job)));
     st.picked = this.def.jobs.flatMap((job, i) => (job.kind === 'sort' && i < to ? job.items.map((item) => tagOf('sort', i, item.id)) : []));
     st.tools = this.def.jobs.flatMap((job, i) => (job.kind === 'tend' && i < to ? [i] : []));
@@ -212,6 +236,7 @@ export class IsleEngine extends Engine {
     this.later = [];
     this.arrive.clear();
     this.appeared.clear();
+    this.entering = [];
     this.focus = -1;
     this.pups.clear();
     this.shown = this.health();
@@ -240,7 +265,7 @@ export class IsleEngine extends Engine {
     return this.t.world.isle;
   }
 
-  /** A job moved on: points, and when it is finished Bo reacts and explains the next one. */
+  /** A job moved on: points, and when it is finished Bo reacts. The next one is explained above its goal (see tip). */
   protected reward(j: number, x: number, y: number) {
     const job = this.def.jobs[j];
     this.cheer(x, y);
@@ -250,10 +275,32 @@ export class IsleEngine extends Engine {
     // On a smoggy island Bo points out that the air is getting cleaner, and it visibly starts to.
     const clearer = next >= 0 && this.g.theme.smog ? [this.t.world.isle.clearer] : [];
     this.clearAir();
-    const lines = bubbles([this.jt(job).done, clearer, next >= 0 ? this.jt(this.def.jobs[next]).intro : []]);
+    // A longer why (more than two lines) gets two bubbles, so it is not one big block to read.
+    const done = this.jt(job).done;
+    const lines = bubbles([...(done.length > 2 ? halves(done) : [done]), clearer]);
     play('win');
     this.focus = -1;
-    this.say('bo', lines, next < 0 ? () => (this.finished = true) : undefined);
+    if (lines.length) this.say('bo', lines, next < 0 ? () => (this.finished = true) : undefined);
+    else if (next < 0) this.finished = true;
+  }
+
+  /** The job at hand, explained above its goal for as long as nothing of it has been done. */
+  protected override tip(): { key: string; pages: readonly string[]; keep?: boolean } | null {
+    if (!this.st.seen) return null;
+    const j = this.active();
+    const job = this.def.jobs[j];
+    if (!job) return null;
+    const fresh = this.st.jobs[j].every((n) => n === 0) && !this.hasTool(j) && !this.carried();
+    return fresh ? { key: job.id, pages: this.jt(job).intro } : null;
+  }
+
+  protected override tipHeard(key: string): boolean {
+    return this.st.told === key;
+  }
+
+  protected override tipTold(key: string) {
+    this.st.told = key;
+    this.save();
   }
 
   protected carried(): { kind: string; job: number; id: string } | null {
@@ -424,7 +471,7 @@ export class IsleEngine extends Engine {
   protected override release(x: number, y: number, fly: boolean): boolean {
     const hold = this.carried();
     const job = hold?.kind === 'sort' ? this.def.jobs[hold.job] : null;
-    if (!hold || job?.kind !== 'sort' || !job.catch) return false;
+    if (!hold || job?.kind !== 'sort' || !job.catch) return super.release(x, y, fly);
     const key = `${hold.job}:${hold.id}`;
     const tag = tagOf('sort', hold.job, hold.id);
     const loose = () => {
@@ -522,6 +569,7 @@ export class IsleEngine extends Engine {
   /** No factory here; but there may be traffic, and a child walking with you. */
   protected override ambient(dt: number) {
     this.pupsOn(dt);
+    this.plantSmoke(dt);
     // Bikes stay on land: at the pier you get off.
     const pier = this.g.pier;
     if (this.ride && this.p.y > pier.y - 6 && Math.abs(this.p.x - (pier.x + pier.w / 2)) < pier.w) this.dismount();
@@ -557,10 +605,15 @@ export class IsleEngine extends Engine {
       if (pos.lift < 20) people.push({ x: pos.x, y: pos.y });
     });
     const honks = tr.update(dt, people);
+    // A car that still rolled into you pushes you aside instead of driving through you.
+    this.move(0, 0);
     // Only what is near is heard.
     const heard = honks.filter((h) => dist(h.x, h.y, this.p.x, this.p.y) < 600);
-    const car = heard.find((h) => !h.bike && !(this.ride && h.who.player));
+    const car = heard.find((h) => !h.bike && !h.bump && !(this.ride && h.who.player));
     if (car) this.sfx('honk', car.x, car.y, 800);
+    // Ran into a car: a hard, clear horn, as loud as right next to you.
+    const bump = heard.find((h) => !h.bike && h.bump);
+    if (bump) this.sfx('honk-hard', this.p.x, this.p.y, 800);
     const bike = heard.find((h) => h.bike);
     if (bike) this.sfx('bell', bike.x, bike.y, 800);
     if (honks.length) {
@@ -571,6 +624,7 @@ export class IsleEngine extends Engine {
       }
     }
     this.leadOn(dt);
+    this.enterOn(dt);
   }
 
   /** Which cars drive now: the list after the last job that is done. */
@@ -647,15 +701,61 @@ export class IsleEngine extends Engine {
     L.pose.moving = moved;
     if (moved) L.pose.phase += dt * 11;
     L.pose.time = this.time;
-    if (dist(L.x, L.y, job.goal.x, job.goal.y) < 150) {
-      const done = this.st.jobs[L.job];
-      done[L.i] = 1;
-      this.appeared.set(`kid:${L.job}:${L.i}`, this.time);
-      const j = L.job;
+    if (dist(L.x, L.y, job.goal.x, job.goal.y) < 90 && !(tr?.onRoad(L.x, L.y, 10))) {
+      // At the school: the child lets go of your hand and walks in through the front door.
+      this.entering.push({ job: L.job, i: L.i, x: L.x, y: L.y, pose: { ...L.pose }, inAt: 0 });
       this.lead = null;
       this.note(hints.there ?? '');
-      this.reward(j, job.goal.x, job.goal.y - 90);
-      this.save();
+    }
+  }
+
+  /** escort: the school picture the children are brought to: the prop standing nearest the goal. */
+  protected schoolPic(job: EscortJob) {
+    let best: Prop | null = null;
+    for (const pr of this.def.props) if (!best || dist(pr.x, pr.y, job.goal.x, job.goal.y) < dist(best.x, best.y, job.goal.x, job.goal.y)) best = pr;
+    return best && dist(best.x, best.y, job.goal.x, job.goal.y) < 160 ? best : null;
+  }
+
+  /** escort: the front door of the school, where the children go in (just in front of the picture's foot). */
+  protected schoolDoor(job: EscortJob): [number, number] {
+    return [job.goal.x, job.goal.y - 52];
+  }
+
+  /** escort: the children walking up to the school door, then in; once inside they count as brought. */
+  protected enterOn(dt: number) {
+    for (const e of [...this.entering]) {
+      const job = this.def.jobs[e.job] as EscortJob;
+      const [dx, dy] = this.schoolDoor(job);
+      if (!e.inAt) {
+        const d = dist(e.x, e.y, dx, dy);
+        const step = 150 * dt;
+        if (d <= step) {
+          e.x = dx;
+          e.y = dy;
+          e.inAt = this.time;
+          e.pose.facing = 'up';
+          e.pose.moving = false;
+          play('door');
+        } else {
+          const mx = (dx - e.x) / d;
+          const my = (dy - e.y) / d;
+          e.x += mx * step;
+          e.y += my * step;
+          if (Math.abs(mx) > Math.abs(my) * 0.8) {
+            e.pose.facing = 'side';
+            e.pose.flip = mx < 0;
+          } else e.pose.facing = my > 0 ? 'down' : 'up';
+          e.pose.moving = true;
+          e.pose.phase += dt * 11;
+        }
+      } else if (this.time - e.inAt > ENTER_T + 0.25) {
+        this.entering.splice(this.entering.indexOf(e), 1);
+        this.st.jobs[e.job][e.i] = 1;
+        this.appeared.set(`kid:${e.job}:${e.i}`, this.time);
+        this.reward(e.job, dx, dy - 90);
+        this.save();
+      }
+      e.pose.time = this.time;
     }
   }
 
@@ -809,9 +909,15 @@ export class IsleEngine extends Engine {
       if (job.kind === 'craft') {
         const rounds = job.puzzles.length;
         job.doors.forEach((d, k) => {
-          const solved = job.doors.length > 1 ? done[k] : done.slice(0, rounds).every(Boolean);
-          if (solved && !d.room) tick(`door:${j}:${k}`, d.x, d.y, d.h, d.art, d.r + 22);
+          const solved = job.doors.length > 1 ? done[k] : puzzlesDone(job, done);
+          // A house with a game inside opens it only once the whole job is done; until then it is just done.
+          if (solved && !(d.room && finished)) tick(`door:${j}:${k}`, d.x, d.y, d.h, d.art, d.r + 22);
         });
+        if (job.plant) {
+          const p = job.plant;
+          const off = plantOff(job, done);
+          poke({ key: `plant:${j}`, x: p.x, y: p.y, tall: p.h, wide: this.artWide(p.art, p.h), art: p.art, verb: off ? 'done' : 'look', how: 'bounce', say: off ? 'factory-off' : 'factory', colour: off ? '#3fbf63' : '#8a8f98' }, p.r + 40);
+        }
         if (job.built && !job.roofs) job.sites?.forEach(([x, y], i) => done[rounds + i] && poke({ key: `site:${j}:${i}`, x, y, tall: job.built!.h, art: job.built!.art, say: job.built!.art, ...pokeHow(job.built!.art) }, 50));
       }
       if (job.kind === 'tend') {
@@ -861,14 +967,16 @@ export class IsleEngine extends Engine {
   /** Buildings with a game inside: those that just stand there, and workplaces whose job is done. */
   protected override roomSpots(): RoomSpot[] {
     const list: RoomSpot[] = [];
-    this.def.props.forEach((p, i) => p.room && list.push({ key: `prop:${i}`, x: p.x, y: p.y, h: p.h, r: p.r ?? 40, art: p.art, room: p.room }));
+    // While children are being walked to school, the school is where they go in: no quiz in there then.
+    const now = this.def.jobs[this.active()];
+    const busy = now?.kind === 'escort' ? this.schoolPic(now) : null;
+    this.def.props.forEach((p, i) => p.room && p !== busy && list.push({ key: `prop:${i}`, x: p.x, y: p.y, h: p.h, r: p.r ?? 40, art: p.art, room: p.room }));
     this.def.jobs.forEach((job, j) => {
       if (job.kind !== 'craft') return;
       const done = this.st.jobs[j];
-      const rounds = job.puzzles.length;
       job.doors.forEach((d, k) => {
-        const solved = job.doors.length > 1 ? done[k] : done.slice(0, rounds).every(Boolean);
-        if (d.room && solved) list.push({ key: `door:${j}:${k}`, x: d.x, y: d.y, h: d.h, r: d.r, art: d.art, room: d.room });
+        // Not while the job is still going: a finished house of a job with more houses stays a plain house.
+        if (d.room && isDone(job, done)) list.push({ key: `door:${j}:${k}`, x: d.x, y: d.y, h: d.h, r: d.r, art: d.art, room: d.room });
       });
     });
     return list;
@@ -891,6 +999,14 @@ export class IsleEngine extends Engine {
     return this.def.npcs;
   }
 
+  protected override covers(solids: Circle[]) {
+    const active = this.active();
+    const props = this.def.props
+      .filter((p) => p.r && !(p.gone !== undefined && (active < 0 || active > p.gone)))
+      .map((p) => ({ x: p.x, y: p.y, w: Math.max(p.r!, p.h * 0.45), h: p.h }));
+    return [...super.covers(solids), ...props];
+  }
+
   protected override solids(): Circle[] {
     const list: Circle[] = [...this.shopSolids()];
     const active = this.active();
@@ -905,6 +1021,7 @@ export class IsleEngine extends Engine {
         job.doors.forEach((d) => list.push({ x: d.x, y: d.y - d.r * 0.7, r: d.r }));
         const rounds = job.puzzles.length;
         if (!job.roofs) job.sites?.forEach(([x, y], i) => this.st.jobs[j][rounds + i] && list.push({ x, y, r: 12 }));
+        if (job.plant) list.push({ x: job.plant.x, y: job.plant.y - job.plant.r * 0.6, r: job.plant.r }, { x: job.plant.lever[0], y: job.plant.lever[1] - 8, r: 20 });
       }
       if (job.kind === 'switch') list.push({ x: job.x, y: job.y - 8, r: 20 });
     });
@@ -926,6 +1043,7 @@ export class IsleEngine extends Engine {
       if (job.kind === 'craft') {
         job.doors.forEach((d) => list.push([d.x, d.y - 30, d.r + 50]));
         if (!job.roofs) job.sites?.forEach(([x, y]) => list.push([x, y, 46]));
+        if (job.plant) list.push([job.plant.x, job.plant.y - 30, job.plant.r + 50], [job.plant.lever[0], job.plant.lever[1], 44]);
       }
       if (job.kind === 'switch') list.push([job.x, job.y, 44]);
     }
@@ -941,7 +1059,7 @@ export class IsleEngine extends Engine {
     const w = this.t.world.actions;
     const hold = this.carried();
 
-    this.def.npcs.forEach((n) => isle(n.x, n.y, 62, { op: 'talk', id: n.id, label: fmt(w.talkTo, { who: this.txt.npcs[n.id].name }), art: faceOf(n.look), tall: dollTall(n.look) + 8 }));
+    this.def.npcs.forEach((n) => isle(n.x, n.y, 62, { op: 'talk', id: n.id, label: fmt(w.talkTo, { who: this.txt.npcs[n.id].name }), art: faceOf(n.look), tall: dollTall(n.look) + 8, person: true }));
     // Bikes that are whole again: hop on. On a bike: get off (only when nothing else is in reach).
     if (this.ride) offer('isle', this.p.x, this.p.y, 1, { isle: { op: 'unride', job: this.ride.j, label: this.gen().unride, art: 'bike', tall: 96 } });
     this.def.jobs.forEach((other, k) => {
@@ -961,13 +1079,13 @@ export class IsleEngine extends Engine {
       });
     }
     // Everybody can be talked to: people walking around, and the children at school.
-    this.walkers?.list.forEach((p) => p.alpha > 0.8 && isle(p.x, p.y, 58, { op: 'chat', id: `walker:${p.id}`, label: w.talk, art: faceOf(p.look), tall: (dollTall(p.look) + 6) * p.scale }));
+    this.walkers?.list.forEach((p) => p.alpha > 0.8 && isle(p.x, p.y, 58, { op: 'chat', id: `walker:${p.id}`, label: w.talk, art: faceOf(p.look), tall: (dollTall(p.look) + 6) * p.scale, person: true }));
     this.def.jobs.forEach((other, k) => {
       if (other.kind !== 'escort') return;
       other.kids.forEach((kid, i) => {
         if (!st.jobs[k][i]) return;
         const [px, py] = other.play[i % other.play.length];
-        isle(px, py, 58, { op: 'chat', id: `kid:${k}:${i}`, label: w.talk, art: faceOf(kid.look), tall: 80 * LITTLE }, k);
+        isle(px, py, 58, { op: 'chat', id: `kid:${k}:${i}`, label: w.talk, art: faceOf(kid.look), tall: 80 * LITTLE, person: true }, k);
       });
     });
     // The button on a walkers' light: press, wait for green, cross.
@@ -977,6 +1095,7 @@ export class IsleEngine extends Engine {
     // A finished job whose puzzle is levels in a row (the bus routes) can be played again there.
     // A lever for later says so too.
     this.def.jobs.forEach((other, k) => {
+      if (other.kind === 'craft' && other.plant && k !== j && !isDone(other, st.jobs[k])) isle(other.plant.lever[0], other.plant.lever[1], 72, { op: 'closed', label: this.jt(other).labels[2], art: 'tool-lever', tall: 100 }, k);
       if (other.kind === 'switch' && k !== j && !isDone(other, st.jobs[k])) isle(other.x, other.y, 72, { op: 'closed', label: this.jt(other).labels[0], art: 'tool-lever', tall: 100 }, k);
       if (other.kind === 'craft' && k !== j && isDone(other, st.jobs[k]) && this.replayable(other)) {
         const d = other.doors[0];
@@ -1025,17 +1144,23 @@ export class IsleEngine extends Engine {
     if (job.kind === 'craft') {
       const rounds = job.puzzles.length;
       job.doors.forEach((d, k) => {
-        const solved = job.doors.length > 1 ? done[k] : done.slice(0, rounds).every(Boolean);
+        const solved = job.doors.length > 1 ? done[k] : puzzlesDone(job, done);
         if (!solved) isle(d.x, d.y, d.r + 22, { op: 'enter', i: k, label: text.labels[0], art: d.art, tall: d.h, wide: this.artWide(d.art, d.h) });
       });
       if (hold?.kind === 'kit') {
         job.sites?.forEach(([x, y], i) => !done[rounds + i] && isle(x, y, job.roofs ? 96 : 64, { op: 'build', i, label: text.labels[1], art: job.kit!, tall: job.roofs?.[i].h ?? 30 }));
       }
+      // The coal plant's lever: it only gives once the clean power is there.
+      const p = job.plant;
+      if (p && !plantOff(job, done)) {
+        const [lx, ly] = p.lever;
+        isle(lx, ly, 72, allBuilt(job, done) ? { op: 'pull', label: text.labels[2], art: 'tool-lever', done: plantPulls(job, done), of: p.pulls, tall: 100 } : { op: 'early', label: text.labels[2], art: 'tool-lever', tall: 100 });
+      }
     }
 
     if (job.kind === 'escort') {
       job.kids.forEach((k, i) => {
-        if (!done[i] && this.lead?.i !== i) isle(k.x, k.y, 62, { op: 'hand', i, label: text.labels[0], art: faceOf(k.look), tall: 82 * LITTLE });
+        if (!done[i] && this.lead?.i !== i && !this.entering.some((e) => e.job === j && e.i === i)) isle(k.x, k.y, 62, { op: 'hand', i, label: text.labels[0], art: faceOf(k.look), tall: 82 * LITTLE, person: true });
       });
     }
 
@@ -1203,7 +1328,11 @@ export class IsleEngine extends Engine {
           const item = s.carry!;
           s.carry = null;
           this.arrive.set(key, this.time + 1);
-          this.act('pour', 1, item, finish);
+          this.stream = { t0: this.time, tx: x, ty: y, dur: 1 };
+          this.act('pour', 1, item, () => {
+            this.stream = null;
+            finish();
+          });
         } else {
           this.putDown(key, x, y - 14, finish);
         }
@@ -1213,17 +1342,21 @@ export class IsleEngine extends Engine {
 
     if (job.kind === 'craft') {
       const rounds = job.puzzles.length;
+      if (act.op === 'early') return this.hint(text.hints?.early ?? '');
+      if (act.op === 'pull' && job.plant) return this.pullPlant(j, job, job.plant);
       if (act.op === 'replay') {
-        // Every level is done: play them again from the first, just for fun (no reward a second time).
-        if (s.carry) return this.hint(this.handsFull());
+        // The job is done: carry on at the first route still open (younger players finish before all are
+        // solved), or play them again from the first once all are, just for fun (no reward a second time).
+        // Nothing is handed out, so what you hold can come along.
         play('door');
-        this.open = { job: j, round: 0 };
+        this.open = { job: j, round: Math.max(0, done.slice(0, rounds).findIndex((n) => !n)) };
         this.onPlace('puzzle');
         return;
       }
       if (act.op === 'enter') {
         if (hold?.kind === 'kit') return this.hint(text.hints?.busy ?? gen.doneHere);
-        if (s.carry) return this.hint(this.handsFull());
+        // Free hands only when you will walk out with a kit; a puzzle that just gives points needs none.
+        if (s.carry && job.kit) return this.hint(this.handsFull());
         // One kit at a time: the one you put down comes first.
         const kit = tagOf('kit', j);
         if (this.droppedHere().some((d) => d.carry.kind === 'thing' && d.carry.tag === kit)) return this.hint(this.t.world.hints.kitLeft);
@@ -1247,7 +1380,14 @@ export class IsleEngine extends Engine {
           this.act('turn', 1.2, { kind: 'wrench' });
         });
         this.appeared.set(key, this.time + 0.42);
-        this.later.push({ at: this.time + 1.8, run: () => this.reward(j, x, y - (job.roofs?.[i].h ?? job.built?.h ?? 60)) });
+        this.later.push({
+          at: this.time + 1.8,
+          run: () => {
+            this.reward(j, x, y - (job.roofs?.[i].h ?? job.built?.h ?? 60));
+            // The last panel is on: now the coal plant can go off.
+            if (job.plant && allBuilt(job, done) && text.hints?.off) this.note(text.hints.off);
+          },
+        });
       }
       return;
     }
@@ -1268,19 +1408,80 @@ export class IsleEngine extends Engine {
     }
 
     if (job.kind === 'switch' && act.op === 'pull') {
-      done[0] += 1;
-      // The traffic lights answer: they blink.
-      this.traffic?.flash(1.6);
-      this.face(job.x, job.y);
-      this.hopAt = this.time;
-      play('clunk');
-      if (done[0] < job.pulls) {
-        this.burst(job.x, job.y - 50, 8, '#ffd23f');
-        if (text.hints?.again) this.note(text.hints.again);
-      } else {
-        this.reward(j, job.x, job.y - 90);
+      if (job.puzzles?.length && done[0] < job.pulls) {
+        // First the puzzle of this pull; solving it pulls the lever (puzzleSolved).
+        this.face(job.x, job.y);
+        play('click');
+        this.open = { job: j, round: done[0] };
+        this.onPlace('puzzle');
+        return;
       }
+      this.pullSwitch(j, job);
     }
+  }
+
+  /** The lever of a switch job goes down one notch; the last one finishes the job. */
+  protected pullSwitch(j: number, job: SwitchJob) {
+    const done = this.st.jobs[j];
+    const text = this.jt(job);
+    done[0] += 1;
+    // The traffic lights answer: they blink.
+    this.traffic?.flash(1.6);
+    this.face(job.x, job.y);
+    this.hopAt = this.time;
+    play('clunk');
+    if (done[0] < job.pulls) {
+      this.burst(job.x, job.y - 50, 8, '#ffd23f');
+      if (text.hints?.again) this.note(text.hints.again);
+    } else {
+      this.reward(j, job.x, job.y - 90);
+    }
+  }
+
+  /** The coal plants of this island (one per craft job that has one), with their job. */
+  protected plants(): { j: number; job: CraftJob; p: Plant }[] {
+    return this.def.jobs.flatMap((job, j) => (job.kind === 'craft' && job.plant ? [{ j, job, p: job.plant }] : []));
+  }
+
+  /** A coal plant that still runs puffs smoke from its chimney and rumbles; each pull makes it calmer. */
+  protected plantSmoke(dt: number) {
+    for (const { j, job, p } of this.plants()) {
+      const done = this.st.jobs[j];
+      if (plantOff(job, done)) continue;
+      const pulled = plantPulls(job, done) / p.pulls;
+      holdSound('factory', this.hears(p.x, p.y, 1100) * (1 - pulled * 0.5));
+      const k = `plant:${j}`;
+      const left = (this.smokeIn.get(k) ?? 0) - dt;
+      if (left > 0) {
+        this.smokeIn.set(k, left);
+        continue;
+      }
+      this.smokeIn.set(k, 0.4 * (1 + pulled * 2.4));
+      // Where the chimney of the picture ends (as on Kanjereiland's plant, scaled to this one).
+      const s = p.h / 215;
+      this.puffs.push({ x: p.x - 63 * s + Math.random() * 14 * s, y: p.y - 182 * s, vx: 12 + Math.random() * 14, age: 0, size: (1 + Math.random() * 0.6) * s });
+    }
+  }
+  private smokeIn = new Map<string, number>();
+
+  /** A pull on the lever of a coal plant: the last pull switches it off and finishes the job. */
+  protected pullPlant(j: number, job: CraftJob, p: Plant) {
+    const done = this.st.jobs[j];
+    const i = job.puzzles.length + (job.sites?.length ?? 0);
+    const [x, y] = p.lever;
+    done[i] = Math.min(p.pulls, done[i] + 1);
+    this.face(x, y);
+    this.hopAt = this.time;
+    play('clunk');
+    if (done[i] < p.pulls) {
+      this.burst(x, y - 50, 8, '#ffd23f');
+      const again = this.jt(job).hints?.again;
+      if (again) this.note(again);
+      return;
+    }
+    play('power-down', { vol: 0.6 });
+    this.burst(p.x, p.y - p.h * 0.6, 16, '#ffffff');
+    this.reward(j, p.x, p.y - p.h);
   }
 
   /** Someone on the island: they hand you the tool for the job at hand, or just chat. */
@@ -1378,13 +1579,17 @@ export class IsleEngine extends Engine {
         return pt && { x: pt.x, y: pt.y, h: job.roofs?.[pt.i].h ?? 50 };
       }
       if (this.later.length) return null; // something is still being built
+      if (job.plant && allBuilt(job, done)) return { x: job.plant.lever[0], y: job.plant.lever[1], h: 110 };
       const doors = job.doors.map((d, k) => ({ ...d, k })).filter((d) => job.doors.length === 1 || !done[d.k]);
       const door = this.nearest(doors);
       return door && { x: door.x, y: door.y, h: door.h };
     }
 
     if (job.kind === 'escort') {
-      if (this.lead) return { x: job.goal.x, y: job.goal.y, h: 150 };
+      if (this.lead) {
+        const [dx, dy] = this.schoolDoor(job);
+        return { x: dx, y: dy, h: 175 };
+      }
       const kid = this.nearest(job.kids.filter((_, i) => !done[i]));
       return kid && { x: kid.x, y: kid.y, h: 84 };
     }
@@ -1432,9 +1637,12 @@ export class IsleEngine extends Engine {
         });
       }
     } else if (job.kind === 'craft') {
+      // With a coal plant, the kit steps are done once every kit is built, and its lever is the last step.
+      const built = !!job.plant && allBuilt(job, done);
       steps = job.kit
-        ? [{ text: text.steps[0], done: hold?.kind === 'kit' }, { text: text.steps[1], done: false }, { text: text.steps[2], done: false }]
+        ? [{ text: text.steps[0], done: built || hold?.kind === 'kit' }, { text: text.steps[1], done: built }, { text: text.steps[2], done: built }]
         : [{ text: text.steps[0], done: false }];
+      if (job.plant) steps.push({ text: text.steps[3], done: plantOff(job, done) });
     } else if (job.kind === 'escort') {
       steps = [{ text: text.steps[0], done: this.lead !== null }, { text: text.steps[1], done: false }];
     } else {
@@ -1481,8 +1689,11 @@ export class IsleEngine extends Engine {
         job.spots.forEach(([x, y], i) => st.jobs[k][i] < total && inView(x, y) && ring(x, y - 2, 32, 12));
       }
       if (job.kind === 'escort') {
-        if (this.lead) ring(job.goal.x, job.goal.y + 6, 70, 22, true);
-        else job.kids.forEach((kid, i) => !st.jobs[k][i] && inView(kid.x, kid.y) && ring(kid.x, kid.y - 2, 28, 11));
+        if (this.lead) {
+          // Holding a child's hand: the school itself lights up, that is where you go.
+          const school = this.schoolPic(job);
+          if (school && inView(school.x, school.y, 200)) this.drawGlow(school, pulse);
+        } else job.kids.forEach((kid, i) => !st.jobs[k][i] && inView(kid.x, kid.y) && ring(kid.x, kid.y - 2, 28, 11));
       }
     });
   }
@@ -1619,10 +1830,21 @@ export class IsleEngine extends Engine {
           add(d.x, d.y, () => {
             this.sprite(d.art, d.x, d.y, d.h, { base: d.base, alpha: seeThrough(d.x, d.y, d.h), ...wob(`door:${j}:${k}`) });
             const solved = job.doors.length > 1 ? done[k] : isDone(job, done);
-            // A house with a game inside not played yet shows its "!" in this spot instead (see the engine).
-            if (solved && !(d.room && !this.roomPlays(`door:${j}:${k}`))) this.drawTick(d.x + d.h * 0.3, d.y - d.h * 0.86, pulse);
+            // A house with a game inside gets its "!" or tick from the engine, like every building with a room.
+            if (solved && !(d.room && isDone(job, done))) this.drawTick(d.x + d.h * 0.3, d.y - d.h * 0.86, pulse);
           }),
         );
+        const p = job.plant;
+        if (p) {
+          // The coal plant is painted without smoke: while it runs, the puffs come out of its chimney (plantSmoke).
+          const off = plantOff(job, done);
+          add(p.x, p.y, () => {
+            this.sprite(p.art, p.x, p.y, p.h, { base: 0.1, alpha: seeThrough(p.x, p.y, p.h), ...wob(`plant:${j}`) });
+            if (off) this.drawTick(p.x + p.h * 0.29, p.y - p.h * 0.7, pulse);
+          });
+          const [lx, ly] = p.lever;
+          add(lx, ly, () => this.drawSwitch(lx, ly, plantPulls(job, done) / p.pulls));
+        }
         job.sites?.forEach(([x, y], i) => {
           const key = `site:${j}:${i}`;
           const since = this.appeared.get(key);
@@ -1659,6 +1881,7 @@ export class IsleEngine extends Engine {
       if (job.kind === 'escort') {
         job.kids.forEach((kid, i) => {
           if (this.lead?.job === j && this.lead.i === i) return;
+          if (this.entering.some((e) => e.job === j && e.i === i)) return;
           const pose = (facing: Pose['facing'], flip: boolean, hop = 0): Pose => ({ facing, flip, phase: 0, moving: false, time: t + kid.x + hop });
           if (done[i]) {
             // At school: playing in the schoolyard, now and then a little jump.
@@ -1669,6 +1892,21 @@ export class IsleEngine extends Engine {
             add(kid.x, kid.y, () => this.drawLittle(kid.x, kid.y, kid.look, pose(Math.abs(this.p.x - kid.x) > 30 ? 'side' : 'down', this.p.x < kid.x)));
           }
         });
+        for (const e of this.entering) {
+          if (e.job !== j) continue;
+          const kid = job.kids[e.i];
+          // Going in: the child steps up into the doorway, gets smaller and fades into the dark of the door.
+          const f = e.inAt ? Math.min(1, (t - e.inAt) / ENTER_T) : 0;
+          add(e.x, e.y, () => {
+            const ctx = this.ctx;
+            ctx.save();
+            ctx.globalAlpha = 1 - f * f;
+            ctx.translate(e.x, e.y - f * 14);
+            ctx.scale(1 - f * 0.35, 1 - f * 0.35);
+            this.drawLittle(0, 0, kid.look, { ...e.pose, moving: f > 0 ? true : e.pose.moving, phase: e.pose.phase + f * 8 });
+            ctx.restore();
+          });
+        }
         const L = this.lead;
         if (L?.job === j) {
           const kid = job.kids[L.i];
@@ -1681,8 +1919,8 @@ export class IsleEngine extends Engine {
 
       if (job.kind === 'switch') {
         add(job.x, job.y, () => {
-          drawLever(ctx, job.x, job.y, this.leverShown);
-          if (isDone(job, done)) this.drawTick(job.x + 26, job.y - 110, pulse);
+          this.drawSwitch(job.x, job.y, this.leverShown);
+          if (isDone(job, done)) this.drawTick(job.x + 26, job.y - 96, pulse);
         });
       }
     });

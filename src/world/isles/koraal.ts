@@ -38,7 +38,7 @@ export const KORAAL: IsleDef = {
       hazeMax: 0.26,
       smog: false,
       // Too warm, there are heatwaves and storms; healthy, sunny days with a tropical shower.
-      weather: { sick: { heat: 4, storm: 2, cloudy: 1 }, well: { sun: 5, partly: 3, rain: 2, wind: 1 } },
+      weather: { sick: { heat: 4, storm: 2, cloudy: 1 }, well: { sun: 5, partly: 3, drizzle: 1.5, rain: 2, wind: 1 } },
     },
   },
   props: [

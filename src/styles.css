@@ -2172,6 +2172,16 @@ button {
   transform: translateY(3px);
   box-shadow: 0 1px 0 rgba(31, 51, 80, 0.25);
 }
+.w-drop.is-nudge {
+  animation: w-drop-nudge 0.9s ease-in-out infinite;
+  border-color: #e8a400;
+}
+@keyframes w-drop-nudge {
+  0%, 100% { transform: scale(1) rotate(0); }
+  20% { transform: scale(1.12) rotate(-4deg); }
+  40% { transform: scale(1.12) rotate(4deg); }
+  60% { transform: scale(1.05) rotate(0); }
+}
 .w-drop .art {
   width: 40px;
   height: 40px;
@@ -2181,20 +2191,29 @@ button {
 .w-toast {
   position: absolute;
   left: 50%;
-  bottom: calc(env(safe-area-inset-bottom) + 204px);
+  bottom: calc(env(safe-area-inset-bottom) + 14px);
   transform: translateX(-50%);
   width: max-content;
-  max-width: calc(100% - 32px);
+  /* Bottom centre, out of the way of the action in the middle of the screen. */
+  max-width: min(520px, calc(100% - 32px));
   background: var(--coral);
   color: #fff;
-  font-weight: 900;
-  font-size: 16.5px;
+  font-weight: 800;
+  font-size: 14px;
+  line-height: 1.25;
   text-align: center;
-  padding: 10px 16px;
-  border-radius: 18px;
-  border: 3px solid #fff;
+  padding: 6px 13px;
+  border-radius: 14px;
+  border: 2.5px solid #fff;
   box-shadow: var(--lift);
   pointer-events: none;
+}
+
+/* On a narrow screen the drop button (bottom left) would be under the message: sit just above it. */
+@media (max-width: 900px) {
+  .w-drop ~ .w-toast {
+    bottom: calc(env(safe-area-inset-bottom) + 76px);
+  }
 }
 
 /* The action button sits right by the thing you can do something with. */
@@ -2751,28 +2770,22 @@ button.w-book__item {
   max-width: calc(100% - 24px);
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 6px;
   background: var(--sun);
-  border: 4px solid #fff;
-  border-radius: 24px;
-  padding: 8px 18px 8px 10px;
+  border: 3px solid #fff;
+  border-radius: 999px;
+  padding: 3px 14px 3px 4px;
   font-weight: 800;
-  font-size: 15.5px;
+  font-size: 14px;
   line-height: 1.2;
   box-shadow: var(--lift);
   pointer-events: none;
   animation: rise 0.3s both;
 }
 .w-reward .art {
-  width: 54px;
-  height: 54px;
+  width: 32px;
+  height: 32px;
   flex: none;
-}
-.w-reward b {
-  display: block;
-  font-family: var(--display);
-  font-weight: 600;
-  font-size: 18px;
 }
 .w-shop,
 .w-look {
@@ -2911,6 +2924,13 @@ button.w-book__item {
   align-items: center;
   gap: 10px;
   text-align: left;
+}
+/* Close the shop: a round ✕ at the top right, instead of a big button under the shelves. */
+.w-shop__x {
+  width: 40px;
+  height: 40px;
+  font-size: 18px;
+  font-weight: 900;
 }
 .w-shop__head .art {
   width: 48px;
@@ -3072,6 +3092,16 @@ button.w-book__item {
 .w-item--locked > span {
   filter: grayscale(1);
   opacity: 0.45;
+}
+/* Which job opens a seed that is still locked on this island. */
+.w-item__after {
+  font-family: 'Nunito Variable', ui-rounded, 'SF Pro Rounded', system-ui, sans-serif;
+  font-size: 11.5px;
+  font-weight: 700;
+  line-height: 1.15;
+  text-align: center;
+  color: var(--ink);
+  padding: 0 2px;
 }
 .w-item em .w-item__lock {
   width: 36px;
@@ -3457,11 +3487,17 @@ button.w-book__item {
   background: var(--coral);
   color: #fff;
 }
+.ws__say--told {
+  background: var(--green);
+  color: #fff;
+}
 .ws__plan {
   display: flex;
   gap: 10px;
 }
 .ws__slot {
+  /* An empty place (from 8 years old) is as tall as a full one. */
+  min-height: calc(var(--slot, 92px) * 1.3);
   width: var(--slot, 92px);
   display: flex;
   flex-direction: column;
@@ -3524,6 +3560,29 @@ button.w-book__item {
 .ws__thing .art {
   width: 78%;
   height: 78%;
+}
+.ws__thing--lifted {
+  opacity: 0.3;
+}
+.ws__ghost {
+  position: fixed;
+  z-index: 40;
+  pointer-events: none;
+  transform: translate(-50%, -50%) rotate(-4deg);
+  filter: drop-shadow(0 8px 6px rgba(0, 0, 0, 0.3));
+}
+.ws__slot--over {
+  border-color: var(--green);
+  background: rgba(63, 191, 99, 0.16);
+}
+.ws__slot--ready {
+  cursor: pointer;
+  border-color: var(--green);
+  animation: pulse 1s infinite alternate;
+}
+.ws__thing--chosen {
+  outline: 5px solid var(--green);
+  outline-offset: 2px;
 }
 .ws__thing--wrong {
   animation: shake 0.35s;
@@ -4730,6 +4789,27 @@ button.w-book__item {
   margin: -4px 0 0 -15px;
   transform-origin: 15px 4px;
 }
+/* Walking: the shoes stand in the circle on the ground, right where the click lands. */
+.cursor__walk {
+  position: absolute;
+  left: -15px;
+  top: -24px;
+  width: 30px;
+  height: 30px;
+  transition: transform 0.08s;
+}
+/* Drawn like the arrow and the hand (white with dark lines), not in colour: it belongs to the
+   cursor, so it does not look like a thing lying on the ground to pick up. */
+.cursor__walk .art {
+  display: block;
+  width: 100%;
+  height: 100%;
+  filter: grayscale(1) contrast(2.2) brightness(1.9) drop-shadow(0 3px 0 rgba(31, 51, 80, 0.28));
+}
+.cursor--down .cursor__walk {
+  transform: scale(0.84);
+  transform-origin: 50% 80%;
+}
 .cursor--down svg {
   transform: scale(0.84);
 }
@@ -4923,6 +5003,15 @@ button.w-book__item {
 }
 
 /* Picture quiz and true or not true */
+.hs__start {
+  display: flex;
+  justify-content: center;
+  padding: 1.5em 0;
+}
+/* Nothing to say: Bo steps aside, so the question sits right under the title. */
+.hs__bo--quiet {
+  display: none;
+}
 .hs__quiz {
   display: flex;
   flex-direction: column;
@@ -4977,7 +5066,13 @@ button.w-book__item {
 .hs__option--right {
   background: #c9f0d1;
   border-color: var(--green-d);
-  animation: pop 0.3s both;
+  animation: hs-right 0.35s ease-out both;
+}
+/* A right answer gives a small nod: it stays in its own place, over none of the others. */
+@keyframes hs-right {
+  50% {
+    transform: scale(1.05);
+  }
 }
 .hs__option--wrong {
   background: #ffd2cd;
@@ -5027,7 +5122,7 @@ button.w-book__item {
 }
 .hs__tf--right {
   outline: 6px solid var(--sun);
-  animation: pop 0.3s both;
+  animation: hs-right 0.35s ease-out both;
 }
 .hs__tf--wrong {
   animation: shake 0.4s both;
@@ -5341,6 +5436,21 @@ button.w-book__item {
   width: 6em;
   height: 6em;
 }
+/* Woordmix keeps the picture's place until a tip shows it, so nothing jumps. */
+.hg__pic--hidden {
+  display: grid;
+  place-items: center;
+  border: 3px dashed rgba(31, 51, 80, 0.25);
+  border-radius: 20px;
+  color: rgba(31, 51, 80, 0.3);
+  font-family: var(--display);
+  font-size: 2.6em;
+  width: calc(6em / 2.6);
+  height: calc(6em / 2.6);
+}
+.hg__pic--shown {
+  animation: pop 0.35s ease-out;
+}
 .hg__slots {
   display: flex;
   flex-wrap: wrap;
@@ -5414,8 +5524,10 @@ button.w-book__item {
 }
 .hg__ice {
   position: relative;
-  width: 9em;
+  width: 19em;
+  max-width: 100%;
   height: 7em;
+  margin-bottom: 0.7em;
   display: grid;
   place-items: end center;
 }
@@ -5445,8 +5557,9 @@ button.w-book__item {
 }
 .hg__hint {
   position: absolute;
-  top: 0;
-  right: -1.5em;
+  /* Beside the cube, well clear of it, level with its middle. */
+  top: 1.9em;
+  left: min(calc(50% + 5em), calc(100% - 3.8em));
   width: 3.6em;
   height: 3.6em;
   padding: 0.3em;
@@ -5762,9 +5875,13 @@ button.w-book__item {
 }
 .sp__device {
   cursor: pointer;
+  /* Houses side by side are equally tall, however many chips are in one. */
+  display: flex;
 }
 .sp__house {
+  flex: 1;
   display: grid;
+  grid-template-rows: auto 1fr;
   justify-items: center;
   transition: filter 0.2s, transform 0.15s;
 }
@@ -5826,6 +5943,7 @@ button.w-book__item {
   width: 100%;
   display: grid;
   justify-items: center;
+  align-content: start;
   gap: 4px;
   padding: 10px 8px 10px;
   background: #fff;
@@ -5873,8 +5991,7 @@ button.w-book__item {
   gap: 4px;
   min-height: 34px;
 }
-.sp__chip,
-.sp__gap {
+.sp__chip {
   min-width: 34px;
   height: 34px;
   display: grid;
@@ -5888,31 +6005,29 @@ button.w-book__item {
   border: 3px solid var(--ink);
   animation: pop 0.25s both;
 }
-.sp__chip + .sp__chip::before,
-.sp__chip + .sp__gap::before {
+.sp__chip + .sp__chip::before {
+  /* The plus sits right in the middle of the gap between two chips (.sp__floor's gap, 14px, plus the border). */
   content: '+';
   position: absolute;
-  transform: translateX(-21px);
+  left: -10px;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  line-height: 1;
   color: var(--ink);
   font-size: 0.8em;
 }
-.sp__chip,
-.sp__gap {
+.sp__chip {
   position: relative;
 }
 .sp__floor {
   gap: 14px;
-}
-.sp__gap {
-  border: 3px dashed rgba(31, 51, 80, 0.4);
-  color: rgba(31, 51, 80, 0.55);
 }
 .sp__pile {
   display: grid;
   gap: 14px;
   justify-content: center;
   /* Room between the panels and the houses, so you can see the power flow across. */
-  margin-top: clamp(56px, 13vh, 150px);
+  margin-top: clamp(48px, 8vh, 110px);
 }
 .sp__panel,
 .sp__ghost {
@@ -9331,6 +9446,79 @@ button.w-book__item {
   height: 1.6em;
 }
 
+/* Opening: the yellow grows as a circle out of the thing you tried to pick up, the card flies out of it
+   and the pictures pop in one by one. Closing runs it backwards, into the thing again. */
+.ws--sum {
+  animation: sum-open 0.45s cubic-bezier(0.3, 0.7, 0.3, 1) both;
+}
+.ws--sum > .ws__room {
+  animation: sum-card 0.5s 0.08s cubic-bezier(0.25, 1.4, 0.45, 1) both;
+}
+.ws--sum .sum__pic,
+.ws--sum .sum__pics > .sum__op {
+  animation: pop 0.32s ease-out both;
+}
+.ws--sum.is-leaving {
+  animation: sum-close 0.42s cubic-bezier(0.6, 0, 0.8, 0.4) both;
+  pointer-events: none;
+}
+.ws--sum.is-leaving > .ws__room {
+  animation: sum-card-back 0.36s cubic-bezier(0.6, 0, 0.8, 0.4) both;
+}
+@keyframes sum-open {
+  from {
+    clip-path: circle(0 at var(--fx) var(--fy));
+  }
+  to {
+    clip-path: circle(150vmax at var(--fx) var(--fy));
+  }
+}
+@keyframes sum-close {
+  from {
+    clip-path: circle(150vmax at var(--fx) var(--fy));
+  }
+  to {
+    clip-path: circle(0 at var(--fx) var(--fy));
+  }
+}
+@keyframes sum-card {
+  from {
+    transform: translate(var(--dx), var(--dy)) scale(0.08) rotate(-8deg);
+    opacity: 0;
+  }
+  30% {
+    opacity: 1;
+  }
+  to {
+    transform: none;
+  }
+}
+@keyframes sum-card-back {
+  to {
+    transform: translate(var(--dx), var(--dy)) scale(0.08) rotate(8deg);
+    opacity: 0;
+  }
+}
+/* After a wrong answer the numbers rest a moment. */
+.sum__choices.is-resting .sum__choice {
+  opacity: 0.45;
+  transform: scale(0.92);
+  cursor: default;
+}
+.sum__choice {
+  transition: opacity 0.2s, transform 0.2s;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ws--sum,
+  .ws--sum > .ws__room,
+  .ws--sum.is-leaving,
+  .ws--sum.is-leaving > .ws__room,
+  .ws--sum .sum__pic,
+  .ws--sum .sum__pics > .sum__op {
+    animation: none;
+  }
+}
+
 /* ---------- De Waag: weigh what plant food and meat cost the earth (Waag.tsx) ---------- */
 .wg {
   align-items: center;
@@ -9352,113 +9540,81 @@ button.w-book__item {
   max-width: 34em;
 }
 .wg__scale {
+  /* The parts are placed in cqw (Waag.tsx, Scale): hundredths of this box's width. */
+  container-type: inline-size;
   position: relative;
-  width: min(640px, 100%);
-  height: clamp(300px, 42vh, 400px);
-  margin: 0 auto;
+  width: min(640px, 100%, 70vh);
+  aspect-ratio: 100 / 72;
+  margin: 0 auto 4px;
 }
-.wg__post {
+.wg__stand {
   position: absolute;
   left: 50%;
-  top: 34px;
   bottom: 0;
-  width: 18px;
+  height: 64.4cqw;
+  width: auto;
   transform: translateX(-50%);
-  background: linear-gradient(90deg, #d9a93a, #ffd969 45%, #c9921f);
-  border: 3px solid var(--ink);
-  border-radius: 10px 10px 4px 4px;
-}
-.wg__post::after {
-  content: '';
-  position: absolute;
-  left: 50%;
-  bottom: -3px;
-  width: 140px;
-  height: 22px;
-  transform: translateX(-50%);
-  background: #c9921f;
-  border: 3px solid var(--ink);
-  border-radius: 14px 14px 6px 6px;
+  filter: drop-shadow(0 1.2cqw 0 rgba(31, 42, 68, 0.12));
 }
 .wg__beam {
   position: absolute;
-  left: 18%;
-  right: 18%;
-  top: 22px;
-  height: 18px;
+  left: 10cqw;
+  top: 2cqw;
+  width: 80cqw;
+  height: auto;
   z-index: 1;
-  background: linear-gradient(#ffe07a, #d9a93a);
-  border: 3px solid var(--ink);
-  border-radius: 10px;
+  transform-origin: 50% 41%;
   transition: transform 0.9s cubic-bezier(0.3, 1.6, 0.5, 1);
-}
-.wg__beam::after {
-  content: '';
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  width: 26px;
-  height: 26px;
-  transform: translate(-50%, -50%);
-  background: #ffd23f;
-  border: 3px solid var(--ink);
-  border-radius: 50%;
 }
 .wg__pan {
   position: absolute;
-  top: 40px;
-  width: 42%;
+  z-index: 2;
+  width: 30cqw;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 4px;
+  gap: 1cqw;
   padding: 0;
   background: none;
   border: none;
   font: inherit;
   color: var(--ink);
   cursor: pointer;
-  transition: transform 0.9s cubic-bezier(0.3, 1.6, 0.5, 1);
+  transition: left 0.9s cubic-bezier(0.3, 1.6, 0.5, 1), top 0.9s cubic-bezier(0.3, 1.6, 0.5, 1);
 }
-.wg__pan--l {
-  left: 0;
-}
-.wg__pan--r {
-  right: 0;
-}
-.wg__strings {
-  width: 70%;
-  height: 34px;
-  overflow: visible;
+.wg__pan:disabled {
+  cursor: default;
 }
 .wg__dish {
-  display: grid;
-  place-items: end center;
-  width: 100%;
-  height: 92px;
-  padding-bottom: 10px;
-  background: radial-gradient(ellipse 50% 22% at 50% 88%, #ffe07a 96%, transparent 100%);
   position: relative;
+  display: block;
+  width: 30cqw;
+  height: 32cqw;
+  transform-origin: 50% 0;
+  transition: transform 0.2s, filter 0.2s;
 }
-.wg__dish::after {
-  content: '';
+.wg__dish .wg__bowl {
   position: absolute;
-  left: 2%;
-  right: 2%;
-  bottom: 0;
-  height: 26px;
-  background: linear-gradient(#ffd969, #d9a93a);
-  border: 3px solid var(--ink);
-  border-radius: 0 0 50% 50% / 0 0 100% 100%;
-  z-index: -1;
+  inset: 0;
+  width: 100%;
+  height: 100%;
 }
-.wg__dish .art {
-  width: 84px;
-  height: 84px;
+/* What lies on the pan stands in the dish, just behind its front rim. */
+.wg__dish .wg__on {
+  position: absolute;
+  left: 50%;
+  bottom: 25%;
+  width: 17cqw;
+  height: 17cqw;
+  transform: translateX(-50%);
+  object-fit: contain;
+}
+.wg__pan:not(:disabled):hover .wg__dish {
+  transform: rotate(-2deg);
 }
 .wg__pan.is-over .wg__dish {
-  transform: scale(1.08);
-  filter: drop-shadow(0 0 10px #ffd23f);
+  transform: scale(1.06);
+  filter: drop-shadow(0 0 12px #ffd23f);
 }
 .wg__pan.is-right .wg__label {
   background: #7fd65a;
@@ -9467,13 +9623,15 @@ button.w-book__item {
   background: #ffb3a8;
 }
 .wg__label {
-  padding: 2px 12px;
-  border-radius: 12px;
+  padding: 3px 14px;
+  border-radius: 999px;
   background: #fff;
   border: 3px solid var(--ink);
+  box-shadow: 0 3px 0 var(--ink);
   font-weight: 700;
-  font-size: 0.85em;
+  font-size: clamp(0.7em, 2.6cqw, 0.9em);
   white-space: nowrap;
+  transition: background 0.2s;
 }
 .wg__load {
   display: flex;
@@ -9875,6 +10033,84 @@ button.w-book__item {
 }
 .kz__buckets .art {
   width: clamp(44px, 8vmin, 80px);
+}
+.kz__buckets.is-one {
+  grid-template-columns: 1fr;
+}
+.kz__buckets.is-small .art {
+  width: clamp(54px, 10vmin, 100px);
+}
+.kz__quiz-pic > .art.is-small {
+  width: clamp(80px, 15vmin, 150px);
+}
+/* Things with a label each stand side by side, so every label has room. */
+.kz__buckets:has(small) {
+  display: flex;
+  gap: 6px;
+}
+/* One thing in a picture with its label under it: "10 liter" under a bucket, "1 kilo" under a cheese. */
+.kz__thing {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.kz__thing small {
+  font-size: 0.6em;
+  font-weight: 900;
+  line-height: 1;
+  margin-top: -2px;
+  white-space: nowrap;
+}
+/* A question in two rows: the rule as an example on top, the question in the same layout below. */
+/* Rows of a question that share columns: the arrows of the example and the question sit under each other. */
+.kz__quiz-rows {
+  display: grid;
+  row-gap: 14px;
+}
+.kz__quiz-pic--row {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: subgrid;
+  justify-items: center;
+  column-gap: 14px;
+}
+.kz__buckets:has(small) .art {
+  width: clamp(54px, 9vmin, 96px);
+}
+/* On a phone the rows are too wide: four things in a square, smaller words. */
+@media (max-width: 640px) {
+  .kz__quiz-rows {
+    font-size: 0.72em;
+    max-width: 100%;
+  }
+  .kz__quiz-pic--row {
+    column-gap: 6px;
+  }
+  .kz__quiz-pic--row.is-example {
+    padding: 6px 10px;
+  }
+  .kz__buckets.is-many:has(small) {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .kz__buckets:has(small) .art,
+  .kz__buckets.is-small:has(small) .art,
+  .kz__quiz-pic--row.is-example > .art,
+  .kz__quiz-pic--row > .art.is-small {
+    width: 40px;
+  }
+  .kz__quiz-pic--row b {
+    white-space: nowrap;
+  }
+}
+.kz__quiz-pic--row.is-example {
+  padding: 6px 22px;
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.75);
+  border: 3px dashed #c9d2e0;
+}
+.kz__quiz-pic--row.is-example > .art {
+  width: clamp(70px, 12vmin, 120px);
 }
 .kz__arrow {
   font-weight: 900;
@@ -12924,4 +13160,570 @@ button.w-book__item {
     padding: 6px 14px;
     font-size: 1rem;
   }
+}
+
+/* Lab puzzle: how many of each thing are left, and what each one gives (lamps, children, smoke). */
+.lab__pick-count {
+  position: absolute;
+  top: 6px;
+  right: 8px;
+  font-size: 13px;
+  color: var(--ink-soft);
+}
+.lab__pick.is-empty {
+  opacity: 0.4;
+  cursor: default;
+}
+.lab__pick-gives {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px;
+  min-height: 18px;
+}
+.lab__pips {
+  display: inline-flex;
+  gap: 1px;
+}
+.lab__pips .art,
+.lab__needs .chip .lab__pips .art {
+  width: 18px;
+  height: 18px;
+}
+.lab__pip.is-empty {
+  opacity: 0.25;
+  filter: grayscale(1);
+}
+.lab__pips--smoke .art {
+  filter: grayscale(0.6) brightness(0.8);
+}
+@media (max-width: 560px) {
+  .lab__pips .art,
+  .lab__needs .chip .lab__pips .art {
+    width: 13px;
+    height: 13px;
+  }
+  .lab__pick-count {
+    top: 3px;
+    right: 5px;
+    font-size: 11px;
+  }
+}
+
+/* ---------- the traffic light puzzle (PuzzleRoom Green) ---------- */
+.pz-gr {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  max-width: calc(var(--v) * 9);
+}
+.pz-gr__lane {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+  padding: 4px 6px 6px 10px;
+  border: 0;
+  border-radius: 14px;
+  background: #6f747c;
+  box-shadow: inset 0 -5px 0 #5c6168, 0 4px 0 rgba(31, 51, 80, 0.25);
+  overflow: hidden;
+  cursor: pointer;
+}
+/* The dashes down the middle of the road. */
+.pz-gr__lane::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: calc(var(--v) * 0.6);
+  top: 52%;
+  height: 4px;
+  background: repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.75) 0 18px, transparent 18px 36px);
+}
+.pz-gr__lane:hover:not(.pz-gr__lane--go) {
+  box-shadow: inset 0 -5px 0 #5c6168, 0 4px 0 rgba(31, 51, 80, 0.25), 0 0 0 4px var(--sun);
+}
+.pz-gr__lane--bad {
+  animation: shake 0.35s;
+  box-shadow: inset 0 -5px 0 #5c6168, 0 0 0 4px var(--red, #ff6b5e);
+}
+.pz-gr__lane--go {
+  cursor: default;
+}
+.pz-gr__road {
+  position: relative;
+  flex: 1;
+  display: flex;
+  justify-content: flex-end;
+  align-items: flex-end;
+  min-height: calc(var(--v) * 0.8);
+}
+.pz-gr__car {
+  position: relative;
+  flex: none;
+  width: var(--v);
+  height: calc(var(--v) * 0.8);
+  margin-left: calc(var(--v) * -0.28);
+  transition: transform 1.2s cubic-bezier(0.5, 0, 0.9, 0.6), opacity 1.2s;
+}
+.pz-gr__car:first-child {
+  margin-left: 0;
+}
+.pz-gr__car--long {
+  width: calc(var(--v) * 1.5);
+  height: calc(var(--v) * 1.1);
+  margin-left: calc(var(--v) * -0.2);
+}
+.pz-gr__car .art {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.pz-gr__lane--go .pz-gr__car {
+  transform: translateX(calc(var(--v) * 12));
+  opacity: 0;
+}
+/* How many people are in it: a white bubble on top. */
+.pz-gr__riders {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  transform: translate(-50%, -10%);
+  min-width: calc(var(--v) * 0.3);
+  padding: 0 6px;
+  border-radius: 999px;
+  background: #fff;
+  color: var(--ink, #1f3350);
+  font-style: normal;
+  font-weight: 900;
+  font-size: max(15px, calc(var(--v) * 0.2));
+  line-height: 1.35;
+  box-shadow: 0 2px 0 rgba(31, 51, 80, 0.3);
+}
+.pz-gr__light {
+  position: relative;
+  flex: none;
+  width: calc(var(--v) * 0.55);
+  height: calc(var(--v) * 0.9);
+  margin-top: 4px;
+}
+.pz-gr__light .art {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+/* Which turn this lane got green. */
+.pz-gr__turn {
+  position: absolute;
+  right: -2px;
+  top: 2px;
+  width: 1.5em;
+  height: 1.5em;
+  border-radius: 50%;
+  background: var(--green);
+  color: #fff;
+  font-size: 0.8em;
+  line-height: 1.5em;
+  animation: pop 0.25s both;
+}
+
+/* Three stars: how hard this level is. */
+.pz-gr__stars {
+  display: inline-flex;
+  gap: 4px;
+  margin-left: 8px;
+  vertical-align: middle;
+}
+.pz-gr__star {
+  width: 22px;
+  height: 22px;
+  background: #d9dee6;
+  clip-path: polygon(50% 0, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%);
+}
+.pz-gr__star--on {
+  background: var(--sun);
+}
+
+/* Solved: the empty lanes fold up, so the button to go on is in sight. */
+.pz-gr--done .pz-gr__road {
+  min-height: 0;
+  height: calc(var(--v) * 0.35);
+}
+.pz-gr--done .pz-gr__light {
+  height: calc(var(--v) * 0.45);
+}
+.pz-gr--done .pz-gr__car {
+  display: none;
+}
+
+/* The order so far, above the lanes. */
+.pz-gr__order {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-weight: 800;
+}
+.pz-gr__orderlabel {
+  margin-right: 4px;
+}
+.pz-gr__slot {
+  display: grid;
+  place-items: center;
+  width: calc(var(--v) * 0.62);
+  height: calc(var(--v) * 0.5);
+  min-width: 46px;
+  min-height: 38px;
+  border: 3px dashed #b8c0cc;
+  border-radius: 12px;
+  color: #8a94a3;
+}
+.pz-gr__slot b {
+  font-size: 0.95em;
+}
+.pz-gr__slot .art {
+  width: 90%;
+  height: 90%;
+  object-fit: contain;
+  animation: pop 0.25s both;
+}
+.pz-gr__slot--full {
+  border: 3px solid var(--green);
+  background: #dff5d8;
+}
+.pz-gr__slot--next {
+  border-color: var(--sun);
+  color: var(--ink);
+  background: #fff7c2;
+  animation: gr-beckon 1.1s ease-in-out infinite;
+}
+@keyframes gr-beckon {
+  50% {
+    transform: scale(1.1);
+  }
+}
+
+/* ---------- The slug hunt in the orchard (Slakken.tsx) ---------- */
+.sk {
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: calc(env(safe-area-inset-top) + 12px) 12px calc(env(safe-area-inset-bottom) + 12px);
+  overflow: hidden;
+  font-size: clamp(16px, 2.4vmin, 24px);
+  background: #6cc447;
+  user-select: none;
+  -webkit-user-select: none;
+}
+/* What Bo says: always three lines high, the text in the middle, so the orchard below never moves or resizes. */
+.sk .kz__say {
+  flex: none;
+  box-sizing: border-box;
+  height: calc(3 * 1.35em + 1.2em);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+/* The orchard picture, as big as fits: everything on it is placed in parts of its width and height. */
+.sk__stage {
+  position: relative;
+  flex: none;
+  width: min(100%, calc((100dvh - 14em) * 16 / 9));
+  aspect-ratio: 16 / 9;
+  border-radius: 22px;
+  overflow: hidden;
+  box-shadow: 0 6px 0 rgba(31, 51, 80, 0.25), inset 0 0 0 4px var(--ink);
+  touch-action: none;
+}
+.sk__bg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  pointer-events: none;
+}
+.sk__stage.is-dim .sk__bg {
+  filter: brightness(0.75) saturate(0.8);
+}
+.sk__spot {
+  position: absolute;
+  width: 11%;
+  aspect-ratio: 1.6;
+  transform: translate(-50%, -50%);
+  border: 4px dashed rgba(255, 255, 255, 0.9);
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.12);
+  cursor: pointer;
+  animation: sk-breathe 1.6s ease-in-out infinite;
+}
+.sk__spot.is-found {
+  border-color: #ffd23f;
+  border-style: solid;
+  animation: none;
+  background: transparent;
+}
+@keyframes sk-breathe {
+  50% { transform: translate(-50%, -50%) scale(1.1); background: rgba(255, 255, 255, 0.25); }
+}
+.sk__hiders {
+  position: absolute;
+  width: 10%;
+  /* Placed with translate, so the animation (a transform) does not move it off its spot. */
+  translate: -50% -100%;
+  display: flex;
+  pointer-events: none;
+  transform-origin: 50% 100%;
+  animation: sk-peek 0.6s ease-out both;
+}
+/* Found: the slugs creep out from under their hiding place. */
+@keyframes sk-peek {
+  from { opacity: 0; transform: translateY(35%) scale(0.5, 0.3); }
+  60% { opacity: 1; transform: translateY(0) scale(1.08, 0.94); }
+  to { opacity: 1; transform: none; }
+}
+.sk__slug {
+  width: 50%;
+}
+.sk__slug.is-snail {
+  margin-left: -8%;
+}
+.sk__crawler {
+  position: absolute;
+  width: 5.5%;
+  pointer-events: none;
+  transition: opacity 0.3s;
+}
+.sk__crawler .art {
+  width: 100%;
+  display: block;
+  animation: sk-crawl 0.9s ease-in-out infinite;
+  transform-origin: 50% 100%;
+}
+.sk__crawler.is-eating .art {
+  animation: sk-munch 0.35s ease-in-out infinite;
+}
+.sk__crawler.is-gone {
+  opacity: 0;
+}
+@keyframes sk-crawl {
+  50% { transform: scaleX(1.12) scaleY(0.9); }
+}
+@keyframes sk-munch {
+  50% { transform: rotate(-8deg); }
+}
+.sk__duck {
+  position: absolute;
+  width: 11%;
+  padding: 0;
+  border: 0;
+  background: none;
+  transform: translate(-50%, -94%);
+  cursor: grab;
+  touch-action: none;
+}
+.sk__duck .art {
+  width: 100%;
+  display: block;
+  pointer-events: none;
+  animation: sk-waddle 0.5s ease-in-out infinite;
+  transform-origin: 50% 100%;
+}
+.sk__duck .art.is-flip {
+  scale: -1 1;
+}
+.sk__duck.is-chosen .art {
+  filter: drop-shadow(0 0 6px #ffd23f) drop-shadow(0 0 3px #ffd23f);
+}
+.sk__duck.is-lifted {
+  opacity: 0.35;
+}
+@keyframes sk-waddle {
+  25% { transform: rotate(-4deg); }
+  75% { transform: rotate(4deg); }
+}
+.sk__poop {
+  position: absolute;
+  width: 5%;
+  padding: 0;
+  border: 0;
+  background: none;
+  translate: -50% -80%;
+  z-index: 2;
+}
+.sk__poop .art {
+  width: 100%;
+  display: block;
+  pointer-events: none;
+}
+.sk__poop.is-ready {
+  cursor: grab;
+  animation: bob 1.4s ease-in-out infinite;
+  filter: drop-shadow(0 0 5px #fff);
+}
+.sk__poop.is-lifted {
+  opacity: 0.3;
+}
+/* A tree that just got manure: a soft golden glow that grows and fades. */
+.sk__glow {
+  position: absolute;
+  width: 20%;
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 236, 140, 0.85), rgba(255, 236, 140, 0) 65%);
+  pointer-events: none;
+  animation: sk-glow 1.6s ease-out forwards;
+}
+@keyframes sk-glow {
+  from { opacity: 1; scale: 0.5; }
+  to { opacity: 0; scale: 1.4; }
+}
+.sk__count {
+  position: absolute;
+  top: 3%;
+  right: 2%;
+  z-index: 200;
+  background: #fff;
+  color: var(--ink);
+  font-weight: 800;
+  border-radius: 999px;
+  padding: 0.25em 0.8em;
+  box-shadow: 0 4px 0 rgba(31, 51, 80, 0.2);
+}
+/* Rain still dripping after the shower. */
+.sk__rain {
+  position: absolute;
+  inset: 0;
+  z-index: 150;
+  pointer-events: none;
+  background-image: repeating-linear-gradient(105deg, rgba(255, 255, 255, 0.35) 0 2px, transparent 2px 26px);
+  background-size: 100% 300%;
+  animation: sk-rain 1.4s linear infinite;
+  opacity: 0.5;
+}
+@keyframes sk-rain {
+  from { background-position: 0 0; }
+  to { background-position: -40px 100%; }
+}
+.sk-cycle {
+  position: absolute;
+  top: 1%;
+  left: 50%;
+  height: 98%;
+  aspect-ratio: 1;
+  transform: translateX(-50%);
+  z-index: 300;
+}
+.sk-cycle__ring {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.sk-cycle__slot {
+  position: absolute;
+  width: 21%;
+  aspect-ratio: 1;
+  translate: -50% -50%;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.85);
+  border: 4px dashed var(--ink);
+  display: grid;
+  place-items: center;
+}
+.sk-cycle__slot.is-full {
+  border-style: solid;
+  background: #fff;
+  animation: pop 0.35s ease-out;
+}
+.sk-cycle__slot.is-open {
+  box-shadow: 0 0 0 6px #ffd23f;
+  cursor: pointer;
+}
+.sk-cycle__slot .art {
+  width: 78%;
+  height: 78%;
+  object-fit: contain;
+}
+.sk-cycle__slot small {
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  transform: translate(-50%, 2px);
+  width: max-content;
+  max-width: 11em;
+  text-align: center;
+  font-size: 0.7em;
+  font-weight: 800;
+  line-height: 1.15;
+  color: var(--ink);
+  background: #fff6cf;
+  border-radius: 10px;
+  padding: 0.15em 0.5em;
+}
+.sk__tray .kz__tool {
+  width: clamp(80px, 13vmin, 130px);
+}
+.kz__tool.is-picked {
+  box-shadow: 0 6px 0 rgba(0, 0, 0, 0.2), inset 0 0 0 6px #ff9f1c, 0 0 0 6px #ffd23f;
+}
+.sk__shake {
+  animation: shake 0.4s;
+}
+/* Poop: the ring at the foot of a tree to bring droppings to, with how many it has. */
+.sk__ring {
+  position: absolute;
+  width: 17%;
+  aspect-ratio: 2.4;
+  transform: translate(-50%, -50%);
+  border: 4px dashed rgba(255, 255, 255, 0.95);
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.12);
+  pointer-events: none;
+  z-index: 1;
+  animation: sk-breathe 1.6s ease-in-out infinite;
+  transition: background 0.15s, border-color 0.15s;
+}
+.sk__ring b {
+  position: absolute;
+  left: 50%;
+  top: 100%;
+  transform: translate(-50%, 4px);
+  background: #fff;
+  color: var(--ink);
+  font-weight: 800;
+  font-size: 0.85em;
+  border-radius: 999px;
+  padding: 0.1em 0.6em;
+  box-shadow: 0 3px 0 rgba(31, 51, 80, 0.2);
+}
+.sk__ring.is-over {
+  border-color: #ffd23f;
+  border-style: solid;
+  background: rgba(255, 210, 63, 0.35);
+}
+.sk__ring.is-full {
+  border-color: #7ddc4a;
+  border-style: solid;
+  background: rgba(125, 220, 74, 0.25);
+  animation: none;
+}
+.sk__ring.is-full b {
+  background: #7ddc4a;
+  color: #fff;
+}
+.sk__poop.is-given {
+  pointer-events: none;
+  animation: pop 0.35s ease-out;
+}
+.sk__poop.is-held {
+  filter: drop-shadow(0 0 6px #ffd23f) drop-shadow(0 0 3px #ffd23f);
+  scale: 1.2;
 }

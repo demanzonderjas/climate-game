@@ -33,6 +33,10 @@ const vehicle = (id, subject, ref, backRef) => [
     ? thing(`${id}-u`, `${subject}, seen exactly from the back like the car in the reference image, driving straight away from the viewer: only the rear is visible (rear window, red tail lights, spare wheel, bumper and both rear wheels at the bottom), no side of the vehicle visible. Same art style. No exhaust smoke, no road.`, { ref: backRef })
     : thing(`${id}-u`, `The same vehicle as in the reference image, now seen exactly from the back, driving straight away from the viewer: rear window, red tail lights, bumper and both rear wheels visible at the bottom. Identical colours and art style. No exhaust smoke, no road.`, { ref: `${id}-r` }),
 ];
+/** Fabric the game recolours: one flat grey, no colour in it at all. */
+const GREY = 'plain flat light grey (#C8C8C8, no colour tint at all, only grey shading)';
+/** A piece of clothing for the shop, on its own: nobody wears it. */
+const wear = (id, subject) => thing(id, `${subject} Only the piece of clothing itself: no person, no head, no mannequin, no hanger.`);
 const SAME_LIGHT = 'The same traffic light as in the reference image: identical pole, housing, shape and art style. But now';
 const SAME_WALK =
   'A pedestrian traffic light in the same art style as the reference image: a tall grey pole with a housing of only two square lamps, one above the other, ' +
@@ -69,6 +73,26 @@ export const assets = [
   thing('icon-travel', 'A cute friendly yellow and blue train, front three-quarter view.'),
   thing('icon-bike', "A child's red bicycle with a wicker basket on the handlebars, side view."),
 
+  // ---- Oma Tine's shop: every piece of clothing on its own, as you buy it (World.tsx, clothesTile) ----
+  // The fabric that takes the player's colour is painted plain light grey: the game tints it to the shirt,
+  // trouser or hat colour (doll.ts, playerWear), so one picture serves every colour. Laid flat, seen from the front.
+  wear('wear-cap', `A baseball cap with a curved peak, seen from the front and a little from the side. The whole cap is ${GREY}, with a small button on top.`),
+  wear('wear-straw', 'A wide-brimmed straw sun hat, warm straw-yellow with a red band around it.'),
+  wear('wear-crown', 'A golden crown with five pointed tips and one round red jewel in the middle of the front.'),
+  wear('wear-helmet', "A child's orange bicycle helmet with air slots and a thin strap hanging down on both sides."),
+  wear('wear-wreath', 'A round wreath of green leaves with small white, red and yellow flowers, to wear on the head, seen from the front.'),
+  wear('wear-beanie', 'A knitted woolly hat: red with a thick white folded rim and a white pompom on top.'),
+  wear('wear-goggles', 'A diving mask with a teal frame and light-blue glass, with a yellow snorkel tube attached on one side.'),
+  wear('wear-tee', `A short-sleeved T-shirt, laid flat, seen from the front. The whole shirt is ${GREY}.`),
+  wear('wear-trousers', `A pair of long trousers, laid flat, seen from the front. The whole trousers are ${GREY}.`),
+  wear('wear-stripes', `A short-sleeved T-shirt with wide horizontal stripes, laid flat, seen from the front. The stripes alternate pure white and ${GREY}.`),
+  wear('wear-hoodie', `A hooded sweater with a front pocket and two white drawstrings, laid flat, seen from the front. The whole hoodie is ${GREY}.`),
+  wear('wear-raincoat', `A raincoat with a hood and round buttons down the front, laid flat, seen from the front. The whole coat and its hood are ${GREY}, the buttons dark navy.`),
+  wear('wear-coat', `A thick puffy padded winter coat with a white fluffy collar, laid flat, seen from the front. The coat is ${GREY}.`),
+  wear('wear-overalls', `A pair of dungarees (bib overalls) with a bib, two shoulder straps with round buttons, and long legs, laid flat, seen from the front. The dungarees are ${GREY}, the buttons yellow.`),
+  wear('wear-wellies', 'A pair of red rubber rain boots (wellies), standing side by side, seen from the front.'),
+  wear('wear-flippers', 'A pair of bright orange swimming flippers lying side by side, seen from above.'),
+
   // ---- sorting: waste items ----
   thing('banana', 'A banana peel.'),
   thing('apple', 'An eaten apple core.'),
@@ -99,6 +123,8 @@ export const assets = [
   thing('bin-rest', `${SAME_BIN} colour dark grey, symbol a simple white tied rubbish bag.`, { ref: 'bin-gft' }),
 
   // ---- energy: devices and people ----
+  // On the button of an empty building place that keeps its secret: what will come here later?
+  thing('loep', 'A round magnifying glass with a thick wooden brown handle and a shiny light-blue glass lens with a white glossy highlight, tilted a little.'),
   thing('lamp', 'A table lamp with a yellow lampshade, switched on. Show the light only as a few short solid yellow lines around the shade: no glow, no halo, no transparency.'),
   thing('tv', 'A flat-screen television switched on, showing a colourful cartoon landscape.'),
   thing('tap', 'A chrome kitchen tap with water running out of it.'),
@@ -124,6 +150,7 @@ export const assets = [
   thing('wx-partly', 'A weather icon: a bright yellow sun with chunky rays peeking out from behind a soft puffy white cloud in front of it.'),
   thing('wx-cloudy', 'A weather icon: two overlapping soft puffy clouds, a white one in front of a light grey one.'),
   thing('wx-rain', 'A weather icon: a soft puffy light-grey cloud with five blue teardrop-shaped raindrops falling below it.'),
+  thing('wx-drizzle', 'A weather icon: a soft puffy white-grey cloud with just two small blue raindrops falling below it, with a pale yellow sun peeking out at the top edge.'),
   thing('wx-storm', 'A weather icon: a dark slate-grey puffy cloud with one chunky yellow zigzag lightning bolt and a few blue raindrops below it.'),
   thing('wx-snow', 'A weather icon: a soft puffy white-blue cloud with four white six-pointed snowflakes falling below it.'),
   thing('wx-fog', 'A weather icon: a soft pale grey cloud with three wavy horizontal pale grey mist stripes below it.'),
@@ -160,6 +187,9 @@ export const assets = [
   // ---- bike game ----
   creature('rider', 'A happy child wearing a helmet riding a bicycle, seen from behind (rear view, riding away from the viewer), full body with the whole bike visible. Floating on the flat background: no road, no ground line, no shadow.'),
   thing('factory', 'A small factory with two chimneys blowing dark grey smoke.'),
+  // The coal power plant of Kanjereiland (job 'factory'): the village's power, switched off once the windmills turn.
+  // Painted without smoke: the game blows its puffs out of the chimney top while it runs (engine.ts, puffs).
+  thing('kolencentrale', 'A small coal-fired power station for a village, front three-quarter view. A sturdy grey concrete power hall with a few small square windows and a big rolling door; on its left one tall round brick-red and white striped chimney rising high above everything, with an open empty top; on the right a short wide light-grey cooling tower with curved sides; in front a big heap of black coal lumps and a small conveyor belt carrying coal up into the hall; a few thick electricity cables run from the roof to a small pylon. No smoke, no steam, no clouds anywhere: the chimney and the cooling tower are clean at the top.'),
 
   // ---- lab ----
   creature('polarbear', 'A cute white polar bear cub sitting, with a clear dark-navy outline.'),
@@ -210,7 +240,7 @@ export const assets = [
   thing('g-coconut', 'A round brown hairy coconut.'),
   creature('g-frog', 'A cute green frog sitting.'),
   plant('g-wheat', 'A small clump of ripe wheat growing in the field: about seven thin golden stalks standing up, each with a golden wheat ear on top, a few long leaves.'),
-  creature('g-duck', 'A cute yellow duck.'),
+  creature('g-duck', 'A real mallard duck swimming on a pond, seen from the side facing left: a female mallard with mottled warm brown feathers, an orange-brown bill, a dark eye stripe and a small blue patch on the wing. Her body floats low and flat like a little boat, the tail tipped up at the back, the neck short and upright. Only the part above the water is drawn: the bottom of the body is a straight horizontal line at the waterline, so no legs and no feet are visible. Friendly but true to a real duck, not a baby duckling. No water, no ripples, no reflection.'),
   plant('g-strawberry', 'A low bushy strawberry plant: a clump of green three-part leaves, two small white flowers, and three ripe red strawberries hanging down on thin stems near the ground.'),
   creature('g-rabbit', 'A cute brown rabbit sitting.'),
   thing('g-rainbow', 'A rainbow arc with red, orange, yellow, green and blue bands, with a small white cloud at each end.'),
@@ -230,6 +260,16 @@ export const assets = [
   thing('g-snowpine', 'A small dark green pine tree with thick white snow lying on its branches.'),
   thing('g-palm', 'A small palm tree with a curved brown trunk, big green fronds and two brown coconuts.'),
   plant('g-hibiscus', 'A small hibiscus shrub: a bushy plant with glossy green leaves and three big orange-red hibiscus flowers with long yellow stamens.'),
+  // ---- more plants that Oma's shop unlocks job by job (SEEDS in map.ts) ----
+  plant('g-marigold', 'A small bushy marigold plant: a low clump of fresh green feathery leaves with five round, frilly, bright orange marigold flowers.'),
+  plant('g-forgetmenot', 'A low clump of forget-me-nots: many tiny sky-blue five-petal flowers with little yellow centres, in small bunches on thin green stems with soft oval leaves.'),
+  plant('g-pepper', 'A bell pepper plant growing in the vegetable garden: a bushy green plant with glossy leaves, two shiny red bell peppers and one green bell pepper hanging from its branches.'),
+  plant('g-basil', 'A low bushy basil herb plant: many big glossy bright-green rounded leaves on short upright green stems, a few small white flower spikes on top.'),
+  plant('g-potato', 'A potato plant in the field: a bushy green leafy plant with a few small white potato flowers with yellow centres on top, and two brown potatoes peeking out of the earth at its foot.'),
+  plant('g-bean', 'A runner bean plant climbing up a thin wooden pole standing in the ground: green heart-shaped leaves, a few small red flowers and three long green bean pods hanging down.'),
+  plant('g-arcticpoppy', 'A small arctic poppy plant: three bright yellow cup-shaped poppy flowers on thin hairy green stems above a low tuft of grey-green leaves, with a little white snow at its foot.'),
+  plant('g-birdofparadise', 'A bird-of-paradise plant: big long paddle-shaped green leaves on long stalks, and two flowers that look like the head of a crested bird, with bright orange petals sticking up and a dark blue tongue.'),
+  plant('g-mangrove', 'A young mangrove shrub on the beach: a small bushy tree with a round crown of glossy green leaves, standing on many thin curved brown stilt roots that arch out over the sand.'),
   // On things in the shop that are not for sale yet.
   thing('doeboek', 'A thick, chunky children\'s scrapbook sticker album, closed, seen slightly from the front at an angle: a leafy green hardcover with rounded corners, a big yellow star and a small green leaf on the cover, a red ribbon bookmark hanging out at the bottom, and a few colourful stickers (a tiny tree, a sun, a fish) peeking out from between the cream pages.'),
   thing('lock', 'A closed padlock seen from the front: a chunky golden-yellow body with a dark keyhole in the middle and a thick grey steel shackle on top.'),
@@ -257,7 +297,8 @@ export const assets = [
     'in front of the mast (to the right) a smaller sunny-yellow front sail that reaches down to the bow. A thin rope from the mast top to the bow. ' +
     'A round red-and-white life ring hangs on the side of the hull near the stern. Nobody on board. No water, no waves.', { size: 640 }),
   thing('boat', 'A small toy-like sailboat seen from the side: a coral-red hull with one white stripe, a wooden mast, a big white sail on the right and a smaller yellow sail on the left. No water, no waves, no flag.'),
-  thing('workshop', 'A small cosy wooden workshop shed with a red roof, a wide open double door showing a dark inside, and a round wooden sign with a grey gear wheel above the door. Seen from the front, slightly from above.'),
+  // The wind turbine workshop on Kanjereiland: inside you solve the puzzle and get a turbine to build on the hill.
+  thing('workshop', 'A small cosy wooden workshop where wind turbines are made, with a red roof and a wide open double door showing a dark inside. On the roof ridge stands a small white wind turbine with three blades. Two long white wind turbine blades lean against the side wall of the workshop, and in front of the door stands a small wooden cart with a white turbine hub with a pointed nose on it. Above the door a round wooden sign with a little white wind turbine painted on it. Seen from the front, slightly from above.'),
   thing('kit', 'A big wooden shipping crate with a white wind turbine symbol painted on the front, closed with rope.'),
 
   // ---- Stadseiland ----
@@ -286,6 +327,10 @@ export const assets = [
   thing('voet-groen', `${SAME_WALK} the bottom lamp glows bright green with a green walking person pictogram (mid-stride); the top lamp is dark grey and off.`, { ref: 'stoplicht' }),
   thing('koelkast', 'A white kitchen refrigerator with a freezer door on top and a handle.'),
   thing('kachel', 'A white electric room heater with glowing orange bars.'),
+  // More things that stay on when nobody is home (the switches puzzle on Stadseiland).
+  thing('diepvries', 'A tall white upright kitchen freezer with three plain empty drawers seen through a frosty door (no labels, no writing, no display), a light-blue snowflake sticker and a handle, in the same art style as the refrigerator in the reference image.', { ref: 'koelkast' }),
+  thing('aquarium', 'A small rectangular glass fish tank on its own: clear blue water, two little orange fish, green water plants and pebbles at the bottom, a small black air pump on the side with a stream of round bubbles rising in the water, and a little lamp on the lid.'),
+  thing('rookmelder', 'A round white smoke alarm as it hangs on a ceiling, seen at a slight angle from below: a flat white disc with little vent slits around the edge, a round test button in the middle and a small glowing red light.'),
   creature('duif', 'A cute grey city pigeon standing.'),
   creature('kat', 'A cute orange tabby cat sitting.'),
   creature('mus', 'A cute little brown sparrow standing, with a clean thick dark-navy outline.'),
@@ -294,6 +339,11 @@ export const assets = [
   thing('schuur', 'A big red wooden farm barn with a white-trimmed wide open double door and a hayloft window. Seen from the front, slightly from above.'),
   // De Waag: the weigh house where you weigh what plant food and meat cost the earth (game 'waag').
   thing('waag', 'A small, cosy old Dutch weigh house: a square building of warm orange-red bricks with a stepped gable on top, white window frames, a wide arched open wooden door in the middle with dark inside, and above the door a big golden balance scale hanging from a wooden beam, with two round golden pans. Seen from the front, slightly from above.', { size: 480 }),
+  // The balance inside De Waag (Waag.tsx, Scale), in three parts that the game puts together and tips:
+  // the stand, the beam that turns on it, and one pan that hangs from each end of the beam.
+  thing('waag-stand', 'The stand of an old-fashioned golden balance scale, without its beam and without pans: one tall, slender, perfectly upright polished brass column with a few decorative rings, on a wide, low, rounded dark wooden base with a brass trim. At the very top of the column a small round brass knob where the beam will rest. Seen exactly from the front. Much taller than it is wide. Nothing else.', { size: 520, trim: true }),
+  thing('waag-balk', 'The beam of an old-fashioned golden balance scale, shown on its own: one long, straight, perfectly horizontal polished brass bar, slightly thicker in the middle, with a round brass hub with a dark pin in the exact centre, and at each of the two ends a small brass ring hanging down. Seen exactly from the front. Very much wider than it is tall. Nothing else.', { size: 640, trim: true }),
+  thing('waag-schaal', 'One hanging pan of an old-fashioned golden balance scale, shown on its own: a small brass ring at the very top, from which three thin brass chains run down and spread out to the rim of a wide, shallow, round polished brass dish. The dish is seen from the front and slightly from above, so its rim is a wide flat ellipse and its inside is visible. The dish is empty. Seen exactly from the front. Nothing else.', { size: 420, trim: true }),
   thing('voerbak', 'A small round wooden feeding bowl for farm animals, filled to the top with yellow grain kernels, little brown feed pellets and a few soybeans. Seen slightly from above.', { size: 240 }),
   thing('stuk-land', 'One square tile of farmland seen slightly from above: a thick slab of brown earth with fresh short green grass on top, like a little square piece cut out of a meadow. Nothing on it.', { size: 240 }),
   thing('waterput','A round stone water well with a small wooden roof, a rope and a wooden bucket.'),
@@ -360,6 +410,10 @@ export const assets = [
   thing('schillen', 'A small metal bucket full of vegetable peels, carrot tops, apple cores and eggshells, for the compost.'),
   thing('mest', 'A small metal bucket full of brown cow manure with a bit of straw sticking out, and a few little flies. Cartoon style, funny not dirty.'),
   thing('compost', 'A small metal bucket full of crumbly rich black-brown compost earth with a tiny earthworm on top.'),
+  thing('onkruidgif', 'A tall white plastic jerrycan-style bottle of weed killer with a green screw cap and a handle, an orange label with a black warning triangle and a small wilted brown leaf icon on it. Kid friendly, no skull.'),
+  thing('gif-fles', 'A small dark brown plastic bottle of insect poison with a red child-proof cap and a yellow label with a black warning triangle and a small crossed-out bug icon on it. Kid friendly, no skull.'),
+  thing('chemobox', 'A sturdy red plastic chemical-waste collection box with a closed hinged lid and a carry handle on top, and on its front a white label with a small black warning triangle (exclamation mark). Seen slightly from the front and above.'),
+  thing('compost-leeg', 'The same small metal bucket as in the reference image (identical shape, handle, angle and art style), but completely EMPTY: you can see the metal inside and bottom, just a few dark crumbs of earth left, no worm.', { ref: 'compost' }),
   // Inside the compost heap (Compost.tsx): the heap seen close up, its worms, and what you may (not) put in.
   thing('hoop-binnen', 'A big wide low mound of compost seen from the side, much wider than tall, filling the whole width: crumbly rich dark-brown earth with lighter brown and black crumbs, little bits of half-rotten leaves, a few eggshell pieces, a bit of straw and a carrot peel mixed in. The top is a gentle rounded hill. Nothing else around it.', { aspect: '16:9', size: 1200 }),
   creature('worm', 'A cute friendly earthworm standing upright, as if it just popped its head out of a hole in the ground: a soft round warm reddish-brown body with light ring segments and a lighter band near the top, big friendly dark eyes with a white sparkle, a small happy smile, rosy orange cheeks. Only its upper body is shown; the bottom is cut off straight and flat, as if the rest is still under the ground. No arms, no legs.', { size: 320 }),
@@ -426,6 +480,40 @@ export const assets = [
   thing('kaaspers', 'A wooden cheese press plunger: a thick round flat wooden disc (seen slightly from above, so it is an oval), with a sturdy straight wooden stick standing up from its middle and a round wooden knob handle on top of the stick. Simple, chunky, friendly. Nothing else.', { size: 300 }),
   thing('pekelbad', 'A long low rectangular tub made of light wooden planks, filled with clear light-blue salty water, with a few white salt crystals on the rim. Seen from the front, slightly from above. Empty: nothing floats in it.', { size: 420 }),
   thing('kaas-jong', 'A whole round young Dutch cheese wheel, pale creamy yellow, smooth and shiny, with a slightly rounded edge, whole and uncut. Seen slightly from the side.', { size: 280 }),
+
+  // ---- the orchard on Boereneiland (job 'eenden', ducks.ts and Slakken.tsx): runner ducks eat the slugs ----
+  // The ducks walk and peck; the swimming one on the pond is g-duck. Slug and snail crawl to the left.
+  creature('loopeend', 'A real Indian Runner duck standing very upright like a bottle, walking, seen exactly from the side, facing left: a tall slim body held almost vertically, a long thin neck, a small head with a flat yellow-green bill, creamy white and warm fawn-brown feathers, bright orange legs and webbed feet, one foot lifted in mid-step. Friendly and a little funny, true to a real runner duck, a grown-up duck not a duckling. Only the duck: no ground, no grass, no water.', { ref: 'g-duck', size: 360 }),
+  creature('loopeend-pik', 'The same Indian Runner duck as in the reference image (identical colours, feathers, bill and art style), seen exactly from the side facing left, but now bending its long neck right down so its bill touches the ground in front of its feet, pecking up something to eat. Both orange feet flat on the ground. Only the duck: no ground, no grass, no food drawn.', { ref: 'loopeend', size: 360 }),
+  creature('naaktslak', 'A real garden slug (no shell) crawling on the ground, seen exactly from the side, facing left: a long soft wet body, warm orange-brown with a slightly darker back and a paler foot fringe, two long eye stalks with little dark tips on its head and two tiny feelers below them, a little shiny highlight of slime. Cute but true to a real slug. Only the slug: no ground, no leaf, no slime trail.', { size: 240 }),
+  creature('slak', 'A real garden snail crawling, seen exactly from the side, facing left: a round spiral shell in warm brown with darker stripes on its back, its soft grey-brown body stretched out in front with two long eye stalks with dark tips. Cute but true to a real snail. Only the snail: no ground, no leaf, no slime trail.', { size: 240 }),
+  thing('eendenhok', 'A small low wooden duck house for a few ducks: a little shed of warm brown wooden planks with a sloping green roof, a wide low round-topped doorway with a little wooden flap door standing open, and a short wooden ramp with cross slats sloping down from the doorway to the ground in front. A bit of straw in the doorway. Seen from the front and a little from the side, slightly from above.', { size: 360 }),
+  thing('slakkenkorrels', 'A box of slug-killing pellets: a small cardboard shaker box with a blue lid with holes, a big black warning triangle with an exclamation mark on the front, and a little heap of small bright blue pellets spilled in front of it. No letters or words. Seen slightly from the front and above.', { size: 240 }),
+  // The manure bucket by the duck house: you scoop up the droppings in the orchard and bring them to the compost heap.
+  thing('mestemmer-leeg', 'An empty sturdy bright green plastic garden bucket with a black metal handle standing up, and a small wooden-handled hand scoop leaning inside it. Seen slightly from above so you can see it is empty inside.', { size: 240 }),
+  thing('mestemmer', 'The same green plastic garden bucket with the small scoop as in the reference image (identical shape, colour, handle and art style), but now filled to the brim with lumpy green-brown duck droppings with little white tips, a few stray feathers on top. Funny, not dirty.', { ref: 'mestemmer-leeg', size: 240 }),
+  thing('eendenmest', 'A small funny cartoon duck dropping: a little soft swirl of green-brown droppings with a white top, lying on the ground, with two tiny green sprouts growing beside it. Funny, not dirty.', { size: 160 }),
+  {
+    id: 'bg-boomgaard',
+    kind: 'scene',
+    aspect: '16:9',
+    prompt:
+      "Background illustration for a children's game, landscape format: the grassy floor of a small fruit orchard on a farm, seen from a high three-quarter view from the front, so you look down onto a wide flat lawn. " +
+      'Along the back, in the top third of the picture, stand three young apple trees side by side, evenly spaced (one on the left, one in the middle, one on the right), each with a straight brown trunk standing on the grass and a round green crown with a few red apples. Their trunks stand at about one third from the top of the picture. Behind them a low wooden fence and a bit of light-blue sky at the very top. ' +
+      'The rest of the picture, the lower two thirds, is a big open flat lawn of short fresh green grass with nothing on it, room to walk around. ' +
+      'At the edges, the hiding places of slugs: in the bottom-left corner a heap of fallen brown autumn leaves; at the bottom in the middle an old grey wooden plank lying flat in the grass; in the bottom-right corner a flat grey stone with a clump of tall grass beside it; on the far left edge in the middle a bit of a small blue pond with reeds. ' +
+      'Early morning: soft fresh light, little dew drops sparkling in the grass. Modern flat cartoon style, bold rounded shapes with a clean dark-navy outline, bright cheerful colours, soft cel shading. No animals, no people, no ducks, no slugs, no snails, no text, no letters, no numbers.',
+  },
+  {
+    id: 'bg-boomgaard-regen',
+    kind: 'scene',
+    aspect: '16:9',
+    ref: 'bg-boomgaard',
+    prompt:
+      'The same orchard picture as the reference image: exactly the same three apple trees in the same places, the same fence, the same lawn, the same leaf heap, plank, stone, tall grass and pond in the same places, the same viewpoint and exactly the same art style and outline. ' +
+      'But now it is just after a rain shower: the sky at the top is soft grey with clouds, the grass is a little darker, wetter green and glistening, there are a few small shallow puddles on the lawn showing only grey sky (no trees or shadows mirrored anywhere on the grass), raindrops hang on the leaves, and the light is cool and grey-blue. No falling rain. ' +
+      'No animals, no people, no ducks, no slugs, no snails, no text, no letters, no numbers.',
+  },
 
   // ---- IJseiland ----
   thing('station', 'A polar research station: a bright red cabin on short stilts with round windows, an antenna and a small satellite dish, snow on the roof. No smoke and no chimney. Seen from the front, slightly from above.'),
@@ -499,7 +587,12 @@ export const assets = [
   thing('regenmeter', 'A rain gauge standing on a short wooden post: a clear glass measuring cylinder with a wide funnel on top and thin measuring lines on its side (no numbers), a third full of light blue water. Seen from the front.', { size: 240 }),
   // The lever beside each drawbridge over the canal: the game mirrors it while the bridge is up.
   thing('hendel', 'A big bridge lever standing in the grass: a short sturdy wooden post with a grey metal slot on top, and out of it a long black metal handle that leans clearly to the left, ending in a big round shiny red ball knob. Seen from the front. Simple and chunky, like a toy.', { size: 220 }),
-  thing('weerdagboek', 'A small round wooden garden table with a thick old diary lying open on it and a pencil beside it; on the open pages small simple drawings of yellow suns and grey rain clouds in neat rows. Seen from the front, slightly from above. No text.', { size: 300 }),
+  // The big switch beside the factory (and the switches of the island jobs), in two parts: the game swings the
+  // handle over the box when you pull. The box's slot is the turning point; the handle turns about its bottom end.
+  thing('schakel-kast', 'The base of a big chunky factory switch, without any handle: a short wide sturdy metal box, painted bright sunny yellow with a few round grey bolts, standing on a low grey concrete block. On the flat top of the box a dark grey rounded metal plate with one narrow dark slot running from left to right in the middle of it. Nothing sticks out of the slot. Seen from the front and a little from above. Simple and chunky, like a toy.', { size: 260, trim: true }),
+  thing('schakel-stok', 'The handle of a big lever, shown on its own: one straight thick dark grey metal rod standing perfectly upright and vertical, with a big round shiny red ball knob on its top end. The bottom end of the rod is plain and flat. Much taller than it is wide. Nothing else.', { size: 260, trim: true }),
+  { id: 'schakel-stok-groen', from: 'schakel-stok', hue: 130 },
+  thing('weerdagboek','A small round wooden garden table with a thick old diary lying open on it and a pencil beside it; on the open pages small simple drawings of yellow suns and grey rain clouds in neat rows. Seen from the front, slightly from above. No text.', { size: 300 }),
   // The height pole screen (src/world/HeightPole.tsx): a cut through the land, the sea behind the dike, and the
   // same place without the dike. You and the pole are laid over the picture in the screen, on the empty street.
   {

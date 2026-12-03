@@ -499,32 +499,6 @@ export function drawThirst(ctx: Ctx, x: number, y: number) {
   ctx.restore();
 }
 
-/** The big switch of the factory. `pulled` goes from 0 (on) to 1 (off). */
-export function drawLever(ctx: Ctx, x: number, y: number, pulled: number, size = 1.6) {
-  ctx.save();
-  ctx.translate(x, y);
-  ctx.scale(size, size);
-  ctx.fillStyle = 'rgba(20,40,60,.16)';
-  ellipse(ctx, 0, 3, 24, 7);
-  ctx.fill();
-  pen(ctx);
-  ctx.save();
-  ctx.translate(0, -14);
-  ctx.rotate(-0.75 + pulled * 1.5);
-  ctx.lineWidth = 6;
-  ctx.beginPath();
-  ctx.moveTo(0, 0);
-  ctx.lineTo(0, -38);
-  ctx.stroke();
-  pen(ctx);
-  ellipse(ctx, 0, -40, 8, 8);
-  paint(ctx, pulled >= 1 ? '#5cc46a' : '#ff6b5e');
-  ctx.restore();
-  rrect(ctx, -19, -18, 38, 18, 5);
-  paint(ctx, '#f2b705');
-  ctx.restore();
-}
-
 /** Oma Tine's market stall, drawn in front of her, with a sign that says what it is. */
 export function drawStall(ctx: Ctx, x: number, y: number, sign: string) {
   ctx.save();
@@ -624,21 +598,6 @@ export function kidUrl(look: Look): string {
 }
 
 
-/** The hand-drawn lever as a small picture, for the action button. */
-export function iconUrl(id: string): string | null {
-  if (id !== 'tool-lever') return null;
-  const cached = icons.get(id);
-  if (cached) return cached;
-  const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = 144;
-  const ctx = canvas.getContext('2d')!;
-  ctx.scale(2, 2);
-  drawLever(ctx, 36, 60, 0, 1);
-  const url = canvas.toDataURL();
-  icons.set(id, url);
-  return url;
-}
-
 export function drawPier(ctx: Ctx, x: number, y: number, w: number, h: number) {
   ctx.save();
   pen(ctx);
@@ -673,13 +632,22 @@ const BOAT_ART = {
   rail: [[-20, 421], [200, 421], [200, 446], [349, 443], [660, 376]] as const,
 };
 
+/** Where the boat's picture lands over the boat's (x, y), before it bobs and rocks. */
+export function boatBox(x: number, y: number, art: HTMLImageElement) {
+  const { scale: k, left, bottom } = BOAT_ART;
+  return { left: x - 60 - left * k, top: y + 14 - bottom * k, w: art.naturalWidth * k, h: art.naturalHeight * k };
+}
+
+/** How far the boat bobs up and down at `time`. */
+export const boatBob = (time: number) => Math.sin(time * 1.6) * 2.5;
+
 /**
  * The sailing boat. `art` is its picture (the hand-drawn boat stands in while it loads).
  * `rider` draws whoever is on board, standing in the hull at (0, 0).
  */
 export function drawBoat(ctx: Ctx, x: number, y: number, time: number, art?: HTMLImageElement, rider?: () => void) {
   ctx.save();
-  ctx.translate(x, y + Math.sin(time * 1.6) * 2.5);
+  ctx.translate(x, y + boatBob(time));
   // A soft shadow on the water, and little waves along the hull.
   ctx.fillStyle = 'rgba(20, 50, 90, 0.18)';
   ellipse(ctx, 30, 10, 104, 12);

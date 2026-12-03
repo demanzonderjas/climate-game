@@ -10,25 +10,35 @@ import type { GameProps } from './types';
 // cars pop onto the island one by one, smog thickens into a "blanket", the ice on the land far away
 // melts into the sea and the sea climbs up the beach (the polar bear's floe melts too, but floating ice
 // does not raise the sea: see the ice cube test in src/world/Glass.tsx). Then the child takes over and
-// drags things on and off the island, until it is healthy again while the people still have power and
-// transport, and nothing on the island smokes any more.
+// drags things on and off the island. It is a little puzzle: every spot must be filled, the houses need
+// 4 lamps of power and 4 children must get to school, nothing may smoke, and it must not get too warm.
+// The tray has only so many of each thing, so the child has to work out which mix fits.
 // After that: three questions.
 
 type Kind = 'factory' | 'wind' | 'paneel' | 'car' | 'bus' | 'bike' | 'tree';
 type Need = 'power' | 'travel';
 type Zone = 'good' | 'warm' | 'hot';
 
-/** CO₂ each thing adds (a tree takes some away) and what it gives the people on the island. */
-const KINDS: Record<Kind, { co2: number; gives?: Need; h: number }> = {
-  factory: { co2: 3, gives: 'power', h: 74 },
-  car: { co2: 2, gives: 'travel', h: 52 },
-  bus: { co2: 1, gives: 'travel', h: 58 },
-  wind: { co2: 0, gives: 'power', h: 84 },
-  paneel: { co2: 0, gives: 'power', h: 56 },
-  bike: { co2: 0, gives: 'travel', h: 50 },
+/** CO₂ each thing adds (a tree takes some away), what it gives the people on the island and how much of it. */
+const KINDS: Record<Kind, { co2: number; gives?: Need; n?: number; h: number }> = {
+  factory: { co2: 3, gives: 'power', n: 3, h: 74 },
+  car: { co2: 2, gives: 'travel', n: 2, h: 52 },
+  bus: { co2: 1, gives: 'travel', n: 3, h: 58 },
+  wind: { co2: 0, gives: 'power', n: 2, h: 84 },
+  paneel: { co2: 0, gives: 'power', n: 1, h: 56 },
+  bike: { co2: 0, gives: 'travel', n: 1, h: 50 },
   tree: { co2: -1, h: 78 },
 };
 const TRAY: Kind[] = ['factory', 'car', 'wind', 'paneel', 'bus', 'bike', 'tree'];
+/**
+ * How many of each thing the lab has. With these the only clean way to 4 power is the turbine and both
+ * panels, and the only clean way to 4 children is the bus (a little CO₂, but many children) with a bike.
+ * The last spot then takes a tree or the second bike.
+ */
+const STOCK: Record<Kind, number> = { factory: 2, car: 2, wind: 1, paneel: 2, bus: 1, bike: 2, tree: 1 };
+/** What the people on the island need: lamps of power and children to bring to school. */
+const NEED: Record<Need, number> = { power: 4, travel: 4 };
+const NEED_ICON: Record<Need, string> = { power: 'lamp', travel: 'kid-1' };
 /** "How not to do it": at the start these pop onto the island one by one, until it is far too warm. */
 const INTRO: [number, Kind][] = [[0, 'factory'], [4, 'car'], [3, 'factory'], [5, 'car']];
 const INTRO_STEP_MS = 1100;
@@ -46,10 +56,25 @@ const ANSWER_KEY = [1, 0, 2];
 
 const zoneOf = (co2: number): Zone => (co2 >= HOT_AT ? 'hot' : co2 >= WARM_AT ? 'warm' : 'good');
 const co2Of = (slots: (Kind | null)[]) => slots.reduce((sum, k) => sum + (k ? KINDS[k].co2 : 0), 0);
-const has = (slots: (Kind | null)[], need: Need) => slots.some((k) => k && KINDS[k].gives === need);
+const amount = (slots: (Kind | null)[], need: Need) => slots.reduce((sum, k) => sum + (k && KINDS[k].gives === need ? KINDS[k].n! : 0), 0);
+const has = (slots: (Kind | null)[], need: Need) => amount(slots, need) >= NEED[need];
+const filled = (slots: (Kind | null)[]) => slots.every((k) => k !== null);
+const left = (slots: (Kind | null)[], kind: Kind) => STOCK[kind] - slots.filter((k) => k === kind).length;
 /** Something on the island still smokes. Trees can make up for its CO₂, but that is not the way out. */
 const smokes = (slots: (Kind | null)[]) => slots.some((k) => k === 'factory' || k === 'car');
-const isSolved = (slots: (Kind | null)[]) => zoneOf(co2Of(slots)) === 'good' && has(slots, 'power') && has(slots, 'travel') && !smokes(slots);
+const isSolved = (slots: (Kind | null)[]) =>
+  zoneOf(co2Of(slots)) === 'good' && has(slots, 'power') && has(slots, 'travel') && !smokes(slots) && filled(slots);
+
+/** A row of little pictures: how much something gives (or needs), and how much of that is there already. */
+function Pips({ icon, n, of, className = '' }: { icon: string; n: number; of?: number; className?: string }) {
+  return (
+    <span className={`lab__pips ${className}`}>
+      {Array.from({ length: of ?? n }, (_, i) => (
+        <Art key={i} id={icon} className={i < n ? 'lab__pip' : 'lab__pip is-empty'} />
+      ))}
+    </span>
+  );
+}
 
 type RGB = [number, number, number];
 const mix = (a: RGB, b: RGB, p: number) => `rgb(${a.map((v, i) => Math.round(lerp(v, b[i], p))).join(',')})`;
@@ -263,6 +288,8 @@ export function LabIsland({ onSolved, button }: { onSolved: () => void; button?:
   const zone = zoneOf(co2);
   const power = has(slots, 'power');
   const travel = has(slots, 'travel');
+  const spots = slots.filter(Boolean).length;
+  const allFull = spots === slots.length;
   const showing = intro < INTRO.length;
   const smoky = smokes(slots);
   const solved = !showing && isSolved(slots);
@@ -295,6 +322,7 @@ export function LabIsland({ onSolved, button }: { onSolved: () => void; button?:
   }
 
   function place(kind: Kind) {
+    if (left(slots, kind) <= 0) return;
     const free = slots.indexOf(null);
     if (free < 0) {
       setFull(true);
@@ -314,6 +342,7 @@ export function LabIsland({ onSolved, button }: { onSolved: () => void; button?:
   // The window listeners go on at once (not in an effect), so even a very quick drag is never missed.
   function grab(kind: Kind, from: number | null, e: ReactPointerEvent) {
     if (solved || showing || e.button > 0 || dragNow.current) return;
+    if (from === null && left(slots, kind) <= 0) return;
     const set = (d: Drag | null) => {
       dragNow.current = d;
       setDrag(d);
@@ -375,7 +404,9 @@ export function LabIsland({ onSolved, button }: { onSolved: () => void; button?:
               ? L.say.smoky
               : !power
                 ? L.say.needPower
-                : L.say.needTravel;
+                : !travel
+                  ? L.say.needTravel
+                  : L.say.spots;
   const tone = showing ? 'warm' : solved ? 'good' : full ? 'info' : zone === 'hot' ? 'hot' : zone === 'warm' || smoky ? 'warm' : 'info';
 
   return (
@@ -404,14 +435,20 @@ export function LabIsland({ onSolved, button }: { onSolved: () => void; button?:
 
       {!showing && (
         <div className="lab__needs">
-          <span className={power ? 'chip chip--good' : 'chip chip--todo'}>
-            {power ? <IconCheck size={15} /> : <Art id="lamp" />} {L.needs.power}
-          </span>
-          <span className={travel ? 'chip chip--good' : 'chip chip--todo'}>
-            {travel ? <IconCheck size={15} /> : <Art id="bus" />} {L.needs.travel}
-          </span>
+          {(['power', 'travel'] as Need[]).map((need) => {
+            const ok = need === 'power' ? power : travel;
+            return (
+              <span key={need} className={ok ? 'chip chip--good' : 'chip chip--todo'}>
+                {ok && <IconCheck size={15} />} {L.needs[need]}
+                <Pips icon={NEED_ICON[need]} n={Math.min(amount(slots, need), NEED[need])} of={NEED[need]} />
+              </span>
+            );
+          })}
           <span className={zone === 'good' ? 'chip chip--good' : 'chip chip--todo'}>
             {zone === 'good' ? <IconCheck size={15} /> : <Art id="thermometer" />} {L.needs.cool}
+          </span>
+          <span className={allFull ? 'chip chip--good' : 'chip chip--todo'}>
+            {allFull && <IconCheck size={15} />} {fmt(L.needs.spots, { n: spots, total: slots.length })}
           </span>
         </div>
       )}
@@ -431,16 +468,30 @@ export function LabIsland({ onSolved, button }: { onSolved: () => void; button?:
       ) : (
         <div className="lab__tray">
           {TRAY.map((kind) => {
+            const { gives, n, co2: smoke } = KINDS[kind];
+            const rest = left(slots, kind);
             return (
               <button
                 key={kind}
-                className={['lab__pick', drag?.moved && drag.from === null && drag.kind === kind && 'is-lifted'].filter(Boolean).join(' ')}
-                disabled={showing}
+                className={[
+                  'lab__pick',
+                  drag?.moved && drag.from === null && drag.kind === kind && 'is-lifted',
+                  rest <= 0 && 'is-empty',
+                ]
+                  .filter(Boolean)
+                  .join(' ')}
+                disabled={showing || rest <= 0}
                 onPointerDown={(e) => grab(kind, null, e)}
                 onClick={() => !dragged.current && place(kind)}
               >
+                <span className="lab__pick-count">×{rest}</span>
                 <Art id={kind} className="lab__pick-art" />
                 <span className="lab__pick-name">{L.things[kind]}</span>
+                <span className="lab__pick-gives">
+                  {gives && <Pips icon={NEED_ICON[gives]} n={n!} />}
+                  {smoke > 0 && <Pips icon="smoke" n={smoke} className="lab__pips--smoke" />}
+                  {smoke < 0 && <Pips icon="leaf" n={-smoke} className="lab__pips--leaf" />}
+                </span>
               </button>
             );
           })}

@@ -9,10 +9,10 @@ import type { IsleDef } from './types';
 // It is as big as Stadseiland. The farm itself (beds that really grow, chickens that lay eggs, the
 // tractor, the mill, the market) lives in farm.ts; this file only says where everything is.
 //
-//            orchard (trees, bees)
-//     mill        farmhouse   barn          meadow (cows, sheep, pond)
+//            orchard (trees, bees, duck pond)
+//     mill        farmhouse   stable        meadow (cows, sheep, pond)
 //                 seed cart   tractor      gate
-//     field (12 beds)                        stable
+//     field (12 beds)                        barn
 //     sty   coop      market      shop
 //                        pier                  harbour (quay, crane, ship)
 
@@ -31,7 +31,8 @@ export const BOER: IsleDef = {
     start: { x: 1400, y: 1852 },
     sand: ring(1400, 1000, 1300, 980, WOBBLE),
     grass: ring(1400, 986, 1204, 896, WOBBLE),
-    ponds: [{ x: 2200, y: 960, rx: 96, ry: 56 }],
+    // The meadow pond, and the duck pond in front of the orchard.
+    ponds: [{ x: 2200, y: 960, rx: 96, ry: 56 }, { x: 1420, y: 470, rx: 112, ry: 50 }],
     patches: [
       // The field: bare earth, whatever the weather (the beds are drawn on it by the farm).
       { x: 638, y: 1000, rx: 330, ry: 205, colour: ['#b29a6c', '#a88458'] },
@@ -60,18 +61,20 @@ export const BOER: IsleDef = {
     boat: { x: PIER.x + 120, y: PIER.y + 158 },
     shop: { x: 1640, y: 1530 },
     animals: [
-      { id: 'kip', art: 'kip', x: 1050, y: 1490, at: 12 },
-      { id: 'schaap', art: 'schaap', x: 2080, y: 760, at: 30 },
-      { id: 'varken', art: 'varken', x: 690, y: 1460, at: 45 },
+      // Wild animals that come back when the farm works with nature. (The hens, sheep, pigs and cows
+      // live on the farm from the start: they are kept, they do not "come back".)
+      { id: 'vlinder', art: 'g-butterfly', x: 1050, y: 1490, at: 12, fly: true },
+      { id: 'egel', art: 'g-hedgehog', x: 2080, y: 760, at: 30 },
+      { id: 'kikker', art: 'g-frog', x: 2110, y: 1010, at: 45 },
       { id: 'honingbij', art: 'bee', x: 1310, y: 400, at: 55, fly: true },
-      { id: 'koe', art: 'koe', x: 2310, y: 780, at: 75 },
+      { id: 'haas', art: 'g-rabbit', x: 2310, y: 780, at: 75 },
     ],
     flowers: [
       { art: 'g-cornflower', x: 1150, y: 410, at: 40 },
-      { art: 'g-poppy', x: 1240, y: 430, at: 50 },
-      { art: 'g-sunflower', x: 1530, y: 420, at: 60 },
-      { art: 'g-clover', x: 1640, y: 430, at: 70 },
-      { art: 'g-daisy', x: 1720, y: 460, at: 80 },
+      { art: 'g-poppy', x: 1230, y: 455, at: 50 },
+      { art: 'g-sunflower', x: 1700, y: 430, at: 60 },
+      { art: 'g-clover', x: 1790, y: 455, at: 70 },
+      { art: 'g-daisy', x: 1100, y: 470, at: 80 },
     ],
     theme: {
       sea: SEA,
@@ -88,7 +91,7 @@ export const BOER: IsleDef = {
       hazeMax: 0.26,
       smog: false,
       // A sick farm dries out in heat and wind; a healthy one gets sun and enough rain.
-      weather: { sick: { heat: 3, cloudy: 2, wind: 2, rain: 1 }, well: { sun: 4, partly: 3, rain: 3, wind: 2 } },
+      weather: { sick: { heat: 3, cloudy: 2, wind: 2, rain: 1 }, well: { sun: 4, partly: 3, drizzle: 2, rain: 3, wind: 2 } },
     },
   },
   farm: {
@@ -100,20 +103,30 @@ export const BOER: IsleDef = {
     tractor: [990, 950],
     mill: [640, 500],
     kitchen: [1180, 780],
-    stable: [1840, 1410],
+    stable: [1650, 780],
     scraps: [
       { art: 'schillen', at: [1275, 925] }, // in the farmyard, in front of the farmhouse
-      { art: 'mest', at: [2190, 1500] }, // beside the stable
+      { art: 'mest', at: [1775, 830] }, // at the cow stable door: the cows inside make it
       { art: 'leaves', at: [1315, 335] }, // under the apple trees in the orchard
-      { art: 'eggshell', at: [1240, 1405] }, // by the chicken coop
+      { art: 'eggshell', at: [1170, 1365] }, // by the chicken coop
     ],
     bugs: [770, 1290],
-    poison: [1760, 870],
-    coop: { x: 900, y: 1390, w: 300, h: 190, gate: [1200, 1485] },
+    // The poison by the field, where a farmer would reach for it (the spray first), and the chemobox a few steps away.
+    poisons: [
+      { art: 'gifspuit', at: [870, 1215] },
+      { art: 'onkruidgif', at: [905, 1240] },
+      { art: 'gif-fles', at: [840, 1245] },
+    ],
+    chemo: [960, 1170],
+    // The wheelbarrow by the field: three crops at a time to the market stall.
+    barrow: [600, 1225],
+    coop: { x: 900, y: 1390, w: 240, h: 190, gate: [1060, 1580] },
     meadow: { x: 1940, y: 650, w: 460, h: 520, gate: [1940, 1010] },
     sty: { x: 570, y: 1400, w: 230, h: 150, gate: [685, 1550] },
     orchard: [[1060, 330], [1230, 260], [1400, 230], [1570, 260], [1740, 330]],
-    stall: [1220, 1620],
+    // The runner ducks: their house beside the pond in front of the orchard (job 'eenden').
+    ducks: { house: [1590, 500], pond: [1420, 470] },
+    stall: [1272, 1625],
     harbour: {
       quay: { x: 1900, y: 1690, w: 390, h: 160 },
       crane: [2170, 1775],
@@ -125,12 +138,12 @@ export const BOER: IsleDef = {
     cows: 4,
     dairy: [2180, 560],
     // Below the sty and the coop: the slaughterhouse. Beside the market: the butcher's (the job 'slager').
-    slaughter: [905, 1700],
+    slaughter: [905, 1770],
     butcher: [1545, 1270],
   },
   props: [
     // The barn: a game inside, and the shelf with the poison spray.
-    { art: 'schuur', x: 1650, y: 780, h: 210, r: 72, room: { game: 'search', topics: ['farm'] } },
+    { art: 'schuur', x: 1840, y: 1410, h: 210, r: 72, room: { game: 'search', topics: ['farm'] } },
     // De Waag: weigh what a plate of beans, chicken, pork or beef costs in plants, water, land and CO2.
     { art: 'waag', x: 2270, y: 1330, h: 190, r: 64, room: { game: 'waag' } },
     // The cheese dairy, above the meadow: the milk goes in, you go in to make cheese (see farm.ts).
@@ -147,21 +160,25 @@ export const BOER: IsleDef = {
     { id: 'anna', x: 1345, y: 860, face: 'kid-3', look: { skin: '#a86a3d', hair: '#2b1d14', shirt: '#ff6b5e', pants: '#3b4f7a', shoes: '#ffffff', cut: 'bun', body: 'adult', top: 'stripes', bottom: 'wellies' } },
   ],
   jobs: [
-    { id: 'ploegen', kind: 'farm', task: 'plough', heal: 8, points: 1, need: 12 },
-    { id: 'zaaien', kind: 'farm', task: 'sow', heal: 12, points: 1, need: 12 },
+    { id: 'ploegen', kind: 'farm', task: 'plough', heal: 6, points: 1, need: 12 },
     { id: 'compost', kind: 'farm', task: 'compost', heal: 10, points: 2, need: 12 },
-    { id: 'beestjes', kind: 'farm', task: 'pests', heal: 10, points: 2, need: 4 },
-    { id: 'oogst', kind: 'farm', task: 'harvest', heal: 12, points: 1, need: 8 },
+    { id: 'zaaien', kind: 'farm', task: 'sow', heal: 10, points: 1, need: 12 },
+    { id: 'beestjes', kind: 'farm', task: 'pests', heal: 10, points: 2, need: 7 }, // 4 beds, then 3 poisons in the chemobox
+    // Slugs eat the orchard: open the duck house, bring the runner ducks to the trees, the slug hunt (Slakken.tsx).
+    { id: 'eenden', kind: 'farm', task: 'ducks', heal: 6, points: 3, need: 3 },
+    { id: 'oogst', kind: 'farm', task: 'harvest', heal: 8, points: 1, need: 8 },
     { id: 'koeien', kind: 'farm', task: 'herd', heal: 10, points: 3, need: 4 },
     // Milk the cows in the meadow, carry the milk to the cheese dairy and make cheese there (Kaas.tsx).
-    { id: 'kaas', kind: 'farm', task: 'cheese', heal: 10, points: 6, need: 1 },
+    { id: 'kaas', kind: 'farm', task: 'cheese', heal: 8, points: 6, need: 1 },
     // Lead a pig, then a hen, to the slaughterhouse; bring what comes out to Ruud the butcher (Slagerij.tsx).
     { id: 'slager', kind: 'farm', task: 'butcher', heal: 8, points: 3, need: 3 },
+    // In De Waag: weigh what a plate of beans, chicken, pork or beef costs the earth (Waag.tsx).
+    { id: 'waag', kind: 'farm', task: 'weigh', heal: 6, points: 4, need: 1 },
     {
       // In Anna's kitchen: what is on your plate, and what it does to the earth.
       id: 'bord',
       kind: 'craft',
-      heal: 10,
+      heal: 8,
       points: 4,
       doors: [{ art: 'boerderij', x: 1180, y: 780, h: 200, r: 70, base: 0.1, room: { game: 'quiz', topics: ['food', 'farm', 'animals'] } }],
       puzzles: [

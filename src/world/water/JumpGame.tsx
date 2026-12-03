@@ -722,7 +722,7 @@ export function JumpGame({ engine, debug, onClose }: ScreenProps) {
       ctx.beginPath();
       ctx.rect(duckX - ppm, 0, ppm * 2, lvl + ppm * 0.03 - flap * ppm * 0.5);
       ctx.clip();
-      img('g-duck', duckX, lvl + ppm * 0.13 + Math.sin(time * 2 + k) * ppm * 0.015 - flap * ppm * 0.5, ppm * 0.5, true, Math.sin(da * 30) * 0.1 * flap);
+      img('g-duck', duckX, lvl + ppm * 0.2 + Math.sin(time * 2 + k) * ppm * 0.015 - flap * ppm * 0.5, ppm * 0.7, false, Math.sin(da * 30) * 0.1 * flap);
       ctx.restore();
     });
 

@@ -61,7 +61,8 @@ export type Vehicle = {
 };
 export type Person = { x: number; y: number; player?: boolean };
 /** A car honked (or a bike rang its bell) at somebody in its way. */
-export type Honk = { who: Person; bike: boolean; x: number; y: number };
+/** `bump`: somebody ran into the car itself, not only stood in its way. */
+export type Honk = { who: Person; bike: boolean; x: number; y: number; bump?: boolean };
 export type Puff = { x: number; y: number; age: number; vx: number };
 export type Pole = { x: number; y: number; art: string; walk?: number };
 
@@ -372,7 +373,16 @@ export class Traffic {
         const [sx, sy] = this.lanePoint(c.e, c.fwd, 0);
         const along = (p.x - sx) * d[0] + (p.y - sy) * d[1];
         const side = (p.x - sx) * n[0] + (p.y - sy) * n[1];
-        if (Math.abs(side) > LANE + 26 || along < front - 20 || along > front + 190) continue;
+        if (Math.abs(side) > LANE + 26 || along > front + 190) continue;
+        if (along < front - 20) {
+          // Not in front: only touching its side (a bike riding into it) keeps it from driving on over you.
+          // Behind it, it just drives away; no honk here (bumping into it honks, below).
+          const touch = this.solidsOf(c).some(
+            (s) => Math.hypot(p.x - s.x, p.y - s.y) < s.r + 16 && (p.x - s.x) * d[0] + (p.y - s.y) * d[1] > -s.r * 0.5,
+          );
+          if (touch) limit = Math.min(limit, front);
+          continue;
+        }
         limit = Math.min(limit, along - 34);
         if (!this.crossingAt(p.x, p.y) && this.onRoad(p.x, p.y, -8)) honk = p;
       }
@@ -412,6 +422,17 @@ export class Traffic {
       }
       this.smoke(c, dt);
     }
+    // Somebody bumped into a car (a bike riding into its side): it honks at once, moving or not.
+    for (const p of people) {
+      if (!p.player) continue;
+      for (const c of this.cars) {
+        if (c.alpha < 0.5 || this.clock - c.honked < 1.4) continue;
+        if (!this.solidsOf(c).some((s) => Math.hypot(p.x - s.x, p.y - s.y) < s.r + 18)) continue;
+        c.honked = this.clock;
+        c.honk = this.clock + 1.2;
+        honkedAt.push({ who: p, bike: c.kind === 'bike', x: c.x, y: c.y, bump: true });
+      }
+    }
     this.cars = this.cars.filter((c) => !(c.going && c.alpha <= 0));
     this.puffs.forEach((p) => {
       p.age += dt;
@@ -446,7 +467,11 @@ export class Traffic {
     const t = c.turn!;
     const spec = VEHICLES[c.kind];
     // Somebody walked onto the junction: wait.
-    const blocked = people.some((p) => Math.hypot(p.x - c.x - c.dx * 60, p.y - c.y - c.dy * 60) < 70);
+    const blocked = people.some(
+      (p) =>
+        Math.hypot(p.x - c.x - c.dx * 60, p.y - c.y - c.dy * 60) < 70 ||
+        this.solidsOf(c).some((s) => Math.hypot(p.x - s.x, p.y - s.y) < s.r + 16 && (p.x - s.x) * c.dx + (p.y - s.y) * c.dy > -s.r * 0.5),
+    );
     const want = blocked ? 0 : spec.speed * 0.75;
     c.v += (want - c.v) * Math.min(1, dt * (blocked ? 8 : 3));
     t.d += c.v * dt;
@@ -489,18 +514,16 @@ export class Traffic {
 
   /** Circles to bump into: a car stands in the way like anything else. */
   solids(): { x: number; y: number; r: number }[] {
-    const out: { x: number; y: number; r: number }[] = [];
-    for (const c of this.cars) {
-      if (c.alpha < 0.5) continue;
-      if (c.kind === 'bike') out.push({ x: c.x, y: c.y - 6, r: 16 });
-      else if (Math.abs(c.dx) >= Math.abs(c.dy)) {
-        const k = this.carLen(c) * 0.28;
-        out.push({ x: c.x - k, y: c.y - 8, r: 26 }, { x: c.x + k, y: c.y - 8, r: 26 }, { x: c.x, y: c.y - 8, r: 26 });
-      } else {
-        out.push({ x: c.x, y: c.y - 10, r: 36 });
-      }
+    return this.cars.filter((c) => c.alpha >= 0.5).flatMap((c) => this.solidsOf(c));
+  }
+
+  private solidsOf(c: Vehicle): { x: number; y: number; r: number }[] {
+    if (c.kind === 'bike') return [{ x: c.x, y: c.y - 6, r: 16 }];
+    if (Math.abs(c.dx) >= Math.abs(c.dy)) {
+      const k = this.carLen(c) * 0.28;
+      return [{ x: c.x - k, y: c.y - 8, r: 26 }, { x: c.x + k, y: c.y - 8, r: 26 }, { x: c.x, y: c.y - 8, r: 26 }];
     }
-    return out;
+    return [{ x: c.x, y: c.y - 10, r: 36 }];
   }
 
   /** The traffic lights to draw, and the walkers' lights (with their button). */

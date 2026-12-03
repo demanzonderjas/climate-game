@@ -2,14 +2,14 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 're
 import { Art, artUrl } from '../components/Art';
 import { Cursor, Pic } from './Cursor';
 import { type Look } from './draw';
-import { dollUrl, playerClothes, playerFace, playerKid, useDollReady, type ViewName } from './doll';
+import { dollUrl, playerClothes, playerFace, playerKid, playerWear, useDollReady, type ViewName } from './doll';
 import { IconSoundOff, IconSoundOn, IconZoomIn, IconZoomOut } from '../components/Icons';
 import { changeLocale, fmt, getLocale, LANGUAGE_NAMES, LOCALES, useT, type Locale } from '../i18n';
 import { setAmbience, type Place as SoundPlace } from '../lib/ambience';
 import { play, setSoundEnabled } from '../lib/sound';
 import { useWindowSize } from '../lib/useWindowSize';
 import { loadProgress, saveProgress } from '../state/progress';
-import { Engine, loadSave, PET_NAME_MAX, portrait, type Hud, type Prize } from './engine';
+import { Engine, loadSave, PET_NAME_MAX, portrait, seedOpen, type Hud, type Prize } from './engine';
 import { FarmEngine } from './farm';
 import { IceEngine } from './ice';
 import { IsleEngine } from './isle';
@@ -19,6 +19,7 @@ import { BuildSnowman } from './BuildSnowman';
 import { Slagerij } from './Slagerij';
 import { Kaas } from './Kaas';
 import { Melken } from './Melken';
+import { Slakken } from './Slakken';
 import { Market } from './Market';
 import { Truck } from './Truck';
 import { Sum } from './Sum';
@@ -64,7 +65,7 @@ const LOOK_TABS: { id: 'me' | 'hair' | 'clothes'; parts: Part[] }[] = [
 const PICTURED: Part[] = ['hat', 'cut', 'top', 'bottom'];
 
 type ShopTab = 'fresh' | 'flowers' | 'clothes' | 'colours';
-type Panel = 'book' | 'boat' | 'shop' | 'workshop' | 'puzzle' | 'house' | 'market' | 'compost' | 'hotel' | 'truck' | 'kaas' | 'melken' | 'slagerij' | 'sum' | 'stake' | 'board' | 'core' | 'albedo' | 'glass' | 'cave' | 'match' | 'thennow' | 'lake' | 'race' | 'logbook' | 'radio' | 'thermo' | 'power' | 'snowman' | 'pole' | 'meter' | 'diary' | 'water' | 'look' | 'info' | 'debug' | 'name' | null;
+type Panel = 'book' | 'boat' | 'shop' | 'workshop' | 'puzzle' | 'house' | 'market' | 'compost' | 'hotel' | 'truck' | 'kaas' | 'melken' | 'slagerij' | 'slakken' | 'sum' | 'stake' | 'board' | 'core' | 'albedo' | 'glass' | 'cave' | 'match' | 'thennow' | 'lake' | 'race' | 'logbook' | 'radio' | 'thermo' | 'power' | 'snowman' | 'pole' | 'meter' | 'diary' | 'water' | 'look' | 'info' | 'debug' | 'name' | null;
 
 // Testing tools (jump ahead, solve a puzzle at once). Always there while developing;
 // in a built app they appear after tapping the title of the parents screen five times.
@@ -84,7 +85,7 @@ const JUMPS = [
   ['litter', 'Begin: afval'],
   ['trees', 'Afval klaar: bos'],
   ['wind', 'Bos klaar: windmolens'],
-  ['factory', 'Windmolens klaar: fabriek'],
+  ['factory', 'Windmolens klaar: kolencentrale'],
   ['done', 'Alles klaar'],
 ] as const;
 
@@ -102,6 +103,8 @@ export function World({ onSwitch }: { onSwitch: () => void }) {
   const engine = useRef<Engine | null>(null);
   const [hud, setHud] = useState<Hud | null>(null);
   const [panel, setPanel] = useState<Panel>(null);
+  /** Bumped when the market customer gets a new deal with the screen still open (see FarmEngine.marketDone). */
+  const [dealNo, setDealNo] = useState(0);
   /** Bumped when the puzzle room switches level, so it is drawn again. */
   const [, setLevelTick] = useState(0);
   /** An island the sea map points at when it opens. */
@@ -268,12 +271,12 @@ export function World({ onSwitch }: { onSwitch: () => void }) {
     play('sparkle', { at: 0.95 });
     play('win', { at: 1.05 });
   };
-  /** Done looking at the surprise: a plant goes along outside, clothes are already on. */
-  const closePrize = (leave: boolean) => {
+  /** Done looking at the surprise: the shop closes. A plant goes along outside, clothes are already on. */
+  const closePrize = () => {
     const plant = prize?.kind === 'plant';
     setPrize(null);
     if (plant) engine.current?.takeSurprise();
-    if (plant || leave) setPanel(null);
+    setPanel(null);
   };
   const buyClothes = (id: string) => {
     if (engine.current?.buyClothes(id)) {
@@ -447,10 +450,7 @@ export function World({ onSwitch }: { onSwitch: () => void }) {
               <button
                 key={hud.weather}
                 className="icon-btn w-weather"
-                onClick={() => {
-                  play('tap');
-                  engine.current?.weatherTip();
-                }}
+                onClick={() => play(engine.current?.weatherTap() ? 'whoosh' : 'tap')}
                 aria-label={`${w.weatherLabel}: ${w.weather[hud.weather].name}`}
               >
                 <Art id={WX_ART[hud.weather]} />
@@ -531,7 +531,7 @@ export function World({ onSwitch }: { onSwitch: () => void }) {
           )}
 
           {hud.drop && !hud.dialog && (
-            <button className="w-drop" key={hud.drop.art} onPointerDown={() => engine.current?.drop()}>
+            <button className={hud.drop.nudge ? 'w-drop is-nudge' : 'w-drop'} key={hud.drop.art} onPointerDown={() => engine.current?.drop()}>
               <Pic id={hud.drop.art} />
               <span>{w.actions.drop}</span>
             </button>
@@ -540,10 +540,7 @@ export function World({ onSwitch }: { onSwitch: () => void }) {
           {hud.reward && !hud.dialog && (
             <div className="w-reward" key={hud.reward.text}>
               <Art id={hud.reward.art} />
-              <span>
-                <b>{hud.reward.title}</b>
-                {hud.reward.text}
-              </span>
+              <span>{hud.reward.text}</span>
             </div>
           )}
 
@@ -848,7 +845,7 @@ export function World({ onSwitch }: { onSwitch: () => void }) {
       )}
 
       {panel === 'shop' && hud && (
-        <div className="modal" onClick={() => closePrize(true)}>
+        <div className="modal" onClick={() => closePrize()}>
           <div className="modal__box w-shop" onClick={(e) => e.stopPropagation()}>
             <div className="w-shop__head">
               <Art id={portrait('oma')} />
@@ -862,6 +859,11 @@ export function World({ onSwitch }: { onSwitch: () => void }) {
               <div className="w-shop__have" aria-label={`${w.points}: ${hud.points}`}>
                 <span>{w.shop.have}</span> <Leaf /> <b>{hud.points}</b>
               </div>
+              {!prize && (
+                <button className="icon-btn w-shop__x" onClick={() => setPanel(null)} aria-label={t.common.close}>
+                  ✕
+                </button>
+              )}
             </div>
             {prize && (
               <div className="w-gift">
@@ -877,7 +879,7 @@ export function World({ onSwitch }: { onSwitch: () => void }) {
                     <b>{prize.kind === 'plant' ? w.shop.surprise.plants[prize.art] : w.shop.surprise.clothes}</b>
                     {prize.kind === 'plant' ? w.shop.surprise.plant : w.shop.surprise.worn}
                   </p>
-                  <button className="btn btn--big btn--green" onClick={() => closePrize(false)}>
+                  <button className="btn btn--big btn--green" onClick={() => closePrize()}>
                     {w.shop.surprise.ok}
                   </button>
                 </div>
@@ -890,6 +892,16 @@ export function World({ onSwitch }: { onSwitch: () => void }) {
               // next island will bring, shown but locked.
               const reached = hud.isles.reduce((last, isle, i) => (isle.open ? i : last), 0);
               const next = reached + 1 < hud.isles.length ? reached + 1 : -1;
+              // The job that opens a seed on an island that is already open: its title, to show under the lock.
+              const KANJER_JOBS = ['litter', 'trees', 'wind', 'factory'] as const;
+              const opener = (seed: (typeof SEEDS)[number]) => {
+                const isle = seed.isle ?? 0;
+                const k = (seed.after ?? 0) - 1;
+                if (k < 0 || !hud.isles[isle]?.open) return '';
+                if (isle === 0) return w.quests[KANJER_JOBS[k]];
+                const def = ISLES[isle - 1];
+                return (t.isles[def.id].jobs as Record<string, { title: string }>)[def.jobs[k].id]?.title ?? '';
+              };
               const seedTile = (seed: (typeof SEEDS)[number], locked = false) => (
                 <button
                   key={seed.art}
@@ -900,12 +912,26 @@ export function World({ onSwitch }: { onSwitch: () => void }) {
                   <Art id={seed.art} />
                   <span>{w.shop.seeds[seed.art]}</span>
                   <em>{locked ? <Art id="lock" className="w-item__lock" /> : <><Leaf />{seed.price}</>}</em>
+                  {locked && opener(seed) && <small className="w-item__after">{fmt(w.shop.after, { job: opener(seed) })}</small>}
                 </button>
               );
               // A colour for the hair, shirt or trousers: the tile shows the colour itself too, as in the wardrobe.
               const colourOf = (id: string) => {
                 const part = partOf(id);
                 return part === 'hair' || part === 'shirt' || part === 'pants' ? WARDROBE[part].find((o) => o.id === id)!.colour : undefined;
+              };
+              // Which shop picture (public/art/wear-*.webp) shows a piece, and the colour its grey fabric takes:
+              // a cap its own colour, a top the kid's shirt colour, dungarees the trouser colour.
+              const wearPic = (id: string) => {
+                const part = partOf(id);
+                const opt = WARDROBE[part].find((o) => o.id === id)!;
+                const look = lookOf(worn);
+                if (part === 'hair') return playerFace(lookOf({ ...worn, hair: id, hat: 'hat-none' }));
+                if (part === 'shirt') return playerWear('wear-tee', opt.colour);
+                if (part === 'pants') return playerWear('wear-trousers', opt.colour);
+                if (part === 'hat') return opt.hat === 'cap' ? playerWear('wear-cap', opt.colour) : playerWear(`wear-${opt.hat}`);
+                if (part === 'top') return playerWear(`wear-${opt.top}`, look.shirt);
+                return opt.bottom === 'overalls' ? playerWear('wear-overalls', look.pants) : playerWear(`wear-${opt.bottom}`);
               };
               const clothesTile = (id: string, locked = false) => (
                 <button
@@ -914,17 +940,21 @@ export function World({ onSwitch }: { onSwitch: () => void }) {
                   onClick={() => buyClothes(id)}
                   disabled={locked}
                 >
+                  {/* The piece itself, as the kid will wear it: a shop picture with its grey fabric in the right colour (hair: on the head). */}
                   <span className="w-item__look">
-                    <img className="w-item__kid" src={playerKid(lookOf({ ...worn, [partOf(id)]: id, ...(partOf(id) === 'hair' ? { hat: 'hat-none' } : {}) }))} alt="" draggable={false} />
-                    {colourOf(id) && <i className="w-item__colour" style={{ background: colourOf(id) }} />}
+                    <img className="w-item__kid" src={wearPic(id)} alt="" draggable={false} />
+                    {partOf(id) === 'hair' && <i className="w-item__colour" style={{ background: colourOf(id) }} />}
                   </span>
+                  <span>{w.shop.wear[id] ?? ''}</span>
                   <em>{locked ? <Art id="lock" className="w-item__lock" /> : <><Leaf />{PRICES[id]}</>}</em>
                 </button>
               );
               const notOwned = Object.keys(PRICES).filter((id) => !hud.owned.includes(id));
               const isleOf = (id: string) => CLOTHES_ISLE[id] ?? 0;
               // Some islands only sell what works there (IJseiland: cold plants and warm clothes).
-              const seeds = (isles: (isle: number) => boolean) => SEEDS.filter((seed) => isles(seed.isle ?? 0) && sellsHere(hud.isle, seed.art));
+              // Seeds also open job by job on an island (`after` in SEEDS): those still shut show which job opens them.
+              const seeds = (isles: (isle: number) => boolean, shut = false) =>
+                SEEDS.filter((seed) => isles(seed.isle ?? 0) && sellsHere(hud.isle, seed.art) && seedOpen(seed, hud.isles) !== shut);
               const clothes = (isles: (isle: number) => boolean) => notOwned.filter((id) => !colourOf(id) && isles(isleOf(id)) && sellsHere(hud.isle, id));
               const surpriseHere = SHOPS[hud.isle]?.surprise !== false;
               // Colours stand together per part (hair, shirt, trousers), cheapest first.
@@ -934,13 +964,13 @@ export function World({ onSwitch }: { onSwitch: () => void }) {
               const open = (isle: number) => isle <= reached;
               const fresh = (isle: number) => isle === reached;
               const soon = (isle: number) => isle === next;
-              const shelves: { id: ShopTab; tiles: ReactNode[]; locked: ReactNode[] }[] = [
+              const shelves: { id: ShopTab; tiles: ReactNode[]; later: ReactNode[]; locked: ReactNode[] }[] = [
                 ...(reached > 0
-                  ? [{ id: 'fresh' as const, tiles: [...seeds(fresh).map((x) => seedTile(x)), ...clothes(fresh).map((id) => clothesTile(id)), ...colours(fresh).map((id) => clothesTile(id))], locked: [] }]
+                  ? [{ id: 'fresh' as const, tiles: [...seeds(fresh).map((x) => seedTile(x)), ...clothes(fresh).map((id) => clothesTile(id)), ...colours(fresh).map((id) => clothesTile(id))], later: seeds(fresh, true).map((x) => seedTile(x, true)), locked: [] }]
                   : []),
-                { id: 'flowers', tiles: seeds(open).map((x) => seedTile(x)), locked: seeds(soon).map((x) => seedTile(x, true)) },
-                { id: 'clothes', tiles: clothes(open).map((id) => clothesTile(id)), locked: clothes(soon).map((id) => clothesTile(id, true)) },
-                { id: 'colours', tiles: colours(open).map((id) => clothesTile(id)), locked: colours(soon).map((id) => clothesTile(id, true)) },
+                { id: 'flowers', tiles: seeds(open).map((x) => seedTile(x)), later: seeds(open, true).map((x) => seedTile(x, true)), locked: seeds(soon, true).map((x) => seedTile(x, true)) },
+                { id: 'clothes', tiles: clothes(open).map((id) => clothesTile(id)), later: [], locked: clothes(soon).map((id) => clothesTile(id, true)) },
+                { id: 'colours', tiles: colours(open).map((id) => clothesTile(id)), later: [], locked: colours(soon).map((id) => clothesTile(id, true)) },
               ];
               const shelf = shelves.find((x) => x.id === shopTab) ?? shelves[0];
               const label = (id: ShopTab) => (id === 'fresh' ? fmt(w.shop.fresh, { isle: isleNames[reached].name }) : w.shop.tabs[id]);
@@ -981,6 +1011,15 @@ export function World({ onSwitch }: { onSwitch: () => void }) {
                     )}
                     {shelf.id === 'fresh' && <h3 className="w-shop__fresh">{label('fresh')}</h3>}
                     {shelf.tiles.length > 0 ? <div className="w-shop__grid">{shelf.tiles}</div> : <p className="w-shop__empty">{w.shop.soldOut}</p>}
+                    {shelf.later.length > 0 && (
+                      <>
+                        <h3>
+                          {w.shop.later}
+                          <small>{w.shop.laterHow}</small>
+                        </h3>
+                        <div className="w-shop__grid">{shelf.later}</div>
+                      </>
+                    )}
                     {shelf.locked.length > 0 && (
                       <>
                         <h3>
@@ -995,11 +1034,6 @@ export function World({ onSwitch }: { onSwitch: () => void }) {
                 </>
               );
             })()}
-            {!prize && (
-              <button className="btn btn--blue" onClick={() => setPanel(null)}>
-                {t.common.close}
-              </button>
-            )}
           </div>
         </div>
       )}
@@ -1093,6 +1127,7 @@ export function World({ onSwitch }: { onSwitch: () => void }) {
         <Sum
           key={JSON.stringify(engine.current.sumSpec())}
           spec={engine.current.sumSpec()!}
+          from={engine.current.sumFrom()}
           debug={debug}
           onDone={(solved) => {
             engine.current?.sumDone(solved);
@@ -1105,9 +1140,11 @@ export function World({ onSwitch }: { onSwitch: () => void }) {
         <Market
           deal={engine.current.marketDeal()!}
           debug={debug}
+          key={dealNo}
           onDone={(result) => {
-            (engine.current as FarmEngine).marketDone(result);
-            setPanel(null);
+            // Talked into vegetables instead: the same customer, a new deal, the screen stays open.
+            if ((engine.current as FarmEngine).marketDone(result)) setDealNo((n) => n + 1);
+            else setPanel(null);
           }}
         />
       )}
@@ -1324,6 +1361,16 @@ export function World({ onSwitch }: { onSwitch: () => void }) {
           debug={debug}
           onDone={(done) => {
             (engine.current as FarmEngine).slagerijDone(done);
+            setPanel(null);
+          }}
+        />
+      )}
+
+      {panel === 'slakken' && engine.current instanceof FarmEngine && (
+        <Slakken
+          debug={debug}
+          onDone={(won) => {
+            (engine.current as FarmEngine).slakkenDone(won);
             setPanel(null);
           }}
         />

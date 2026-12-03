@@ -3,6 +3,7 @@ import { Art } from '../components/Art';
 import { fmt, useT } from '../i18n';
 import { isles as NL } from '../i18n/nl-isles';
 import { play } from '../lib/sound';
+import { young } from '../state/age';
 import './slagerij.css';
 
 // Behind Ruud's counter at the butcher's on Boereneiland, with the crate from the slaughterhouse (see
@@ -10,7 +11,8 @@ import './slagerij.css';
 //
 //   sort   every piece of meat goes on the tray of the animal it comes from (drag it; tapping a tray also
 //          works). A few pieces from Ruud's cold room are mixed in. Each one says where on the animal it is from.
-//   sum    how much feed did this meat cost? Every kilo of meat ate a few sacks of feed: count or multiply.
+//   sum    how much feed did this meat cost? Every kilo of meat ate a few kilos of feed. The youngest (six and
+//          seven) count it in rows of sacks; older players get the rule and the question, and multiply.
 //   think  how often do you eat meat? Less meat, not never.
 //
 // The shop stays open: come in without a crate (`animal` is null) and you play only the sorting, with a new
@@ -75,6 +77,8 @@ function Counter({ animal, onDone, onAgain, debug }: Props & { onAgain: () => vo
   const queue = useMemo(() => (animal ? shuffle([...CRATE[animal], ...EXTRA[animal]]) : freeRound()), [animal]);
   // Without a crate there is no sum (it is never shown): the pig's stands in.
   const sum = SUM[animal ?? 'varken'];
+  /** The youngest count the sacks in rows; older players see no rows and multiply. */
+  const counting = useMemo(() => young(), []);
   const options = useMemo(() => shuffle(sum.options), [sum]);
   const [step, setStep] = useState<'sort' | 'sum' | 'think' | 'done'>('sort');
   const [at, setAt] = useState(0);
@@ -192,7 +196,9 @@ function Counter({ animal, onDone, onAgain, debug }: Props & { onAgain: () => vo
       setBounce('sum');
       setWrongSums((w) => (w.includes(n) ? w : [...w, n]));
       // 'Almost' only when it is: one or two off. Otherwise 'not yet', with the same tip.
-      talk(fmt(Math.abs(n - sum.kg * sum.per) <= 2 ? c.again : c.far, { kg: sum.kg, per: sum.per }), true);
+      const close = Math.abs(n - sum.kg * sum.per) <= 2;
+      const tip = counting ? (close ? c.again : c.far) : close ? c.againCalc : c.farCalc;
+      talk(fmt(tip, { kg: sum.kg, per: sum.per }), true);
       return;
     }
     play('win');
@@ -281,22 +287,32 @@ function Counter({ animal, onDone, onAgain, debug }: Props & { onAgain: () => vo
       )}
 
       {step === 'sum' && animal && (
-        <div className={sum.per > 5 ? 'sl__sum sl__sum--many' : 'sl__sum'}>
+        <div className={counting && sum.per > 5 ? 'sl__sum sl__sum--many' : 'sl__sum'}>
           <div className="sl__rule">
             <span className="sl__kg">1 kg</span>
             <Art id={KILO[animal]} className="sl__meat" />
             <span className="sl__eq">=</span>
-            {sacks(sum.per, 'r')}
+            {counting ? sacks(sum.per, 'r') : <Art id="voerzak" className="sl__sack" />}
             <span className="sl__kg">{sum.per} kg</span>
           </div>
-          <div className={bounce === 'sum' ? 'sl__rows is-shake' : 'sl__rows'}>
-            {Array.from({ length: sum.kg }, (_, r) => (
-              <div className="sl__row" key={r}>
-                <Art id={KILO[animal]} className="sl__meat sl__meat--small" />
-                {sacks(sum.per, `q${r}`)}
-              </div>
-            ))}
-          </div>
+          {counting ? (
+            <div className={bounce === 'sum' ? 'sl__rows is-shake' : 'sl__rows'}>
+              {Array.from({ length: sum.kg }, (_, r) => (
+                <div className="sl__row" key={r}>
+                  <Art id={KILO[animal]} className="sl__meat sl__meat--small" />
+                  {sacks(sum.per, `q${r}`)}
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div className={bounce === 'sum' ? 'sl__rule sl__ask is-shake' : 'sl__rule sl__ask'}>
+              <span className="sl__kg">{sum.kg} kg</span>
+              <Art id={KILO[animal]} className="sl__meat" />
+              <span className="sl__eq">=</span>
+              <Art id="voerzak" className="sl__sack" />
+              <span className={solved ? 'sl__kg sl__answer is-solved' : 'sl__kg sl__answer'}>{solved ? sum.kg * sum.per : '?'} kg</span>
+            </div>
+          )}
           {!solved ? (
             <div className="sl__options">
               {options.map((n) => (

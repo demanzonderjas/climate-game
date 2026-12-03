@@ -29,9 +29,18 @@ export const SIZE = {
 /**
  * How tall each plant stands once it grows in the ground, next to the child (75). Bigger than real
  * life for the small ones so they stay easy to see and to tap; the tall ones reach the child's
- * shoulder or over its head, and the two trees tower over it.
+ * shoulder or over its head, and the trees (the blossom tree, willow, pine, palm) tower over it.
  */
 const PLANT_H: Record<string, number> = {
+  'g-forgetmenot': 40,
+  'g-basil': 44,
+  'g-arcticpoppy': 46,
+  'g-marigold': 48,
+  'g-potato': 56,
+  'g-pepper': 62,
+  'g-birdofparadise': 80,
+  'g-bean': 90,
+  'g-mangrove': 118,
   'g-clover': 34,
   'g-mushroom': 34,
   'g-snowdrop': 38,
@@ -43,7 +52,6 @@ const PLANT_H: Record<string, number> = {
   'g-poppy': 50,
   'g-strawberry': 50,
   'g-flowerbox': 50,
-  'g-blossom': 54,
   'g-pumpkin': 56,
   'g-iris': 64,
   'g-hibiscus': 66,
@@ -52,6 +60,7 @@ const PLANT_H: Record<string, number> = {
   'g-reed': 88,
   'g-corn': 92,
   'g-sunflower': 96,
+  'g-blossom': 112,
   'g-willow': 126,
   'g-snowpine': 128,
   'g-palm': 150,
@@ -73,7 +82,7 @@ const ANIMAL: Record<string, number> = {
   'g-hedgehog': 32,
   papegaaiduiker: 32,
   duif: 34,
-  'g-duck': 36,
+  'g-duck': 54,
   'g-squirrel': 36,
   kip: 36,
   sneeuwuil: 38,

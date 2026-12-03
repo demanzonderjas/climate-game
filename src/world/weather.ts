@@ -2,7 +2,7 @@
 // It changes every minute or two. A sick island gets grey, smoggy or too-hot weather more often;
 // a healthy one gets more sun. Every island has its own mix (see `weather` in its theme).
 
-export const WEATHERS = ['sun', 'partly', 'cloudy', 'rain', 'storm', 'snow', 'fog', 'wind', 'smog', 'heat'] as const;
+export const WEATHERS = ['sun', 'partly', 'cloudy', 'drizzle', 'rain', 'storm', 'snow', 'fog', 'wind', 'smog', 'heat'] as const;
 export type Wx = (typeof WEATHERS)[number];
 
 /** How often each kind of weather comes, on the island at its sickest and at its healthiest. */
@@ -13,6 +13,7 @@ export const WX_ART: Record<Wx, string> = {
   sun: 'sun',
   partly: 'wx-partly',
   cloudy: 'wx-cloudy',
+  drizzle: 'wx-drizzle',
   rain: 'wx-rain',
   storm: 'wx-storm',
   snow: 'wx-snow',
@@ -23,8 +24,8 @@ export const WX_ART: Record<Wx, string> = {
 };
 
 export const WX_DEFAULT: WxMix = {
-  sick: { smog: 4, cloudy: 3, rain: 2, storm: 1 },
-  well: { sun: 4, partly: 4, rain: 2, wind: 2, fog: 1, storm: 0.5 },
+  sick: { smog: 4, cloudy: 3, drizzle: 1, rain: 2, storm: 1 },
+  well: { sun: 4, partly: 4, drizzle: 1.5, rain: 2, wind: 2, fog: 1, storm: 0.5 },
 };
 
 /** Seconds a kind of weather lasts, and how long one fades into the next. */
@@ -34,7 +35,7 @@ const FADE = 8;
  * Seconds each weather takes to come in (and go). Rain, storms and snow are slowest: the sky darkens
  * first, then a few drops, then more and more. Fog, smog and wind also build up bit by bit.
  */
-const SLOW: Partial<Record<Wx, number>> = { rain: 16, storm: 18, snow: 16, fog: 14, smog: 14, wind: 12, heat: 12, cloudy: 10 };
+const SLOW: Partial<Record<Wx, number>> = { drizzle: 12, rain: 16, storm: 18, snow: 16, fog: 14, smog: 14, wind: 12, heat: 12, cloudy: 10 };
 
 /** How far (0-1) the fade from `from` to `to` is, `since` seconds after the change. Eased at both ends. */
 export function fadeOf(from: Wx | null, to: Wx, since: number): number {
@@ -43,9 +44,23 @@ export function fadeOf(from: Wx | null, to: Wx, since: number): number {
   return q * q * (3 - 2 * q);
 }
 
-/** Picks the next weather for an island that is `h` (0-1) healthy; never the same as `now`. */
-export function pickWeather(mix: WxMix, h: number, now: Wx | null): Wx {
-  const weights = WEATHERS.map((k) => (k === now ? 0 : (mix.sick[k] ?? 0) * (1 - h) + (mix.well[k] ?? 0) * h));
+/**
+ * Rain, storms and fog come much less often than an island's mix says, so most of the time the weather is
+ * just ordinary. They never follow themselves; any other weather may simply carry on for another while.
+ */
+const ROUGH: Partial<Record<Wx, number>> = { rain: 0.35, storm: 0.35, fog: 0.3 };
+
+/**
+ * Picks the next weather for an island that is `h` (0-1) healthy; may be `now` again unless it is rough.
+ * `asked`: the child tapped the badge for new weather, so it is always another one, and rough weather is as
+ * likely as the island's mix says (that is what makes tapping fun).
+ */
+export function pickWeather(mix: WxMix, h: number, now: Wx | null, asked = false): Wx {
+  const weights = WEATHERS.map((k) =>
+    k === now && (asked || ROUGH[k])
+      ? 0
+      : ((mix.sick[k] ?? 0) * (1 - h) + (mix.well[k] ?? 0) * h) * (asked ? 1 : (ROUGH[k] ?? 1)),
+  );
   const sum = weights.reduce((a, b) => a + b, 0);
   if (sum <= 0) return now ?? 'sun';
   let r = Math.random() * sum;
@@ -105,6 +120,12 @@ export function drawWeather(kind: Wx, a: number, w: WxScene) {
     case 'cloudy':
       tint('70,90,120', 0.1);
       shadows(w, Math.ceil(6 * a), 0.16 * a);
+      break;
+    case 'drizzle':
+      // Light rain: just a few drops and hardly any splashes, under a slightly grey sky.
+      tint('70,90,120', 0.08);
+      shadows(w, Math.ceil(3 * a), 0.1 * a);
+      rain(w, Math.round(55 * area * a * a), 0.6 * Math.min(1, 0.35 + a), 0.1);
       break;
     case 'rain':
       tint('50,70,110', 0.17);

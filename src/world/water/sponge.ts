@@ -1,4 +1,5 @@
 import { fmt } from '../../i18n';
+import { barrowView } from '../barrow';
 import { play } from '../../lib/sound';
 import { playerKid } from '../doll';
 import { ellipse, INK } from '../draw';
@@ -177,11 +178,8 @@ export class SpongeEngine extends WaterBase {
   /** The wheelbarrow is not carried but wheeled: in your hands it stands on the ground in front of you. */
   protected override drawItem(item: Held, x: number, y: number, size = 1) {
     if (toolOf(item) !== 'barrow' || x !== 0 || y !== 0 || this.s.carry !== item) return super.drawItem(item, x, y, size);
-    // (What you hold is drawn from your hands, 21 above your feet, at 0.68 of its size: see doll.ts.)
-    const k = 1 / 0.68;
-    const facing = this.p.facing;
-    const roll = this.p.moving ? Math.sin(this.time * 14) * 0.8 : 0;
-    this.sprite((item as { art: string }).art, (facing === 'side' ? 27 : 0) * k, (21 + (facing === 'side' ? 7 : facing === 'down' ? 12 : 0) + roll) * k, 62 * k, { shadow: false });
+    const v = barrowView(this.p.facing, this.p.moving, this.time);
+    this.sprite(v.art((item as { art: string }).art), v.x, v.y, v.h, { shadow: false });
   }
 
   // ---------- what you can do ----------

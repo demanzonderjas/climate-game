@@ -6,13 +6,13 @@ import { forgetHalfway } from '../state/halfway';
 import { scoped } from '../state/profiles';
 import { forgetSeen } from './houseKit';
 import {
-  BOAT_SEAT, drawArrow, drawBoat, drawFish, drawKid, drawLever, drawMill, drawPier, drawSpot, drawStall, drawThirst, drawWheel, ellipse, faceUrl, INK, LOOKS, mix,
+  BOAT_SEAT, boatBob, boatBox, drawArrow, drawBoat, drawFish, drawKid, drawMill, drawPier, drawSpot, drawStall, drawThirst, drawWheel, ellipse, faceUrl, INK, LOOKS, mix,
   type Look, type Pose,
 } from './draw';
 import { KANJER, type Animal, type Geo } from './geo';
-import { ISLE_HEALTH } from './isles';
+import { ISLE_HEALTH, ISLE_JOBS } from './isles';
 import { CLOTHES_ISLE, dressFor, lookOf, partOf, PRICES, type Style } from './looks';
-import { drawPerson, drawPoof, faceOf, loadDoll, poofIn } from './doll';
+import { drawPerson, drawPoof, faceOf, lightPerson, loadDoll, lookEmote, onPerson, poofIn, speaks } from './doll';
 import { poseOf, roam } from './wander';
 import { drawRelief, drawSnowTufts } from './relief';
 import * as M from './map';
@@ -86,6 +86,12 @@ type ActionKind =
 const SMALL_TOOLS = new Set(['sleutel']);
 /** What fruit you carry to an animal is called (its `art` says which fruit). */
 const FOOD_TAG = 'food';
+/** The tag of a small animal in your arms: `pet:` and its id. */
+const PET_TAG = 'pet:';
+/** Animals up to this tall can be picked up; bigger ones (a sheep, a cow, a polar bear) are only petted. */
+const PET_LIFT = 54;
+/** These are petted, never picked up: you don't grab a bee. */
+const NO_LIFT = new Set(['bee']);
 /** Which fallen fruit each animal likes, by the animal's picture. Animals not listed eat none of it. */
 const FOOD: Record<string, string[]> = {
   'g-squirrel': ['g-acorn', 'g-pinecone'],
@@ -113,7 +119,7 @@ const FLY_FRAMES: Record<string, string[]> = {
   papegaaiduiker: ['papegaaiduiker-fly1', 'papegaaiduiker-fly2'],
 };
 /** Animal pictures that look to the left (the rest look right). */
-export const FACES_LEFT = new Set(['mus', 'papegaaiduiker']);
+export const FACES_LEFT = new Set(['mus', 'papegaaiduiker', 'g-duck']);
 /**
  * Animals whose picture sits still (a portrait, also used in puzzles and the book) and that have a second one on
  * the move: an animal living on the island, walking about or running from you, is drawn with that one.
@@ -142,6 +148,8 @@ const FETCH_WAIT = 0.4;
 const FETCH_EAT = 1.2;
 /** How close you have to be to a flower to lift it out of the ground. */
 const LIFT_NEAR = 44;
+/** Seconds a sown flower takes to come up: seeds in the earth, a sprout, then the flower getting taller. */
+const FLOWER_GROW = 30;
 /** A thing you just poked can't be poked again for this long (seconds): no frantic shaking. */
 const POKE_REST = 1;
 /** How tall the rainbow of a healed island is. */
@@ -197,7 +205,7 @@ const TOOL_SOUND: Record<string, SoundName> = { schaar: 'snip', scissors: 'snip'
 /** A patch of ground that counts as the thing itself when you point at it: a lake, a rink, a field. */
 export type Zone = { x: number; y: number; rx: number; ry: number };
 /** Places that open a screen of their own; 'name' is the screen where an animal gets a name. */
-export type Place = 'boat' | 'shop' | 'workshop' | 'name' | 'puzzle' | 'house' | 'market' | 'compost' | 'hotel' | 'truck' | 'kaas' | 'melken' | 'slagerij' | 'sum' | 'stake' | 'board' | 'core' | 'albedo' | 'glass' | 'cave' | 'match' | 'thennow' | 'lake' | 'race' | 'logbook' | 'radio' | 'thermo' | 'power' | 'snowman' | 'pole' | 'meter' | 'diary' | 'water';
+export type Place = 'boat' | 'shop' | 'workshop' | 'name' | 'puzzle' | 'house' | 'market' | 'compost' | 'hotel' | 'truck' | 'kaas' | 'melken' | 'slagerij' | 'slakken' | 'sum' | 'stake' | 'board' | 'core' | 'albedo' | 'glass' | 'cave' | 'match' | 'thennow' | 'lake' | 'race' | 'logbook' | 'radio' | 'thermo' | 'power' | 'snowman' | 'pole' | 'meter' | 'diary' | 'water';
 /**
  * Something to do on one of the later islands. The island fills in what the button says;
  * `op` and the numbers tell the island what was pressed.
@@ -205,8 +213,12 @@ export type Place = 'boat' | 'shop' | 'workshop' | 'name' | 'puzzle' | 'house' |
 export type IsleAct = {
   op: string; job: number; i?: number; id?: string;
   label: string; art: string; done?: number; of?: number;
+  /** Which thing out of a load it uses (the farm's wheelbarrow): handed over as if carried. */
+  from?: number;
   /** How tall the thing is, so the button stays clear of it. */
   tall: number;
+  /** Somebody standing at (x, y): pointed at by their body, lit up with an outline. */
+  person?: boolean;
   /** The thing to point at, when it is not where you stand to use it (a ship in the water, used from the quay). */
   hit?: { x: number; y: number; tall: number; wide?: number };
   /** Half its width, when it is wider than most things of its height (a building, a ship, a stall). */
@@ -219,6 +231,9 @@ export const PET_NAME_MAX = 12;
 
 /** Pictures used for the people you can talk to. */
 export const PORTRAITS: Record<string, string> = { bo: 'bo-happy' };
+
+/** What lies over the game on the screen (see World.tsx): Bo's tip keeps clear of these. */
+const HUD_PARTS = '.w-top > *, .w-right, .w-quest, .w-steps, .w-onward, .w-holding, .w-drop, .w-reward, .w-toast, .w-debug, .w-action';
 /** The picture of someone who talks: Bo's illustration, or a face drawn from how a person looks. */
 export function portrait(who: string): string {
   const look = LOOKS[who as keyof typeof LOOKS];
@@ -240,7 +255,8 @@ export type Hud = {
   /** The thing in the player's hands that needs a choice (which bin?), shown while they are near. */
   holding: { art: string; name: string; ask: string } | null;
   /** The player holds something that can be put down right here: its picture, for the drop button. */
-  drop: { art: string } | null;
+  /** `nudge`: you just tried something with full hands, so the button wiggles. */
+  drop: { art: string; nudge?: boolean } | null;
   /**
    * What the action button does right now: its text, its picture and how far a job of
    * several presses is. The button sits next to the thing itself, at (x, y) on screen,
@@ -261,7 +277,8 @@ export type Hud = {
   finished: boolean;
   /** Which island this is (0 is Kanjereiland), and how every island is doing. */
   isle: number;
-  isles: { health: number; open: boolean }[];
+  /** Per island: how healthy, whether the boat may go there, and how many of its jobs are finished. */
+  isles: { health: number; open: boolean; done: number }[];
   /** The words on the screen that says the island is healthy. */
   finish: { title: string; body: string };
   /** Climate points to spend in the shop. */
@@ -271,12 +288,12 @@ export type Hud = {
   /** The player rides a bike: a bell to ring. */
   bell: boolean;
   /** A happy announcement: a new animal on the island. */
-  reward: { art: string; title: string; text: string } | null;
+  reward: { art: string; text: string } | null;
   /**
    * What the mouse is over in the world, so the cursor can show what a click does:
    * walk there, or walk to that thing and use it. `close` when the action button is already showing.
    */
-  cursor: { mode: 'walk' } | { mode: 'act'; art: string; label: string; close: boolean } | null;
+  cursor: { mode: 'walk'; art: string } | { mode: 'act'; art: string; label: string; close: boolean } | null;
   /** The weather right now, for the badge at the top right. */
   weather: Wx | null;
   /** Something new was done since the Doe-boek was last opened. */
@@ -286,23 +303,43 @@ export type Hud = {
 /** The one thing the player has in their hands. There is no backpack: everything goes step by step. */
 type Carry =
   /** `item` is set for litter the wind blew in later (see `Save.strays`). */
-  | { kind: 'litter'; id: string; item?: M.ItemId } | { kind: 'sapling' } | { kind: 'kit' } | { kind: 'can' }
+  | { kind: 'litter'; id: string; item?: M.ItemId } | { kind: 'sapling' } | { kind: 'kit' }
+  /** Sam's shovel, and the watering can from the pond (`empty` until you fill it). Both can be put down. */
+  | { kind: 'shovel' } | { kind: 'can'; empty?: true }
   /** A flower to plant: a bag of seeds from the shop, or (`dug`) a flower lifted out of the ground. */
   | { kind: 'seed'; art: string; dug?: boolean }
   /** Anything on a later island: `art` is its picture, `tag` says what it is for. */
-  | { kind: 'thing'; art: string; tag: string };
+  /** `n`: how many there are, when one hand carries a bunch (a bed of three carrots); one when left out. */
+  | { kind: 'thing'; art: string; tag: string; n?: number };
 /** Anything that can be in the player's hands: what they carry, or a tool they are using. */
-export type Held = Carry | { kind: 'shovel' } | { kind: 'wrench' } | { kind: 'tool'; art: string };
+export type Held = Carry | { kind: 'wrench' } | { kind: 'tool'; art: string };
 export type { Carry };
 /** Something lying where the player put it down. */
-type Dropped = { carry: Carry; x: number; y: number; isle: number };
+/** `flip`: drawn mirrored, the way it looked in the hands when it was put down. */
+type Dropped = { carry: Carry; x: number; y: number; isle: number; flip?: boolean };
 /** A dropped thing is known by where it lies. */
 const dropKey = (d: { x: number; y: number }) => `drop-${d.x}-${d.y}`;
 /** Something flying through the air for a moment: picked up, thrown away, planted. */
 /** `scale`: smaller than it is in your hands (a ladybug flying into the jar). */
 type Flight = { t0: number; dur: number; from: { x: number; y: number }; to: () => { x: number; y: number }; item: Held; done?: () => void; scale?: number };
 /** The player busy with their hands: digging, pouring water, filling the can, tightening a bolt. */
-type Anim = { kind: 'dig' | 'pour' | 'dip' | 'turn' | 'shake'; t0: number; dur: number; item: Held; done?: () => void };
+type Anim = {
+  kind: 'dig' | 'pour' | 'dip' | 'turn' | 'shake'; t0: number; dur: number; item: Held; done?: () => void;
+  /** A dip with a place: the can leaves the hands, goes under water there and comes back full. `fx`: the sounds and splashes already done. */
+  at?: { x: number; y: number }; fx?: number;
+};
+/** Water pouring from a can in an arc onto (tx, ty), for `dur` seconds (see Engine.drawStream). */
+type Stream = { t0: number; tx: number; ty: number; dur: number; look?: StreamLook };
+/** The colours of a stream: water by default; the farm pours compost the same way, in brown. */
+export type StreamLook = { edge: string; main: string; shine: string; drop: string; ring: string; splash: string };
+const WATER: StreamLook = { edge: 'rgba(31,51,80,.35)', main: '#3fa9f5', shine: 'rgba(235,250,255,.95)', drop: '#9fdcff', ring: 'rgba(200,235,255,.8)', splash: '#9edcff' };
+/** How long filling the can in the pond takes, and its steps (as parts of it): out, under water, up again, back. */
+const DIP = 1.9;
+const DIP_IN = 0.2;
+const DIP_UP = 0.62;
+const DIP_BACK = 0.8;
+/** How long pouring water from the can takes. */
+export const POUR = 1.5;
 export type Save = {
   started: boolean;
   /** The island the player is on: 0 is Kanjereiland. */
@@ -337,13 +374,20 @@ export type Save = {
   animals: string[];
   /** Names the player made up for animals; an animal without one just goes by what it is. */
   names: Record<string, string>;
+  /** Where the player last put an animal down, by `island:id`: it lives on from there. */
+  homes?: Record<string, [number, number]>;
   /** Climate points: earned with good deeds, spent in the shop. */
   points: number;
   /** Bo has explained what points are for. */
   toldPoints: boolean;
+  /** The job whose explanation (the tip above its goal) has been up from start to end. */
+  told?: string;
   owned: string[];
-  /** Flowers the player bought and planted. */
-  gifts: { art: string; x: number; y: number; isle?: number }[];
+  /**
+   * Flowers the player bought and planted. `grow` goes from 0 (just sown) to 1 (in flower) by itself,
+   * see FLOWER_GROW; without it the flower is fully grown (a moved flower, or one from an older save).
+   */
+  gifts: { art: string; x: number; y: number; isle?: number; grow?: number }[];
   /** Special plants that already came out of a surprise package. */
   found: string[];
   /** Kanjereiland's own flowers (by their place in M.FLOWERS) that were dug up and moved: they are gifts now. */
@@ -392,6 +436,10 @@ export type IsleState = {
   picked: string[];
   /** Tools the people on the island gave you, by the job they are for. */
   tools: number[];
+  /** The job whose explanation (the tip above its goal) has been up from start to end. */
+  told?: string;
+  /** The ids of the island's jobs, in the order `jobs` has them (so a job can move without its progress moving). */
+  ids?: string[];
   /** On a farm island: the beds, the animals and what lies in the market crates (see farm.ts). */
   farm?: unknown;
   /** On the ice island: see ice.ts. */
@@ -430,9 +478,21 @@ export function freshSave(): Save {
     started: false, at: 0, isles: {}, x: M.START.x, y: M.START.y, carry: null, picked: [], sorted: [], strays: [], strayNo: 0,
     spots: M.SPOTS.map(() => 0), mills: M.MILLS.map(() => 0),
     tools: false, lever: 0, factoryOff: false, animals: [], names: {},
-    points: 0, toldPoints: false, owned: [], gifts: [], found: [], wild: [], houses: M.HOUSES.map(() => 0), rooms: {},
+    points: 1, toldPoints: false, owned: [], gifts: [], found: [], wild: [], houses: M.HOUSES.map(() => 0), rooms: {},
     row: ROW,
+    dropped: [{ carry: { kind: 'can', empty: true }, x: M.CAN.x, y: M.CAN.y, isle: 0 }],
   };
+}
+
+/** Kanjereiland's shovel and watering can are real things: a save from before that gets them back. */
+function treeTools(s: Save) {
+  const has = (kind: 'shovel' | 'can') => s.carry?.kind === kind || (s.dropped ?? []).some((d) => d.isle === 0 && d.carry.kind === kind);
+  s.dropped ??= [];
+  if (!has('can')) s.dropped.push({ carry: { kind: 'can', empty: true }, x: M.CAN.x, y: M.CAN.y, isle: 0 });
+  if (s.tools && !has('shovel')) {
+    const sam = M.NPCS.find((n) => n.id === 'sam')!;
+    s.dropped.push({ carry: { kind: 'shovel' }, x: sam.x + 40, y: sam.y + 20, isle: 0 });
+  }
 }
 
 /** A planted flower is known by where it stands: no two share a place. */
@@ -454,6 +514,7 @@ export function loadSave(): Save {
         s.deeds = s.deeds?.map((d) => d.replace(/^\d+(?=:)/, (place) => String(moved(Number(place)))));
         s.row = ROW;
       }
+      treeTools(s);
       return s;
     }
   } catch {
@@ -481,6 +542,44 @@ function blob(points: [number, number][]): Path2D {
  * The part of a picture below the drawing that is empty (0-1). Things are drawn
  * with this cut off, so they stand on the ground instead of floating above it.
  */
+/** The picture beside the walking cursor while riding something (on foot: the shoes). */
+const RIDE_ICON: Record<string, string> = { bike: 'bike', tractor: 'tractor', sled: 'hondenslee', punt: 'punter' };
+
+/** A picture's shape, small: which of its pixels are solid. For pointing at the thing itself, not the air around it. */
+type Shape = { w: number; h: number; solid: Uint8Array };
+function shapeOf(img: HTMLImageElement): Shape | null {
+  try {
+    const w = 96;
+    const h = Math.max(1, Math.round((w * img.naturalHeight) / img.naturalWidth));
+    const canvas = document.createElement('canvas');
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext('2d', { willReadFrequently: true })!;
+    ctx.drawImage(img, 0, 0, w, h);
+    const data = ctx.getImageData(0, 0, w, h).data;
+    const solid = new Uint8Array(w * h);
+    for (let i = 0; i < w * h; i++) solid[i] = data[i * 4 + 3] > 90 ? 1 : 0;
+    return { w, h, solid };
+  } catch {
+    return null;
+  }
+}
+
+/** The picture drawn in yellow, for the glow around the thing the pointer is on. */
+function glowOf(img: HTMLImageElement): HTMLCanvasElement {
+  const w = 240;
+  const h = Math.max(1, Math.round((w * img.naturalHeight) / img.naturalWidth));
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext('2d')!;
+  ctx.drawImage(img, 0, 0, w, h);
+  ctx.globalCompositeOperation = 'source-in';
+  ctx.fillStyle = '#ffd23f';
+  ctx.fillRect(0, 0, w, h);
+  return canvas;
+}
+
 function emptyBelow(img: HTMLImageElement): number {
   try {
     const size = 64;
@@ -502,6 +601,20 @@ function emptyBelow(img: HTMLImageElement): number {
 }
 
 export const dist = (ax: number, ay: number, bx: number, by: number) => Math.hypot(ax - bx, ay - by);
+
+/** How many of Kanjereiland's four jobs (litter, trees, wind, factory) are finished. */
+export function kanjerJobs(s: Save): number {
+  if (s.sorted.length < M.LITTER.length) return 0;
+  if (s.spots.filter((n) => n >= WATERED).length < M.SPOTS.length) return 1;
+  if (s.mills.filter((m) => m >= 1).length < M.MILLS.length) return 2;
+  return s.factoryOff ? 4 : 3;
+}
+
+/** Does Oma's shop sell this seed yet? Its island must be open and enough jobs there finished. */
+export function seedOpen(seed: (typeof M.SEEDS)[number], isles: Hud['isles']): boolean {
+  const isle = isles[seed.isle ?? 0];
+  return isle?.open === true && isle.done >= (seed.after ?? 0);
+}
 
 /** How healthy Kanjereiland is (0-100), worked out from what was done there. */
 export function kanjerHealth(s: Save): number {
@@ -569,7 +682,7 @@ export class Engine {
    * Where the player is walking to after a click or tap, and the corners to pass on the way (see `route`).
    * With `tall` it is a thing (that tall) to use on arrival.
    */
-  protected goal: { x: number; y: number; stuck: number; path: [number, number][]; tries: number; tall?: number; wide?: number; zone?: Zone } | null = null;
+  protected goal: { x: number; y: number; stuck: number; path: [number, number][]; tries: number; tall?: number; wide?: number; zone?: Zone; pic?: { art: string; x: number; y: number; h: number }; person?: { x: number; y: number } } | null = null;
   protected mouse: { x: number; y: number } | null = null; // where the mouse is on the canvas (a finger leaves none)
   protected hover: Inter | null = null; // the thing under the mouse that a click would use
   protected hoverWalk = false; // the mouse is over ground a click would walk to
@@ -588,6 +701,20 @@ export class Engine {
   /** The thing whose action button is on screen (see keyOf): only offered once the player stops near it,
    *  so walking past trees and houses does not make buttons flash everywhere. */
   protected offered: string | null = null;
+  /**
+   * Bo's tip that floats above its goal right now (see tip): which one, the page that is up and when
+   * it came up (it pops in), how long that page has been in sight, where the goal was when the last
+   * page had been read, and where the bubble is on screen (a tap on it turns the page).
+   */
+  protected tipKey: string | null = null;
+  protected tipPage = 0;
+  protected tipAt = 0;
+  protected tipRead = 0;
+  protected tipSeen = 0;
+  protected tipSpot: { x: number; y: number } | null = null;
+  protected tipBox: { x: number; y: number; w: number; h: number; pages: number } | null = null;
+  private hudAt = -1;
+  private hudSeen: { x: number; y: number; w: number; h: number }[] = [];
   protected sparks: Spark[] = [];
   protected puffs: Puff[] = [];
   protected puffTimer = 0;
@@ -620,7 +747,7 @@ export class Engine {
   protected fruitCount = 0;
   protected arrive = new Map<string, number>(); // bin, planting place or windmill -> moment the thrown thing lands
   protected pluses: { x: number; y: number; n: number; t0: number }[] = []; // "+1" floating up after a good deed
-  protected rewards: { art: string; title: string; text: string; until: number }[] = []; // announcements, one at a time
+  protected rewards: { art: string; text: string; until: number }[] = []; // announcements, one at a time
   protected known = new Set<string>(); // animals whose return was announced (or that were there already)
   protected pathPts: [number, number][] = []; // points along the paths, to keep flowers off them
   protected spotFocus = -1; // the planting place the player worked on last
@@ -639,6 +766,8 @@ export class Engine {
   protected wxPrev: Wx | null = null;
   protected wxAt = -99;
   protected wxWait = 0;
+  /** The weather now was chosen by a job, so tapping the badge does not change it. */
+  protected wxJob = false;
   protected resizer: ResizeObserver;
 
   constructor(
@@ -666,13 +795,14 @@ export class Engine {
     this.resizer = new ResizeObserver(() => this.resize());
 
     this.load([
-      'tree', 'g-pine', 'g-sprout', 'house', 'factory', 'smoke', 'g-rainbow', 'leaf', 'winkel', 'poof',
+      'tree', 'g-pine', 'g-sprout', 'house', 'kolencentrale', 'smoke', 'g-rainbow', 'leaf', 'winkel', 'poof', PORTRAITS.bo,
       ...M.BINS.map((b) => `bin-${b.id}`),
       ...M.LITTER.map((l) => l.item),
       ...M.FLOWERS.map((f) => f.art),
       ...M.SEEDS.map((f) => f.art),
       ...M.SURPRISE.plants,
       'workshop', 'kit', 'boat-world',
+      'schakel-kast', 'schakel-stok', 'schakel-stok-groen',
       'watering-can', 'shovel', 'wrench', 'seeds', 'packet', 'stump', 'crate', 'point',
       ...geo.animals.flatMap((a) => [a.art, onFoot(a.art), ...(a.fly ? FLY_FRAMES[a.art] ?? [] : [])]),
       ...Object.values(FRUIT).flat(),
@@ -913,6 +1043,25 @@ export class Engine {
     ctx.fillText(this.t.world.actions.shop, x, top + look.sign * u);
   }
 
+  /**
+   * A big switch (by the factory, and the switches of the island jobs): a yellow box with a handle in its slot.
+   * `pulled` goes from 0 (leaning left, on) to 1 (leaning right, off); all the way over, its knob turns green.
+   * The slot and the length of the handle are the same as in scripts/art/switch.mjs, which makes its icon.
+   */
+  protected drawSwitch(x: number, y: number, pulled: number, h = 44) {
+    const ctx = this.ctx;
+    const stick = this.imgs.get(pulled >= 0.999 ? 'schakel-stok-groen' : 'schakel-stok');
+    this.sprite('schakel-kast', x, y, h);
+    if (!stick?.naturalWidth) return;
+    const sh = h * 1.25;
+    const sw = (sh * stick.naturalWidth) / stick.naturalHeight;
+    ctx.save();
+    ctx.translate(x, y - h * (1 - 0.17));
+    ctx.rotate(-0.56 + pulled * 1.12);
+    ctx.drawImage(stick, -sw / 2, -sh + sw * 0.1, sw, sh);
+    ctx.restore();
+  }
+
   /** Fetches pictures so they can be drawn. */
   protected load(ids: string[]) {
     for (const id of new Set(ids)) {
@@ -970,7 +1119,8 @@ export class Engine {
     play('tap');
     if (!this.s.started) {
       this.s.started = true;
-      this.say('bo', bubbles([...halves(this.t.world.intro), this.t.world.questIntro.litter]));
+      // Only the welcome is a conversation; what to do first floats above the litter itself (see tip).
+      this.say('bo', bubbles(halves(this.t.world.intro)));
     }
     this.s.started = true;
     this.save();
@@ -1071,7 +1221,7 @@ export class Engine {
     const seed = M.SEEDS.find((one) => one.art === art);
     const price = seed?.price ?? 0;
     if (s.carry) return 'hands';
-    if (s.points < price || !this.sells(seed?.isle) || !M.sellsHere(this.isleIndex, art)) return 'poor';
+    if (!seed || s.points < price || !seedOpen(seed, this.islesNow()) || !M.sellsHere(this.isleIndex, art)) return 'poor';
     s.points -= price;
     this.pickUp({ kind: 'seed', art }, this.g.shop.x, this.g.shop.y - 50);
     this.deed('seed', true);
@@ -1168,6 +1318,7 @@ export class Engine {
     const fresh = freshSave();
     s.started = true;
     s.toldPoints = true;
+    s.told = undefined;
     s.carry = null;
     s.picked = upTo > 0 ? M.LITTER.map((l) => l.id) : fresh.picked;
     s.sorted = [...s.picked];
@@ -1246,9 +1397,10 @@ export class Engine {
   /** How every island is doing, and whether the boat may go there yet. */
   protected islesNow(): Hud['isles'] {
     const health = [kanjerHealth(this.s), ...ISLE_HEALTH.map((of) => of(this.s))];
+    const done = [kanjerJobs(this.s), ...ISLE_JOBS.map((of) => of(this.s))];
     // An island opens when the one before it is healthy.
     const all = '__open' in this.s.isles; // switched on from the testing screen
-    return health.map((h, i) => ({ health: Math.round(h), open: all || i === 0 || health[i - 1] >= 100 }));
+    return health.map((h, i) => ({ health: Math.round(h), open: all || i === 0 || health[i - 1] >= 100, done: done[i] }));
   }
 
   /** For testing: every island may be visited at once. */
@@ -1361,7 +1513,7 @@ export class Engine {
       }
       case 'dig': {
         if (!s.tools) return this.hint(w.hints.needTools);
-        if (s.carry) return this.hint(this.handsFull());
+        if (s.carry?.kind !== 'shovel') return this.hint(s.carry ? this.handsFull() : w.hints.needShovel);
         s.spots[a.i!] += 1;
         this.spotFocus = a.i!;
         this.face(a.x, a.y);
@@ -1386,16 +1538,18 @@ export class Engine {
         break;
       }
       case 'water': {
-        if (s.carry?.kind !== 'can') return this.hint(w.hints.needWater);
-        s.carry = null;
+        if (s.carry?.kind !== 'can' || s.carry.empty) return this.hint(w.hints.needWater);
+        s.carry = { kind: 'can', empty: true };
         s.spots[a.i!] = WATERED;
         this.spotFocus = -1;
         // The can tips over and the water pours out; only then the little tree perks up.
-        const pouring = 1;
+        const pouring = POUR;
         this.arrive.set(`spot-${a.i}`, this.time + pouring);
         this.grown.set(a.i!, this.time + pouring);
         this.face(a.x, a.y);
+        this.stream = { t0: this.time, tx: a.x, ty: a.y, dur: pouring };
         this.act('pour', pouring, { kind: 'can' }, () => {
+          this.stream = null;
           this.cheer(a.x, a.y - 30);
           play('grow', { at: 0.1 });
           this.burst(a.x, a.y - 24, 14, '#3aa0e6');
@@ -1408,16 +1562,17 @@ export class Engine {
         break;
       }
       case 'fill': {
-        if (s.carry) return this.hint(this.handsFull());
+        if (s.carry?.kind !== 'can') return this.hint(s.carry ? this.handsFull() : w.hints.needCan);
+        if (!s.carry.empty) return this.hint(w.hints.canFull);
         if (!s.spots.some((n) => n === PLANTED)) return this.hint(w.hints.needPlanted);
         s.carry = { kind: 'can' };
+        this.deed('fill');
         this.face(a.x, a.y);
-        // Dip the can into the pond.
-        this.act('dip', 0.7, { kind: 'can' }, () => {
+        // The can goes into the pond at the circle, fills up with bubbles, and comes back dripping.
+        this.act('dip', DIP, { kind: 'can' }, () => {
           play('good');
           this.note(w.hints.canFull);
-        });
-        this.burst(a.x, a.y - 6, 12, '#3aa0e6');
+        }, M.FILL);
         break;
       }
       case 'enter': {
@@ -1431,7 +1586,7 @@ export class Engine {
         break;
       }
       case 'house': {
-        if (s.carry) return this.hint(this.handsFull());
+        // A quiz needs no free hands: whatever you hold comes along inside.
         this.face(a.x, a.y);
         play('door');
         this.onPlace('house', a.id);
@@ -1489,16 +1644,23 @@ export class Engine {
         const lines = w.npc[a.npc!];
         const h = this.health();
         if (a.npc === 'sam' && !s.tools) {
-          // Sam looks after the forest: he hands you his shovel and his watering can.
+          // Sam looks after the forest: he hands you his shovel. The watering can waits at the pond.
           this.say('sam', w.npc.sam.tools, () => {
             s.tools = true;
+            // Full hands: he puts it down next to you instead.
+            if (s.carry) {
+              const at = this.layDown({ kind: 'shovel' }, this.p.x + 30, this.p.y + 8);
+              this.note(w.hints.gotTools);
+              this.burst(at.x, at.y - 6, 8, '#ffd23f');
+              this.save();
+              return;
+            }
+            s.carry = { kind: 'shovel' };
             play('good');
             play('clank', { at: 0.4 });
             this.burst(a.x, a.y - 60, 12, '#ffd23f');
             const from = { x: a.x, y: a.y - 34 };
-            // First the can (it goes into your backpack), then the shovel, which stays in your hands.
-            this.flights.push({ t0: this.time, dur: 0.45, from, to: () => this.hands(), item: { kind: 'can' } });
-            this.flights.push({ t0: this.time + 0.35, dur: 0.45, from, to: () => this.hands(), item: { kind: 'shovel' } });
+            this.flights.push({ t0: this.time, dur: 0.45, from, to: () => this.hands(), item: { kind: 'shovel' } });
             this.catching = this.time + 0.8;
             this.hopAt = this.time + 0.35;
             this.note(w.hints.gotTools);
@@ -1522,7 +1684,8 @@ export class Engine {
         const seed = s.carry;
         if (seed?.kind !== 'seed') return;
         if (!this.freeGround(a.x, a.y)) return this.hint(w.hints.sowBad);
-        const gift = { art: seed.art, x: Math.round(a.x), y: Math.round(a.y), isle: this.isleIndex };
+        // Seeds from the shop start in the earth and come up by themselves; a moved flower goes in whole.
+        const gift = { art: seed.art, x: Math.round(a.x), y: Math.round(a.y), isle: this.isleIndex, ...(seed.dug ? {} : { grow: 0 }) };
         s.gifts.push(gift);
         const key = giftKey(gift);
         this.appeared.set(key, this.time + 0.42);
@@ -1531,7 +1694,8 @@ export class Engine {
           play('grow', { at: 0.15 });
           this.burst(a.x, a.y - 16, 10, '#5cc46a');
         });
-        this.note(w.hints.sown);
+        // Seeds: you will see what comes up. A moved flower is already there to see.
+        if (!seed.dug) this.note(w.hints.sown);
         break;
       }
       case 'grab': {
@@ -1576,6 +1740,7 @@ export class Engine {
           this.onPlace(p.open);
           return;
         }
+        if (p.verb === 'hold' && p.animal && !s.carry) return this.holdPet(p);
         // Every press shakes it again; what it says and the chance of fruit come at most once per POKE_REST,
         // so pressing fast neither makes the message flicker nor rains fruit.
         const last = this.poked.get(p.key);
@@ -1700,8 +1865,10 @@ export class Engine {
   protected spotToDo(): number {
     const s = this.s;
     if (this.spotFocus >= 0 && s.spots[this.spotFocus] < WATERED) return this.spotFocus;
+    // Finish the tree that is furthest along first: water before planting, planting before digging.
     const open = M.SPOTS.map(([x, y], i) => ({ x, y, i })).filter((p) => s.spots[p.i] < WATERED);
-    return this.nearest(open)?.i ?? -1;
+    const most = Math.max(...open.map((p) => s.spots[p.i]));
+    return this.nearest(open.filter((p) => s.spots[p.i] === most))?.i ?? -1;
   }
 
   /** The nearest building place on the hill that has no windmill yet, or -1. */
@@ -1716,11 +1883,10 @@ export class Engine {
     return q === 'wind' || q === 'factory' || q === 'done';
   }
 
-  /** The spot on the edge of the pond closest to the player. */
-  protected pondEdge(): { x: number; y: number } {
-    const { x: cx, y: cy, rx, ry } = M.POND;
-    const a = Math.atan2((this.p.y - cy) / ry, (this.p.x - cx) / rx);
-    return { x: cx + Math.cos(a) * rx, y: cy + Math.sin(a) * ry };
+  /** Holding the empty can while a little tree waits for water: the circle in the pond shows where to fill it. */
+  protected fillNow(): boolean {
+    const c = this.s.carry;
+    return c?.kind === 'can' && !!c.empty && this.s.spots.some((n) => n === PLANTED);
   }
 
   /**
@@ -1778,7 +1944,10 @@ export class Engine {
     return 'done';
   }
 
-  /** After a good deed: Bo reacts when a task is finished and explains the next one. */
+  /**
+   * After a good deed: Bo reacts when a task is finished. What comes next he does not tell here:
+   * that floats above its goal once this talk is over (see tip).
+   */
   protected after(before: QuestId, completed: Exclude<QuestId, 'done'> | null) {
     const now = this.quest();
     const w = this.t.world;
@@ -1787,7 +1956,6 @@ export class Engine {
       this.clearAir();
       if (now !== 'done') groups.push([w.isle.clearer]);
     }
-    if (now !== before && now !== 'done') groups.push(w.questIntro[now]);
     const lines = bubbles(groups);
     if (lines.length === 0) return;
     play('win');
@@ -1850,7 +2018,7 @@ export class Engine {
   }
 
   /** How long a line stays up: long enough for a young reader, about two words a second. */
-  private readTime(text: string): number {
+  protected readTime(text: string): number {
     return Math.min(9, Math.max(2.6, 1.2 + 0.45 * text.trim().split(/\s+/).length));
   }
 
@@ -1862,6 +2030,23 @@ export class Engine {
   /** A short friendly note about what comes next. */
   protected note(text: string) {
     this.toast = { text, until: this.time + this.readTime(text), good: true };
+  }
+
+  /** Sown flowers on this island come up by themselves; when one is fully grown it bursts into flower. */
+  protected growFlowers(dt: number) {
+    this.s.gifts.forEach((g) => {
+      if (g.grow === undefined || (g.isle ?? 0) !== this.isleIndex) return;
+      const since = this.appeared.get(giftKey(g));
+      if (since !== undefined && since > this.time) return; // the seeds are still on their way
+      const before = g.grow;
+      g.grow = Math.min(1, g.grow + dt / FLOWER_GROW);
+      if (before < 0.15 && g.grow >= 0.15) this.burst(g.x, g.y - 6, 5, '#5cc46a');
+      if (g.grow >= 1) {
+        delete g.grow;
+        this.burst(g.x, g.y - plantH(g.art) * 0.6, 10, '#ffd23f');
+        play('grow', { at: 0.1 });
+      }
+    });
   }
 
   /** Climate points for a good deed, with a "+1" that floats up from where it happened. */
@@ -1879,10 +2064,16 @@ export class Engine {
   }
 
   /** What to say when the player's hands are not free. */
+  /** Until when the "put down" button wiggles. */
+  protected dropNudge = 0;
+
   protected handsFull(): string {
     const food = this.carriedFood();
     if (food) return this.bringLine(food);
-    return this.s.carry?.kind === 'seed' ? this.t.world.hints.sowFirst : this.t.world.hints.handsFull;
+    const h = this.t.world.hints;
+    const kind = this.s.carry?.kind;
+    this.dropNudge = this.time + 3;
+    return kind === 'seed' ? h.sowFirst : kind === 'shovel' ? h.shovelDown : kind === 'can' ? h.canDown : h.handsFull;
   }
 
   /** May a flower be planted here: on the grass, away from the water, the paths and everything else. */
@@ -1923,12 +2114,225 @@ export class Engine {
   }
 
   /** Starts a little animation of the player's hands; `done` runs when it is over. */
-  protected act(kind: Anim['kind'], dur: number, item: Held, done?: () => void) {
+  protected act(kind: Anim['kind'], dur: number, item: Held, done?: () => void, at?: { x: number; y: number }) {
     // A job that was still going is finished at once, so nothing gets lost.
     this.anim?.done?.();
-    this.anim = { kind, t0: this.time, dur, item, done };
+    this.anim = { kind, t0: this.time, dur, item, done, at, fx: 0 };
     this.hopAt = this.time;
-    this.actSound(kind, dur, item);
+    // A dip somewhere makes its own sounds, when the can reaches the water.
+    if (!at) this.actSound(kind, dur, item);
+  }
+
+  /** Water pouring from the can, if any. */
+  protected stream: Stream | null = null;
+
+  /** Which way the player looks, as a step on the ground. */
+  protected facingStep(): [number, number] {
+    const p = this.p;
+    return p.facing === 'side' ? [p.flip ? -1 : 1, 0.15] : p.facing === 'up' ? [0, -1] : [0, 1];
+  }
+
+  /**
+   * The can on its way to the water and back while filling it (see DIP): where it is, how far under water
+   * (0 → 1 of its height), how it is tipped, and how high above the water.
+   */
+  protected dipPose(a: Anim): { x: number; y: number; sink: number; rot: number; lift: number } {
+    const to = a.at!;
+    const q = Math.min(1, Math.max(0, (this.time - a.t0) / a.dur));
+    const hands = this.hands();
+    const from = { x: hands.x, y: hands.y + 14 };
+    const side = to.x < from.x ? -1 : 1;
+    const ease = (u: number) => u * u * (3 - 2 * u);
+    if (q < DIP_IN) {
+      const u = ease(q / DIP_IN);
+      return { x: from.x + (to.x - from.x) * u, y: from.y + (to.y - from.y) * u, sink: 0, rot: side * 0.5 * u, lift: Math.sin(Math.PI * u) * 34 };
+    }
+    if (q < DIP_UP) {
+      // In it goes, spout first, and it bobs a little while the water runs in.
+      const u = (q - DIP_IN) / (DIP_UP - DIP_IN);
+      const sink = Math.min(1, u * 4) * 0.28 + Math.sin(u * Math.PI * 3) * 0.03;
+      return { x: to.x, y: to.y, sink, rot: side * (0.5 + Math.sin(u * Math.PI * 2) * 0.08), lift: 0 };
+    }
+    if (q < DIP_BACK) {
+      // Up again, slowly: it is heavy now.
+      const u = ease((q - DIP_UP) / (DIP_BACK - DIP_UP));
+      return { x: to.x, y: to.y, sink: 0.28 * (1 - Math.min(1, u * 1.6)), rot: side * 0.5 * (1 - u), lift: u * 16 };
+    }
+    const u = ease((q - DIP_BACK) / (1 - DIP_BACK));
+    return { x: to.x + (from.x - to.x) * u, y: to.y + (from.y - to.y) * u, sink: 0, rot: 0, lift: 16 * (1 - u) + Math.sin(Math.PI * u) * 22 };
+  }
+
+  /** The can going into the water and out again, with rings, bubbles and drips (see dipPose). */
+  protected drawDip(a: Anim) {
+    const ctx = this.ctx;
+    const to = a.at!;
+    const q = (this.time - a.t0) / a.dur;
+    const pose = this.dipPose(a);
+    const h = this.heldSize({ kind: 'can' }) * 1.5;
+    const water = to.y + 2;
+    // Rings: where it went in, and where it came out.
+    for (const [at, n] of [[DIP_IN, 3], [DIP_UP, 2]] as const) {
+      const since = (q - at) * a.dur;
+      for (let k = 0; k < n; k++) {
+        const r = since - k * 0.18;
+        if (r < 0 || r > 0.9) continue;
+        const u = r / 0.9;
+        ctx.strokeStyle = `rgba(255,255,255,${0.85 * (1 - u)})`;
+        ctx.lineWidth = 3 - u * 1.5;
+        ellipse(ctx, to.x, water, 14 + u * 40, 5 + u * 15);
+        ctx.stroke();
+      }
+    }
+    // The can, cut off at the water line.
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(pose.x - 120, water - 300, 240, 300);
+    ctx.clip();
+    this.sprite('watering-can', pose.x, water + pose.sink * h - pose.lift - (q < DIP_IN || q >= DIP_BACK ? water - pose.y : 0), h, { shadow: false, flip: !this.p.flip, rot: pose.rot });
+    ctx.restore();
+    if (pose.sink > 0.02) {
+      // Where the can goes through the water: a bright ring around it.
+      ctx.strokeStyle = 'rgba(255,255,255,.9)';
+      ctx.lineWidth = 2.5;
+      ellipse(ctx, pose.x, water, h * 0.42, h * 0.13);
+      ctx.stroke();
+      // Bubbles coming up while it fills: blub, blub.
+      if (q < DIP_UP) {
+        const u = (q - DIP_IN) / (DIP_UP - DIP_IN);
+        for (let k = 0; k < 6; k++) {
+          const b = (u * 3.2 + k / 6) % 1;
+          const bx = pose.x + Math.sin(k * 2.4) * h * 0.3 + Math.sin(b * 9 + k) * 2;
+          const by = water - 2 - b * 16;
+          ctx.globalAlpha = 1 - b;
+          ctx.fillStyle = 'rgba(235,250,255,.9)';
+          ctx.strokeStyle = 'rgba(31,51,80,.35)';
+          ctx.lineWidth = 1;
+          ellipse(ctx, bx, by, 2.2 + (k % 3), 2.2 + (k % 3));
+          ctx.fill();
+          ctx.stroke();
+          ctx.globalAlpha = 1;
+        }
+      }
+    }
+  }
+
+  /** Sounds, splashes and drips of a dip, as it gets to each step (see DIP). */
+  protected stepDip(a: Anim) {
+    const q = (this.time - a.t0) / a.dur;
+    const to = a.at!;
+    if ((a.fx ?? 0) < 1 && q >= DIP_IN) {
+      a.fx = 1;
+      play('splash', { vol: 0.8 });
+      play('gurgle', { at: 0.15 });
+      this.burst(to.x, to.y - 4, 12, '#9edcff');
+    }
+    if ((a.fx ?? 0) < 2 && q >= DIP_UP) {
+      a.fx = 2;
+      play('plop', { vol: 0.6 });
+      this.burst(to.x, to.y - 8, 6, '#9edcff');
+    }
+    // Drips from the full can on its way back.
+    if (q >= DIP_UP + 0.04 && Math.random() < 0.5) {
+      const pose = this.dipPose(a);
+      const y = (q < DIP_BACK ? to.y : pose.y) - pose.lift;
+      this.sparks.push({ x: pose.x + (Math.random() - 0.5) * 14, y, vx: (Math.random() - 0.5) * 10, vy: 20 + Math.random() * 20, age: 0, life: 0.4, colour: '#3aa0e6' });
+    }
+  }
+
+  /**
+   * The water from the can: it leaves the spout going forward and a little up, arcs over and comes down on
+   * (tx, ty). Drops run along the arc; where it lands it splashes and the earth gets dark and wet.
+   */
+  protected drawStream() {
+    const w = this.stream;
+    if (!w) return;
+    const ctx = this.ctx;
+    const t = this.time - w.t0;
+    const c = w.look ?? WATER;
+    const hands = this.hands();
+    const [ax, ay] = this.facingStep();
+    // The tip of the spout of the tipped can (measured on the can as it is drawn while pouring).
+    const sx = hands.x + ax * 13;
+    const sy = hands.y + 13 + ay * 4;
+    const { tx, ty } = w;
+    // Out and up first, then down: the top of the arc lies above the spout, about a third of the way.
+    const cx = sx + (tx - sx) * 0.38;
+    const cy = Math.min(sy, ty) - 34;
+    const at = (u: number): [number, number] => [
+      (1 - u) ** 2 * sx + 2 * (1 - u) * u * cx + u * u * tx,
+      (1 - u) ** 2 * sy + 2 * (1 - u) * u * cy + u * u * ty,
+    ];
+    // The stream grows out of the spout, and at the end its tail leaves the spout and falls.
+    const start = 0.18;
+    const head = Math.min(1, Math.max(0, (t - start) / 0.28));
+    const tail = Math.min(1, Math.max(0, (t - (w.dur - 0.3)) / 0.3));
+    if (head <= 0 || tail >= 1) return;
+    const thick = 6.5 * (1 - tail * 0.6);
+    const path = () => {
+      ctx.beginPath();
+      for (let k = 0; k <= 24; k++) {
+        const u = tail + (head - tail) * (k / 24);
+        const [x, y] = at(u);
+        if (k === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+    };
+    ctx.save();
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.strokeStyle = c.edge;
+    ctx.lineWidth = thick + 3;
+    path();
+    ctx.stroke();
+    ctx.strokeStyle = c.main;
+    ctx.lineWidth = thick;
+    path();
+    ctx.stroke();
+    ctx.strokeStyle = c.shine;
+    ctx.lineWidth = 2;
+    ctx.translate(-1, -1.5);
+    path();
+    ctx.stroke();
+    ctx.restore();
+    // Drops running down the stream, a few flying off it.
+    ctx.save();
+    ctx.fillStyle = c.drop;
+    ctx.strokeStyle = 'rgba(31,51,80,.5)';
+    ctx.lineWidth = 1;
+    for (let k = 0; k < 7; k++) {
+      const u = (t * 1.9 + k / 7) % 1;
+      if (u < tail || u > head) continue;
+      const [x, y] = at(u);
+      const off = Math.sin(k * 7.3 + t * 3) * 3;
+      ellipse(ctx, x + off, y + Math.cos(k * 3.1) * 2, 2.6, 2.6);
+      ctx.fill();
+      ctx.stroke();
+    }
+    ctx.restore();
+    // Where it lands: a wet patch that grows, rings and little splashes jumping up.
+    const land = head >= 1 ? Math.min(1, (t - start - 0.28) / 0.6) : 0;
+    if (land <= 0) return;
+    ctx.save();
+    ctx.fillStyle = `rgba(40,25,12,${0.28 * land})`;
+    ellipse(ctx, tx, ty, 14 + land * 18, 6 + land * 7);
+    ctx.fill();
+    ctx.strokeStyle = c.ring;
+    ctx.lineWidth = 2;
+    for (let k = 0; k < 2; k++) {
+      const q = (t * 2.4 + k / 2) % 1;
+      ctx.globalAlpha = (1 - q) * (1 - tail);
+      ellipse(ctx, tx, ty, 6 + q * 22, 2.5 + q * 8);
+      ctx.stroke();
+    }
+    ctx.globalAlpha = 1 - tail;
+    ctx.fillStyle = c.splash;
+    for (let k = 0; k < 5; k++) {
+      const q = (t * 2.2 + k * 0.37) % 1;
+      const dir = ((k % 2) * 2 - 1) * (0.5 + (k % 3) * 0.35);
+      ellipse(ctx, tx + dir * q * 22, ty - Math.sin(q * Math.PI) * (12 + (k % 3) * 5), 2, 2);
+      ctx.fill();
+    }
+    ctx.restore();
   }
 
   /** Island: the sound of the player's hands at work. A tool can have a sound of its own (see TOOL_SOUND). */
@@ -1944,14 +2348,9 @@ export class Engine {
     else play('rattle');
   }
 
-  /** The shovel is in your hands whenever they are free, as long as the forest needs planting. */
-  protected shovelOut(): boolean {
-    return this.s.tools && this.treesDone() < M.SPOTS.length;
-  }
-
   /** Island: the tool that is in the player's hands whenever they are free. */
   protected idleTool(): Held | null {
-    return this.shovelOut() ? { kind: 'shovel' } : null;
+    return null;
   }
 
   /** The thing hops from where it lies into the player's hands. */
@@ -1997,10 +2396,13 @@ export class Engine {
     this.save();
   }
 
-  /** May the player put down what they hold, right now? Seeds are planted instead (and need no button). */
+  /**
+   * May the player put down what they hold, right now? Seeds are planted instead (and need no button);
+   * litter goes in a bin, never back on the ground.
+   */
   protected canDrop(): boolean {
     const item = this.s.carry;
-    return !!item && item.kind !== 'seed' && this.s.started && !this.paused && !this.dialog && !this.voyage && !this.anim && this.time >= this.catching;
+    return !!item && item.kind !== 'seed' && item.kind !== 'litter' && this.s.started && !this.paused && !this.dialog && !this.voyage && !this.anim && this.time >= this.catching;
   }
 
   /**
@@ -2008,15 +2410,105 @@ export class Engine {
    * True when the island took care of it. With `fly` it hops from your hands to (x, y); without (sailing
    * away) it is back at once, where it lives.
    */
-  protected release(_x: number, _y: number, _fly: boolean): boolean {
-    return false;
+  protected release(x: number, y: number, fly: boolean): boolean {
+    const id = this.heldPet();
+    if (!id) return false;
+    const index = this.g.animals.findIndex((a) => a.id === id);
+    const a = this.g.animals[index];
+    // Sailing away (or an animal this island does not have): it stays where you last put it down.
+    if (!fly || !a) {
+      this.s.carry = null;
+      return true;
+    }
+    const at = this.petSpot(a, x, y);
+    this.landingPet = id;
+    this.putDown(`pet:${id}`, at.x, at.y - 10, () => {
+      this.landingPet = null;
+      (this.s.homes ??= {})[`${this.isleIndex}:${id}`] = [Math.round(at.x), Math.round(at.y)];
+      this.errands.delete(id);
+      // It rests a moment where it landed, then roams on from there.
+      const t = this.time;
+      this.roams.set(id, { x: at.x, y: at.y, tx: at.x, ty: at.y, t0: t, dur: 0, until: t + 1.5 + Math.random() * 2, flip: at.x < this.p.x });
+      this.poked.set(`animal:${id}`, { t0: t, how: 'hop' });
+      this.appeared.set(id, -10);
+      this.burst(at.x, at.y - 14, 8, '#ff6b8a');
+      voice(a.art, { vol: 0.7 });
+      this.save();
+    });
+    return true;
+  }
+
+  /** The animal in the player's arms, if any (its id). */
+  protected heldPet(): string | null {
+    const c = this.s.carry;
+    return c?.kind === 'thing' && c.tag.startsWith(PET_TAG) ? c.tag.slice(PET_TAG.length) : null;
+  }
+
+  /** The animal flying from your arms to the ground right now: not drawn where it lived until it lands. */
+  protected landingPet: string | null = null;
+
+  /** Small enough to pick up: not a swimmer, not a bee, not a sheep. */
+  protected liftable(a: Animal): boolean {
+    return !a.swim && !NO_LIFT.has(a.art) && animalH(a) <= PET_LIFT;
+  }
+
+  /** Where an animal lives: where the player last put it down, else where the island has it. */
+  protected homeOf(a: Animal): [number, number] {
+    return this.s.homes?.[`${this.isleIndex}:${a.id}`] ?? [a.x, a.y];
+  }
+
+  /** A small animal hops into your arms, says something sweet, and goes where you go. */
+  protected holdPet(p: Poke) {
+    const id = p.animal!;
+    const a = this.g.animals.find((n) => n.id === id);
+    if (!a) return;
+    // Was it off to eat a fruit? That fruit is free again for another animal.
+    const e = this.errands.get(id);
+    if (e) {
+      const f = this.fruit.find((n) => n.id === e.fruit);
+      if (f && !e.ate) f.claimed = undefined;
+      this.errands.delete(id);
+    }
+    this.face(p.x, p.y);
+    this.pickUp({ kind: 'thing', art: onFoot(a.art), tag: `${PET_TAG}${id}` }, p.x, p.y - Math.min(p.tall * 0.5, 40));
+    if (!voice(a.art, { at: 0.15, vol: 0.8 })) play('good', { at: 0.15 });
+    this.note(this.pokeSay(p));
+    this.deed(`poke:animal`);
+    this.deed(`art:${p.art}`);
+    this.deed('pet');
+    this.save();
+  }
+
+  /**
+   * Where an animal you let go lands: in front of you if it can be there, else at your feet, else close by
+   * on land (a walker never lands in the water or on a street). A flier can go anywhere.
+   */
+  protected petSpot(a: Animal, x: number, y: number): { x: number; y: number } {
+    if (a.fly) return { x, y };
+    const solids = this.solids();
+    const ok = (px: number, py: number) => this.animalGround(px, py, solids) && this.animalMay(px, py);
+    if (ok(x, y)) return { x, y };
+    const p = this.p;
+    if (ok(p.x, p.y + 4)) return { x: p.x, y: p.y + 4 };
+    for (let r = 20; r <= 120; r += 20) {
+      for (let k = 0; k < 12; k++) {
+        const ang = (k / 12) * Math.PI * 2;
+        const px = p.x + Math.cos(ang) * r;
+        const py = p.y + Math.sin(ang) * r * 0.6;
+        if (ok(px, py)) return { x: px, y: py };
+      }
+    }
+    const [hx, hy] = this.homeOf(a);
+    return { x: hx, y: hy };
   }
 
   /** Adds a thing to the ground of this island at (about) x, y; returns where it lies. */
   protected layDown(item: Carry, x: number, y: number): Dropped {
     const s = this.s;
     s.dropped ??= [];
-    let at = { carry: item, x: Math.round(x), y: Math.round(y), isle: this.isleIndex };
+    // It lies the way it was held: a can keeps pointing its spout where it pointed in your hands.
+    const flip = this.heldFlip(item) !== this.p.flip;
+    let at: Dropped = { carry: item, x: Math.round(x), y: Math.round(y), isle: this.isleIndex, ...(flip ? { flip } : {}) };
     // Two things never share one spot (they are known by it).
     while (s.dropped.some((d) => d.isle === at.isle && dropKey(d) === dropKey(at))) at = { ...at, x: at.x + 3 };
     s.dropped.push(at);
@@ -2030,9 +2522,15 @@ export class Engine {
   }
 
   /** With free hands, the arrow first points at the nearest thing you put down (not at fruit): you will need it. */
+  /** A tool to keep: put down, it stays where it is until a job needs it (the job's own arrow says when). */
+  protected isTool(item: Carry): boolean {
+    return item.kind === 'shovel' || this.heldFlip(item);
+  }
+
   protected droppedGoal(): { x: number; y: number; h: number; wide?: boolean } | null {
     if (this.s.carry) return null;
-    const here = this.droppedHere().filter((d) => !(d.carry.kind === 'thing' && d.carry.tag === FOOD_TAG));
+    // Tools you set down (shovel, watering can, the farm's can too) are not a goal: the job's own arrow says when you need them.
+    const here = this.droppedHere().filter((d) => !(d.carry.kind === 'thing' && d.carry.tag === FOOD_TAG) && !this.isTool(d.carry));
     let best: Dropped | null = null;
     for (const d of here) if (!best || dist(this.p.x, this.p.y, d.x, d.y) < dist(this.p.x, this.p.y, best.x, best.y)) best = d;
     return best && { x: best.x, y: best.y, h: 40 };
@@ -2052,6 +2550,7 @@ export class Engine {
 
   protected cheer(x: number, y: number) {
     play('good');
+    lookEmote(this.look, 'joy', 1.6);
     this.burst(x, y, 14, '#ffd23f');
     this.burst(x, y, 6, '#ffffff');
   }
@@ -2088,7 +2587,7 @@ export class Engine {
   protected carrySound(item: Carry): SoundName {
     if (item.kind === 'sapling') return 'rustle';
     if (item.kind === 'kit') return 'thud';
-    if (item.kind === 'can') return 'clank';
+    if (item.kind === 'can' || item.kind === 'shovel') return 'clank';
     if (item.kind === 'seed') return item.dug ? 'pluck' : 'rustle';
     // Litter is mostly paper and plastic; a carrot here is a handful of peels.
     if (item.kind === 'litter') {
@@ -2114,6 +2613,10 @@ export class Engine {
     else if (p.verb === 'knock' || p.verb === 'peek') play('knock');
     else if (p.verb === 'splash' || p.verb === 'dive') play('plop');
     else if (p.verb === 'push') play('clunk');
+    else if (p.verb === 'wonder') {
+      play('sparkle', { vol: 0.7 });
+      play('whoosh', { at: 0.25, vol: 0.35, rate: 0.7 });
+    }
     else if (p.key.startsWith('bin')) play('clang', { vol: 0.6 });
     else play('tap');
   }
@@ -2224,6 +2727,8 @@ export class Engine {
   }
 
   protected visible(key: string, at: number): boolean {
+    // An animal in your arms (or on its way down from them) is drawn there, not where it lived.
+    if (key === this.heldPet() || key === this.landingPet) return false;
     if (!this.reached(at)) return false;
     if (!this.appeared.has(key)) this.appeared.set(key, this.shown - at > 1.5 ? -10 : this.time);
     return true;
@@ -2272,7 +2777,10 @@ export class Engine {
   protected roamAt(a: Animal, index: number): Pos {
     const t = this.time;
     const r = this.roams.get(a.id);
-    if (!r) return { x: a.x, y: a.y, lift: hovers(a) ? 40 : 0, flip: false };
+    if (!r) {
+      const [hx, hy] = this.homeOf(a);
+      return { x: hx, y: hy, lift: hovers(a) ? 40 : 0, flip: false };
+    }
     const q = r.dur > 0 ? Math.min(1, Math.max(0, (t - r.t0) / r.dur)) : 1;
     const going = q > 0 && q < 1;
     const d = dist(r.x, r.y, r.tx, r.ty);
@@ -2320,6 +2828,25 @@ export class Engine {
     return this.probe.isPointInPath(this.sand, x, y) && !this.inPond(x, y, 14) && !solids.some((c) => dist(x, y, c.x, c.y) < c.r + 8);
   }
 
+  /**
+   * Where tall things hide what stands just behind them: a box on the ground point (x, y) of a thing, `w` to each
+   * side and `h` up. An animal never stops in one, or it would sit hidden behind a stall or a house.
+   */
+  protected covers(solids: Circle[]): { x: number; y: number; w: number; h: number }[] {
+    const { x, y } = this.g.shop;
+    return [
+      { x, y, w: 100, h: 200 },
+      ...this.roomSpots().map((r) => ({ x: r.x, y: r.y, w: Math.max(r.r, r.h * 0.45), h: r.h })),
+      // Anything big you bump into (a building) stands up about three times as high as it is wide.
+      ...solids.filter((c) => c.r >= 20).map((c) => ({ x: c.x, y: c.y + c.r * 0.5, w: c.r * 1.1, h: c.r * 3.2 })),
+    ];
+  }
+
+  /** Would an animal at (x, y) be hidden behind something tall? */
+  protected covered(x: number, y: number, covers: { x: number; y: number; w: number; h: number }[]): boolean {
+    return covers.some((b) => y < b.y + 4 && y > b.y - b.h * 0.9 && Math.abs(x - b.x) < b.w + 10);
+  }
+
   /** May an animal on foot be here? An island with streets keeps it off them, except on a zebra crossing. */
   protected animalMay(_x: number, _y: number): boolean {
     return true;
@@ -2355,7 +2882,8 @@ export class Engine {
       if (a.swim) return;
       let r = this.roams.get(a.id);
       if (!r) {
-        r = { x: a.x, y: a.y, tx: a.x, ty: a.y, t0: t, dur: 0, until: t + Math.random() * 3, flip: Math.random() < 0.5 };
+        const [hx, hy] = this.homeOf(a);
+        r = { x: hx, y: hy, tx: hx, ty: hy, t0: t, dur: 0, until: t + Math.random() * 3, flip: Math.random() < 0.5 };
         this.roams.set(a.id, r);
       }
       const pos = this.roamAt(a, i);
@@ -2392,7 +2920,7 @@ export class Engine {
         const len = 60 + Math.random() * 200;
         const nx = x + Math.cos(ang) * len;
         const ny = y + Math.sin(ang) * len * 0.7;
-        if (this.probe.isPointInPath(this.sand, nx, ny)) return { x: nx, y: ny };
+        if (this.probe.isPointInPath(this.sand, nx, ny) && !this.covered(nx, ny, this.covers(solids))) return { x: nx, y: ny };
       }
       return { x: a.x, y: a.y };
     }
@@ -2408,12 +2936,13 @@ export class Engine {
         return { x: p[0], y: p[1], then: q };
       }
     }
+    const covers = this.covers(solids);
     for (let k = 0; k < 16; k++) {
       const ang = Math.random() * Math.PI * 2;
       const len = flight ? 200 + Math.random() * 380 : bird ? 25 + Math.random() * 50 : 50 + Math.random() * 180;
       const nx = x + Math.cos(ang) * len;
       const ny = y + Math.sin(ang) * len * 0.75;
-      if (!this.animalGround(nx, ny, solids) || !this.animalMay(nx, ny)) continue;
+      if (!this.animalGround(nx, ny, solids) || !this.animalMay(nx, ny) || this.covered(nx, ny, covers)) continue;
       if (flight || this.animalWay(x, y, nx, ny, solids)) return { x: nx, y: ny, flight };
     }
     return stay;
@@ -2436,10 +2965,13 @@ export class Engine {
 
     this.everything(offer, this.p);
     if (s.carry?.kind === 'seed') {
-      // A flower goes into the ground just in front of you.
+      // A flower goes into the ground in front of you, or else where you stand or beside you:
+      // only offered on a spot where it may go, so it never says "plant here" on the pavement.
       const p = this.p;
       const ahead = p.facing === 'side' ? [p.flip ? -34 : 34, 4] : p.facing === 'up' ? [0, -30] : [0, 30];
-      offer('sow', x + ahead[0], y + ahead[1], 60);
+      const spots = [ahead, [0, 6], [0, 30], [-34, 4], [34, 4], [0, -30]];
+      const spot = spots.find(([dx, dy]) => this.freeGround(x + dx, y + dy));
+      if (spot) offer('sow', x + spot[0], y + spot[1], 60);
     }
     return wanted ?? best;
   }
@@ -2455,34 +2987,173 @@ export class Engine {
     return { x: pier.x - 120, y: pier.y + pier.h * 0.8 };
   }
 
+  private picShapes = new Map<string, Shape | null>();
+  private picGlows = new Map<string, HTMLCanvasElement>();
+
+  /**
+   * The picture an action is drawn with, where it stands and how tall: then pointing at it means
+   * pointing at the picture itself, not at the grass or the sky around it. Only for things drawn
+   * plainly from their picture (not animals, which move and hop, nor stand-in icons).
+   */
+  protected pointPic(a: Inter): { art: string; x: number; y: number; h: number } | null {
+    if (a.kind === 'house') {
+      const r = this.roomSpots().find((spot) => spot.key === a.id);
+      return r ? { art: r.art, x: r.x, y: r.y, h: r.h } : null;
+    }
+    // The boat: pointing anywhere on it (hull or sails) means going on board.
+    if (a.kind === 'boat') {
+      const img = this.imgs.get('boat-world');
+      if (!img?.naturalWidth) return null;
+      const b = boatBox(this.g.boat.x, this.g.boat.y, img);
+      return { art: 'boat-world', x: b.left + b.w / 2, y: b.top + b.h * (1 - (this.foot.get('boat-world') ?? 0)), h: b.h };
+    }
+    const p = a.poke;
+    if (p && !p.animal && !['tool-lever', 'loep', 'g-rainbow'].includes(p.art)) return { art: p.art, x: p.x, y: p.y, h: p.tall };
+    return null;
+  }
+
+  /** Where a picture lands in the world when drawn by `sprite` (without lift, turn or scale). */
+  private picBox(pic: { art: string; x: number; y: number; h: number }) {
+    const img = this.imgs.get(pic.art);
+    if (!img?.naturalWidth) return null;
+    const w = (pic.h * img.naturalWidth) / img.naturalHeight;
+    const bottom = pic.y + pic.h * (this.foot.get(pic.art) ?? 0);
+    return { img, left: pic.x - w / 2, top: bottom - pic.h, w, h: pic.h };
+  }
+
+  /**
+   * Whether (wx, wy) is on the drawn part of the picture: within `pad` of it, or with a negative
+   * `pad` at least that far inside its edge. Undefined: not known (yet).
+   */
+  protected onPic(pic: { art: string; x: number; y: number; h: number }, wx: number, wy: number, pad: number): boolean | undefined {
+    const box = this.picBox(pic);
+    if (!box) return undefined;
+    if (!this.picShapes.has(pic.art)) this.picShapes.set(pic.art, shapeOf(box.img));
+    const shape = this.picShapes.get(pic.art);
+    if (!shape) return undefined;
+    const k = shape.w / box.w; // shape pixels per world unit
+    const cx = (wx - box.left) * k;
+    const cy = (wy - box.top) * k;
+    const solidAt = (x: number, y: number) => {
+      const px = Math.floor(x);
+      const py = Math.floor(y);
+      return px >= 0 && py >= 0 && px < shape.w && py < shape.h && shape.solid[py * shape.w + px] === 1;
+    };
+    if (pad < 0) {
+      // Inside, and still inside a step away in every direction.
+      const r = -pad * k;
+      if (!solidAt(cx, cy)) return false;
+      for (let i = 0; i < 8; i++) {
+        const ang = (i / 8) * Math.PI * 2;
+        if (!solidAt(cx + Math.cos(ang) * r, cy + Math.sin(ang) * r)) return false;
+      }
+      return true;
+    }
+    const r = Math.max(0, Math.round(pad * k));
+    for (let dy = -r; dy <= r; dy++) {
+      for (let dx = -r; dx <= r; dx++) {
+        if (dx * dx + dy * dy > r * r) continue;
+        if (solidAt(cx + dx, cy + dy)) return true;
+      }
+    }
+    return false;
+  }
+
+  /** A soft yellow edge around a picture, drawn under it: this is the thing you point at. */
+  protected drawGlow(pic: { art: string; x: number; y: number; h: number }, pulse: number): boolean {
+    const box = this.picBox(pic);
+    if (!box) return false;
+    let glow = this.picGlows.get(pic.art);
+    if (!glow) this.picGlows.set(pic.art, (glow = glowOf(box.img)));
+    const ctx = this.ctx;
+    const e = 4 + pulse * 1.5;
+    ctx.save();
+    ctx.globalAlpha = 0.9;
+    for (let i = 0; i < 12; i++) {
+      const ang = (i / 12) * Math.PI * 2;
+      ctx.drawImage(glow, box.left + Math.cos(ang) * e, box.top + Math.sin(ang) * e, box.w, box.h);
+    }
+    ctx.restore();
+    return true;
+  }
+
+  /**
+   * How well (wx, wy) points at a box that stands on (x, y), reaches `tall` up and `wide` to each side.
+   * Inside the box the score is below 0: the deeper inside (as a share of the box's own size, so a
+   * small thing is not at a loss next to a big one), the lower. Outside it is the distance to the box
+   * over `reach`: 1 or more is too far away to count.
+   */
+  protected boxScore(wx: number, wy: number, x: number, y: number, tall: number, wide: number, reach: number): number {
+    const top = y - tall;
+    const bottom = y + 6;
+    const inX = wide - Math.abs(wx - x);
+    const inY = Math.min(wy - top, bottom - wy);
+    if (inX > 0 && inY > 0) return -Math.min(inX / wide, inY / ((bottom - top) / 2));
+    return Math.hypot(Math.max(0, -inX), Math.max(0, -inY)) / reach;
+  }
+
+  /** Somebody to talk to or help: pointed at by their body and lit up with an outline (see `lightPerson`). */
+  protected isPerson(a: Inter): boolean {
+    return a.kind === 'talk' || !!a.isle?.person;
+  }
+
   protected findHover(wx: number, wy: number, room = 1): Inter | null {
     let best: Inter | null = null;
-    const boat = this.g.boat;
+    // Whatever the pointer is most inside of wins; inside nothing, the nearest. Poking things is
+    // for fun, so a real job at about the same place goes first.
     const offer: Offer = (kind, ix, iy, _range, extra = {}) => {
       const a: Inter = { kind, x: ix, y: iy, d: 0, ...extra };
       const tall = this.tallOf(a);
       const half = this.wideOf(a, tall);
       // A finger's extra room is for small things; a building is big enough as it is.
       const wide = half * (half > 70 ? 1 + (room - 1) / 2 : room);
-      // The thing stands on (ix, iy), reaches `tall` up and `half` to each side. A narrow thing is a
-      // standing line with room around it; a wide one is a box with rounded corners.
       const reach = Math.min(wide, 44 * room);
-      const dx = Math.max(0, Math.abs(wx - ix) - (wide - reach));
-      const dy = wy - Math.min(iy + 6, Math.max(iy - tall, wy));
-      a.d = Math.hypot(dx, dy) / reach;
-      // The pond is one big thing to point at, and so is the boat next to the pier.
-      if (kind === 'fill') a.d = this.inPond(wx, wy, 6) ? 0.5 : 9;
-      if (kind === 'boat') a.d = Math.min(a.d, dist(wx, wy, boat.x + 30, boat.y - 50) / 100);
+      a.d = this.boxScore(wx, wy, ix, iy, tall, wide, reach);
+      // Something with a picture counts where its picture is: a finger gets a little room around a
+      // small thing, but the grass next to a house or the sky above a tree is just somewhere to walk.
+      // Somebody standing there: only their body counts, not the grass beside them or the air above.
+      if (this.isPerson(a)) {
+        // Roughly there first (cheap), then on their picture: a little inside its edge with the
+        // mouse, a little room around it for a finger.
+        const d = this.boxScore(wx, wy, ix, iy - 6, tall, tall * 0.4 + (room - 1) * 10, 1);
+        if (d >= 0) return;
+        const canvas = this.ctx.canvas;
+        const dpr = canvas.width / (canvas.clientWidth || canvas.width);
+        const dev = (x: number, y: number) => [(x - this.cam.x) * this.zoom * dpr, (y - this.cam.y) * this.zoom * dpr];
+        const [fx, fy] = dev(ix, iy);
+        const [px, py] = dev(wx, wy);
+        const unit = this.zoom * dpr;
+        const on = onPerson(canvas, fx, fy, px, py, room > 1 ? (room - 1) * 8 * unit : -3 * unit);
+        if (on === false) return;
+        // Not drawn lately (off screen, still loading): only the middle of the body counts.
+        if (on === undefined && Math.abs(wx - ix) > tall * 0.12) return;
+        a.d = Math.min(d, -0.05);
+        if (!best || a.d < best.d) best = a;
+        return;
+      }
+      const pic = this.pointPic(a);
+      // A big thing (a house, a tree) only counts well inside its edge: the hand cursor is big, and
+      // its fingertip near the edge (or a tap that just grazes it) still means walking there.
+      const big = half > 58 || tall >= 100;
+      const inset = Math.min(32, Math.max(20, tall * 0.16));
+      const on = pic && this.onPic(pic, wx, wy, big ? -inset : 6 + (room - 1) * 12);
+      if (on === true) a.d = Math.min(a.d, -0.05);
+      else if (on === false) a.d = big ? 1 : Math.max(a.d, 0.5);
+      // Big things without a picture to go by: only on them, not around them.
+      else if (half > 58 && a.d > 0) a.d = Math.max(a.d, a.d * 4);
+      // The pond is one big thing to point at: the whole pond fills the can, not just its circle.
+      if (kind === 'fill' && this.inPond(wx, wy, 6)) a.d = Math.min(a.d, -0.1);
       const hit = a.isle?.hit;
       if (hit) {
         const hw = (hit.wide ?? Math.min(90, Math.max(28, hit.tall * 0.4))) * room;
-        a.d = Math.min(a.d, dist(wx, wy, hit.x, Math.min(hit.y + 6, Math.max(hit.y - hit.tall, wy))) / hw);
+        a.d = Math.min(a.d, this.boxScore(wx, wy, hit.x, hit.y, hit.tall, hw, hw));
       }
       // Its own ground: anywhere on it will do, but something standing on it still goes first.
       const zone = a.isle?.zone;
-      if (zone && ((wx - zone.x) / zone.rx) ** 2 + ((wy - zone.y) / zone.ry) ** 2 < 1) a.d = Math.min(a.d, 0.9);
-      if (a.d >= 1) return;
-      if (kind === 'poke') a.d += 1;
+      if (zone && ((wx - zone.x) / zone.rx) ** 2 + ((wy - zone.y) / zone.ry) ** 2 < 1) a.d = Math.min(a.d, 0.5);
+      // Something to poke at only counts when you point (nearly) on it, not at the thing next to it.
+      if (a.d >= (kind === 'poke' ? 0.3 : 1)) return;
+      if (kind === 'poke') a.d += 0.25;
       if (!best || a.d < best.d) best = a;
     };
     this.everything(offer, { x: wx, y: wy });
@@ -2501,6 +3172,7 @@ export class Engine {
     if (s.carry?.kind !== 'seed') {
       s.gifts.forEach((g, i) => {
         if ((g.isle ?? 0) !== this.isleIndex || this.landing(giftKey(g))) return;
+        if (g.grow !== undefined) return; // still coming up: leave it be until it flowers
         // Not the flower you just put down: give it a moment before it offers to come out again.
         if (this.time - (this.appeared.get(giftKey(g)) ?? -9) < 2) return;
         offer('lift', g.x, g.y, LIFT_NEAR, { i });
@@ -2510,8 +3182,9 @@ export class Engine {
         M.FLOWERS.forEach((f, i) => !s.wild.includes(i) && this.visible(`f${i}`, f.at) && offer('lift', f.x, f.y, LIFT_NEAR, { i, id: 'wild' }));
       }
     }
-    // Things the player put down can be picked up again (with free hands; give them a moment first).
-    if (!s.carry) {
+    // Things the player put down can be picked up again (give them a moment first). With full hands
+    // the button is there too: it tells you to put down what you hold first.
+    {
       (s.dropped ?? []).forEach((d, i) => {
         if (d.isle !== this.isleIndex || this.landing(dropKey(d))) return;
         if (this.time - (this.appeared.get(dropKey(d)) ?? -9) < 1) return;
@@ -2537,11 +3210,12 @@ export class Engine {
     // Fruit that fell out of a tree, once it lies still.
     this.fruit.forEach((f) => this.time > f.t0 + FRUIT_FALL && offer('fruit', f.x, f.y, 40, { id: f.id }));
     const poke = (p: Poke, range = 50) => offer('poke', p.x, p.y, range, { poke: p });
-    // Animals you already know like a pat.
+    // Animals you already know: a small one you can pick up (with free hands), a big one likes a pat.
     this.g.animals.forEach((a, i) => {
       if (!s.animals.includes(a.id) || !this.visible(a.id, a.at)) return;
       const pos = this.animalAt(a, i);
-      poke({ key: `animal:${a.id}`, x: pos.x, y: pos.y, tall: animalH(a) + pos.lift, art: a.art, verb: 'pet', how: 'hop', animal: a.id, colour: '#ff6b8a' }, 70);
+      const verb = !s.carry && this.liftable(a) ? 'hold' : 'pet';
+      poke({ key: `animal:${a.id}`, x: pos.x, y: pos.y, tall: animalH(a) + pos.lift, art: a.art, verb, how: 'hop', animal: a.id, colour: '#ff6b8a' }, 70);
     });
     this.scenery(poke, at);
   }
@@ -2557,18 +3231,82 @@ export class Engine {
       poke({ key: `spot:${i}`, x, y, tall: 132, art, verb: 'shake', how: 'shake', say: art, colour: '#5cc46a' }, 50);
     });
     M.STUMPS.forEach(([x, y], i) => poke({ key: `stump:${i}`, x, y, tall: 40, art: 'stump', verb: 'look', how: 'bounce', say: 'stump', colour: '#9b6b43' }, 44));
-    poke({ key: 'factory', x: M.FACTORY.x, y: M.FACTORY.y, tall: 215, wide: this.artWide('factory', 215), art: 'factory', verb: s.factoryOff ? 'done' : 'look', how: 'bounce', say: s.factoryOff ? 'factory-off' : 'factory', colour: s.factoryOff ? '#3fbf63' : '#8a8f98' }, 110);
+    poke({ key: 'factory', x: M.FACTORY.x, y: M.FACTORY.y, tall: 215, wide: this.artWide('kolencentrale', 215), art: 'kolencentrale', verb: s.factoryOff ? 'done' : 'look', how: 'bounce', say: s.factoryOff ? 'factory-off' : 'factory', colour: s.factoryOff ? '#3fbf63' : '#8a8f98' }, 110);
     if (s.factoryOff) poke({ key: 'lever', x: M.LEVER.x, y: M.LEVER.y, tall: 100, art: 'tool-lever', verb: 'push', how: 'shake', say: 'lever', colour: '#ffd23f' }, 60);
     // Once all windmills stand the workshop is done: it says so, instead of doing nothing.
     const shedDone = this.millsDone() === M.MILLS.length;
     poke({ key: 'shed', x: M.SHED.x, y: M.SHED.y, tall: 170, wide: this.artWide('workshop', 170), art: 'workshop', verb: shedDone ? 'done' : 'knock', how: 'bounce', say: shedDone ? 'done' : 'workshop', colour: shedDone ? '#3fbf63' : '#ffd23f' }, 80);
-    poke({ key: 'nursery', x: M.NURSERY.x, y: M.NURSERY.y, tall: 62, art: 'crate', verb: 'look', how: 'bounce', say: 'crate', colour: '#5cc46a' }, 70);
+    poke({ key: 'nursery', x: M.NURSERY.x, y: M.NURSERY.y, tall: 62, art: 'crate', verb: 'look', how: 'bounce', say: s.carry?.kind === 'sapling' ? 'crate-held' : 'crate', colour: '#5cc46a' }, 70);
     M.MILLS.forEach(([x, y], i) => s.mills[i] >= 1 && poke({ key: `mill:${i}`, x, y, tall: 150, art: 'tool-lever', verb: 'push', how: 'spin', say: 'mill', colour: '#ffffff' }, 60));
+    // An empty building place keeps its secret until the workshop opens: a glimpse, and a riddle that gives a bit more away every time.
+    if (!this.workshopOpen()) M.MILLS.forEach(([x, y], i) => s.mills[i] < 1 && poke({ key: `secret:${i}`, x, y, tall: 40, art: 'loep', verb: 'wonder', how: 'bounce', say: 'secret', colour: '#d9f2ff' }, 56));
     M.BINS.forEach((b) => poke({ key: `bin:${b.id}`, x: b.x, y: b.y, tall: 80, art: `bin-${b.id}`, verb: 'look', how: 'bounce', say: 'bin', bin: this.t.sorting.bins[b.id], colour: '#ffffff' }, 50));
-    if (this.inPond(at.x, at.y, 46)) {
-      const edge = this.pondEdge();
-      poke({ key: 'pond', x: edge.x, y: edge.y, tall: 16, art: 'watering-can', verb: 'splash', how: 'bounce', say: 'pond', colour: '#3aa0e6' }, 70);
+  }
+
+  /**
+   * A poked empty building place: for a moment something tall and blurry shimmers up out of it, like a
+   * memory of the future, and a question mark floats away. What it is stays a secret until it is built.
+   */
+  protected drawSecret(x: number, y: number, i: number) {
+    const p = this.poked.get(`secret:${i}`);
+    const ctx = this.ctx;
+    const t = this.time;
+    // Even untouched the place glints now and then, so you want to know what it is.
+    const glint = Math.max(0, Math.sin(t * 1.3 + i * 2.1) - 0.93) / 0.07;
+    if (glint > 0) {
+      ctx.save();
+      ctx.globalAlpha = glint * 0.9;
+      ctx.fillStyle = '#ffffff';
+      const gx = x - 14 + i * 11;
+      ctx.translate(gx, y - 4);
+      ctx.beginPath();
+      for (let k = 0; k < 4; k++) {
+        const a = (k * Math.PI) / 2;
+        ctx.lineTo(Math.cos(a) * 7, Math.sin(a) * 7);
+        ctx.lineTo(Math.cos(a + Math.PI / 4) * 2, Math.sin(a + Math.PI / 4) * 2);
+      }
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
     }
+    if (!p) return;
+    const age = t - p.t0;
+    const LIFE = 2.2;
+    if (age > LIFE) return;
+    const q = age / LIFE;
+    // Fades in, holds, fades away; it flickers as if it is not quite there yet.
+    const fade = Math.min(1, q * 5) * Math.min(1, (1 - q) * 3);
+    const flicker = 0.75 + 0.25 * Math.sin(age * 23) * Math.sin(age * 7.3);
+    ctx.save();
+    ctx.globalAlpha = 0.32 * fade * flicker;
+    ctx.filter = 'blur(5px)';
+    const rise = 1 - Math.pow(1 - Math.min(1, q * 2.5), 3);
+    ctx.translate(x, y);
+    ctx.scale(1, 0.25 + 0.75 * rise);
+    ctx.translate(-x, -y);
+    drawMill(ctx, x, y, 3, t * 0.6, true);
+    ctx.restore();
+    // A glowing ring on the ground.
+    ctx.save();
+    ctx.globalAlpha = fade * 0.8;
+    ctx.strokeStyle = '#d9f2ff';
+    ctx.lineWidth = 3;
+    ellipse(ctx, x, y, 27 + q * 22, 9.5 + q * 8);
+    ctx.stroke();
+    // The question mark drifts up and away.
+    const qy = y - 60 - q * 70;
+    ctx.globalAlpha = Math.min(1, (1 - q) * 2.5) * Math.min(1, q * 6);
+    ctx.font = `900 ${34 + q * 8}px system-ui, sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.lineJoin = 'round';
+    ctx.lineWidth = 6;
+    ctx.strokeStyle = INK;
+    const qx = x + Math.sin(age * 3) * 8;
+    ctx.strokeText('?', qx, qy);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillText('?', qx, qy);
+    ctx.restore();
   }
 
   /** A green tick on something that is done, so you can see there is nothing left to do there. */
@@ -2623,7 +3361,7 @@ export class Engine {
   /** The animals of this island the player knows (and, unless `any`, that are out right now), and where they are. */
   protected friends(any = false): { id: string; art: string; x: number; y: number }[] {
     return this.g.animals.flatMap((a, i) => {
-      if (!this.s.animals.includes(a.id) || !(any || this.visible(a.id, a.at))) return [];
+      if (!this.s.animals.includes(a.id) || a.id === this.heldPet() || !(any || this.visible(a.id, a.at))) return [];
       const pos = this.animalAt(a, i);
       return [{ id: a.id, art: a.art, x: pos.x, y: pos.y }];
     });
@@ -2791,10 +3529,7 @@ export class Engine {
       const n = s.spots[i];
       if (n < WATERED) offer(n < HOLE ? 'dig' : n < PLANTED ? 'plant' : 'water', sx, sy, 52, { i });
     });
-    if (s.tools && s.carry?.kind !== 'can' && s.spots.some((n) => n < WATERED) && this.inPond(x, y, 46)) {
-      const edge = this.pondEdge();
-      offer('fill', edge.x, edge.y, 70);
-    }
+    if (this.fillNow()) offer('fill', M.FILL.x, M.FILL.y, 80);
     if (this.millsDone() < M.MILLS.length) offer('enter', M.SHED.x, M.SHED.y, 72, { wide: this.artWide('workshop', 170) });
     if (this.workshopOpen()) M.MILLS.forEach(([mx, my], i) => s.mills[i] < 1 && offer('build', mx, my, 62, { i }));
     if (!s.factoryOff) offer('lever', M.LEVER.x, M.LEVER.y, 72);
@@ -2813,10 +3548,12 @@ export class Engine {
     if (carry?.kind === 'seed') return null;
     // Whatever is in your hands goes to its place first.
     if (carry?.kind === 'litter') return { x: (M.BINS[0].x + M.BINS[3].x) / 2, y: M.BINS[0].y, h: 110, wide: true };
-    if (carry?.kind === 'sapling' || carry?.kind === 'can') {
-      const stage = carry.kind === 'sapling' ? HOLE : PLANTED;
+    // An empty can goes to the pond first.
+    if (this.fillNow()) return { ...M.FILL, h: 30 };
+    if (carry?.kind === 'sapling' || carry?.kind === 'can' || carry?.kind === 'shovel') {
+      const stage = carry.kind === 'sapling' ? HOLE : carry.kind === 'can' ? PLANTED : -1;
       const busy = this.spotToDo();
-      const open = M.SPOTS.map(([x, y], i) => ({ x, y, i })).filter((p) => s.spots[p.i] === stage);
+      const open = M.SPOTS.map(([x, y], i) => ({ x, y, i })).filter((p) => (stage < 0 ? s.spots[p.i] < HOLE : s.spots[p.i] === stage));
       const pt = open.find((p) => p.i === busy) ?? this.nearest(open);
       if (pt) return { x: pt.x, y: pt.y, h: 50 };
     }
@@ -2837,8 +3574,11 @@ export class Engine {
         const i = this.spotToDo();
         if (i < 0) return null;
         const n = s.spots[i];
+        // The right thing for the next step: the shovel, a little tree, or the watering can.
+        const lying = (kind: 'shovel' | 'can') => this.droppedHere().find((d) => d.carry.kind === kind);
         if (n === HOLE) return { ...M.NURSERY, h: 84 };
-        if (n === PLANTED) return { ...this.pondEdge(), h: 40 };
+        const tool = lying(n === PLANTED ? 'can' : 'shovel');
+        if (tool) return { x: tool.x, y: tool.y, h: 40 };
         return { x: M.SPOTS[i][0], y: M.SPOTS[i][1], h: 44 };
       }
       case 'wind':
@@ -2849,6 +3589,85 @@ export class Engine {
       default:
         return null;
     }
+  }
+
+  /**
+   * Island: what Bo has to say about the job at hand, as a tip that floats above the place the arrow
+   * points at while the player simply plays on: nothing stops, nothing to tap away. A job is explained
+   * like this as long as nothing of it has been done. Its pages turn by themselves; after the last one
+   * the tip only stays above the goal itself. With `keep` (the very first steps of the game) it stays
+   * in sight, wherever the goal is, until the step is done.
+   */
+  protected tip(): { key: string; pages: readonly string[]; keep?: boolean } | null {
+    const s = this.s;
+    const q = this.quest();
+    const intro = this.t.world.questIntro;
+    if (q === 'done') return null;
+    if (q === 'litter') {
+      if (s.sorted.length > 0) return null;
+      if (s.carry?.kind === 'litter') return { key: 'litter.bring', pages: [intro.litter[1]], keep: true };
+      return !s.carry && s.picked.length === 0 ? { key: 'litter.pick', pages: [intro.litter[0]], keep: true } : null;
+    }
+    const fresh =
+      q === 'trees' ? !s.tools
+      : q === 'wind' ? this.millsDone() === 0 && s.carry?.kind !== 'kit' && this.later.length === 0
+      : s.lever === 0;
+    return fresh ? { key: q, pages: intro[q] } : null;
+  }
+
+  /** Island: whether a tip has been up from start to end before, and remembering that it has. */
+  protected tipHeard(key: string): boolean {
+    return this.s.told === key;
+  }
+
+  protected tipTold(key: string) {
+    this.s.told = key;
+    this.save();
+  }
+
+  /** The tip in sight, one frame: its pages turn by themselves, each with time enough to read it. */
+  protected showTip(t: number) {
+    const s = this.s;
+    const quiet = !s.started || this.dialog !== null || this.finished || this.paused || this.voyage !== null;
+    const tip = quiet ? null : this.tip();
+    this.tipBox = null;
+    if ((tip?.key ?? null) !== this.tipKey) {
+      this.tipKey = tip?.key ?? null;
+      // One that was heard before only comes back as its last page, above the goal.
+      this.tipPage = tip && this.tipHeard(tip.key) ? tip.pages.length - 1 : 0;
+      this.tipAt = t;
+      this.tipRead = 0;
+      this.tipSpot = null;
+      if (tip && this.tipPage === 0) this.babble('bo');
+    }
+    if (!tip) return;
+    const goal = this.target();
+    // Right next to the goal its own button says what to do, and needs the room.
+    const a = this.near && keyOf(this.near) === this.offered ? this.near : null;
+    if (a && goal && dist(a.x, a.y, goal.x, goal.y) < (goal.wide ? 200 : 90)) return;
+    const heard = !tip.keep && this.tipHeard(tip.key);
+    // Told already: it only hangs on above the place it was about.
+    if (heard && !(goal && this.tipSpot && dist(goal.x, goal.y, this.tipSpot.x, this.tipSpot.y) < 60)) return;
+    const page = Math.min(this.tipPage, tip.pages.length - 1);
+    const text = fmt(tip.pages[page], { name: this.name });
+    if (!this.drawTip(text, goal, t - this.tipAt, !heard, tip.pages.length > 1 ? [page, tip.pages.length] : null)) return;
+    if (tip.keep) return;
+    // Only time in sight counts, so a page is never missed behind a conversation or a button.
+    this.tipRead += Math.min(0.1, Math.max(0, t - this.tipSeen));
+    this.tipSeen = t;
+    if (this.tipRead < this.readTime(text) + 1) return;
+    if (page + 1 < tip.pages.length) this.turnTip(page + 1, t);
+    else if (!heard) {
+      this.tipSpot = goal && { x: goal.x, y: goal.y };
+      this.tipTold(tip.key);
+    }
+  }
+
+  protected turnTip(page: number, t: number) {
+    this.tipPage = page;
+    this.tipAt = t;
+    this.tipRead = 0;
+    this.babble('bo');
   }
 
   // ---------- input ----------
@@ -3067,6 +3886,13 @@ export class Engine {
     // A finger has no place to hover: forget where the mouse was.
     this.mouse = e.pointerType === 'touch' ? null : { x: e.offsetX, y: e.offsetY };
     if (this.joy || !this.s.started || this.paused || !this.walkAway()) return;
+    // A tap on Bo's tip turns its page (after the last one it starts again).
+    const b = this.tipBox;
+    if (b && b.pages > 1 && e.offsetX > b.x && e.offsetX < b.x + b.w && e.offsetY > b.y && e.offsetY < b.y + b.h) {
+      play('tap');
+      this.turnTip((this.tipPage + 1) % b.pages, this.time);
+      return;
+    }
     try {
       this.canvas.setPointerCapture(e.pointerId);
     } catch {
@@ -3112,7 +3938,7 @@ export class Engine {
       if (last) [to.x, to.y] = last;
       const tall = thing ? this.tallOf(thing) : undefined;
       const half = thing && tall !== undefined ? this.wideOf(thing, tall) : 0;
-      this.goal = { ...to, stuck: 0, path, tries: 0, tall, wide: half > 58 ? half : undefined, zone: thing?.isle?.zone };
+      this.goal = { ...to, stuck: 0, path, tries: 0, tall, wide: half > 58 ? half : undefined, zone: thing?.isle?.zone, pic: (thing && this.pointPic(thing)) || undefined, person: thing && this.isPerson(thing) ? { x: thing.x, y: thing.y } : undefined };
       this.want = thing ? keyOf(thing) : null;
     } else if (!j.moved) {
       // Held down without moving: that means stop.
@@ -3274,7 +4100,11 @@ export class Engine {
   protected weatherStep(dt: number) {
     this.wxWait -= dt;
     if (this.wx && this.wxWait > 0) return;
-    this.setWeather(pickWeather(this.g.theme.weather ?? WX_DEFAULT, this.health() / 100, this.wx), this.wx !== null);
+    const next = pickWeather(this.g.theme.weather ?? WX_DEFAULT, this.health() / 100, this.wx);
+    if (next === this.wx) {
+      this.wxWait = lasts();
+      this.wxJob = false;
+    } else this.setWeather(next, this.wx !== null, false);
   }
 
   /** A job is done: smog or a heat wave that is hanging over the island starts to clear right away. */
@@ -3282,26 +4112,37 @@ export class Engine {
     if (this.wx === 'smog' || this.wx === 'heat') this.wxWait = 0;
   }
 
-  /** Switches to another weather: fading over from the one before, or at once (`fade` false). */
-  setWeather(kind: Wx, fade = true) {
+  /**
+   * Switches to another weather: fading over from the one before, or at once (`fade` false). `job`: a job
+   * (or the debug box) chose it, so the child cannot tap it away until the sky changes it by itself again.
+   */
+  setWeather(kind: Wx, fade = true, job = true) {
     this.wxPrev = fade ? this.wx : null;
     this.wx = kind;
     this.wxAt = fade ? this.time : -99;
     this.wxWait = lasts();
+    this.wxJob = job;
   }
 
-  /** Tapping the weather badge: a word about the weather. */
-  weatherTip() {
-    if (!this.wx) return;
+  /**
+   * Tapping the weather badge: other weather, picked at random from what this island gets, and a word
+   * about it. Weather a job needs stays; then the badge only tells about it. Returns whether it changed.
+   */
+  weatherTap(): boolean {
+    if (!this.wx) return false;
+    const change = !this.wxJob;
+    if (change) this.setWeather(pickWeather(this.g.theme.weather ?? WX_DEFAULT, this.health() / 100, this.wx, true), true, false);
     const w = this.t.world.weather[this.wx];
     this.deed('weather', true);
-    this.note(`${w.name}! ${w.tip}`);
+    this.note(change ? `${w.name}! ${w.tip}` : `${w.name}! ${this.t.world.weatherStays}`);
     this.toast!.until = this.time + 4.5;
+    return change;
   }
 
   protected update(dt: number) {
     const p = this.p;
     this.weatherStep(dt);
+    if (!this.paused) this.growFlowers(dt);
     this.sailOn();
     const frozen = !this.s.started || this.dialog !== null || this.paused || this.finished || this.voyage !== null;
     if (!frozen) this.gust(dt);
@@ -3468,17 +4309,7 @@ export class Engine {
 
     const anim = this.anim;
     if (anim) {
-      if (anim.kind === 'pour' && this.time > anim.t0 + 0.2) {
-        // Drops fall from the spout, in front of the player.
-        const hands = this.hands();
-        const ahead = p.facing === 'side' ? (p.flip ? -1 : 1) : 0;
-        for (let i = 0; i < 2; i++) {
-          this.sparks.push({
-            x: hands.x + ahead * 22 + (Math.random() - 0.5) * 6, y: hands.y - 2,
-            vx: ahead * 30 + (Math.random() - 0.5) * 20, vy: 10 + Math.random() * 30, age: 0, life: 0.45, colour: '#3aa0e6',
-          });
-        }
-      }
+      if (anim.kind === 'dip' && anim.at) this.stepDip(anim);
       if (this.time >= anim.t0 + anim.dur) {
         this.anim = null;
         anim.done?.();
@@ -3490,7 +4321,7 @@ export class Engine {
       if (this.known.has(a.id) || !this.reached(a.at)) continue;
       this.known.add(a.id);
       const text = this.t.world.reward;
-      this.rewards.push({ art: a.art, title: text.animalTitle, text: fmt(text.animal, { animal: this.animalInfo(a.id).name }), until: 0 });
+      this.rewards.push({ art: a.art, text: fmt(text.animal, { animal: this.animalInfo(a.id).name }), until: 0 });
     }
     const first = this.rewards[0];
     if (first && !frozen) {
@@ -3520,14 +4351,14 @@ export class Engine {
     this.puffTimer -= dt;
     if (this.puffTimer <= 0) {
       this.puffTimer = 0.55 * (1 + this.s.lever * 1.2);
-      this.puffs.push({ x: M.FACTORY.x - 34 + Math.random() * 30, y: M.FACTORY.y - 205, vx: 12 + Math.random() * 14, age: 0, size: 0.7 + Math.random() * 0.5 });
+      this.puffs.push({ x: M.FACTORY.x - 70 + Math.random() * 14, y: M.FACTORY.y - 182, vx: 12 + Math.random() * 14, age: 0, size: 0.7 + Math.random() * 0.5 });
     }
   }
 
   // ---------- a sum before picking something up ----------
 
   /** The pick-up waiting for its sum, and the sum. */
-  private gate: { a: Inter; spec: SumSpec } | null = null;
+  private gate: { a: Inter; spec: SumSpec; from: { x: number; y: number } } | null = null;
   private passGate = false;
 
   /**
@@ -3561,7 +4392,11 @@ export class Engine {
     const s = this.s;
     s.sumIn = (s.sumIn ?? 2) - 1;
     if (s.sumIn > 0) return false;
-    this.gate = { a, spec: this.makeSum(art) };
+    // Where the thing is on screen, so the sum can open out of it (see Sum.tsx).
+    const up = Math.min(this.tallOf(a) * 0.5, 40);
+    this.gate = { a, spec: this.makeSum(art), from: { x: (a.x - this.cam.x) * this.zoom, y: (a.y - up - this.cam.y) * this.zoom } };
+    this.hopAt = this.time;
+    this.burst(a.x, a.y - up, 8, '#ffd84a');
     play('tap');
     this.onPlace('sum');
     return true;
@@ -3570,6 +4405,11 @@ export class Engine {
   /** The sum on screen now. */
   sumSpec(): SumSpec | null {
     return this.gate?.spec ?? null;
+  }
+
+  /** Where on the screen the thing waiting for the sum is (the sum opens out of it and closes back into it). */
+  sumFrom(): { x: number; y: number } | null {
+    return this.gate?.from ?? null;
   }
 
   /** The sum screen closed: when it was solved, the thing is picked up after all. */
@@ -3640,12 +4480,25 @@ export class Engine {
     const p = this.p;
     let nx = p.x + dx;
     let ny = p.y + dy;
-    for (const c of this.solids()) {
-      const reach = c.r + BODY;
-      const d = dist(nx, ny, c.x, c.y);
-      if (d < reach && d > 0.01) {
-        nx = c.x + ((nx - c.x) / d) * reach;
-        ny = c.y + ((ny - c.y) / d) * reach;
+    // Pushed out of everything in the way. Twice, because getting out of one circle can put you into the
+    // one next to it (a car is a row of circles).
+    const solids = this.solids();
+    for (let pass = 0; pass < 2; pass++) {
+      for (const c of solids) {
+        const reach = c.r + BODY;
+        const d = dist(nx, ny, c.x, c.y);
+        if (d >= reach) continue;
+        // Out on the side you came from: going fast (or a car coming at you) must not pop you out the far side.
+        let ox = nx - c.x;
+        let oy = ny - c.y;
+        if (ox * (p.x - c.x) + oy * (p.y - c.y) < 0 || d < 0.01) {
+          ox = p.x - c.x;
+          oy = p.y - c.y;
+        }
+        const ol = Math.hypot(ox, oy);
+        if (ol < 0.01) continue;
+        nx = c.x + (ox / ol) * reach;
+        ny = c.y + (oy / ol) * reach;
       }
     }
     if (!this.walkable(nx, ny)) {
@@ -3756,7 +4609,7 @@ export class Engine {
           { text: w.dig, done: n >= HOLE },
           { text: w.sapling, done: n >= PLANTED || (n === HOLE && carry === 'sapling') },
           { text: w.plant, done: n >= PLANTED },
-          { text: w.fetchWater, done: n >= WATERED || (n === PLANTED && carry === 'can') },
+          { text: w.fetchWater, done: n >= WATERED || (n === PLANTED && s.carry?.kind === 'can' && !s.carry.empty) },
           { text: w.water, done: n >= WATERED },
         ];
       }
@@ -3801,14 +4654,44 @@ export class Engine {
   /** What the mouse cursor should show. */
   protected cursorNow(): Hud['cursor'] {
     const a = this.hover;
-    if (!a) return this.hoverWalk ? { mode: 'walk' } : null;
+    if (!a) return this.hoverWalk ? { mode: 'walk', art: RIDE_ICON[this.riding() ?? ''] ?? 'walk' } : null;
     const { label, art } = this.button(a);
     return { mode: 'act', art, label, close: this.near !== null && keyOf(this.near) === keyOf(a) };
   }
 
+  /** The seeds Oma's shop sold last time we looked: a finished job that adds some gets a note. */
+  private seedsOpen: Set<string> | null = null;
+
+  /** Tells the player when a finished job brought new seeds to Oma's shop. */
+  protected newSeeds(isles: Hud['isles']) {
+    const now = M.SEEDS.filter((seed) => seedOpen(seed, isles)).map((seed) => seed.art);
+    const before = this.seedsOpen;
+    this.seedsOpen = new Set(now);
+    // A new island's seeds are announced by the island opening; here only what a job brought.
+    const fresh = before ? M.SEEDS.filter((seed) => !before.has(seed.art) && this.seedsOpen!.has(seed.art) && (seed.after ?? 0) > 0) : [];
+    if (fresh.length === 0) return;
+    const names = this.t.world.shop.seeds;
+    this.note(fmt(this.t.world.shop.unlocked, { what: fresh.map((seed) => names[seed.art]).join(', ') }));
+    play('win', { at: 0.4 });
+  }
+
+  /** The speech line that was up last, so whoever says it moves their mouth for a moment when it comes. */
+  private spoken: { lines: readonly string[]; i: number } | null = null;
+
+  /** While a new line is up, the person saying it talks for about as long as it takes to say it. */
+  private mouth(face: string | undefined) {
+    const d = this.dialog;
+    if (d?.lines === this.spoken?.lines && d?.i === this.spoken?.i) return;
+    this.spoken = d ? { lines: d.lines, i: d.i } : null;
+    if (d && face) speaks(face, Math.min(3.2, 0.6 + d.lines[d.i].length * 0.045));
+  }
+
   protected emit() {
     const s = this.s;
+    const isles = this.islesNow();
+    this.newSeeds(isles);
     const who = this.dialog ? this.speaker(this.dialog.who) : null;
+    this.mouth(who?.face);
     const hud: Hud = {
       started: s.started,
       health: this.health(),
@@ -3821,13 +4704,13 @@ export class Engine {
       book: this.g.animals.map((a) => ({ id: a.id, art: a.art, name: this.animalInfo(a.id).name, ideas: this.animalInfo(a.id).ideas })),
       finished: this.finished,
       isle: this.isleIndex,
-      isles: this.islesNow(),
+      isles,
       zoom: this.zoomRoom(),
       points: s.points,
       owned: [...s.owned],
       bell: this.riding() !== null,
-      drop: this.canDrop() && s.carry ? { art: this.heldArt(s.carry) } : null,
-      reward: this.rewards[0]?.until ? { art: this.rewards[0].art, title: this.rewards[0].title, text: this.rewards[0].text } : null,
+      drop: this.canDrop() && s.carry ? { art: this.heldArt(s.carry), nudge: this.time < this.dropNudge } : null,
+      reward: this.rewards[0]?.until ? { art: this.rewards[0].art, text: this.rewards[0].text } : null,
       cursor: this.cursorNow(),
       weather: this.wx,
       bookNew: (s.deeds?.length ?? 0) > (s.bookSeen ?? 0),
@@ -3972,7 +4855,7 @@ export class Engine {
   }
 
   /** A thing in the hands or in the air, drawn with its middle at (x, y). */
-  protected drawItem(item: Held, x: number, y: number, size = 1) {
+  protected drawItem(item: Held, x: number, y: number, size = 1, flip = this.heldFlip(item)) {
     if (item.kind === 'seed' && !item.dug) {
       // A seed packet shows on its front what is inside: the very plant that will come up.
       const h = 36 * size;
@@ -3981,8 +4864,23 @@ export class Engine {
       return;
     }
     const h = this.heldSize(item) * size;
+    // A bunch (a bed of carrots): the pictures fanned out side by side, a little smaller.
+    if (item.kind === 'thing' && (item.n ?? 1) > 1) {
+      const n = item.n!;
+      const b = h * 0.8;
+      for (let k = 0; k < n; k++) {
+        const side = k - (n - 1) / 2;
+        this.sprite(item.art, x + side * b * 0.38, y + b / 2 + Math.abs(side) * b * 0.08, b, { shadow: false, flip, rot: side * 0.3 });
+      }
+      return;
+    }
     // The watering can is drawn mirrored, so its spout points the way the player looks.
-    this.sprite(this.heldArt(item), x, y + h / 2, h, { shadow: false, flip: item.kind === 'can' || (item.kind === 'thing' && item.art === 'watering-can') });
+    this.sprite(this.heldArt(item), x, y + h / 2, h, { shadow: false, flip });
+  }
+
+  /** The watering can is drawn mirrored in the hands, so its spout points the way the player looks. */
+  protected heldFlip(item: Held): boolean {
+    return item.kind === 'can' || (item.kind === 'thing' && item.art === 'watering-can');
   }
 
   /** The picture of a thing in the hands. */
@@ -3999,6 +4897,8 @@ export class Engine {
   protected heldSize(item: Held): number {
     // Fruit for an animal is small enough to hold in one hand.
     const food = item.kind === 'thing' && item.tag === FOOD_TAG;
+    // An animal in your arms keeps (about) its own size.
+    if (item.kind === 'thing' && item.tag.startsWith(PET_TAG)) return Math.max(24, animalH({ art: item.art }) * 0.9);
     const big = item.kind === 'kit' || item.kind === 'shovel' || (item.kind === 'tool' && !SMALL_TOOLS.has(item.art)) || (item.kind === 'thing' && !food);
     // A flower lifted out of the ground keeps its own size.
     return food ? SIZE.heldFood : item.kind === 'seed' ? SIZE.gift : big ? SIZE.heldBig : SIZE.held;
@@ -4116,9 +5016,39 @@ export class Engine {
       }
     }
 
+    // Where to fill the watering can: a bright circle on the water, with ripples running out of it.
+    const dip = this.anim?.kind === 'dip' && this.anim.at ? this.anim : null;
+    if (this.fillNow() || (dip && this.time - dip.t0 < DIP_IN * dip.dur)) {
+      const { x, y } = M.FILL;
+      for (const shift of [0, 0.5]) {
+        const q = (t * 0.8 + shift) % 1;
+        ctx.strokeStyle = `rgba(255,255,255,${0.7 * (1 - q)})`;
+        ctx.lineWidth = 3;
+        ellipse(ctx, x, y, 30 + q * 26, 13 + q * 11);
+        ctx.stroke();
+      }
+      ctx.fillStyle = 'rgba(255,255,255,0.28)';
+      ellipse(ctx, x, y, 30, 13);
+      ctx.fill();
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 4;
+      ctx.stroke();
+    }
+
     drawPier(ctx, this.g.pier.x, this.g.pier.y, this.g.pier.w, this.g.pier.h);
     // The boat, with the player on board during a trip.
     const boat = this.boatNow();
+    // Pointing at the boat, or on the way to it: it glows, under the boat itself (and bobbing along with it).
+    const goingOn = this.goal?.tall !== undefined && this.want && this.goal.pic?.art === 'boat-world';
+    if ((this.hover?.kind === 'boat' || goingOn) && !boat.riding) {
+      const pic = this.hover?.kind === 'boat' ? this.pointPic(this.hover) : this.goal!.pic;
+      if (pic) {
+        ctx.save();
+        ctx.translate(0, boatBob(t));
+        this.drawGlow(pic, (Math.sin(t * 4) + 1) / 2);
+        ctx.restore();
+      }
+    }
     drawBoat(ctx, boat.x, boat.y, t, this.imgs.get('boat-world'), boat.riding ? () => {
       const pose = { ...this.p, moving: false };
       drawPerson(ctx, 0, 0, this.look, pose);
@@ -4141,8 +5071,12 @@ export class Engine {
     this.drawThings(add, seeThrough, pulse);
     // A building you have not been inside yet gets the same little "!" as a new animal: something new here.
     // (Not a picture of the game: a floating thing looks like something to pick up.)
+    // Once its game was played to the end it gets a green tick instead; you can still go in and play again.
     this.roomSpots().forEach((r) => {
-      if (this.roomPlays(r.key)) return;
+      if (this.roomPlays(r.key)) {
+        add(r.x, r.y + 0.5, () => this.drawTick(r.x + r.h * 0.3, r.y - r.h * 0.86, pulse));
+        return;
+      }
       add(r.x, r.y + 0.5, () => {
         ctx.font = "700 30px 'Fredoka Variable', sans-serif";
         ctx.textAlign = 'center';
@@ -4163,7 +5097,29 @@ export class Engine {
       const since = this.appeared.get(giftKey(g));
       if (since !== undefined && since > t) return; // the seeds are still on their way
       // Each flower sways to its own beat, wherever it stands in the list.
-      add(g.x, g.y, () => this.sprite(g.art, g.x, g.y, plantH(g.art), { scale: since === undefined ? 1 : this.pop(since), rot: Math.sin(t * 1.5 + g.x) * 0.05 }));
+      const rot = Math.sin(t * 1.5 + g.x) * 0.05;
+      const grow = g.grow;
+      if (grow === undefined) {
+        add(g.x, g.y, () => this.sprite(g.art, g.x, g.y, plantH(g.art), { scale: since === undefined ? 1 : this.pop(since), rot }));
+      } else if (grow < 0.15) {
+        // Just sown: a patch of turned earth with little seeds in it.
+        add(g.x, g.y, () => {
+          const ctx = this.ctx;
+          ctx.fillStyle = '#8a5a36';
+          ellipse(ctx, g.x, g.y, 15, 6);
+          ctx.fill();
+          ctx.fillStyle = '#f3e3b0';
+          for (let d = 0; d < 3; d++) {
+            ellipse(ctx, g.x - 7 + d * 7, g.y - (d % 2) * 2.5, 2.2, 1.6);
+            ctx.fill();
+          }
+        });
+      } else if (grow < 0.45) {
+        add(g.x, g.y, () => this.sprite('g-sprout', g.x, g.y, 14 + grow * 40, { rot }));
+      } else {
+        // The flower itself, getting taller until it is fully grown.
+        add(g.x, g.y, () => this.sprite(g.art, g.x, g.y, plantH(g.art) * (0.4 + 0.6 * ((grow - 0.45) / 0.55)), { rot }));
+      }
     });
     // Things the player put down, standing on the ground where they landed.
     this.droppedHere().forEach((d) => {
@@ -4171,7 +5127,7 @@ export class Engine {
       if (since !== undefined && since > t) return; // still on its way
       add(d.x, d.y, () => {
         if (d.carry.kind === 'seed' && !d.carry.dug) return this.drawItem(d.carry, d.x, d.y - 18);
-        this.sprite(this.heldArt(d.carry), d.x, d.y, this.heldSize(d.carry) * 1.1, { scale: since === undefined ? 1 : this.pop(since) });
+        this.sprite(this.heldArt(d.carry), d.x, d.y, this.heldSize(d.carry) * 1.1, { scale: since === undefined ? 1 : this.pop(since), flip: !!d.flip });
       });
     });
     // Fallen fruit: a drop from the tree with two little bounces, and it fades away after a while.
@@ -4226,7 +5182,8 @@ export class Engine {
         // In the hands: the tool being used, else what is carried, else the tool of the job.
         const idle = this.idleTool();
         const tool = (item: Held | null) => (item?.kind === 'shovel' ? 'shovel' : item?.kind === 'tool' ? item.art : null);
-        const held: Held | null = anim ? anim.item : t < this.catching ? null : (s.carry ?? idle);
+        // While the can is off filling itself in the pond, the hands are empty.
+        const held: Held | null = anim?.at ? null : anim ? anim.item : t < this.catching ? null : (s.carry ?? idle);
         // With something else in the hands, the tool sticks out of the backpack.
         const onBack = idle !== null && tool(held) !== tool(idle) && t >= this.catching;
         const backShovel = () => this.sprite(tool(idle)!, p.x + (p.facing === 'side' ? (p.flip ? 15 : -15) : 9), p.y - 30 - lift, 38, { shadow: false, rot: p.flip ? 0.3 : -0.3 });
@@ -4271,6 +5228,11 @@ export class Engine {
         if (t < this.rangAt + 1.3) this.bubble(this.t.world.isle.bell, p.x, p.y - 120 - lift);
       },
     });
+    // Water from the can, over the player when it goes forward or down, behind when it goes up.
+    if (this.stream) things.push({ y: this.p.y + (this.p.facing === 'up' ? -1 : 1), draw: () => this.drawStream() });
+    // The can filling itself in the pond.
+    const dipping = this.anim?.kind === 'dip' && this.anim.at ? this.anim : null;
+    if (dipping) things.push({ y: dipping.at!.y, draw: () => this.drawDip(dipping) });
     things.sort((a, b) => a.y - b.y).forEach((thing) => thing.draw());
     // Puffs where somebody vanished.
     this.poofs = this.poofs.filter((f) => t - f.t0 < 1);
@@ -4282,7 +5244,7 @@ export class Engine {
       const q = Math.min(1, Math.max(0, (t - f.t0) / f.dur));
       const to = f.to();
       const arc = Math.sin(Math.PI * q);
-      this.drawItem(f.item, f.from.x + (to.x - f.from.x) * q, f.from.y + (to.y - f.from.y) * q - arc * 48, (1.2 + arc * 0.5) * (f.scale ?? 1));
+      this.drawItem(f.item, f.from.x + (to.x - f.from.x) * q, f.from.y + (to.y - f.from.y) * q - arc * 48, (1.2 + arc * 0.5) * (f.scale ?? 1), this.heldFlip(f.item) !== this.p.flip);
     }
 
     // Come close to an animal you know and its name shows, on top of everything that stands in the way.
@@ -4420,12 +5382,13 @@ export class Engine {
       }
     }
 
-    // Screen space: smog over everything, then the joystick.
+    // Screen space: smog over everything, then Bo's tip and the joystick.
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     if (h < 0.99) {
       ctx.fillStyle = `rgba(${th.haze.join(',')},${th.hazeMax * (1 - h)})`;
       ctx.fillRect(0, 0, this.vw, this.vh);
     }
+    this.showTip(t);
     const j = this.joy;
     if (j && j.moved) {
       const jx = j.x - j.ox;
@@ -4444,12 +5407,199 @@ export class Engine {
     }
   }
 
+  /**
+   * The bars, panels and buttons that lie over the game, in the canvas's own points with a little air
+   * around them, measured a few times a second: Bo's tip stays clear of them, whatever the screen,
+   * the language or the job at hand makes of them.
+   */
+  protected hudBoxes(): { x: number; y: number; w: number; h: number }[] {
+    if (this.time >= this.hudAt && this.time - this.hudAt < 0.25) return this.hudSeen;
+    this.hudAt = this.time;
+    const c = this.canvas.getBoundingClientRect();
+    const sx = this.vw / (c.width || 1);
+    const sy = this.vh / (c.height || 1);
+    const air = 6;
+    this.hudSeen = [...(this.canvas.parentElement?.querySelectorAll(HUD_PARTS) ?? [])]
+      .map((el) => el.getBoundingClientRect())
+      .filter((r) => r.width > 0 && r.height > 0)
+      .map((r) => ({ x: (r.left - c.left) * sx - air, y: (r.top - c.top) * sy - air, w: r.width * sx + air * 2, h: r.height * sy + air * 2 }));
+    return this.hudSeen;
+  }
+
+  /**
+   * Bo's tip as a speech bubble with his face in it, pointing at its goal: above the yellow arrow, or
+   * under the thing when there is no room above. With the goal out of sight (or no goal at all) it waits
+   * at the top of the screen, without a point (the arrow around the kid shows the way); without `dock`
+   * it is then left out. `dots`: which page this is, of how many. True when it was drawn.
+   */
+  protected drawTip(
+    text: string, goal: { x: number; y: number; h: number; wide?: boolean } | null, age: number,
+    dock: boolean, dots: readonly [number, number] | null,
+  ): boolean {
+    const ctx = this.ctx;
+    const z = this.zoom;
+    const k = this.ui;
+    const edge = 12;
+    const pad = 11 * k;
+    const face = 46 * k;
+    const gap = 9 * k;
+    const lh = 22 * k;
+    const tail = 13 * k;
+    ctx.save();
+    ctx.font = `800 ${17 * k}px 'Nunito Variable', sans-serif`;
+    // What is on the screen already and may not be covered: the bars, panels and buttons that lie over
+    // the game (see hudBoxes), and the kid, who stays in sight too.
+    const kx = (this.p.x - this.cam.x) * z;
+    const ky = (this.p.y - this.cam.y) * z;
+    const taken = [...this.hudBoxes(), { x: kx - 30 * z, y: ky - (KID + 8) * z, w: 60 * z, h: (KID + 8) * z }];
+    const hits = (x: number, y: number, w: number, h: number, r: { x: number; y: number; w: number; h: number }) =>
+      x < r.x + r.w && x + w > r.x && y < r.y + r.h && y + h > r.y;
+    const free = (x: number, y: number, w: number, h: number) =>
+      x >= edge && x + w <= this.vw - edge && y >= edge && y + h <= this.vh - edge && !taken.some((r) => hits(x, y, w, h, r));
+    /** Every place to try from left to right: the one asked for, and just clear of each thing in the way. */
+    const beside = (x: number, w: number) => [x, ...taken.flatMap((r) => [r.x - w - 1, r.x + r.w + 1])];
+
+    const mid = goal ? (goal.x - this.cam.x) * z : 0;
+    // A group (the bins) has no arrow on top; one thing has, and the bubble goes above it.
+    const over = goal ? (goal.y - goal.h - (goal.wide ? 6 : 52) - this.cam.y) * z : 0;
+    const under = goal ? (goal.y + 18 - this.cam.y) * z : 0;
+    // The dots under the words: one for every page.
+    const dotsH = dots ? 11 * k : 0;
+
+    /** The words in lines of at most `room` wide, and the bubble that holds them. */
+    const shape = (room: number) => {
+      const lines: string[] = [];
+      let line = '';
+      for (const word of text.split(' ')) {
+        const longer = line ? `${line} ${word}` : word;
+        if (line && ctx.measureText(longer).width > room) {
+          lines.push(line);
+          line = word;
+        } else line = longer;
+      }
+      lines.push(line);
+      const w = pad * 2 + face + gap + Math.max(...lines.map((l) => ctx.measureText(l).width));
+      return { lines, w, hgt: pad * 2 + Math.max(face, lines.length * lh + dotsH) };
+    };
+    // A wide bubble when there is room for it, a narrow one with more lines in a tight corner.
+    // A long page gets a wider bubble instead of a tall one.
+    const long = text.split(' ').length > 9;
+    const full = Math.min((long ? 300 : 230) * k, this.vw - edge * 2 - pad * 2 - face - gap);
+    const shapes = [shape(full), shape(Math.min(full, (long ? 200 : 140) * k))];
+
+    // The point starts on the straight part of the bubble's edge and may lean over to a goal at the side of the screen.
+    const inset = 26 * k;
+    const lean = 38 * k;
+    /** Above the goal or under it: straight over it if that can be, else slid sideways as little as needed, as long as its point still reaches the goal. */
+    const place = (b: (typeof shapes)[number], down: boolean, ax: number) => {
+      const y = down ? under + tail : over - tail - b.hgt;
+      const ideal = Math.min(this.vw - edge - b.w, Math.max(edge, ax - b.w / 2));
+      const x = beside(ideal, b.w)
+        .filter((x) => ax > x + inset - lean && ax < x + b.w - inset + lean && free(x, y, b.w, b.hgt))
+        .sort((p, q) => Math.abs(p - ideal) - Math.abs(q - ideal))[0];
+      return x === undefined ? null : { x, y, down, ax, b };
+    };
+    // A group can be pointed at anywhere along its row: its middle, or else the end nearest the kid.
+    const ends = [1, 2, 3].map((n) => mid + Math.sign(kx - mid) * n * 45 * z);
+    const points = goal?.wide ? [mid, ...ends, ...ends.map((e) => 2 * mid - e)] : [mid];
+    // Above the goal first, where the eye goes; under it only when neither bubble fits there.
+    let spot = null as ReturnType<typeof place>;
+    for (const down of goal ? [false, true] : []) for (const b of shapes) for (const at of points) spot ??= place(b, down, at);
+    const ax = spot?.ax ?? mid;
+    const pointed = spot !== null;
+    const below = spot?.down ?? false;
+    const ay = below ? under : over;
+    // Nowhere to point from: the first free place from the top of the screen down, in the middle if
+    // that can be, and the wide bubble if that fits anywhere. Never over the goal itself (the bins,
+    // right under the top of the screen).
+    let rest: { x: number; y: number; b: (typeof shapes)[number] } | null = null;
+    if (!spot && dock) {
+      const half = (goal?.wide ? 190 : 40) * z;
+      const own = goal && { x: mid - half, y: over, w: half * 2, h: under - over };
+      for (const b of shapes) {
+        for (let y = edge, found = false; !found && y < this.vh * 0.5; y += 8 * k) {
+          const x = beside((this.vw - b.w) / 2, b.w).find((x) => free(x, y, b.w, b.hgt) && !(own && hits(x, y, b.w, b.hgt, own)));
+          found = x !== undefined;
+          // The narrow one only when it can sit a good deal higher (on a phone, beside the buttons).
+          if (x !== undefined && (!rest || y < rest.y - 100 * k)) rest = { x, y, b };
+        }
+      }
+    }
+    const put = spot ?? rest;
+    if (!put) {
+      ctx.restore();
+      return false;
+    }
+    const { lines, w, hgt } = put.b;
+    const x0 = put.x;
+    const y0 = put.y;
+    this.tipBox = { x: x0, y: y0, w, h: hgt, pages: dots?.[1] ?? 1 };
+
+    // It pops in, growing from its point, and then bobs a little.
+    const q = Math.min(1, age / 0.22);
+    const grow = 1 - (1 - q) * (1 - q) * (1 - q);
+    const ox = pointed ? ax : x0 + w / 2;
+    const oy = pointed ? ay : y0;
+    ctx.translate(ox, oy + Math.sin(age * 2.6) * 2.5 * k);
+    ctx.scale(grow, grow);
+    ctx.translate(-ox, -oy);
+    ctx.globalAlpha = q;
+
+    ctx.fillStyle = '#fffaf0';
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 3 * k;
+    ctx.lineJoin = 'round';
+    ctx.shadowColor = 'rgba(20,40,60,.25)';
+    ctx.shadowOffsetY = 4 * k;
+    ctx.beginPath();
+    ctx.roundRect(x0, y0, w, hgt, 18 * k);
+    ctx.fill();
+    ctx.shadowColor = 'transparent';
+    ctx.stroke();
+    if (pointed) {
+      const base = below ? y0 : y0 + hgt;
+      ctx.beginPath();
+      const bx = Math.min(x0 + w - inset, Math.max(x0 + inset, ax));
+      ctx.moveTo(bx - 10 * k, base);
+      ctx.lineTo(ax, ay);
+      ctx.lineTo(bx + 10 * k, base);
+      ctx.fill();
+      ctx.stroke();
+      // The point is one shape with the bubble: no line between them.
+      ctx.fillRect(bx - 8.5 * k, base - 2 * k, 17 * k, 4 * k);
+    }
+    const img = this.imgs.get(PORTRAITS.bo);
+    if (img?.naturalWidth) {
+      const fw = (face * img.naturalWidth) / img.naturalHeight;
+      ctx.drawImage(img, x0 + pad + (face - fw) / 2, y0 + (hgt - face) / 2, fw, face);
+    }
+    ctx.fillStyle = INK;
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    const tx = x0 + pad + face + gap;
+    const ty = y0 + (hgt - dotsH) / 2 - ((lines.length - 1) * lh) / 2;
+    lines.forEach((l, i) => ctx.fillText(l, tx, ty + i * lh + 1));
+    if (dots) {
+      const dy = y0 + hgt - pad - 2 * k;
+      for (let i = 0; i < dots[1]; i++) {
+        ctx.globalAlpha = q * (i === dots[0] ? 1 : 0.25);
+        ellipse(ctx, tx + (4 + i * 13) * k, dy, 3.5 * k, 3.5 * k);
+        ctx.fill();
+      }
+    }
+    ctx.restore();
+    return true;
+  }
+
   /** Rings on the ground for the mouse: around the thing it points at, and where the player is walking to. */
   protected drawPointing(pulse: number) {
     const ctx = this.ctx;
     const a = this.hover;
     const m = this.mouse;
     const g = this.goal;
+    // Somebody pointed at, or walked to for a chat, gets an outline when they are drawn.
+    const person = a && this.isPerson(a) ? a : g?.person && this.want && !a ? g.person : null;
+    lightPerson(ctx, person, pulse);
     const ring = (x: number, y: number, tall: number, half?: number, flat?: number) => {
       const wide = (half !== undefined ? half + 8 : Math.min(62, Math.max(30, tall * 0.42))) + pulse * 4;
       ctx.strokeStyle = 'rgba(31,51,80,.3)';
@@ -4464,8 +5614,12 @@ export class Engine {
     if (g && g.tall !== undefined && this.want) {
       // On the way to a thing that was clicked or tapped: it keeps its ring until you get there.
       if (!(a && this.want === keyOf(a))) {
-        if (g.zone) ring(g.zone.x, g.zone.y, 0, g.zone.rx, g.zone.ry + 8);
-        else ring(g.x, g.y, g.tall, g.wide);
+        if (g.person) {
+          // Lit up when drawn (lightPerson).
+        } else if (g.zone) ring(g.zone.x, g.zone.y, 0, g.zone.rx, g.zone.ry + 8);
+        else if (g.pic?.art === 'boat-world') {
+          // Its glow is drawn with the boat, under it.
+        } else if (!(g.pic && this.drawGlow(g.pic, pulse))) ring(g.x, g.y, g.tall, g.wide);
       }
     } else if (g) {
       // Walking somewhere: rings close in on the place, like ripples running backwards.
@@ -4482,9 +5636,14 @@ export class Engine {
       const zone = a.isle?.zone;
       const tall = this.tallOf(a);
       const half = this.wideOf(a, tall);
-      if (zone) ring(zone.x, zone.y, 0, zone.rx, zone.ry + 8);
+      const pic = this.pointPic(a);
+      if (this.isPerson(a)) {
+        // Lit up when drawn (lightPerson).
+      } else if (zone) ring(zone.x, zone.y, 0, zone.rx, zone.ry + 8);
       else if (hit) ring(hit.x, hit.y, hit.tall, hit.wide);
-      else ring(a.x, a.y, tall, half > 58 ? half : undefined);
+      else if (a.kind === 'boat' && pic) {
+        // Its glow is drawn with the boat, under it.
+      } else if (!(pic && this.drawGlow(pic, pulse))) ring(a.x, a.y, tall, half > 58 ? half : undefined);
     } else if (this.hoverWalk && m && !g) {
       const at = this.toWorld(m.x, m.y);
       ctx.strokeStyle = 'rgba(255,255,255,.8)';
@@ -4546,7 +5705,8 @@ export class Engine {
       }),
     );
     add(M.FACTORY.x, M.FACTORY.y, () => {
-      this.sprite('factory', M.FACTORY.x, M.FACTORY.y, 215, { base: 0.1, crop: s.factoryOff ? 0.24 : 0, alpha: seeThrough(M.FACTORY.x, M.FACTORY.y, 215), ...wob('factory') });
+      // The coal plant is painted without smoke: while it runs, the puffs come out of its chimney.
+      this.sprite('kolencentrale', M.FACTORY.x, M.FACTORY.y, 215, { base: 0.1, alpha: seeThrough(M.FACTORY.x, M.FACTORY.y, 215), ...wob('factory') });
       if (s.factoryOff) this.drawTick(M.FACTORY.x + 62, M.FACTORY.y - 150, pulse);
     });
     add(M.LEVER.x, M.LEVER.y, () => {
@@ -4554,7 +5714,7 @@ export class Engine {
       ctx.save();
       ctx.translate(M.LEVER.x, M.LEVER.y);
       ctx.rotate(w.rot);
-      drawLever(ctx, 0, 0, this.leverShown);
+      this.drawSwitch(0, 0, this.leverShown);
       ctx.restore();
     });
     M.TREES.forEach((tr, i) => add(tr.x, tr.y, () => this.sprite(tr.art, tr.x, tr.y, 132, { alpha: seeThrough(tr.x, tr.y, 132), ...wob(`tree:${i}`) })));
@@ -4636,6 +5796,7 @@ export class Engine {
         const going = since === undefined ? 1 : (t - since) / RISE;
         const stage = s.mills[i] < 1 || going < 0 ? 0 : Math.min(3, 1 + Math.floor(going * 3));
         drawMill(ctx, x, y, stage, t + i * 0.7 + this.wob(`mill:${i}`).spin, going >= 1);
+        if (stage === 0 && s.mills[i] < 1) this.drawSecret(x, y, i);
         if (stage === 0 && s.mills[i] < 1 && this.workshopOpen() && s.carry?.kind === 'kit') {
           // Carrying a kit: the free building places light up.
           ctx.strokeStyle = `rgba(255,255,255,${0.5 + pulse * 0.4})`;

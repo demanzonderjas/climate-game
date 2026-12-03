@@ -128,8 +128,17 @@ for (const def of ISLES) {
       job.stations.forEach((s) => { things.push({ n: `station ${job.id}/${s.id}`, x: s.x, y: s.y, r: s.r ?? 0, tall: s.h, kind: 'solid' }); if (s.r) solids.push({ x: s.x, y: s.y - s.r * 0.4, r: s.r }); });
     }
     if (job.kind === 'craft') {
-      const need = job.kit ? 3 : 1;
-      if (jt.steps.length !== need || jt.labels.length !== (job.kit ? 2 : 1)) bad(id, `${job.id}: craft steps/labels count`);
+      const need = (job.kit ? 3 : 1) + (job.plant ? 1 : 0);
+      if (jt.steps.length !== need || jt.labels.length !== (job.kit ? 2 : 1) + (job.plant ? 1 : 0)) bad(id, `${job.id}: craft steps/labels count`);
+      if (job.plant) {
+        const p = job.plant;
+        if (!job.sites) bad(id, `${job.id}: a coal plant needs building places first`);
+        if (!jt.hints?.early || !jt.hints?.off) bad(id, `${job.id}: coal plant hints early/off missing`);
+        if (!fs.existsSync(`${ART}/${p.art}.webp`)) bad(id, `${job.id}: art ${p.art} missing`);
+        things.push({ n: `plant ${job.id}`, x: p.x, y: p.y, r: p.r, tall: p.h, kind: 'solid' });
+        solids.push({ x: p.x, y: p.y - p.r * 0.6, r: p.r });
+        things.push({ n: `plant lever ${job.id}`, x: p.lever[0], y: p.lever[1], r: 20, tall: 100, kind: 'solid' });
+      }
       if (job.kit && (!jt.hints?.kit || !jt.hints?.busy)) bad(id, `${job.id}: kit hints missing`);
       if (!jt.puzzle || jt.puzzle.say.length < job.puzzles.length) bad(id, `${job.id}: puzzle text missing or too few rounds`);
       if (job.doors.length > 1 && job.doors.length !== job.puzzles.length) bad(id, `${job.id}: doors and puzzles differ`);
@@ -149,6 +158,23 @@ for (const def of ISLES) {
           const lit = (tiles: number[]) => { const live = powered(level, tiles); return pz.lamps.every((row) => live[row * pz.cols + pz.cols - 1] && tiles[row * pz.cols + pz.cols - 1] & E); };
           if (!lit(laid.map((m, i) => turned(m, answer[i])))) bad(id, `${tag}: cables unsolvable`);
           if (lit(laid)) bad(id, `${tag}: cables solved at start`);
+        }
+        if (pz.kind === 'split') {
+          // Whichever exact split a child makes for any device, the other devices must still be possible.
+          const exact = (panels: number[], need: number) => {
+            const out: number[][] = [];
+            for (let m = 1; m < 1 << panels.length; m++) if (panels.reduce((t, v, i) => t + (m >> i & 1 ? v : 0), 0) === need) out.push(panels.filter((_, i) => !(m >> i & 1)));
+            return out;
+          };
+          const fair = (needs: number[], panels: number[]): boolean =>
+            needs.every((need, d) => { const rests = exact(panels, need); return rests.length > 0 && rests.every((rest) => fair(needs.filter((_, k) => k !== d), rest)); });
+          for (const set of [pz, ...(pz.ages ?? [])]) {
+            const from = 'from' in set ? set.from : 6;
+            if (!fair(set.devices.map((d) => d.need), set.panels)) bad(id, `${tag}: split from age ${from} can get stuck`);
+            set.devices.forEach((d) => !fs.existsSync(`${ART}/${d.art}.webp`) && bad(id, `${tag}: art ${d.art} missing`));
+            set.devices.forEach((d) => !jt.puzzle?.names?.[d.art] && bad(id, `${tag}: no name for ${d.art}`));
+          }
+          if (pz.ages?.some((a, k) => k > 0 && a.from <= pz.ages![k - 1].from)) bad(id, `${tag}: split ages out of order`);
         }
         if (pz.kind === 'sunroof') {
           // The same rules as in PuzzleRoom: a tree throws a shadow 1 square, a flat 2; morning, noon and evening.
@@ -184,7 +210,23 @@ for (const def of ISLES) {
       for (const h of ['join', 'notHere', 'waitGreen', 'busy', 'there']) if (!jt.hints?.[h]) bad(id, `${job.id}: no hint ${h}`);
       if (!def.roads) bad(id, `${job.id}: an escort job needs streets`);
     }
-    if (job.kind === 'switch') { things.push({ n: `lever ${job.id}`, x: job.x, y: job.y, r: 20, tall: 90, kind: 'touch' }); solids.push({ x: job.x, y: job.y - 8, r: 20 }); if (!jt.hints?.again) bad(id, `${job.id}: no again hint`); }
+    if (job.kind === 'switch') { things.push({ n: `lever ${job.id}`, x: job.x, y: job.y, r: 20, tall: 90, kind: 'touch' }); solids.push({ x: job.x, y: job.y - 8, r: 20 }); if (!jt.hints?.again) bad(id, `${job.id}: no again hint`);
+      if (job.puzzles) {
+        if (job.puzzles.length !== job.pulls) bad(id, `${job.id}: a lever with puzzles needs one per pull`);
+        if (!jt.puzzle || jt.puzzle.say.length < job.puzzles.length) bad(id, `${job.id}: puzzle text missing or too few rounds`);
+        job.puzzles.forEach((pz, r) => {
+          const tag = `${job.id} round ${r + 1}`;
+          if (pz.kind !== 'green') return bad(id, `${tag}: a lever only asks the traffic light puzzle`);
+          if (pz.ages?.some((a, k) => k > 0 && a.from <= pz.ages![k - 1].from)) bad(id, `${tag}: green ages out of order`);
+          for (const { from, lanes } of [{ from: 6, lanes: pz.lanes }, ...(pz.ages ?? [])]) {
+            const counts = lanes.map((l) => l.n * l.riders);
+            if (new Set(counts).size !== counts.length) bad(id, `${tag}: from age ${from} two lanes move as many people (${counts.join(', ')})`);
+            else console.log(`  ${id} ${tag} from ${from}: ${counts.join(', ')}`);
+            lanes.forEach((l) => { if (!fs.existsSync(`${ART}/${l.art}.webp`)) bad(id, `${tag}: art ${l.art} missing`); if (!jt.puzzle?.names?.[l.art]) bad(id, `${tag}: no name for ${l.art}`); });
+          }
+        });
+      }
+    }
     void j;
   });
   // A farm (farm.ts): everything that stands on it, and its texts.
@@ -203,7 +245,9 @@ for (const def of ISLES) {
     put('mill', fd.mill, 52, 270);
     put('stable', fd.stable, 110, 280);
     put('bugs', fd.bugs, 16, 86);
-    put('poison', fd.poison, 0, 46, 'touch');
+    fd.poisons.forEach((p, k) => put(`poison ${k}`, p.at, 0, 46, 'touch'));
+    put('chemobox', fd.chemo, 0, 52, 'touch');
+    if (fd.barrow) put('wheelbarrow', fd.barrow, 0, 56, 'touch');
     put('stall', fd.stall, 60, 150);
     // The harbour stands on the beach and the quay, not on the grass.
     put('container stack', fd.harbour.stack, 40, 90);

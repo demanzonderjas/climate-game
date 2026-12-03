@@ -356,43 +356,63 @@ function Scale({
   // Tilt: more on the left pulls the left side down (a negative angle). At least 6 degrees, so the scale
   // tips for all to see even when the pans differ by one (1 against 2 pieces of land); at most 14.
   const tilt = shown && x !== y ? Math.sign(y - x) * Math.max(6, Math.min(14, Math.abs(y - x) * 2)) : 0;
-  // How far the ends of the beam go up and down: the beam is about 400 pixels wide.
-  const drop = Math.sin((tilt * Math.PI) / 180) * 200;
   const heavy = x > y ? a : b;
-  const pan = (f: Food, n: number, side: 'l' | 'r') => (
-    <button
-      data-zone={`pan:${f}`}
-      className={[
-        'wg__pan', `wg__pan--${side}`,
-        over === `pan:${f}` && 'is-over',
-        shown && chosen === f && (f === heavy ? 'is-right' : 'is-wrong'),
-      ].filter(Boolean).join(' ')}
-      style={{ transform: `translateY(${side === 'l' ? -drop : drop}px)` }}
-      onClick={() => onPan(f)}
-      disabled={shown}
-    >
-      {/* The strings the pan hangs from. */}
-      <svg className="wg__strings" viewBox="0 0 100 34" preserveAspectRatio="none" aria-hidden>
-        <path d="M50 0 L4 34 M50 0 L96 34" stroke="var(--ink)" strokeWidth="3" vectorEffect="non-scaling-stroke" fill="none" />
-      </svg>
-      <span className="wg__dish">
-        <Art id={FOOD_ART[f]} />
-      </span>
-      <span className="wg__label">{plate(f)}</span>
-      {shown && (
-        <span className="wg__load">
-          <Group art={MEASURE_ART[m]} n={n} size={size} />
-          <b>{n}</b>
+  // Everything is placed in cqw, hundredths of the scale's width, so the picture parts fit at any size.
+  // The rings at the ends of the beam (art waag-balk) lie BEAM_X to either side of the hub and BEAM_Y below it;
+  // when the beam turns, they turn with it around the hub, and each pan hangs straight down from its ring.
+  const rad = (tilt * Math.PI) / 180;
+  const ring = (side: -1 | 1) => ({
+    x: HUB_X + side * BEAM_X * Math.cos(rad) - BEAM_Y * Math.sin(rad),
+    y: HUB_Y + side * BEAM_X * Math.sin(rad) + BEAM_Y * Math.cos(rad),
+  });
+  const pan = (f: Food, n: number, side: -1 | 1) => {
+    const r = ring(side);
+    return (
+      <button
+        data-zone={`pan:${f}`}
+        className={[
+          'wg__pan',
+          over === `pan:${f}` && 'is-over',
+          shown && chosen === f && (f === heavy ? 'is-right' : 'is-wrong'),
+        ].filter(Boolean).join(' ')}
+        style={{ left: `${r.x - PAN_W / 2}cqw`, top: `${r.y - PAN_RING}cqw` }}
+        onClick={() => onPan(f)}
+        disabled={shown}
+      >
+        <span className="wg__dish">
+          <Art id="waag-schaal" className="wg__bowl" />
+          <Art id={FOOD_ART[f]} className="wg__on" />
         </span>
-      )}
-    </button>
-  );
+        <span className="wg__label">{plate(f)}</span>
+        {shown && (
+          <span className="wg__load">
+            <Group art={MEASURE_ART[m]} n={n} size={size} />
+            <b>{n}</b>
+          </span>
+        )}
+      </button>
+    );
+  };
+  // Once weighed, the pictures hang below the pans, past the foot of the stand: make room for them.
+  const rows = Math.ceil(Math.max(x, y) / 5);
   return (
-    <div className="wg__scale">
-      <div className="wg__beam" style={{ transform: `rotate(${tilt}deg)` }} />
-      <div className="wg__post" />
-      {pan(a, x, 'l')}
-      {pan(b, y, 'r')}
+    <div className="wg__scale" style={shown ? { marginBottom: rows * (size + 6) + 36 } : undefined}>
+      <Art id="waag-stand" className="wg__stand" />
+      <Art id="waag-balk" className="wg__beam" style={{ transform: `rotate(${tilt}deg)` }} />
+      {pan(a, x, -1)}
+      {pan(b, y, 1)}
     </div>
   );
 }
+
+// Where the parts of the scale meet, in cqw (see Scale). Read off the art: the beam is 80 wide with its
+// hub at 41% of its height and its rings 7.3% in from the ends, at 77% of its height; the pan is 30 wide
+// and hangs from a ring 1.8 below its top.
+const BEAM_W = 80;
+const BEAM_H = (BEAM_W * 182) / 640;
+const HUB_X = 50;
+const HUB_Y = 2 + BEAM_H * 0.41;
+const BEAM_X = BEAM_W * (0.5 - 0.073);
+const BEAM_Y = BEAM_H * (0.77 - 0.41);
+const PAN_W = 30;
+const PAN_RING = 1.8;

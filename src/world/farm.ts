@@ -3,10 +3,11 @@ import { grade, patience } from '../state/age';
 import { isles as NL } from '../i18n/nl-isles';
 import { hold as hum, play, voice, type SoundName } from '../lib/sound';
 import { ellipse, INK, mix, type Look, type Pose } from './draw';
-import { drawPerson, faceOf, rideHand } from './doll';
-import { bubbles, dist, type Carry, type Circle, type Held, type Hud, type Inter, type Offer, type Place, type Poke } from './engine';
+import { dollTall, drawPerson, faceOf, rideHand } from './doll';
+import { bubbles, dist, POUR, type Carry, type StreamLook, type Circle, type Held, type Hud, type Inter, type Offer, type Place, type Poke } from './engine';
 import { IsleEngine } from './isle';
-import { freshJob } from './isles/progress';
+import { BARROW_VIEWS, barrowView } from './barrow';
+import { freshJob, puzzlesDone } from './isles/progress';
 import type { FarmDef, FarmJob, FarmTask, FarmText, IsleDef, Pen } from './isles/types';
 import type { Style } from './looks';
 import { SIZE } from './sizes';
@@ -46,9 +47,21 @@ export const CROPS: Record<string, { plant: string; item: string; h: number; sec
 /** What things cost at the market, in coins. */
 export const PRICES: Record<string, number> = {
   carrot: 1, sla: 2, tomaat: 1, aardappel: 1, bonen: 2, pompoen: 3, aardbeien: 3, ei: 1, melk: 2, kaas: 4, brood: 3, 'g-apple': 1, peer: 1, kersen: 2,
+  // Meat costs the most: an animal eats a lot of feed before it gives it.
+  worst: 4, ham: 5, karbonade: 5, spek: 4, kippenpoot: 3, kipfilet: 4, biefstuk: 8, gehakt: 5, burger: 5,
 };
-/** Always for sale: from the cows. Everything else is only there when you brought it to the stall. */
-const BASICS = ['melk', 'kaas'];
+/** From the cows: for sale only when you made it and brought it, like everything else, and few customers ask for it. */
+const DAIRY = ['melk', 'kaas'];
+/** Meat from the slaughterhouse: the same, only when you brought a crate of it to the stall. */
+const MEATS = Object.values(MEAT).flat();
+/** Milk, cheese and meat: few customers want them. */
+const RARE = [...DAIRY, ...MEATS];
+/** How often a customer who could buy dairy or meat picks it all the same: most come for the vegetables, fruit, eggs and bread. */
+const DAIRY_ODDS = 0.2;
+/** How often a customer asks for milk, cheese or meat the stall does not have: you can tell them to try vegetables. */
+const DAIRY_ASK = 0.12;
+/** Seconds of play before a baby animal is grown up (and can be milked, or go to the slaughterhouse). */
+const GROW_UP = 240;
 /** How a thing for sale looks: an egg is just an egg (not the egg in its cup). */
 export const picOf = (art: string) => (art === 'ei' ? 'ei-los' : art);
 /** At most this many wishes wait on the order board at once. */
@@ -100,13 +113,25 @@ const STABLE_H = 280;
 const ST = STABLE_H / 175;
 const FRUIT_SPOTS: [number, number][] = [[-0.22, 0.62], [0.16, 0.72], [0.26, 0.52]];
 const FRUIT_SECS = 25;
+/** The runner ducks: how many, how tall their house is drawn, and how far they swim out on the pond (x, y). */
+const DUCKS = 4;
+const HOK_H = 92;
+const DUCK_POND: [number, number] = [100, 42];
+/**
+ * Droppings: at most this many lie in the orchard at once (never more, the island is not a toilet), a new one
+ * comes about this many seconds apart, and the manure bucket holds this many.
+ */
+const POO_MAX = 4;
+const POO_SECS = 22;
+const PAIL = 3;
 /** The market stall, and its eight crates (two rows of four; see marktkraam-kisten), in the picture's 520 pixels. */
 const STALL_H = 210;
 /** What you really point at for each thing to do: its picture and how tall that is drawn (for how wide it is). */
 const THING: Record<string, [string, number]> = {
   drive: ['trekker', 92], crate: ['marktkraam-kisten', STALL_H], nosale: ['marktkraam-kisten', STALL_H],
-  mill: ['molen', 270], flour: ['molen', 270], vat: ['kaasmakerij', 210], cheese: ['kaasmakerij', 210],
+  mill: ['molen', 270], flour: ['meel', 46], vat: ['kaasmakerij', 210], cheese: ['kaasmakerij', 210],
   heap: ['composthoop', 100], turn: ['composthoop', 100], scoop: ['composthoop', 100], slagerij: ['slagerij', BUTCHER_H],
+  hok: ['eendenhok', HOK_H], hunt: ['eendenhok', HOK_H],
 };
 /** The crates: the back row first, then the front row. Each kind of food gets a crate of its own. */
 const STALL_CRATES: [number, number][] = [
@@ -121,6 +146,20 @@ const BED = { w: 122, h: 66, gap: 36 };
 /** How long a bed stays wet after watering, and how much faster compost makes things grow. */
 const DRY_SECS = 70;
 const COMPOST = 1.7;
+/** The empty compost bucket. */
+const BUCKET = 'compost-leeg';
+/** How many things fit in the wheelbarrow. */
+const BARROW = 3;
+/** What a thing in the wheelbarrow can be taken out for, where it is needed (each just hands it over). */
+const FROM_BARROW = new Set(['mill', 'bake', 'vat', 'heap', 'chemo']);
+/** Pick-ups that can go into the wheelbarrow (by what they become), and the buttons that pick them up. */
+const BARROW_TAKES = /^(egg|flour|bread|cheese|scrap-\d+|poison-\d+|crop-.*|fruit-.*)$/;
+const BARROW_OPS: Record<string, string> = { egg: 'egg', flour: 'flour', bread: 'bread', scrap: 'scrap-0', takepoison: 'poison-0' };
+/** How long filling the bucket at the heap takes, and how many clumps go in. */
+const FILL = 1.6;
+const FILL_CLUMPS = 5;
+/** Compost pours onto a bed like water from the can, only dark and crumbly. */
+const COMPOST_STREAM: StreamLook = { edge: 'rgba(43,29,20,.45)', main: '#6b4426', shine: 'rgba(170,120,75,.85)', drop: '#4a2f1a', ring: 'rgba(110,72,40,.7)', splash: '#5e3f27' };
 /** A can of water is enough for this many beds. */
 const CAN = 3;
 /** How many beds one bag of seeds is good for. */
@@ -132,6 +171,14 @@ const SCOOP = 3;
  * running into them. `LADYBUGS` fill the jar; every bed with aphids gets `PER_BED` of them.
  */
 const LADYBUGS = 8;
+/** The beds the aphids come to (the aphid job's count: these first, then the poisons in the chemobox). */
+const PEST_BEDS = 4;
+/** The ladybugs on a bed: they hop on, eat the aphids one after another, then fly away (see drawHunt). */
+const LICE = 6;
+const HUNT_IN = 0.6;
+const HUNT_GAP = 0.45;
+const HUNT_EAT = HUNT_IN + 0.5 + (LICE - 1) * HUNT_GAP;
+const HUNT_END = HUNT_EAT + 1;
 const PER_BED = 2;
 /**
  * Where they may run, around the hotel: the open grass between the beds above and the pens below,
@@ -200,7 +247,6 @@ const SOW_FIRST = 0.35;
 const SOW_GAP = 0.3;
 const SOW_FLY = 0.32;
 /** How long pouring a can over a bed takes. */
-const POUR = 1.5;
 /** A bird eats the seeds of one planting spot this often; three spots and the bed is empty. */
 const PECK = 8;
 
@@ -223,6 +269,10 @@ type FarmSave = {
   bread: number;
   /** The aphids came already. */
   pests: boolean;
+  /** What lies in the wheelbarrow: anything you can carry, at most BARROW things. */
+  barrow?: Carry[];
+  /** Which poisons (FarmDef.poisons) went into the chemobox, as bits (the end of the aphid job). */
+  chem?: number;
   /** Which of the compost scraps (FarmDef.scraps) are on the heap already, as bits. */
   scraps?: number;
   /** Fed the worms inside the compost heap at least once. */
@@ -241,17 +291,31 @@ type FarmSave = {
   /** Animals that went to the slaughterhouse (gone for good), and the crate of meat waiting there. */
   gone?: Record<Beast, number>;
   meat?: Beast | null;
+  /** Animals born on the farm (when only one of a kind was left), and the ones still small. */
+  born?: Record<Beast, number>;
+  young?: Young[];
   /** What was ever sold at the market, by picture: in the lorry (Truck.tsx) it now comes from the island. */
   sold?: string[];
   /** Looked through the whole lorry and answered its question once. */
   truck?: boolean;
+  /** The runner ducks: their house is open, they live in the orchard now, slug hunts played to the end. */
+  ducks?: {
+    open?: boolean;
+    out?: boolean;
+    hunts?: number;
+    /** Droppings lying in the orchard (at most POO_MAX), and how many were brought to the compost heap. */
+    poo?: [number, number][];
+    manure?: number;
+  };
 };
 type Order = { art: string; n: number; seed: number; kind: 'kid' | 'adult' | 'old'; name: string };
 
-type Walker = { x: number; y: number; tx: number; ty: number; wait: number; flip: boolean; peck: number };
+/** A baby animal, growing up: born when only one of its kind was left. */
+type Young = { b: Beast; age: number };
+type Walker = { x: number; y: number; tx: number; ty: number; wait: number; flip: boolean; peck: number; baby?: Young };
 type Cow = Walker & { trail: [number, number][] };
 /** Offers a button on the farm (see offers): where, how near, the op, its label, picture and height. */
-type Spot = (x: number, y: number, range: number, op: string, label: string, art: string, tall: number, extra?: { i?: number; id?: string; done?: number; of?: number }) => void;
+type Spot = (x: number, y: number, range: number, op: string, label: string, art: string, tall: number, extra?: { i?: number; id?: string; done?: number; of?: number; person?: boolean }) => void;
 /** A bird on a bed: it lands, then pecks up the seeds of one spot every PECK seconds until you chase it off. */
 type Bird = { bed: number; t0: number; leave: number; flee: number; peck: number };
 type Puff = { x: number; y: number; age: number; vx: number; big: number };
@@ -276,6 +340,8 @@ export type Deal = {
   back?: boolean;
   /** What lies in the stall right now, to check against (only for `missing`). */
   stock?: Record<string, number>;
+  /** They ask for milk or cheese that is not there: instead of a wish, you can tell them to try vegetables. */
+  swap?: boolean;
 };
 type Customer = { x: number; y: number; look: Look; name: string; path: [number, number][]; state: 'come' | 'wait' | 'go'; deal: Deal | null; phase: number; flip: boolean; happy: number; kind: Order['kind']; seed: number; back?: boolean; bye?: boolean };
 
@@ -337,9 +403,13 @@ export class FarmEngine extends IsleEngine {
   private serving: Customer | null = null;
   private fieldGlow = 0;
   /** Watering a bed right now: which bed, from when, where the water lands, and how wet it was. */
-  private pour: { bed: number; t0: number; tx: number; ty: number; from: number } | null = null;
+  private pour: { bed: number; t0: number; from: number } | null = null;
   /** Sowing a bed right now, since when, and how many spots already got their seeds (for the puffs). */
   private sowing: { bed: number; t0: number; landed: number } | null = null;
+  /** Beds where ladybugs are eating the aphids right now. */
+  private hunts: { bed: number; t0: number; from: { x: number; y: number }; eaten: number }[] = [];
+  /** The compost bucket being filled at the heap. */
+  private filling: { t0: number } | null = null;
   /** Beds the compost in your hands is still enough for. */
   private scoopLeft = 0;
   /** How many beds the bag of seeds in your hands is still good for (0: a bag from an earlier visit, so full). */
@@ -351,7 +421,6 @@ export class FarmEngine extends IsleEngine {
   /** The ladybug the arrow points at. */
   private aim = -1;
   /** Told already that an empty bed can be sown again. */
-  private toldReplant = false;
   /** Seconds until each orchard tree has a new ripe fruit. */
   private ripening: number[] = [];
   /** Little crumbs of earth jumping up where seeds land. */
@@ -373,6 +442,18 @@ export class FarmEngine extends IsleEngine {
   /** The cow being milked while the milking screen is open. */
   private milking: Walker | null = null;
   private vatFact = 0;
+  /** The runner ducks (job 'eenden'), and the way you walked while they follow you. */
+  /** `tree`: the orchard tree a duck is on its way to, to eat the slugs there (-1: none). */
+  private ducks: (Walker & { follow: boolean; tree?: number })[] = [];
+  /** Which orchard trees still have slugs on them (until the ducks ate them, right after they arrived). */
+  private treeSlugs: boolean[] = [];
+  private duckTrail: [number, number][] = [];
+  /** Seconds until the slug hunt opens, once the ducks reached the trees. */
+  private huntSoon = 0;
+  /** The ducks are eating the slugs off the trees; the hunt opens once they are done. */
+  private huntWait = false;
+  /** Seconds until a duck leaves the next dropping. */
+  private nextPoo = POO_SECS;
 
   constructor(
     canvas: HTMLCanvasElement, t: Strings, style: Style, onHud: (hud: Hud) => void, onPlace: (place: Place, animal?: string) => void,
@@ -393,6 +474,9 @@ export class FarmEngine extends IsleEngine {
     if (this.f.tractor[0] === 1540 && this.f.tractor[1] === 960) this.f.tractor = [...this.fd.tractor] as [number, number];
     this.st.farm = this.f;
     const fd = this.fd;
+    this.canHome();
+    this.bucketHome();
+    this.barrowHome();
     this.fillPens();
     for (let i = 0; i < 3; i++) {
       const [x, y] = this.dryWay(-1, -1, fd.meadow, 60);
@@ -401,11 +485,13 @@ export class FarmEngine extends IsleEngine {
     this.placeCows();
     this.load([
       ...Object.values(CROPS).flatMap((c) => [c.plant, c.item]),
-      ...Object.keys(CROPS).map((c) => `zaad-${c}`), 'g-sprout', 'seeds', 'zaadkar', 'shovel', 'watering-can', 'regenton', 'composthoop', 'composthoop-leeg', 'composthoop-half', 'composthoop-klaar', 'trekker', 'trekker-body', 'trekker-wheel', 'trekker-steer', 'trekker-d', 'trekker-u', 'molen', 'molen-wieken', 'stal', 'stal-vol', 'kippenhok',
-      'marktkraam', 'marktkraam-kisten', 'vrachtwagen', 'vrachtschip', 'havenkraan', ...BOX_ART, 'kist', 'ei', 'ei-los', 'melk', 'kaas', 'brood', 'meel', 'schillen', 'mest', 'compost', 'emmer-klaver', 'luizen', 'luis',
+      ...Object.keys(CROPS).map((c) => `zaad-${c}`), ...this.fd.scraps.map((sc) => sc.art), 'g-sprout', 'seeds', 'zaadkar', 'shovel', 'watering-can', 'regenton', 'composthoop', 'composthoop-leeg', 'composthoop-half', 'composthoop-klaar', 'trekker', 'trekker-body', 'trekker-wheel', 'trekker-steer', 'trekker-d', 'trekker-u', 'molen', 'molen-wieken', 'stal', 'stal-vol', 'kippenhok',
+      'marktkraam', 'marktkraam-kisten', 'vrachtwagen', 'vrachtschip', 'havenkraan', ...BOX_ART, 'kist', 'ei', 'ei-los', 'melk', 'kaas', 'brood', 'meel', 'schillen', 'mest', 'compost', BUCKET, 'chemobox', 'onkruidgif', 'gif-fles', 'kruiwagen', ...BARROW_VIEWS, 'emmer-klaver', 'luizen', 'luis',
       'gifspuit', 'lieveheersbeestjes', 'pot-leeg', 'g-ladybug', 'bijenhotel', 'soja', 'sleutel', 'kip', 'schaap', 'koe', 'g-bird', 'tree', 'g-apple', 'peer', 'kersen', 'bee', 'munt', 'kaasmakerij', 'melkemmer',
       'varken', 'slachthuis', 'slachthuis-open', 'slagerij', ...MEAT.pig, ...MEAT.hen, ...MEAT.cow,
+      'eendenhok', 'loopeend', 'loopeend-pik', 'g-duck', 'naaktslak', 'slak', 'eendenmest', 'mestemmer', 'mestemmer-leeg',
     ]);
+    this.placeDucks();
   }
 
   // ---------- helpers ----------
@@ -421,9 +507,48 @@ export class FarmEngine extends IsleEngine {
     return k >= 0 && (a < 0 || a >= k);
   }
 
+  /** The farm's one watering can: a real thing that lies where you put it down. At first it stands by the rain barrel. */
+  private canSpot(): [number, number] {
+    const [x, y] = this.fd.barrels[0];
+    return [x + 58, y + 22];
+  }
+
+  private isCan(c: Carry | null | undefined): boolean {
+    return c?.kind === 'thing' && c.art === 'watering-can' && !!c.tag?.startsWith('farm:');
+  }
+
+  /** Puts the can by the barrel when it is nowhere: not in your hands and not on the ground of this island. */
+  private canHome() {
+    if (this.isCan(this.s.carry) || this.droppedHere().some((d) => this.isCan(d.carry))) return;
+    const [x, y] = this.canSpot();
+    (this.s.dropped ??= []).push({ carry: { kind: 'thing', art: 'watering-can', tag: tagOf('can-0') }, x, y, isle: this.isleIndex });
+  }
+
+  /** Where the arrow goes when beds need water: the can first, then the barrel to fill it. */
+  private canGoal(): { x: number; y: number; h: number } | null {
+    const hold = this.holding();
+    if (!hold?.startsWith('can-')) {
+      const d = this.droppedHere().find((o) => this.isCan(o.carry));
+      return d ? { x: d.x, y: d.y, h: 40 } : null;
+    }
+    const barrel = this.nearestOf(this.fd.barrels.map(([x, y]) => ({ x, y })));
+    return barrel && { x: barrel.x, y: barrel.y, h: 80 };
+  }
+
   private task(): FarmTask | null {
     const job = this.def.jobs[this.active()];
     return job?.kind === 'farm' ? job.task : null;
+  }
+
+  /** De Waag, the weigh house: its game played to the end does the job 'weigh'. */
+  private waag() {
+    return this.def.props.find((p) => p.room?.game === 'waag') ?? null;
+  }
+
+  override houseDone(key: string) {
+    super.houseDone(key);
+    const spot = this.roomSpots().find((r) => r.key === key);
+    if (spot?.room.game === 'waag') this.count('weigh', spot.x, spot.y - spot.h - 60);
   }
 
   /** Counts one more for the job of this task, if it is the one at hand. */
@@ -481,6 +606,97 @@ export class FarmEngine extends IsleEngine {
   }
 
   /** What the compost in your hands is still good for (a shovel carried over from an earlier visit counts as full). */
+  /** The farm's one compost bucket, full ('compost') or empty ('bucket'). The heap fills it; it never makes a new one. */
+  private isBucket(c: Carry | null | undefined): boolean {
+    return c?.kind === 'thing' && (c.art === 'compost' || c.art === BUCKET) && !!c.tag?.startsWith('farm:');
+  }
+
+  /** The bucket where it lies on this island (none while you hold it). */
+  private bucketLying() {
+    return this.droppedHere().find((d) => this.isBucket(d.carry)) ?? null;
+  }
+
+  /** At first the empty bucket stands by the heap. An older save may have more than one: keep one. */
+  private bucketHome() {
+    const all = this.droppedHere().filter((d) => this.isBucket(d.carry));
+    const keep = this.isBucket(this.s.carry) ? 0 : 1;
+    if (all.length > keep) this.s.dropped = (this.s.dropped ?? []).filter((d) => !all.slice(keep).includes(d));
+    if (keep && !all.length) {
+      const [x, y] = this.fd.heap;
+      (this.s.dropped ??= []).push({ carry: { kind: 'thing', art: BUCKET, tag: tagOf('bucket') }, x: x + 80, y: y + 30, isle: this.isleIndex });
+    }
+  }
+
+  protected override isTool(item: Carry): boolean {
+    // The compost bucket, empty or full: the compost job's own arrow fetches it when it is needed.
+    return this.isBucket(item) || this.isPail(item) || (item.kind === 'thing' && item.tag === tagOf('barrow')) || super.isTool(item);
+  }
+
+  // ---------- the wheelbarrow ----------
+
+  private isBarrow(c: Carry | Held | null | undefined): boolean {
+    return c?.kind === 'thing' && c.tag === tagOf('barrow');
+  }
+
+  private barrowLying() {
+    return this.droppedHere().find((d) => this.isBarrow(d.carry)) ?? null;
+  }
+
+  /** The wheelbarrow stands by the field at first; if it is nowhere (an older save), it is put back there. */
+  private barrowHome() {
+    const at = this.fd.barrow;
+    if (!at || this.isBarrow(this.s.carry) || this.barrowLying()) return;
+    (this.s.dropped ??= []).push({ carry: { kind: 'thing', art: 'kruiwagen', tag: tagOf('barrow') }, x: at[0], y: at[1], isle: this.isleIndex });
+  }
+
+  private barrowLoad(): Carry[] {
+    return (this.f.barrow ??= []);
+  }
+
+  /** What a thing in the wheelbarrow is, as holding() would say it. */
+  private idOf(c: Carry): string {
+    return c.kind === 'thing' && c.tag.startsWith('farm:-1:') ? c.tag.slice('farm:-1:'.length) : '';
+  }
+
+  /** Anything you carry fits in the wheelbarrow (but not the wheelbarrow itself). */
+  private barrowFits(c: Carry | null | undefined): boolean {
+    return c?.kind === 'thing' && !this.isBarrow(c) && this.barrowLoad().length < BARROW;
+  }
+
+  private sellableId(id: string): boolean {
+    return id === 'egg' || id === 'bread' || id === 'cheese' || id.startsWith('fruit-') || (id.startsWith('crop-') && id !== 'crop-schoof');
+  }
+
+  /** Where the wheelbarrow is now: in front of you while you push it, or where it stands. */
+  private barrowAt(): { x: number; y: number } | null {
+    if (this.isBarrow(this.s.carry)) {
+      const side = this.p.facing === 'side' ? (this.p.flip ? -1 : 1) * 40 : 0;
+      return { x: this.p.x + side, y: this.p.y + (this.p.facing === 'down' ? 18 : 4) };
+    }
+    const d = this.barrowLying();
+    return d && { x: d.x, y: d.y };
+  }
+
+  /** Something flies into the wheelbarrow. */
+  private intoBarrow(item: Carry, from: { x: number; y: number }) {
+    this.barrowLoad().push(item);
+    this.flights.push({ t0: this.time, dur: 0.45, from, to: () => { const b = this.barrowAt() ?? from; return { x: b.x, y: b.y - 40 }; }, item: item as Held, scale: 0.6 });
+    play('thud', { vol: 0.5, at: 0.4 });
+    this.save();
+  }
+
+  /** The things in the wheelbarrow, drawn on top of it (it stands at x, y; h is how tall it is drawn). */
+  /** What is in the wheelbarrow, sunk into its tub: drawn before the barrow, so the rim hides the bottom of it. */
+  private drawBarrowLoad(x: number, y: number, h: number, flip = false, ahead = false) {
+    const tub = ahead ? x : x + h * 0.1 * (flip ? -1 : 1); // the tub sits towards the wheel (in the middle seen from behind or in front)
+    const load = this.barrowLoad();
+    load.forEach((c, k) => {
+      if (c.kind !== 'thing') return;
+      const side = k - (load.length - 1) / 2; // one thing in the middle, more side by side
+      this.sprite(c.art, tub + side * h * 0.17, y - h * 0.3 - (side === 0 && load.length > 1 ? 3 : 0), h * 0.36, { shadow: false, rot: side * 0.25 });
+    });
+  }
+
   private scoopLeftNow(): number {
     return this.scoopLeft > 0 ? this.scoopLeft : SCOOP;
   }
@@ -494,8 +710,21 @@ export class FarmEngine extends IsleEngine {
     return c?.kind === 'farm' ? c.id : null;
   }
 
-  private take(what: string, art: string, x: number, y: number) {
-    this.pickUp({ kind: 'thing', art, tag: tagOf(what) }, x, y);
+  /** Where the ground flour stands: beside the mill, outside its picture (so you tap the bag, not the mill). */
+  private flourSpot(): [number, number] {
+    return [this.fd.mill[0] + 125, this.fd.mill[1] + 30];
+  }
+
+  private take(what: string, art: string, x: number, y: number, n = 1) {
+    const item: Carry = n > 1 ? { kind: 'thing', art, tag: tagOf(what), n } : { kind: 'thing', art, tag: tagOf(what) };
+    // Pushing the wheelbarrow with room in it: what you pick up goes in there.
+    if (this.barrowTakes(what)) return this.intoBarrow(item, { x, y });
+    this.pickUp(item, x, y);
+  }
+
+  /** Pushing the wheelbarrow, can this pick-up go into it? Only things it can bring somewhere (stall, Anna, heap, chemobox). */
+  private barrowTakes(what: string): boolean {
+    return this.holding() === 'barrow' && this.barrowLoad().length < BARROW && BARROW_TAKES.test(what);
   }
 
   /** Lets go of what you carry: it flies to (x, y) and is gone. */
@@ -504,7 +733,7 @@ export class FarmEngine extends IsleEngine {
   }
 
   private cowsInside(): number {
-    return this.fd.cows - this.goneOf('cow') - this.f.cows - this.following.length;
+    return this.fd.cows - this.goneOf('cow') + this.bornOf('cow') - this.f.cows - this.following.length;
   }
 
   private placeCows() {
@@ -513,6 +742,7 @@ export class FarmEngine extends IsleEngine {
       const [x, y] = this.dryWay(-1, -1, this.fd.meadow, 70);
       this.grazing.push({ x, y, tx: x, ty: y, wait: Math.random() * 5, flip: false, peck: 0 });
     }
+    this.markYoung('cow');
   }
 
   /**
@@ -552,13 +782,13 @@ export class FarmEngine extends IsleEngine {
   }
 
   private raining(): boolean {
-    return this.wx === 'rain' || this.wx === 'storm';
+    return this.wx === 'drizzle' || this.wx === 'rain' || this.wx === 'storm';
   }
 
   /** Where the seed bag of crop number `k` stands on the cart: the middle of its bottom. */
   /**
    * The pictures in each crate of the stall (by crate number). A kind of food to a crate, the front row first;
-   * with more kinds than crates, two kinds share one. Milk and cheese from the cows are always for sale.
+   * with more kinds than crates, two kinds share one.
    */
   private stallCrates(): string[][] {
     const kinds = this.stallKinds();
@@ -568,10 +798,9 @@ export class FarmEngine extends IsleEngine {
     return crates;
   }
 
-  /** The kinds of food in the stall, in the order they get their crates. */
+  /** The kinds of food in the stall, in the order they get their crates: only what you brought. */
   private stallKinds(): [string, number][] {
-    const kinds = Object.entries(this.f.stock).filter(([art, n]) => n > 0 && !BASICS.includes(art));
-    return [...BASICS.map((art) => [art, 1] as [string, number]), ...kinds];
+    return Object.entries(this.f.stock).filter(([, n]) => n > 0);
   }
 
   /** Where a crate of the stall is in the world: the middle of its floor. */
@@ -579,6 +808,35 @@ export class FarmEngine extends IsleEngine {
     const [x, y] = this.fd.stall;
     const [px, py] = STALL_CRATES[k % STALL_CRATES.length];
     return [x + ((px - 260) / 520) * STALL_H, y - ((520 - py) / 520) * STALL_H];
+  }
+
+  /** How far each bag of seeds is lifted off its shelf: the one you point at comes up a little. */
+  private bagLift = new Map<string, number>();
+  private bagTime = 0;
+
+  /** The bag of seeds the mouse is on (or, without a mouse, the one whose button is up), if any. */
+  private pointedBag(): string | null {
+    const a = this.hover ?? this.near;
+    return a?.isle?.op === 'packet' ? a.isle.id ?? null : null;
+  }
+
+  /** The bag you point at glows on the cart itself (drawThings), not on the ground behind it. */
+  protected override pointPic(a: Inter): { art: string; x: number; y: number; h: number } | null {
+    if (a.isle?.op === 'packet' && a.isle.id) {
+      const [x, y] = this.packetAt(this.fd.crops.indexOf(a.isle.id));
+      return { art: `zaad-${a.isle.id}`, x, y: y - (this.bagLift.get(a.isle.id) ?? 0), h: BAG_H };
+    }
+    // The flour is the bag beside the mill, not the mill.
+    if (a.isle?.op === 'flour') {
+      const [x, y] = this.flourSpot();
+      return { art: 'meel', x, y, h: 46 };
+    }
+    // The butcher's is a building: it lights up with an outline, like a house, not a ring on the ground.
+    if ((a.isle?.op === 'slagerij' || a.isle?.op === 'meatgame') && this.fd.butcher) {
+      const [x, y] = this.fd.butcher;
+      return { art: 'slagerij', x, y, h: BUTCHER_H };
+    }
+    return super.pointPic(a);
   }
 
   private packetAt(k: number): [number, number] {
@@ -613,7 +871,7 @@ export class FarmEngine extends IsleEngine {
   private kitchenJob(): { label: string } | null {
     const job = this.def.jobs[this.active()];
     if (job?.kind !== 'craft' || !job.doors.some((d) => d.art === 'boerderij')) return null;
-    if (job.doors.length === 1 && this.st.jobs[this.active()].slice(0, job.puzzles.length).every(Boolean)) return null;
+    if (job.doors.length === 1 && puzzlesDone(job, this.st.jobs[this.active()])) return null;
     return { label: this.jt(job).labels?.[0] ?? '' };
   }
 
@@ -632,6 +890,43 @@ export class FarmEngine extends IsleEngine {
 
   protected override ambient(dt: number) {
     super.ambient(dt);
+    // The ladybugs at work: a crunch for every aphid, and the bed counts once they fly off.
+    for (const h of [...this.hunts]) {
+      const q = this.time - h.t0;
+      const [bx, by] = this.fd.beds[h.bed];
+      while (h.eaten < LICE && q >= HUNT_IN + 0.5 + h.eaten * HUNT_GAP) {
+        const at = this.lousePos(h.bed, h.eaten, h.t0 + HUNT_IN + 0.5 + h.eaten * HUNT_GAP);
+        h.eaten += 1;
+        play('tok', { vol: 0.35, rate: 1.3 + Math.random() * 0.3 });
+        this.burst(at.x, at.y - 4, 4, '#8bc34a');
+      }
+      if (q >= HUNT_END) {
+        this.hunts.splice(this.hunts.indexOf(h), 1);
+        this.burst(bx, by - 30, 10, '#e8473b');
+        if (!this.count('pests', bx, by - 50)) play('good');
+      }
+    }
+    // A bed saved while its ladybugs were still at work and you left: it counts all the same.
+    if (this.task() === 'pests' && this.f.pests && !this.hunts.length && !this.f.beds.some((b) => b.bugs)) {
+      const j = this.active();
+      // The beds count first, then each poison in the chemobox.
+      const want = PEST_BEDS + this.chemCount();
+      if (this.st.jobs[j][0] < want) {
+        this.st.jobs[j][0] = want - 1;
+        this.count('pests', this.fd.bugs[0], this.fd.bugs[1] - 60);
+      }
+    }
+    // The compost job counts the beds with compost in them: a bed spread while the count was not running
+    // (an older save, a job that moved) still counts, so the job can always finish.
+    if (this.task() === 'compost') {
+      const j = this.active();
+      const fed = this.f.beds.filter((b) => b.soil === 2).length;
+      if (this.st.jobs[j][0] < fed) {
+        this.st.jobs[j][0] = fed - 1;
+        const [hx, hy] = this.fd.heap;
+        this.count('compost', hx, hy - 60);
+      }
+    }
     if (this.driving) this.tractorRoll += this.rideDist - this.lastRide;
     this.lastRide = this.rideDist;
     const f = this.f;
@@ -700,8 +995,6 @@ export class FarmEngine extends IsleEngine {
     }
     const w = this.pour;
     if (w) f.beds[w.bed].water = Math.max(f.beds[w.bed].water, w.from + (1 - w.from) * Math.min(1, Math.max(0, (t - w.t0 - 0.5) / (POUR - 0.5))));
-    // The engine sprinkles a few drops from the hand while pouring; on the farm the stream does that.
-    if (w) this.sparks = this.sparks.filter((k) => !(k.colour === '#3aa0e6' && k.life === 0.45));
     f.beds.forEach((b, i) => {
       if (wet && b.soil > 0) b.water = 1;
       // Rain on freshly sown seeds counts as watering them.
@@ -726,17 +1019,20 @@ export class FarmEngine extends IsleEngine {
         this.bedsWhere((b) => b.crop === null).slice(0, 4 - sick.length).forEach((p) => Object.assign(f.beds[p.i], { soil: Math.max(1, f.beds[p.i].soil), crop: 'sla', grow: 0.4, water: 1, counted: true }));
         sick = this.bedsWhere((b) => b.crop !== null).map((p) => p.i);
       }
-      sick.slice(0, 4).forEach((i) => (f.beds[i].bugs = true));
+      sick.slice(0, PEST_BEDS).forEach((i) => (f.beds[i].bugs = true));
       this.save();
     }
 
     if (this.loose.length) this.chase(dt);
+    this.duckStep(dt);
+    this.duckPoo(dt);
 
     // The orchard: fruit ripens on the trees, a new one every FRUIT_SECS, up to three a tree.
     const fruit = (f.fruit ??= fd.orchard.map(() => FRUIT_SPOTS.length));
     fd.orchard.forEach((_, i) => {
       if ((fruit[i] ?? 0) >= FRUIT_SPOTS.length) return;
-      this.ripening[i] = (this.ripening[i] ?? FRUIT_SECS) - dt;
+      // With the ducks in the orchard the trees keep their leaves and get manure: the fruit comes faster.
+      this.ripening[i] = (this.ripening[i] ?? FRUIT_SECS) - dt * (f.ducks?.out ? 1.6 : 1);
       if (this.ripening[i] > 0) return;
       this.ripening[i] = FRUIT_SECS;
       fruit[i] = (fruit[i] ?? 0) + 1;
@@ -930,6 +1226,7 @@ export class FarmEngine extends IsleEngine {
     ];
     if (this.cowsInside() > 0) all.push(['koe', fd.stable[0], fd.stable[1]]);
     if (this.led) all.push([BEAST_ART[this.led.beast], this.led.w.x, this.led.w.y]);
+    this.ducks.forEach((k) => all.push(['g-duck', k.x, k.y]));
     if (this.reached(40)) fd.orchard.forEach(([x, y]) => all.push(['bee', x, y - 60]));
     const near = all.filter(([, x, y]) => dist(this.p.x, this.p.y, x, y) < 400);
     if (!near.length) return;
@@ -1278,7 +1575,7 @@ export class FarmEngine extends IsleEngine {
       // Someone with more than one wish waits until all of it is there.
       const ready = this.orders().find((o) => this.orderReady(o.seed) && !this.customers.some((c) => c.back && c.seed === o.seed));
       if (ready && here.length < 3) this.comeShop(ready.seed, ready.kind, ready.name, true);
-      else if (this.nextCustomer <= 0 && here.length < room) {
+      else if (this.nextCustomer <= 0 && here.length < room && this.worthComing()) {
         this.nextCustomer = done ? 25 + Math.random() * 20 : 5;
         const seed = Math.floor(Math.random() * 100000);
         const kind = (['kid', 'adult', 'old', 'adult'] as const)[seed % 4];
@@ -1325,14 +1622,34 @@ export class FarmEngine extends IsleEngine {
     return (this.f.orders ??= []);
   }
 
+  /** How many customers have a wish on the order board (one wish may be several things). */
+  private orderCount(): number {
+    return new Set(this.orders().map((o) => o.seed)).size;
+  }
+
   /** Everything this customer asked for lies in the stall. */
   private orderReady(seed: number): boolean {
     return this.orders().filter((o) => o.seed === seed).every((o) => this.has(o.art) >= o.n);
   }
 
-  /** How many of a thing the stall has: milk and cheese always, the rest as far as you brought it. */
+  /** How many of a thing the stall has: as many as you brought. */
   private has(art: string): number {
-    return BASICS.includes(art) ? 99 : this.f.stock[art] ?? 0;
+    return this.f.stock[art] ?? 0;
+  }
+
+  /** What lies in the stall to sell now: priced, and not all kept for a wish on the order board. */
+  private forSale(): string[] {
+    return Object.keys(this.f.stock).filter((art) => PRICES[art] && this.free(art) > 0);
+  }
+
+  /** A new customer has something to come for: food in the stall, or room on the order board for a wish. */
+  private worthComing(): boolean {
+    return this.forSale().length > 0 || (this.orderCount() < MAX_ORDERS && this.wishes().length > 0);
+  }
+
+  /** What a customer may wish for now: what the farm makes, not on the board yet, and short in the stall. */
+  private wishes(): string[] {
+    return this.producible().filter((art) => !this.orders().some((o) => o.art === art) && this.free(art) < 3);
   }
 
   /** How many of a thing are free to sell: what is kept for a wish on the order board does not count. */
@@ -1365,10 +1682,10 @@ export class FarmEngine extends IsleEngine {
    * The market screen closed: `paid` when the sum was right, `order` when the stall did not have it and the
    * wish went on the order board, `later` when you closed it.
    */
-  marketDone(result: 'paid' | 'order' | 'later') {
+  marketDone(result: 'paid' | 'order' | 'later' | 'swap'): boolean {
     const c = this.serving;
     this.serving = null;
-    if (!c || !c.deal || result === 'later') return;
+    if (!c || !c.deal || result === 'later') return false;
     const leave = () => {
       c.state = 'go';
       c.happy = this.time;
@@ -1377,16 +1694,30 @@ export class FarmEngine extends IsleEngine {
       this.customers.filter((o) => o.state !== 'go').forEach((o, k) => o.path.push([this.fd.stall[0] + 60 + k * 70, this.fd.stall[1] + 90 + k * 20]));
     };
     const [sx, sy] = this.fd.stall;
+    // Talked out of the milk or cheese: they buy vegetables (or fruit, eggs, bread) instead, a new sum on the same
+    // screen; with none of those in the stall they come back another time.
+    if (result === 'swap') {
+      play('good');
+      if (this.forSale().some((art) => !RARE.includes(art))) {
+        c.deal = this.makeDeal(c, true);
+        this.serving = c;
+        return true;
+      }
+      c.bye = true;
+      leave();
+      this.note(fmt(this.ft.market.vegLater, { name: c.name }));
+      return false;
+    }
     if (result === 'order') {
-      const it = c.deal.items[0];
-      if (!c.back && this.orders().length < MAX_ORDERS) this.orders().push({ art: it.art, n: it.n, seed: c.seed, kind: c.kind, name: c.name });
+      const items = c.deal.items;
+      if (!c.back && this.orderCount() < MAX_ORDERS) for (const it of items) this.orders().push({ art: it.art, n: it.n, seed: c.seed, kind: c.kind, name: c.name });
       c.bye = true;
       leave();
       play('write');
       this.poked.set('stall', { t0: this.time, how: 'bounce' });
-      this.note(`${fmt(this.ft.market.ordered, { name: c.name })} ${this.howTo(it.art)}`);
+      this.note([fmt(this.ft.market.ordered, { name: c.name }), ...items.map((it) => this.howTo(it.art))].join(' '));
       this.save();
-      return;
+      return false;
     }
     for (const it of c.deal.items) if (this.f.stock[it.art]) this.f.stock[it.art] = Math.max(0, this.f.stock[it.art] - it.n);
     this.f.sold = [...new Set([...(this.f.sold ?? []), ...c.deal.items.map((it) => it.art)])];
@@ -1401,6 +1732,7 @@ export class FarmEngine extends IsleEngine {
       this.earn(1, sx, sy - 120);
       this.save();
     }
+    return false;
   }
 
   /** What was ever sold at the market (see Truck.tsx). */
@@ -1479,12 +1811,13 @@ export class FarmEngine extends IsleEngine {
 
   /** A grazing cow that has milk (again). */
   private milkable(c: Walker): boolean {
+    if (c.baby) return false;
     const at = this.milkedAt.get(c);
     return at === undefined || this.time - at > MILK_SECS;
   }
 
   /** Makes up what a customer wants, harder the more customers you helped. */
-  private makeDeal(c: Customer): Deal {
+  private makeDeal(c: Customer, noDairy = false): Deal {
     const served = this.f.served;
     // Age (see state/age.ts): six and seven keep to counting and adding up, more slowly, and never have to
     // give change; nine and ten skip the very first, easiest customers.
@@ -1493,7 +1826,7 @@ export class FarmEngine extends IsleEngine {
     const level = g <= 1 ? (served < 3 ? 1 : served < 6 ? 2 : 3) : Math.max(g >= 3 ? 2 : 1, usual);
     const coins = level === 1 ? [1, 2] : level === 2 ? [1, 2, 5] : [1, 2, 5, 10];
     const base = { name: c.name, look: c.look, coins, level };
-    const stock = () => Object.fromEntries([...Object.entries(this.f.stock).filter(([, n]) => n > 0), ...BASICS.map((a) => [a, 1])]);
+    const stock = () => Object.fromEntries(Object.entries(this.f.stock).filter(([, n]) => n > 0));
     // Back for a wish: do you have it now?
     const mine = c.back ? this.orders().filter((o) => o.seed === c.seed) : [];
     if (mine.length) {
@@ -1504,19 +1837,43 @@ export class FarmEngine extends IsleEngine {
       return { ...base, items, back: true, pays: level >= 4 ? (total < 10 ? 10 : 20) : undefined };
     }
     // Sometimes they want something the stall does not have (enough of): you can't sell it, but you can grow it.
-    const wishes = this.producible().filter((art) => !this.orders().some((o) => o.art === art) && this.free(art) < 3);
-    if (served >= 1 && this.orders().length < MAX_ORDERS && wishes.length && Math.random() < 0.35) {
-      const art = wishes[Math.floor(Math.random() * wishes.length)];
-      const n = Math.max(this.free(art) + 1, 1 + Math.floor(Math.random() * 2));
-      return { ...base, items: [{ art, n, price: PRICES[art] }], missing: true, stock: stock() };
+    // With nothing in the stall at all, that is what they came for.
+    const wishes = this.wishes();
+    const pool = this.forSale().filter((art) => !noDairy || !RARE.includes(art));
+    // Now and then milk, cheese or (once the slaughterhouse is open) meat, when the stall has not got (enough of)
+    // it: no wish, you can offer vegetables.
+    const dairy = [...DAIRY, ...(this.reachedTask('butcher') ? MEATS : [])].filter((art) => this.free(art) < 2);
+    if (!noDairy && !c.back && served >= 1 && dairy.length && Math.random() < DAIRY_ASK) {
+      const art = dairy[Math.floor(Math.random() * dairy.length)];
+      return { ...base, items: [{ art, n: Math.max(this.free(art) + 1, 1 + Math.floor(Math.random() * 2)), price: PRICES[art] }], missing: true, swap: true, stock: stock() };
     }
-    // What there is: your own harvest first (as far as it is not kept for a wish), and always milk and cheese.
-    const grown = Object.keys(this.f.stock).filter((art) => PRICES[art] && !BASICS.includes(art) && this.free(art) > 0);
-    const pool = [...new Set([...grown, ...BASICS])];
-    const pick = (cheap: number) => {
-      const ok = pool.filter((art) => PRICES[art] <= cheap);
-      const own = ok.filter((a) => grown.includes(a));
-      const from = own.length && Math.random() < 0.7 ? own : ok;
+    const wish = !noDairy && (!pool.length || (served >= 1 && Math.random() < 0.35));
+    const wishFor = (from: string[]) => {
+      const one = (art: string) => ({ art, n: Math.max(this.free(art) + 1, 1 + Math.floor(Math.random() * 2)), price: PRICES[art] });
+      const art = from[Math.floor(Math.random() * from.length)];
+      const items = [one(art)];
+      // After the first few customers a wish is often two things, from different corners of the island when it
+      // can be (carrots from the beds and apples from the orchard, or an egg from the hen house): a little errand.
+      // The second thing is anything the island makes, not only what the stall is short of (a few at most).
+      const others = this.producible().filter((a) => a !== art && !this.orders().some((o) => o.art === a) && this.free(a) < 4);
+      const corner = (a: string) => (ORCHARD.includes(a) ? 'fruit' : a === 'ei' || a === 'brood' ? a : 'bed');
+      const far = others.filter((a) => corner(a) !== corner(art));
+      if (served >= 2 && others.length && Math.random() < 0.6) {
+        const from2 = far.length ? far : others;
+        items.push(one(from2[Math.floor(Math.random() * from2.length)]));
+      }
+      return { ...base, items, missing: true, stock: stock() };
+    };
+    if (wish && this.orderCount() < MAX_ORDERS && wishes.length) return wishFor(wishes);
+    // The stall sold out while they stood in line, and the order board is full: they ask, and go home without.
+    if (!pool.length) return wishFor(wishes.length ? wishes : this.producible());
+    // What lies in the stall (as far as it is not kept for a wish). Milk and cheese only now and then.
+    const pick = (cheap: number, not: string[] = []) => {
+      const left = pool.filter((art) => !not.includes(art));
+      const ok = left.filter((art) => PRICES[art] <= cheap);
+      const some = ok.length ? ok : left;
+      const plain = some.filter((art) => !RARE.includes(art));
+      const from = plain.length && Math.random() >= DAIRY_ODDS ? plain : some;
       return from[Math.floor(Math.random() * from.length)];
     };
     const items: Deal['items'] = [];
@@ -1525,15 +1882,15 @@ export class FarmEngine extends IsleEngine {
     const max = level === 1 ? 6 : level === 2 ? 10 : level === 3 ? 18 : level === 4 ? 9 : 17;
     if (level === 1) {
       const art = pick(2);
-      add(art, 2 + Math.floor(Math.random() * 2));
+      if (art) add(art, 2 + Math.floor(Math.random() * 2));
     } else {
-      const kinds = level >= 3 ? 2 + Math.floor(Math.random() * 2) : 2;
-      for (let k = 0; k < kinds && items.length < kinds; k++) {
-        const art = pick(4);
-        if (items.some((it) => it.art === art)) continue;
+      // Two or three kinds, as far as the stall has them.
+      const kinds = Math.min(pool.length, level >= 3 ? 2 + Math.floor(Math.random() * 2) : 2);
+      while (items.length < kinds) {
+        const art = pick(4, items.map((it) => it.art));
+        if (!art) break;
         add(art, 1 + Math.floor(Math.random() * (level >= 3 ? 3 : 2)));
       }
-      if (items.length < 2) add(items[0]?.art === 'melk' ? 'kaas' : 'melk', 1);
     }
     // Not more than the level can count to.
     let total = items.reduce((s, it) => s + it.n * it.price, 0);
@@ -1588,6 +1945,11 @@ export class FarmEngine extends IsleEngine {
   protected override actSound(kind: 'dig' | 'pour' | 'dip' | 'turn' | 'shake', dur: number, item: Held) {
     const art = item.kind === 'thing' ? item.art : '';
     if (art === 'compost') return play(kind === 'dip' ? 'dig' : 'squish');
+    // Filling the bucket: a scoop of compost for each clump that goes in.
+    if (art === BUCKET && kind === 'dip') {
+      for (let k = 0; k < FILL_CLUMPS; k++) play(k % 2 ? 'squish' : 'dig', { at: 0.12 + k * ((FILL - 0.5) / FILL_CLUMPS), vol: 0.55 });
+      return;
+    }
     super.actSound(kind, dur, item);
     if (art === 'lieveheersbeestjes') play('flutter', { at: 0.3 });
   }
@@ -1806,11 +2168,39 @@ export class FarmEngine extends IsleEngine {
   // ---------- what can be done ----------
 
   protected override offers(offer: Offer, at: { x: number; y: number } = this.p) {
+    this.farmOffers(offer, at);
+    // Pushing the wheelbarrow: what is in it can be handed over where it is needed, as if you carried it.
+    const load = this.barrowLoad();
+    if (this.holding() !== 'barrow' || !load.length) return;
+    const barrow = this.s.carry;
+    const seen = new Set<string>();
+    // Nothing for sale in it? At the stall it says why, as for the thing in your hands (wheat: to the mill first).
+    const forSale = load.some((c) => this.sellableId(this.idOf(c)));
+    let told = false;
+    load.forEach((c, k) => {
+      if (seen.has(this.idOf(c))) return;
+      seen.add(this.idOf(c));
+      this.s.carry = c;
+      this.farmOffers((kind, x, y, range, extra) => {
+        if (kind !== 'isle' || !extra?.isle) return;
+        const op = extra.isle.op;
+        if (op === 'nosale' && (forSale || told)) return;
+        if (op === 'nosale') told = true;
+        if (FROM_BARROW.has(op) || op === 'nosale') offer(kind, x, y, range, { ...extra, isle: { ...extra.isle, from: k } });
+      }, at);
+    });
+    this.s.carry = barrow;
+  }
+
+  private farmOffers(offer: Offer, at: { x: number; y: number } = this.p) {
     // While Anna is waiting for your flour, or holds out the bread, pressing her does that instead of a chat.
     const annaWants = this.reachedTask('harvest') && (this.holding() === 'flour' || (this.s.carry === null && this.f.bread > 0));
     // In the kitchen job, Anna herself takes you in: pressing her opens the kitchen (as the farmhouse door does).
     const kitchen = this.kitchenJob();
+    // With the crate of meat in your hands (or waiting in his shop), pressing Ruud hands it over, not a chat.
+    const ruudWants = !!this.fd.slaughter && !!this.fd.butcher && !this.inside && !this.ruudTrip && (this.holding() === 'meat' || this.meatIn);
     super.offers((kind, x, y, range, extra) => {
+      if (extra?.isle?.op === 'talk' && extra.isle.id === 'ruud' && ruudWants) return;
       if (extra?.isle?.op === 'talk' && extra.isle.id === 'anna') {
         if (annaWants) return;
         if (kitchen) return offer(kind, x, y, range, { ...extra, isle: { ...extra.isle, op: 'enter', i: 0, label: kitchen.label } });
@@ -1827,7 +2217,7 @@ export class FarmEngine extends IsleEngine {
     const L = this.ft.labels;
     const hold = this.holding();
     const busy = this.s.carry !== null;
-    const isle = (x: number, y: number, range: number, op: string, label: string, art: string, tall: number, extra: { i?: number; id?: string; done?: number; of?: number } = {}) => {
+    const isle = (x: number, y: number, range: number, op: string, label: string, art: string, tall: number, extra: { i?: number; id?: string; done?: number; of?: number; person?: boolean } = {}) => {
       // The picture of the thing itself says how wide it is, so its corners can be tapped too
       // (with full hands the thing is named in `id`).
       const pic = THING[op === 'full' ? extra.id ?? '' : op];
@@ -1837,8 +2227,8 @@ export class FarmEngine extends IsleEngine {
      * Something you need free hands for. With your hands full it still answers when you press it (a little
      * less eagerly than what you can do with what you hold): it tells you to put that away first.
      */
-    const hands = (x: number, y: number, range: number, op: string, label: string, art: string, tall: number, extra: { i?: number; id?: string; done?: number; of?: number } = {}) =>
-      busy ? isle(x, y, range * 0.6, 'full', label, art, tall, { ...extra, id: op }) : isle(x, y, range, op, label, art, tall, extra);
+    const hands = (x: number, y: number, range: number, op: string, label: string, art: string, tall: number, extra: { i?: number; id?: string; done?: number; of?: number; person?: boolean } = {}) =>
+      busy && !this.barrowTakes(BARROW_OPS[op] ?? '') ? isle(x, y, range * 0.6, 'full', label, art, tall, { ...extra, id: op }) : isle(x, y, range, op, label, art, tall, extra);
 
     // The tractor: get on once you have the key, get off anywhere.
     // Getting off only shows once the tractor stands still, not while you drive.
@@ -1854,10 +2244,13 @@ export class FarmEngine extends IsleEngine {
     // Sowing and watering: from the sowing job on, always.
     if (this.reachedTask('sow')) {
       // The bags on the cart: take one straight off it (with another bag in your hands, you swap).
+      // You take a bag from the front of the cart: standing behind it or beside it, no bag button stays up.
+      // (The mouse can still point at any bag from anywhere.)
+      const behind = at === this.p && (at.y < fd.seeds[1] - 10 || Math.abs(at.x - fd.seeds[0]) > CART_H * 0.55);
       fd.crops.forEach((crop, k) => {
-        if (hold === `packet-${crop}`) return;
+        if (hold === `packet-${crop}` || behind) return;
         const [x, y] = this.packetAt(k);
-        (busy && !hold?.startsWith('packet-') && !hold?.startsWith('can-') ? hands : isle)(x, y, 150, 'packet', fmt(L.packet, { crop: this.ft.crops[crop] }), `zaad-${crop}`, BAG_H, { id: crop });
+        (busy && !hold?.startsWith('packet-') ? hands : isle)(x, y, 150, 'packet', fmt(L.packet, { crop: this.ft.crops[crop] }), `zaad-${crop}`, BAG_H, { id: crop });
       });
       if (hold?.startsWith('packet-')) {
         f.beds.forEach((b, i) => b.soil > 0 && !b.crop && isle(...bed(i), 'sow', L.sow, `zaad-${hold.slice(7)}`, 30, { i, done: SEEDS - this.seedLeftNow(), of: SEEDS }));
@@ -1865,7 +2258,10 @@ export class FarmEngine extends IsleEngine {
         f.beds.forEach((b, i) => b.soil === 0 && !b.crop && this.reachedTask('harvest') && isle(...bed(i), 'hard', L.sow, `zaad-${hold.slice(7)}`, 30, { i }));
       }
       const can = hold?.startsWith('can-') ? Number(hold.split('-')[1]) : 0;
-      if (!hold?.startsWith('can-') || can < CAN) fd.barrels.forEach(([x, y], i) => (hold?.startsWith('can-') || hold?.startsWith('packet-') ? isle : hands)(x, y, 60, 'fill', L.fill, 'watering-can', 70, { i }));
+      // The barrel fills the can you bring; without the can, it tells you to fetch it.
+      if (hold?.startsWith('can-')) {
+        if (can < CAN) fd.barrels.forEach(([x, y], i) => isle(x, y, 60, 'fill', L.fill, 'watering-can', 70, { i }));
+      } else if (!busy) fd.barrels.forEach(([x, y], i) => isle(x, y, 60, 'needcan', L.fill, 'regenton', 74, { i }));
       // Any bed with something growing in it can have water, also when it is still wet (or it rains).
       if (can > 0) f.beds.forEach((b, i) => b.crop && b.grow < 1 && isle(...bed(i), 'water', L.water, 'watering-can', 40, { i, done: CAN - can, of: CAN }));
     }
@@ -1883,7 +2279,11 @@ export class FarmEngine extends IsleEngine {
         hands(hx, hy, 80, 'turn', L.turn, 'shovel', 100, { done: f.heap - LOADS, of: TURNS });
       } else {
         // Only while a bed still wants compost: after that the heap is for looking at the worms again.
-        if (hold !== 'compost' && f.beds.some((b) => b.soil === 1)) hands(hx, hy, 80, 'scoop', L.scoop, 'compost', 100);
+        // One bucket at a time: with the bucket put down somewhere, the heap sends you to it.
+        // You bring the empty bucket, the heap fills it; without the bucket it tells you to fetch it.
+        // With the empty bucket in your hands the heap always fills it.
+        if (hold === 'bucket') isle(hx, hy, 80, 'scoop', L.scoop, 'compost', 100);
+        else if (!busy && f.beds.some((b) => b.soil === 1)) isle(hx, hy, 80, 'needbucket', L.scoop, 'composthoop-klaar', 100);
         if (hold === 'compost') f.beds.forEach((b, i) => b.soil === 1 && isle(...bed(i), 'spread', L.spread, 'compost', 30, { i, done: SCOOP - this.scoopLeftNow(), of: SCOOP }));
       }
     }
@@ -1894,34 +2294,53 @@ export class FarmEngine extends IsleEngine {
       // An empty jar without ladybugs running about (after a reload): let them out again.
       if (hold === 'jar' && !this.loose.length) isle(bx, by, 60, 'ladybugs', L.ladybugs, 'pot-leeg', 80);
       else if (hold !== 'jar' && hold !== 'ladybugs') hands(bx, by, 60, 'ladybugs', L.ladybugs, 'pot-leeg', 80);
-      if (!busy) isle(fd.poison[0], fd.poison[1], 50, 'poison', L.poison, 'gifspuit', 50);
+      const [px, py] = fd.poisons[0].at;
+      if (!busy) isle(px, py, 50, 'poison', L.poison, 'gifspuit', 50);
       if (hold === 'ladybugs') f.beds.forEach((b, i) => b.bugs && isle(...bed(i), 'free', L.free, 'lieveheersbeestjes', 40, { i, done: Math.ceil((LADYBUGS - this.jarLeftNow()) / PER_BED), of: LADYBUGS / PER_BED }));
+    }
+
+    // The aphids are gone: the poison spray was not needed, so it goes away, into the red box for chemical waste.
+    if (this.aphidsGone()) {
+      fd.poisons.forEach((p, k) => this.poisonHome(k) && hands(p.at[0], p.at[1], 44, 'takepoison', L.takePoison ?? '', p.art, 46, { i: k }));
+      if (hold?.startsWith('poison-')) isle(fd.chemo[0], fd.chemo[1], 70, 'chemo', L.chemo ?? '', fd.poisons[Number(hold.slice(7))].art, 60);
     }
 
     // Fruit from the orchard: pick one at a time (from the harvest on).
     if (this.reachedTask('harvest')) {
-      fd.orchard.forEach(([x, y], i) => (f.fruit?.[i] ?? 0) > 0 && hands(x, y, 70, 'fruit', L.pick, ORCHARD[i % ORCHARD.length], TREE_H, { i }));
+      const room = hold === 'barrow' && this.barrowLoad().length < BARROW;
+      fd.orchard.forEach(([x, y], i) => (f.fruit?.[i] ?? 0) > 0 && (room ? isle : hands)(x, y, 70, 'fruit', L.pick, ORCHARD[i % ORCHARD.length], TREE_H, { i }));
     }
 
     // Harvest, the mill, the kitchen, the crates.
     if (this.reachedTask('harvest')) {
-      f.beds.forEach((b, i) => this.ripe(b) && hands(...bed(i), 'pick', L.pick, CROPS[b.crop!].item, CROPS[b.crop!].h, { i }));
+      // Pushing the wheelbarrow: what you pick goes straight into it.
+      const room = hold === 'barrow' && this.barrowLoad().length < BARROW;
+      f.beds.forEach((b, i) => this.ripe(b) && (room ? isle : hands)(...bed(i), 'pick', L.pick, CROPS[b.crop!].item, CROPS[b.crop!].h, { i }));
+      // A bed emptied by the harvest, with free hands: tap it and it tells what it needs (new compost, then seeds).
+      if (!busy) f.beds.forEach((b, i) => !b.crop && b.soil === 1 && isle(...bed(i), 'empty', L.empty ?? '', 'compost', 30, { i }));
       const [mx, my] = fd.mill;
       if (hold === 'crop-schoof') isle(mx + 30, my, 90, 'mill', L.mill, 'schoof', 200);
-      if (f.flour > 0 && hold !== 'crop-schoof') hands(mx + 30, my, 90, 'flour', L.flour, 'meel', 200);
+      const [fx, fy] = this.flourSpot();
+      if (f.flour > 0 && hold !== 'crop-schoof') hands(fx, fy, 60, 'flour', L.flour, 'meel', 46);
       // Anna bakes: you hand her the flour, and she gives you the bread.
       const [ax, ay] = this.anna();
       if (hold === 'flour' && !this.annaTrip) isle(ax, ay, 66, 'bake', L.bake, 'meel', 110);
       if (f.bread > 0 && hold !== 'flour') hands(ax, ay, 66, 'bread', L.bread, 'brood', 110);
     }
-    const sellable = hold === 'egg' || hold === 'bread' || hold === 'cheese' || hold?.startsWith('fruit-') || (hold?.startsWith('crop-') && hold !== 'crop-schoof');
+    // Something in your hands and the wheelbarrow standing about with room in it: drop it in.
+    const lyingBarrow = this.barrowLying();
+    if (lyingBarrow && this.barrowFits(this.s.carry) && this.s.carry?.kind === 'thing') isle(lyingBarrow.x, lyingBarrow.y, 60, 'tobarrow', L.tobarrow ?? '', this.s.carry.art, 50);
+    // The wheelbarrow at the stall: everything in it that is for sale goes into the crates at once.
+    const forSale = this.barrowLoad().filter((c) => this.sellableId(this.idOf(c)));
+    if (hold === 'barrow' && forSale.length && forSale[0].kind === 'thing') isle(fd.stall[0], fd.stall[1], 110, 'unload', L.unload ?? '', forSale[0].art, STALL_H);
+    const sellable = hold === 'egg' || hold === 'bread' || hold === 'cheese' || (hold === 'meat' && this.extraMeat()) || hold?.startsWith('fruit-') || (hold?.startsWith('crop-') && hold !== 'crop-schoof');
     if (sellable) {
       const art = this.s.carry?.kind === 'thing' ? this.s.carry.art : 'kist';
       isle(fd.stall[0], fd.stall[1], 110, 'crate', L.crate, art, STALL_H);
     }
 
     // Something that is not for sale, brought to the stall: it says where it should go instead.
-    if (busy && !sellable) isle(fd.stall[0], fd.stall[1], 110, 'nosale', L.nosale ?? '', this.s.carry?.kind === 'thing' ? this.s.carry.art : 'kist', STALL_H);
+    if (busy && !sellable && hold !== 'barrow') isle(fd.stall[0], fd.stall[1], 110, 'nosale', L.nosale ?? '', this.s.carry?.kind === 'thing' ? this.s.carry.art : 'kist', STALL_H);
 
     // Holding something you cannot use now? Put it back where it came from, so your hands are free again.
     const back = (x: number, y: number, range: number, art: string, tall: number) => isle(x, y, range, 'putback', L.putBack, art, tall);
@@ -1934,10 +2353,9 @@ export class FarmEngine extends IsleEngine {
       const sc = fd.scraps[Number(hold.slice(6))];
       back(sc.at[0], sc.at[1], 56, sc.art, 50);
     }
-    if (hold === 'compost') back(fd.heap[0], fd.heap[1], 80, 'compost', 100);
     if (hold === 'ladybugs') back(fd.bugs[0], fd.bugs[1], 60, 'lieveheersbeestjes', 80);
     if (hold === 'jar') back(fd.bugs[0], fd.bugs[1], 60, 'pot-leeg', 80);
-    if (hold === 'flour') back(fd.mill[0] + 30, fd.mill[1], 90, 'meel', 200);
+    if (hold === 'flour') back(...this.flourSpot(), 60, 'meel', 46);
 
     // The cows.
     if (this.task() === 'herd' && this.st.tools.includes(this.active()) && this.cowsInside() > 0 && this.following.length < 2) {
@@ -1951,8 +2369,12 @@ export class FarmEngine extends IsleEngine {
       const milk = f.milk ?? 0;
       if (milk < VAT && this.nextBeast() !== 'cow') this.grazing.forEach((c, i) => this.milkable(c) && hands(c.x, c.y, 60, 'milk', L.milk, 'koe', 74, { i }));
       if (hold === 'milk' && milk < VAT) isle(dx, dy, 100, 'vat', L.vat, 'melkemmer', 210, { done: milk, of: VAT });
-      if (milk >= VAT) hands(dx, dy, 100, 'cheese', L.cheese, 'kaasmakerij', 210);
+      // Without a full vat the door still says what it is for: pressing it tells you to milk a cow first.
+      if (milk >= VAT || hold !== 'milk') hands(dx, dy, 100, 'cheese', L.cheese, 'kaasmakerij', 210);
     }
+
+    // The duck house by the pond, and the ducks.
+    this.duckOffers(isle);
 
     // The slaughterhouse and the butcher's.
     this.butcherOffers(isle, hands);
@@ -1960,12 +2382,30 @@ export class FarmEngine extends IsleEngine {
     // The market stall.
     if (this.reachedTask('market')) {
       // Every waiting customer can be pressed (or clicked) to help them.
-      this.customers.forEach((c, i) => c.state === 'wait' && hands(c.x, c.y, 70, 'serve', L.serve, faceOf(c.look), 100, { i }));
+      this.customers.forEach((c, i) => c.state === 'wait' && hands(c.x, c.y, 70, 'serve', L.serve, faceOf(c.look), 100, { i, person: true }));
     }
   }
 
   protected override isleAct(a: Inter) {
+    const from = a.isle?.from;
+    if (from === undefined || this.holding() !== 'barrow') return this.farmAct(a);
+    // Out of the wheelbarrow: for a moment it is as if you carried it, then you push the wheelbarrow again.
+    const s = this.s;
+    const barrow = s.carry;
+    const load = this.barrowLoad();
+    const item = load.splice(from, 1)[0];
+    if (!item) return;
+    s.carry = item;
+    this.farmAct(a);
+    if (s.carry === item) load.splice(from, 0, item);
+    else if (s.carry && !this.isBarrow(s.carry)) load.push(s.carry);
+    s.carry = barrow;
+    this.save();
+  }
+
+  private farmAct(a: Inter) {
     if (this.butcherAct(a)) return;
+    if (this.duckAct(a)) return;
     const act = a.isle!;
     const f = this.f;
     const fd = this.fd;
@@ -1985,7 +2425,8 @@ export class FarmEngine extends IsleEngine {
         this.face(x, y);
         this.poked.set(`orchard:${i}`, { t0: this.time, how: 'shake' });
         play('leaves', { vol: 0.7 });
-        this.take(`fruit-${art}`, art, x + dx * TREE_H, y - dy * TREE_H);
+        if (this.holding() === 'barrow') this.intoBarrow({ kind: 'thing', art, tag: tagOf(`fruit-${art}`) }, { x: x + dx * TREE_H, y: y - dy * TREE_H });
+        else this.take(`fruit-${art}`, art, x + dx * TREE_H, y - dy * TREE_H);
         this.save();
         return;
       }
@@ -2001,7 +2442,7 @@ export class FarmEngine extends IsleEngine {
         const c = s.carry;
         const art = c?.kind === 'thing' ? c.art : '';
         // What you hold, by name: food has its market name; anything else its own (the can, a bag of seeds, ...).
-        const id = (this.holding() ?? '').replace(/^(can|packet|scrap)-.*/, '$1');
+        const id = (this.holding() ?? '').replace(/^(can|packet|scrap|poison)-.*/, '$1');
         const name = this.ft.market.names[art]?.[0] ?? H[`hold-${id}`];
         this.hopAt = this.time;
         return this.hint(name ? fmt(H.handsFull ?? '', { thing: name }) : this.handsFull());
@@ -2024,6 +2465,16 @@ export class FarmEngine extends IsleEngine {
         const what = this.holding();
         if (what === 'flour') this.f.flour += 1;
         const sound = s.carry ? this.carrySound(s.carry) : 'flip';
+        if (what?.startsWith('can-') && s.carry) {
+          // The can is not gone: it stands by the barrel again, with what water is left in it.
+          const item = s.carry;
+          const [cx, cy] = this.canSpot();
+          s.carry = null;
+          this.layDown(item, cx, cy);
+          play(sound, { vol: 0.6, rate: 0.85 });
+          this.save();
+          return;
+        }
         this.give('putback', a.x, a.y - 20, () => play(sound, { vol: 0.6, rate: 0.85 }));
         void what;
         return;
@@ -2046,7 +2497,7 @@ export class FarmEngine extends IsleEngine {
       case 'packet': {
         const crop = act.id!;
         const [x, y] = this.packetAt(fd.crops.indexOf(crop));
-        s.carry = null; // a bag (or the can) you held goes back where it belongs
+        s.carry = null; // a bag you held goes back on the cart (anything else must be put down first)
         this.seedLeft = SEEDS;
         this.take(`packet-${crop}`, `zaad-${crop}`, x, y - BAG_H / 2);
         this.note(fmt(H.packet ?? '', { crop: this.ft.crops[crop] }));
@@ -2085,10 +2536,63 @@ export class FarmEngine extends IsleEngine {
         this.save();
         return;
       }
+      case 'tobarrow': {
+        const lying = this.barrowLying();
+        const item = s.carry;
+        if (!lying || !this.barrowFits(item)) return;
+        this.face(lying.x, lying.y);
+        this.give('barrow', lying.x, lying.y - 40, () => {
+          this.barrowLoad().push(item!);
+          play('thud', { vol: 0.5 });
+          this.save();
+        });
+        return;
+      }
+      case 'unload': {
+        // Everything for sale into the crate of its kind, one after another; each counts as if carried there.
+        this.face(fd.stall[0], fd.stall[1]);
+        const load = this.barrowLoad();
+        const sold = load.filter((c) => this.sellableId(this.idOf(c)));
+        f.barrow = load.filter((c) => !sold.includes(c));
+        const from = this.barrowAt() ?? { x: this.p.x, y: this.p.y };
+        let counted = false;
+        sold.forEach((c, n) => {
+          if (c.kind !== 'thing') return;
+          const art = c.art === 'ei-los' ? 'ei' : c.art;
+          const kinds = this.stallKinds();
+          const k = kinds.findIndex(([a]) => a === art);
+          const [x, y] = this.crateAt(CRATE_ORDER[(k >= 0 ? k : kinds.length) % CRATE_ORDER.length]);
+          f.stock[art] = (f.stock[art] ?? 0) + (c.n ?? 1);
+          this.flights.push({ t0: this.time + n * 0.25, dur: 0.45, from: { x: from.x, y: from.y - 40 }, to: () => ({ x, y: y - 10 }), item: c as Held, scale: 0.8 });
+          play('thud', { vol: 0.6, at: n * 0.25 + 0.45 });
+          const id = this.idOf(c);
+          if ((id.startsWith('crop-') || id.startsWith('fruit-')) && this.count('harvest', x, y - 70)) counted = true;
+          else this.earn(1, x, y - 70);
+        });
+        if (!counted) play('good', { at: sold.length * 0.25 + 0.4 });
+        this.save();
+        return;
+      }
+      case 'empty': {
+        const [x, y] = fd.beds[act.i!];
+        this.face(x, y);
+        play('tap');
+        this.note(H.replant ?? '');
+        return;
+      }
+      case 'needbucket': {
+        this.face(fd.heap[0], fd.heap[1]);
+        return this.hint(H.needBucket ?? '');
+      }
+      case 'needcan': {
+        const [x, y] = fd.barrels[act.i!];
+        this.face(x, y);
+        return this.hint(H.needCan ?? '');
+      }
       case 'fill': {
         const [x, y] = fd.barrels[act.i!];
         const item = { kind: 'thing' as const, art: 'watering-can', tag: tagOf(`can-${CAN}`) };
-        s.carry = item; // a bag of seeds you held goes back on the cart
+        s.carry = item; // the can you brought, full now
         this.face(x, y);
         this.act('dip', 0.7, item, () => play('good'));
         this.burst(x, y - 40, 10, '#3aa0e6');
@@ -2102,15 +2606,18 @@ export class FarmEngine extends IsleEngine {
         this.face(x, y);
         s.carry = null;
         // The water lands a little in front of you, somewhere on the bed.
-        const ahead = this.ahead();
+        const ahead = this.facingStep();
         const tx = Math.max(x - BED.w / 2 + 14, Math.min(x + BED.w / 2 - 14, this.p.x + ahead[0] * 84));
         const ty = Math.max(y - BED.h / 2 + 10, Math.min(y + BED.h / 2 - 6, this.p.y + ahead[1] * 60));
-        this.pour = { bed: act.i!, t0: this.time, tx, ty, from: b.water };
+        this.pour = { bed: act.i!, t0: this.time, from: b.water };
+        this.stream = { t0: this.time, tx, ty, dur: POUR };
         this.act('pour', POUR, item, () => {
           b.water = 1;
           this.pour = null;
+          this.stream = null;
           this.perked.set(act.i!, this.time);
-          if (left > 0) s.carry = { kind: 'thing', art: 'watering-can', tag: tagOf(`can-${left}`) };
+          s.carry = { kind: 'thing', art: 'watering-can', tag: tagOf(`can-${left}`) };
+          if (left === 0 && f.beds.some((o) => o.crop && o.grow < 1 && !o.counted)) this.note(H.canEmpty ?? '');
           if (!b.counted && b.crop) {
             b.counted = true;
             if (this.count('sow', x, y - 40)) return;
@@ -2157,11 +2664,18 @@ export class FarmEngine extends IsleEngine {
       }
       case 'scoop': {
         const [x, y] = fd.heap;
+        const empty = s.carry!;
         const item = { kind: 'thing' as const, art: 'compost', tag: tagOf('compost') };
-        s.carry = item;
-        this.scoopLeft = SCOOP;
         this.face(x, y);
-        this.act('dip', 0.6, item, () => play('good'));
+        // Clumps of compost fly from the heap into the bucket (see drawFilling); then it is full.
+        s.carry = null;
+        this.filling = { t0: this.time };
+        this.act('dip', FILL, empty, () => {
+          this.filling = null;
+          s.carry = item;
+          this.scoopLeft = SCOOP;
+          play('good');
+        });
         return;
       }
       case 'spread': {
@@ -2172,11 +2686,17 @@ export class FarmEngine extends IsleEngine {
         const item = s.carry!;
         this.face(x, y);
         s.carry = null;
-        this.act('shake', 0.5, item, () => {
+        // It pours out onto the bed the way water does from the can (see drawStream), in brown.
+        const ahead = this.facingStep();
+        const tx = Math.max(x - BED.w / 2 + 14, Math.min(x + BED.w / 2 - 14, this.p.x + ahead[0] * 84));
+        const ty = Math.max(y - BED.h / 2 + 10, Math.min(y + BED.h / 2 - 6, this.p.y + ahead[1] * 60));
+        this.stream = { t0: this.time, tx, ty, dur: POUR, look: COMPOST_STREAM };
+        this.act('pour', POUR, item, () => {
+          this.stream = null;
           b.soil = 2;
           this.burst(x, y - 6, 12, '#3b2a1a');
           this.scoopLeft = left;
-          if (left > 0) s.carry = item;
+          s.carry = left > 0 ? item : { kind: 'thing', art: BUCKET, tag: tagOf('bucket') };
           if (!this.count('compost', x, y - 40)) {
             play('good');
             this.save();
@@ -2202,8 +2722,27 @@ export class FarmEngine extends IsleEngine {
       }
       case 'poison': {
         play('hmm');
-        this.face(fd.poison[0], fd.poison[1]);
+        this.face(fd.poisons[0].at[0], fd.poisons[0].at[1]);
         this.say('bo', this.ft.lines.poison ?? []);
+        return;
+      }
+      case 'takepoison': {
+        const p = fd.poisons[act.i!];
+        this.take(`poison-${act.i}`, p.art, p.at[0], p.at[1] - 20);
+        return;
+      }
+      case 'chemo': {
+        const [x, y] = fd.chemo;
+        this.face(x, y);
+        this.poked.set('chemo', { t0: this.time, how: 'shake' });
+        const k = Number(this.holding()!.slice(7));
+        this.give('chemo', x, y - 30, () => {
+          f.chem = (f.chem ?? 0) | (1 << k);
+          play('clunk', { vol: 0.7 });
+          // Each poison tells what it does to nature, as it goes in.
+          this.note(H[`chem-${k}`] ?? '');
+          if (!this.count('pests', x, y - 60)) this.save();
+        });
         return;
       }
       case 'free': {
@@ -2214,32 +2753,32 @@ export class FarmEngine extends IsleEngine {
         const item = s.carry!;
         this.face(x, y);
         s.carry = null;
+        // The bed is saved at once; what you see is the ladybugs at work (drawHunt), and it counts when they are done.
+        b.bugs = false;
+        this.jarLeft = left;
+        this.save();
         this.act('shake', 0.5, item, () => {
-          b.bugs = false;
-          this.burst(x, y - 30, 12, '#e8473b');
-          this.jarLeft = left;
           if (left > 0) s.carry = item;
-          if (!this.count('pests', x, y - 50)) {
-            play('good');
-            this.save();
-          }
         });
+        const hands = this.hands();
+        this.hunts.push({ bed: act.i!, t0: this.time + 0.3, from: { x: hands.x, y: hands.y }, eaten: 0 });
         return;
       }
       case 'pick': {
         const b = f.beds[act.i!];
         const [x, y] = fd.beds[act.i!];
         const crop = CROPS[b.crop!];
+        // A bed has three plants: you pick all of them, less the spots a bird ate the seeds of. Wheat is one sheaf.
+        const plants = crop.item === 'schoof' ? 1 : 3 - [1, 2, 4].filter((bit) => (b.eaten ?? 0) & bit).length;
         // The crop used up the food in the compost: the bed is ploughed earth again, and wants new compost.
         Object.assign(b, { soil: Math.min(b.soil, 1), crop: null, grow: 0, bugs: false, counted: false, eaten: 0 });
-        this.take(`crop-${crop.item}`, crop.item, x, y - 20);
+        if (this.holding() === 'barrow') this.intoBarrow({ kind: 'thing', art: crop.item, tag: tagOf(`crop-${crop.item}`), ...(plants > 1 && { n: plants }) }, { x, y: y - 20 });
+        else this.take(`crop-${crop.item}`, crop.item, x, y - 20, plants);
         this.burst(x, y - 10, 8, '#8a5a34');
         if (crop.item === 'schoof') this.note(H.wheat ?? '');
         // The first empty bed: you may sow something new in it, whatever you like.
-        else if (!this.toldReplant) {
-          this.toldReplant = true;
-          this.note(H.replant ?? '');
-        }
+        // An emptied bed tells what it needs when you come back and tap it (see the 'empty' button), not now:
+        // now your hands are full with the crop for the stall.
         this.save();
         return;
       }
@@ -2256,9 +2795,9 @@ export class FarmEngine extends IsleEngine {
         return;
       }
       case 'flour': {
-        const [x, y] = fd.mill;
+        const [x, y] = this.flourSpot();
         f.flour -= 1;
-        this.take('flour', 'meel', x + 30, y - 20);
+        this.take('flour', 'meel', x, y - 20);
         this.note(H.flour ?? '');
         return;
       }
@@ -2299,9 +2838,23 @@ export class FarmEngine extends IsleEngine {
         return;
       }
       case 'crate': {
+        // A crate of meat from the slaughterhouse: every piece goes into the stall.
+        if (this.holding() === 'meat' && f.meat) {
+          const cuts = MEAT[f.meat];
+          this.face(fd.stall[0], fd.stall[1]);
+          this.give('crate', fd.stall[0], fd.stall[1] - 40, () => {
+            for (const cut of cuts) f.stock[cut] = (f.stock[cut] ?? 0) + 1;
+            f.meat = null;
+            play('thud', { vol: 0.6 });
+            this.poked.set('stall', { t0: this.time, how: 'bounce' });
+            this.save();
+          });
+          return;
+        }
         // Into the stall: in the crate of its kind, or the next empty one.
         // A loose egg from the coop floor ('ei-los') is just an egg on the stall and in its stock.
         const held = s.carry?.kind === 'thing' ? s.carry.art : '';
+        const many = s.carry?.kind === 'thing' ? s.carry.n ?? 1 : 1;
         const art = held === 'ei-los' ? 'ei' : held;
         const hold = this.holding();
         this.face(fd.stall[0], fd.stall[1]);
@@ -2309,7 +2862,7 @@ export class FarmEngine extends IsleEngine {
         const k = kinds.findIndex(([a]) => a === art);
         const [x, y] = this.crateAt(CRATE_ORDER[(k >= 0 ? k : kinds.length) % CRATE_ORDER.length]);
         this.give('crate', x, y - 10, () => {
-          f.stock[art] = (f.stock[art] ?? 0) + 1;
+          f.stock[art] = (f.stock[art] ?? 0) + many;
           play('thud', { vol: 0.6 });
           if ((hold?.startsWith('crop-') || hold?.startsWith('fruit-')) && this.count('harvest', x, y - 70)) return;
           play('good', { at: 0.15 });
@@ -2352,6 +2905,13 @@ export class FarmEngine extends IsleEngine {
       case 'cheese': {
         const [x, y] = this.dairyDoor();
         this.face(x, y);
+        const milk = f.milk ?? 0;
+        if (milk < VAT) {
+          play('hmm');
+          this.poked.set('dairy', { t0: this.time, how: 'bounce' });
+          this.note(fmt((milk ? H.moreMilk : H.noMilk) ?? '', { n: milk, of: VAT, left: VAT - milk }));
+          return;
+        }
         play('door');
         this.onPlace('kaas');
         return;
@@ -2409,12 +2969,31 @@ export class FarmEngine extends IsleEngine {
     if (hold?.startsWith('packet-')) return bed((b) => b.soil > 0 && !b.crop) ?? (f.beds.some((b) => b.soil === 0 && !b.crop) ? at(f.tractor, 96) : null);
     if (hold?.startsWith('can-')) {
       const thirsty = bed((b) => b.crop !== null && b.grow < 1 && !b.counted) ?? bed((b) => b.crop !== null && b.grow < 1 && b.water < 0.6);
-      if (thirsty) return thirsty;
-      // Nothing wants water: on to the next bag of seeds (the can goes back by itself), if there is a bed for it.
-      return f.beds.some((b) => b.soil > 0 && !b.crop) ? { x: fd.seeds[0], y: fd.seeds[1], h: CART_H } : bed((b) => b.crop !== null && b.grow < 1);
+      // An empty can: to the barrel first.
+      if (thirsty) return hold === 'can-0' ? this.canGoal() : thirsty;
+      // Nothing wants water: put the can back by the barrel, so your hands are free for the next bag of seeds.
+      return f.beds.some((b) => b.soil > 0 && !b.crop) ? this.canGoal() : bed((b) => b.crop !== null && b.grow < 1);
     }
     if (hold?.startsWith('scrap-')) return at(fd.heap, 110);
     if (hold === 'compost') return bed((b) => b.soil === 1 && b.crop !== null) ?? bed((b) => b.soil === 1);
+    if (hold?.startsWith('poison-')) return at(fd.chemo, 60);
+    if (hold === 'barrow') {
+      // Pushing the wheelbarrow: fill it with what is ripe, then to the stall.
+      const ripe = this.barrowLoad().length < BARROW ? bed((b) => this.ripe(b), 70) : null;
+      if (ripe) return ripe;
+      if (this.barrowLoad().some((c) => this.sellableId(this.idOf(c)))) return at(fd.stall, STALL_H);
+      // Nothing for sale in it (wheat, flour…): to where that thing goes, as if you carried it yourself.
+      const other = this.barrowLoad()[0];
+      if (other) {
+        const barrow = this.s.carry;
+        this.s.carry = other;
+        const goal = this.target();
+        this.s.carry = barrow;
+        if (goal) return goal;
+      }
+    }
+    // The empty bucket: to the heap while a bed still wants compost; after that you just put it down somewhere.
+    if (hold === 'bucket' && f.heap >= LOADS + TURNS && f.beds.some((b) => b.soil === 1)) return at(fd.heap, 110);
     if (hold === 'ladybugs') return bed((b) => b.bugs, 60);
     if (hold === 'crop-schoof') return at([fd.mill[0] + 30, fd.mill[1]], 230);
     if (hold === 'flour') return at(this.anna(), 120);
@@ -2423,9 +3002,8 @@ export class FarmEngine extends IsleEngine {
     if (hold === 'egg' || hold === 'bread' || hold?.startsWith('crop-')) return at(fd.stall, STALL_H);
     if (hold === 'meat') return this.butcherTarget();
     if (hold?.startsWith('fruit-')) return at(fd.stall, STALL_H);
-    // A customer at the stall goes first while the market is your job: they are waiting for you.
-    const waiting = task === 'market' && this.customers.some((c) => c.state === 'wait');
-    if (order && !waiting) return this.errandTarget(order);
+    // A wish you said you'd arrange goes first, even with a customer at the stall: they can wait a moment.
+    if (order) return this.errandTarget(order);
 
     switch (task) {
       case 'plough':
@@ -2435,10 +3013,7 @@ export class FarmEngine extends IsleEngine {
       case 'sow': {
         // Sow a bag's worth of beds, then water them: that is one round with the bag and one with the can.
         const thirsty = this.bedsWhere((b) => b.crop !== null && !b.counted);
-        if (thirsty.length >= SEEDS || (thirsty.length && !f.beds.some((b) => b.soil > 0 && !b.crop))) {
-          const barrel = this.nearestOf(fd.barrels.map(([x, y]) => ({ x, y })));
-          return barrel && { x: barrel.x, y: barrel.y, h: 80 };
-        }
+        if (thirsty.length >= SEEDS || (thirsty.length && !f.beds.some((b) => b.soil > 0 && !b.crop))) return this.canGoal();
         const [x, y] = fd.seeds;
         return { x, y, h: CART_H };
       }
@@ -2447,6 +3022,11 @@ export class FarmEngine extends IsleEngine {
           // The nearest scrap not found yet: you look for them, the arrow helps.
           const left = this.nearestOf(fd.scraps.map((sc, k) => ({ x: sc.at[0], y: sc.at[1], k })).filter((p) => !this.scrapUsed(p.k)));
           return left && { x: left.x, y: left.y, h: 56 };
+        }
+        if (f.heap >= LOADS + TURNS && hold !== 'bucket') {
+          // Ready: first the bucket (wherever you put it down), then the heap fills it.
+          const bucket = this.bucketLying();
+          if (bucket) return { x: bucket.x, y: bucket.y, h: 40 };
         }
         return at(fd.heap, 110);
       case 'pests': {
@@ -2457,18 +3037,21 @@ export class FarmEngine extends IsleEngine {
           this.aim = aim ? this.loose.indexOf(aim) : -1;
         }
         if (aim) return { x: aim.x, y: aim.y, h: 30 };
+        if (this.aphidsGone()) {
+          // Last: the poison by the field, one at a time, into the chemobox.
+          const left = this.nearestOf(fd.poisons.map((p, k) => ({ x: p.at[0], y: p.at[1], k })).filter((p) => this.poisonHome(p.k)));
+          return left ? { x: left.x, y: left.y, h: 50 } : null;
+        }
+        if (!f.beds.some((b) => b.bugs)) return null;
         return at(fd.bugs, 90);
       }
       case 'harvest': {
-        if (f.flour > 0) return at([fd.mill[0] + 30, fd.mill[1]], 230);
+        if (f.flour > 0) return at(this.flourSpot(), 60);
         if (f.bread > 0) return at(this.anna(), 120);
         const ripe = bed((b) => this.ripe(b), 70);
         if (ripe) return ripe;
         const dry = bed((b) => b.crop !== null && b.water < 0.05);
-        if (dry) {
-          const barrel = this.nearestOf(fd.barrels.map(([x, y]) => ({ x, y })));
-          return barrel && { x: barrel.x, y: barrel.y, h: 80 };
-        }
+        if (dry) return this.canGoal();
         if (!f.beds.some((b) => b.crop)) {
           const [x, y] = fd.seeds;
           return { x, y, h: CART_H };
@@ -2491,8 +3074,14 @@ export class FarmEngine extends IsleEngine {
         const cow = this.nearestOf(this.grazing.filter((c) => this.milkable(c)));
         return cow && { x: cow.x, y: cow.y, h: 74 };
       }
+      case 'ducks':
+        return this.duckTarget();
       case 'butcher':
         return this.butcherTarget();
+      case 'weigh': {
+        const w = this.waag();
+        return w && { x: w.x, y: w.y, h: w.h };
+      }
       case 'market':
         return this.customers.some((c) => c.state === 'wait') ? at(fd.stall, 160) : null;
     }
@@ -2533,14 +3122,14 @@ export class FarmEngine extends IsleEngine {
         const [x, y] = this.anna();
         return { x, y, h: 120 };
       }
-      if (f.flour > 0) return { x: fd.mill[0] + 30, y: fd.mill[1], h: 230 };
+      if (f.flour > 0) { const [x, y] = this.flourSpot(); return { x, y, h: 60 }; }
     }
     const crop = this.cropFor(o.art);
     if (!crop) return null;
     // Ripe? Pick it. Dry? Get water. Growing? Wait by it. Nothing sown yet? The seed bag.
     const ripe = this.bedsWhere((b) => b.crop === crop && this.ripe(b));
     if (ripe.length) return near(ripe, 70);
-    if (this.bedsWhere((b) => b.crop === crop && b.water < 0.05).length) return near(fd.barrels.map(([x, y]) => ({ x, y })), 80);
+    if (this.bedsWhere((b) => b.crop === crop && b.water < 0.05).length) return this.canGoal();
     const growing = this.bedsWhere((b) => b.crop === crop);
     if (growing.length) return near(growing, 50);
     const [x, y] = this.packetAt(fd.crops.indexOf(crop));
@@ -2588,8 +3177,7 @@ export class FarmEngine extends IsleEngine {
     const base = super.job();
     const order = this.errand();
     const task = this.task();
-    const waiting = task === 'market' && this.customers.some((c) => c.state === 'wait');
-    if (order && !waiting) return { ...base, ...this.errandCard(order), allDone: false };
+    if (order) return { ...base, ...this.errandCard(order), allDone: false };
     if (!task) return base;
     const text = this.jt(this.def.jobs[this.active()]).steps;
     const f = this.f;
@@ -2602,7 +3190,7 @@ export class FarmEngine extends IsleEngine {
         break;
       case 'sow': {
         const sown = hold?.startsWith('can-') || f.beds.some((b) => b.crop && !b.counted);
-        steps = [step(0, !!hold?.startsWith('packet-') || !!sown), step(1, !!sown), step(2, !!hold?.startsWith('can-')), step(3, false)];
+        steps = [step(0, !!hold?.startsWith('packet-') || !!sown), step(1, !!sown), step(2, !!hold?.startsWith('can-') && hold !== 'can-0'), step(3, false)];
         break;
       }
       case 'compost':
@@ -2612,7 +3200,8 @@ export class FarmEngine extends IsleEngine {
         steps = [
           step(0, hold === 'jar' || hold === 'ladybugs'),
           step(1, hold === 'ladybugs', { n: this.loose.filter((b) => b.caught).length + (hold === 'ladybugs' ? LADYBUGS : 0), of: LADYBUGS }),
-          step(2, false, { n: this.st.jobs[this.active()]?.[0] ?? 0, of: (this.def.jobs[this.active()] as FarmJob).need }),
+          step(2, this.aphidsGone(), { n: Math.min(PEST_BEDS, this.st.jobs[this.active()]?.[0] ?? 0), of: PEST_BEDS }),
+          step(3, false, { n: this.chemCount(), of: this.fd.poisons.length }),
         ];
         break;
       case 'harvest':
@@ -2628,8 +3217,14 @@ export class FarmEngine extends IsleEngine {
         steps = [step(0, hold === 'milk' || milk > 0), step(1, milk >= VAT, { n: milk, of: VAT }), step(2, false, { n: made, of: (this.def.jobs[this.active()] as FarmJob).need })];
         break;
       }
+      case 'ducks':
+        steps = this.duckSteps(step);
+        break;
       case 'butcher':
         steps = this.butcherSteps(step);
+        break;
+      case 'weigh':
+        steps = [step(0, false)];
         break;
       case 'market':
         steps = [step(0, false)];
@@ -2657,7 +3252,11 @@ export class FarmEngine extends IsleEngine {
       f.scraps = (1 << this.fd.scraps.length) - 1;
       f.beds.forEach((b) => (b.soil = 2));
     }
-    if (past('pests')) f.pests = true;
+    if (past('pests')) {
+      f.pests = true;
+      f.chem = (1 << this.fd.poisons.length) - 1;
+    }
+    if (past('ducks')) f.ducks = { open: true, out: true, hunts: 1 };
     if (at('harvest')) f.beds.forEach((b) => b.crop && (b.grow = 1));
     if (past('harvest')) {
       f.beds.forEach((b) => Object.assign(b, { soil: 1, crop: null, grow: 0 }));
@@ -2676,6 +3275,9 @@ export class FarmEngine extends IsleEngine {
     this.f = f;
     this.st.farm = f;
     this.placeCows();
+    this.canHome();
+    this.bucketHome();
+    this.barrowHome();
     this.led = null;
     this.inside = null;
     if (this.ruudTrip) endTrip(this.ruudTrip);
@@ -2684,6 +3286,9 @@ export class FarmEngine extends IsleEngine {
     this.annaTrip = null;
     this.meatIn = false;
     this.fillPens();
+    this.huntSoon = 0;
+    this.huntWait = false;
+    this.placeDucks();
     this.save();
   }
 
@@ -2726,6 +3331,7 @@ export class FarmEngine extends IsleEngine {
     const [cx, cy] = [fd.coop.x + 70, fd.coop.y + 60];
     list.push({ x: cx, y: cy - 10, r: 40 });
     fd.orchard.forEach(([x, y]) => list.push({ x, y: y - 6, r: 16 }));
+    if (fd.ducks) list.push({ x: fd.ducks.house[0], y: fd.ducks.house[1] - 14, r: 30 });
     list.push({ x: fd.bugs[0], y: fd.bugs[1] - 6, r: 16 });
     this.harbourSolids(list);
     if (!this.driving) list.push({ x: this.f.tractor[0], y: this.f.tractor[1] - 10, r: 34 });
@@ -2740,7 +3346,7 @@ export class FarmEngine extends IsleEngine {
     fd.beds.forEach(([x, y]) => list.push([x, y, 80]));
     for (const pen of [fd.meadow, fd.coop, fd.sty]) list.push([pen.x + pen.w / 2, pen.y + pen.h / 2, Math.max(pen.w, pen.h) / 2 + 30]);
     list.push([fd.stable[0], fd.stable[1], 90 * ST]);
-    for (const p of [fd.mill, fd.heap, fd.seeds, fd.stall, fd.harbour.stack, fd.harbour.crane, fd.bugs, fd.poison, ...fd.barrels, ...fd.orchard]) list.push([p[0], p[1], 90]);
+    for (const p of [fd.mill, fd.heap, fd.seeds, fd.stall, fd.harbour.stack, fd.harbour.crane, fd.bugs, ...fd.poisons.map((p) => p.at), fd.chemo, ...fd.barrels, ...fd.orchard]) list.push([p[0], p[1], 90]);
     this.butcherBlocked(list);
     return list;
   }
@@ -2768,13 +3374,18 @@ export class FarmEngine extends IsleEngine {
     look('mill', fd.mill[0], fd.mill[1], 260, 'molen', 90);
     look('stable', fd.stable[0], fd.stable[1], STABLE_H, this.cowsInside() > 0 ? 'stal-vol' : 'stal', 110 * ST);
     // The heap opens a screen of its own: you dive in, sort what may go in and feed the worms (Compost.tsx).
-    poke({ key: 'heap', x: fd.heap[0], y: fd.heap[1], tall: 100, art: 'composthoop', verb: 'dive', how: 'bounce', colour: '#8a5a33', open: 'compost' }, 70);
+    // Not while you make compost yourself, nor with the bucket in your hands, nor while a bed still wants
+    // compost: then the heap is for bringing, turning and scooping only.
+    const hold = this.holding();
+    const scooping = hold === 'bucket' || hold === 'compost' || (this.reachedTask('compost') && this.f.heap >= LOADS + TURNS && this.f.beds.some((b) => b.soil === 1));
+    if (this.task() !== 'compost' && !scooping) poke({ key: 'heap', x: fd.heap[0], y: fd.heap[1], tall: 100, art: 'composthoop', verb: 'dive', how: 'bounce', colour: '#8a5a33', open: 'compost' }, 70);
     // The insect hotel opens up too: you peek inside and meet who lives there (BeeHotel.tsx).
     // Not while the ladybugs are needed on the beds: then pressing it takes the jar.
     const aphids = this.reachedTask('pests') && this.f.beds.some((b) => b.bugs);
     if (!aphids && this.holding() !== 'ladybugs' && this.holding() !== 'jar') poke({ key: 'hotel', x: fd.bugs[0], y: fd.bugs[1], tall: 86, art: 'bijenhotel', verb: 'peek', how: 'bounce', colour: '#e8b04a', open: 'hotel' }, 60);
     // The poison on the shelf: you can always look at it (pressing it while there are aphids is the job's own button).
-    if (this.reachedTask('pests')) look('poison', fd.poison[0], fd.poison[1], 46, 'gifspuit', 50);
+    if (this.reachedTask('pests')) fd.poisons.forEach((p, k) => this.poisonHome(k) && look(`poison:${k}`, p.at[0], p.at[1], 44, p.art, 40));
+    if (this.reachedTask('pests')) look('chemo', fd.chemo[0], fd.chemo[1], 52, 'chemobox', 50);
     look('coop', fd.coop.x + 70, fd.coop.y + 60, 110, 'kippenhok', 70);
     poke({ key: 'stall', x: fd.stall[0], y: fd.stall[1], tall: STALL_H, art: 'marktkraam-kisten', say: 'marktkraam', verb: 'look', how: 'bounce', colour: '#ffffff' }, 90);
     fd.orchard.forEach(([x, y], i) => poke({ key: `orchard:${i}`, x, y, tall: 140, art: 'tree', say: 'tree', verb: 'shake', how: 'shake', colour: '#5cc46a' }, 50));
@@ -2788,8 +3399,6 @@ export class FarmEngine extends IsleEngine {
 
   protected override drawFlat(inView: (x: number, y: number, pad?: number) => boolean, pulse: number) {
     super.drawFlat(inView, pulse);
-    // The engine's own drops from the hand while pouring: on the farm the stream does that (see drawPour).
-    if (this.pour) this.sparks = this.sparks.filter((k) => !(k.colour === '#3aa0e6' && k.life === 0.45));
     const ctx = this.ctx;
     const fd = this.fd;
     const task = this.task();
@@ -2927,7 +3536,47 @@ export class FarmEngine extends IsleEngine {
     ctx.restore();
   }
 
-  protected override drawItem(item: Held, x: number, y: number, size = 1) {
+  /** With something that fits in your hands, the lying wheelbarrow only offers to take it in (not "pick up"). */
+  protected override everything(offer: Offer, at: { x: number; y: number }) {
+    const dropIn = this.s.carry?.kind === 'thing' && this.barrowFits(this.s.carry);
+    super.everything((kind, x, y, range, extra) => {
+      if (dropIn && kind === 'grab' && this.isBarrow(this.s.dropped?.[extra?.i ?? -1]?.carry)) return;
+      offer(kind, x, y, range, extra);
+    }, at);
+  }
+
+  /** The wheelbarrow is too heavy to throw: you take hold of its handles where it stands (no turn in the air). */
+  protected override pickUp(item: Carry, x: number, y: number) {
+    if (!this.isBarrow(item)) return super.pickUp(item, x, y);
+    this.s.carry = item;
+    play(this.carrySound(item));
+    this.hopAt = this.time;
+  }
+
+  /** And you let go of it where you stand. */
+  protected override putDown(key: string, x: number, y: number, done: () => void) {
+    if (!this.isBarrow(this.s.carry)) return super.putDown(key, x, y, done);
+    this.s.carry = null;
+    this.hopAt = this.time;
+    done();
+  }
+
+  protected override heldSize(item: Held): number {
+    return this.isBarrow(item) ? 56 : super.heldSize(item);
+  }
+
+  protected override drawItem(item: Held, x: number, y: number, size = 1, flip = this.heldFlip(item)) {
+    // The wheelbarrow is not carried but pushed: in your hands it stands on the ground in front of you (as on Waterland).
+    if (this.isBarrow(item) && x === 0 && y === 0 && this.s.carry === item) {
+      const v = barrowView(this.p.facing, this.p.moving, this.time);
+      // The load sits in the tray, behind its front rim; seen from behind you look into the tray, over it.
+      const over = this.p.facing === 'up';
+      if (v.side) this.drawBarrowLoad(v.x, v.y, v.h);
+      else if (!over) this.drawBarrowLoad(v.x, v.y - v.h * 0.4, v.h * 0.9, false, true);
+      this.sprite(v.art('kruiwagen'), v.x, v.y, v.h, { shadow: false });
+      if (over) this.drawBarrowLoad(v.x, v.y - v.h * 0.1, v.h * 0.9, false, true);
+      return;
+    }
     // The crate from the slaughterhouse, with the meat in it.
     if (item.kind === 'thing' && item.tag === tagOf('meat') && this.f.meat) {
       const h = SIZE.heldBig * 1.1 * size;
@@ -2936,10 +3585,10 @@ export class FarmEngine extends IsleEngine {
     // An egg fits in one hand: as big as a held fruit, not as a crate.
     if (item.kind === 'thing' && item.art === 'ei-los') {
       const h = SIZE.heldFood * size;
-      return this.sprite(item.art, x, y + h / 2, h, { shadow: false });
+      return this.sprite(item.art, x, y + h / 2, h, { shadow: false, flip });
     }
     const jar = item.kind === 'thing' && (item.art === 'pot-leeg' || item.art === 'lieveheersbeestjes');
-    if (!jar) return super.drawItem(item, x, y, size);
+    if (!jar) return super.drawItem(item, x, y, size, flip);
     // The jar is small enough to hold in both hands (the pictures are wide, at full size it hides you).
     const h = SIZE.heldBig * JAR * size;
     this.sprite(item.art, x, y + h / 2, h, { shadow: false });
@@ -2993,19 +3642,16 @@ export class FarmEngine extends IsleEngine {
             this.sprite(crop.plant, x, y + 6, h * (1 + perk), { rot: sway, shadow: false, alpha: thirsty ? 0.85 : 1 });
           }
           // Aphids on the plant: a little crowd of them, clinging to the stalk (a bit of a shiver).
-          if (b.bugs && b.grow >= 0.12) this.sprite('luizen', x + 6, y - 10, 24, { shadow: false, rot: 0.2 + Math.sin(t * 5 + i + k) * 0.06 });
+          const hunt = this.hunts.find((h) => h.bed === i);
+          if ((b.bugs || (hunt && hunt.eaten < LICE - k * 2)) && b.grow >= 0.12) this.sprite('luizen', x + 6, y - 10, 24, { shadow: false, rot: 0.2 + Math.sin(t * 5 + i + k) * 0.06 });
         });
       });
       const [x, y] = fd.beds[i];
       // More of them crawling all over the bed, each on a looping path of its own, turning round as it goes.
       if (b.bugs) {
-        for (let n = 0; n < 6; n++) {
-          const dir = n % 2 ? 1 : -1;
-          const u = t * (0.3 + n * 0.04) * dir + n * 1.3;
-          const px = x + Math.sin(u) * BED.w * 0.42;
-          const py = y + Math.sin(u * 1.7 + n) * BED.h * 0.3;
-          const goingRight = Math.cos(u) * dir > 0;
-          add(px, py + 2, () => this.sprite('luis', px, py, 21, { flip: goingRight, lift: Math.abs(Math.sin(t * 14 + n)) * 1.5, rot: Math.sin(t * 9 + n) * 0.08 }));
+        for (let n = 0; n < LICE; n++) {
+          const p = this.lousePos(i, n, t);
+          add(p.x, p.y + 2, () => this.sprite('luis', p.x, p.y, 21, { flip: p.right, lift: Math.abs(Math.sin(t * 14 + n)) * 1.5, rot: Math.sin(t * 9 + n) * 0.08 }));
         }
       }
       if (thirsty) add(x, y + 40, () => this.drawDrop(x + BED.w / 2 - 6, y - 30 - pulse * 4));
@@ -3014,6 +3660,10 @@ export class FarmEngine extends IsleEngine {
 
     // Seeds flying from the bag to the bed, and the crumbs of earth where they land.
     if (this.sowing) add(this.p.x, this.p.y + 1, () => this.drawSowing());
+    if (this.filling) add(this.p.x, this.p.y + 1, () => this.drawFilling());
+    for (const h of this.hunts) this.drawHunt(h, add);
+    const lyingBarrow = this.barrowLying();
+    if (lyingBarrow && this.barrowLoad().length) add(lyingBarrow.x, lyingBarrow.y - 0.5, () => this.drawBarrowLoad(lyingBarrow.x, lyingBarrow.y, 56 * 1.1, !!lyingBarrow.flip));
     this.crumbs = this.crumbs.filter((c) => t - c.t0 < 0.5);
     this.crumbs.forEach((c) =>
       add(c.x, c.y + 2, () => {
@@ -3023,12 +3673,6 @@ export class FarmEngine extends IsleEngine {
         ctx.fill();
       }),
     );
-
-    // Water from the can, over the player when it goes forward or down, behind when it goes up.
-    if (this.pour) {
-      const behind = this.p.facing === 'up';
-      add(this.p.x, this.p.y + (behind ? -1 : 1), () => this.drawPour(pulse));
-    }
 
     // Ladybugs running about: they scurry (a quick wobble), and jump up when startled.
     this.loose.forEach((b, k) => {
@@ -3063,10 +3707,19 @@ export class FarmEngine extends IsleEngine {
       const alpha = seeThrough(cx, cy, CART_H);
       this.sprite('zaadkar', cx, cy, CART_H, { alpha });
       if (!this.reachedTask('sow')) return;
+      const pointed = this.pointedBag();
+      const step = Math.min(1, Math.max(0, this.time - this.bagTime) * 14);
+      this.bagTime = this.time;
       fd.crops.forEach((crop, k) => {
         if (hold === `packet-${crop}`) return;
         const [x, y] = this.packetAt(k);
-        this.sprite(`zaad-${crop}`, x, y, BAG_H, { shadow: false, alpha, ...this.wob(`packet:${k}`) });
+        // The bag you point at rises off its shelf with a yellow edge around it; let go, and it settles back.
+        const was = this.bagLift.get(crop) ?? 0;
+        const lift = was + ((pointed === crop ? 9 : 0) - was) * step;
+        this.bagLift.set(crop, lift);
+        if (pointed === crop) this.drawGlow({ art: `zaad-${crop}`, x, y: y - lift, h: BAG_H }, pulse);
+        const w = this.wob(`packet:${k}`);
+        this.sprite(`zaad-${crop}`, x, y, BAG_H, { shadow: false, alpha, ...w, lift: (w.lift ?? 0) + lift });
       });
     });
 
@@ -3081,7 +3734,8 @@ export class FarmEngine extends IsleEngine {
     });
     // The insect hotel and the poison on the barn shelf.
     add(fd.bugs[0], fd.bugs[1], () => this.sprite('bijenhotel', fd.bugs[0], fd.bugs[1], 86));
-    if (this.reachedTask('pests')) add(fd.poison[0], fd.poison[1], () => this.sprite('gifspuit', fd.poison[0], fd.poison[1], 46));
+    if (this.reachedTask('pests')) fd.poisons.forEach((p, k) => this.poisonHome(k) && add(p.at[0], p.at[1], () => this.sprite(p.art, p.at[0], p.at[1], k ? 40 : 46, this.wob(`poison:${k}`))));
+    if (this.reachedTask('pests')) add(fd.chemo[0], fd.chemo[1], () => this.sprite('chemobox', fd.chemo[0], fd.chemo[1], 52, this.wob('chemo')));
 
     // The mill, its sails turning.
     add(fd.mill[0], fd.mill[1], () => {
@@ -3098,8 +3752,12 @@ export class FarmEngine extends IsleEngine {
         ctx.drawImage(img, -S / 2, -S / 2, S, S);
         ctx.restore();
       }
-      if (f.flour > 0) this.sprite('meel', x + 54, y + 8, 40);
     });
+    // The flour waits beside the mill, out of its way: a bag of its own to pick up.
+    if (f.flour > 0) {
+      const [x, y] = this.flourSpot();
+      add(x, y, () => this.sprite('meel', x, y, 46));
+    }
 
     // The scraps for the compost heap, lying about the farm until they are on the heap (not while carried).
     if (this.reachedTask('compost') && f.heap < LOADS) {
@@ -3159,14 +3817,14 @@ export class FarmEngine extends IsleEngine {
     // The coop with its hens and eggs.
     const [cx, cy] = [fd.coop.x + 70, fd.coop.y + 60];
     add(cx, cy, () => this.sprite('kippenhok', cx, cy, 120, this.wob('coop')));
-    this.hens.forEach((h) => add(h.x, h.y, () => this.sprite('kip', h.x, h.y, 34, { flip: !h.flip, rot: h.peck > 0 ? Math.sin(t * 14) * 0.15 + 0.25 * (h.flip ? -1 : 1) : 0 })));
+    this.hens.forEach((h) => add(h.x, h.y, () => this.sprite('kip', h.x, h.y, 34 * babyScale(h), { flip: !h.flip, rot: h.peck > 0 ? Math.sin(t * 14) * 0.15 + 0.25 * (h.flip ? -1 : 1) : 0 })));
     f.eggs.forEach(([x, y]) => add(x, y, () => this.sprite('ei-los', x, y, 20)));
     // The pigs in the sty, the slaughterhouse and the butcher's.
     this.drawButcher(add, seeThrough);
 
     // Sheep and cows in the meadow; cows that follow you.
     this.sheep.forEach((s) => add(s.x, s.y, () => this.sprite('schaap', s.x, s.y, 50, { flip: !s.flip })));
-    this.grazing.forEach((c) => add(c.x, c.y, () => this.sprite('koe', c.x, c.y, 74, { flip: !c.flip, rot: c.peck > 0 ? 0.06 : 0 })));
+    this.grazing.forEach((c) => add(c.x, c.y, () => this.sprite('koe', c.x, c.y, 74 * babyScale(c), { flip: !c.flip, rot: c.peck > 0 ? 0.06 : 0 })));
     this.following.forEach((c) => add(c.x, c.y, () => this.sprite('koe', c.x, c.y - Math.abs(Math.sin(t * 7)) * 3, 74, { flip: !c.flip })));
 
     // Fences.
@@ -3208,6 +3866,7 @@ export class FarmEngine extends IsleEngine {
         FRUIT_SPOTS.slice(0, n).forEach(([dx, dy]) => this.sprite(ORCHARD[i % ORCHARD.length], x + dx * TREE_H, y - dy * TREE_H + 9, 18, { shadow: false, alpha, rot: wob.rot ?? 0 }));
       }),
     );
+    this.drawDucks(add, seeThrough);
     // Bees fly between the trees and the flowers once the island is greener.
     if (this.reached(40)) {
       for (let k = 0; k < 4; k++) {
@@ -3260,116 +3919,133 @@ export class FarmEngine extends IsleEngine {
     );
   }
 
-  /** Which way the player looks, as a step on the ground. */
-  private ahead(): [number, number] {
-    const p = this.p;
-    return p.facing === 'side' ? [p.flip ? -1 : 1, 0.15] : p.facing === 'up' ? [0, -1] : [0, 1];
+
+  /** Seeds from the shaken bag: a small handful flies in an arc to each planting spot in turn. */
+  /** The aphids are all gone (no bed has them, no ladybugs still at work): time to get rid of the poison. */
+  private aphidsGone(): boolean {
+    return this.task() === 'pests' && !!this.f.pests && !this.hunts.length && !this.f.beds.some((b) => b.bugs);
+  }
+
+  /** Poison k stands in its place by the field: not in your hands, not put down elsewhere, not in the chemobox. */
+  private poisonHome(k: number): boolean {
+    const tag = tagOf(`poison-${k}`);
+    const is = (c: Carry | null | undefined) => c?.kind === 'thing' && c.tag === tag;
+    return !this.chemIn(k) && !is(this.s.carry) && !this.droppedHere().some((d) => is(d.carry));
+  }
+
+  private chemIn(k: number): boolean {
+    return !!((this.f.chem ?? 0) & (1 << k));
+  }
+
+  /** How many poisons are in the chemobox. */
+  private chemCount(): number {
+    return this.fd.poisons.filter((_, k) => this.chemIn(k)).length;
+  }
+
+  /** Where aphid n on bed i crawls at time t: each on a looping path of its own over the bed. */
+  private lousePos(i: number, n: number, t: number) {
+    const [x, y] = this.fd.beds[i];
+    const dir = n % 2 ? 1 : -1;
+    const u = t * (0.3 + n * 0.04) * dir + n * 1.3;
+    return { x: x + Math.sin(u) * BED.w * 0.42, y: y + Math.sin(u * 1.7 + n) * BED.h * 0.3, right: Math.cos(u) * dir > 0 };
   }
 
   /**
-   * The water from the can: it leaves the spout going forward and a little up, arcs over and comes down on
-   * the bed. Drops run along the arc; where it lands it splashes and the earth gets dark and wet.
+   * Ladybugs set free on a bed: two of them hop out of the jar, each walks from aphid to aphid and eats it
+   * (the aphids that are left keep crawling), and when all are gone they lift off and fly away.
    */
-  private drawPour(pulse: number) {
-    const w = this.pour;
-    if (!w) return;
-    const ctx = this.ctx;
-    const t = this.time - w.t0;
-    const hands = this.hands();
-    const [ax, ay] = this.ahead();
-    // The tip of the spout of the tipped can (measured on the can as it is drawn while pouring).
-    const sx = hands.x + ax * 13;
-    const sy = hands.y + 13 + ay * 4;
-    const { tx, ty } = w;
-    // Out and up first, then down: the top of the arc lies above the spout, about a third of the way.
-    const cx = sx + (tx - sx) * 0.38;
-    const cy = Math.min(sy, ty) - 34;
-    const at = (u: number): [number, number] => [
-      (1 - u) ** 2 * sx + 2 * (1 - u) * u * cx + u * u * tx,
-      (1 - u) ** 2 * sy + 2 * (1 - u) * u * cy + u * u * ty,
-    ];
-    // The stream grows out of the spout, and at the end its tail leaves the spout and falls.
-    const start = 0.18;
-    const head = Math.min(1, Math.max(0, (t - start) / 0.28));
-    const tail = Math.min(1, Math.max(0, (t - (POUR - 0.3)) / 0.3));
-    if (head <= 0 || tail >= 1) return;
-    const thick = 6.5 * (1 - tail * 0.6);
-    const path = () => {
-      ctx.beginPath();
-      for (let k = 0; k <= 24; k++) {
-        const u = tail + (head - tail) * (k / 24);
-        const [x, y] = at(u);
-        if (k === 0) ctx.moveTo(x, y);
-        else ctx.lineTo(x, y);
+  private drawHunt(h: (typeof this.hunts)[number], add: (x: number, y: number, draw: () => void) => void) {
+    const t = this.time;
+    const q = t - h.t0;
+    if (q < 0) return;
+    const [bx, by] = this.fd.beds[h.bed];
+    const eatAt = (n: number) => h.t0 + HUNT_IN + 0.5 + n * HUNT_GAP;
+    // The aphids not eaten yet.
+    for (let n = h.eaten; n < LICE; n++) {
+      const p = this.lousePos(h.bed, n, t);
+      add(p.x, p.y + 2, () => this.sprite('luis', p.x, p.y, 21, { flip: p.right, lift: Math.abs(Math.sin(t * 14 + n)) * 1.5, rot: Math.sin(t * 9 + n) * 0.08 }));
+    }
+    for (let k = 0; k < PER_BED; k++) {
+      // This ladybug's aphids: every other one.
+      const mine = [...Array(LICE).keys()].filter((n) => n % PER_BED === k);
+      const landed = { x: bx - 30 + k * 60, y: by + 6 };
+      let x: number, y: number, lift = 0, alpha = 1, flip = k === 0;
+      if (q < HUNT_IN) {
+        // Out of the jar and onto the bed, in a little hop.
+        const u = q / HUNT_IN;
+        x = h.from.x + (landed.x - h.from.x) * u;
+        y = h.from.y + (landed.y - h.from.y) * u;
+        lift = Math.sin(u * Math.PI) * 30;
+      } else if (t < eatAt(mine[mine.length - 1])) {
+        // Walking to the next aphid, from where the last one was eaten.
+        const next = mine.find((n) => t < eatAt(n))!;
+        const prev = mine[mine.indexOf(next) - 1];
+        const t0 = prev === undefined ? h.t0 + HUNT_IN : eatAt(prev);
+        const from = prev === undefined ? landed : this.lousePos(h.bed, prev, t0);
+        const to = this.lousePos(h.bed, next, t);
+        const u = Math.min(1, (t - t0) / (eatAt(next) - t0));
+        const e = u * u * (3 - 2 * u);
+        x = from.x + (to.x - from.x) * e;
+        y = from.y + (to.y - from.y) * e;
+        flip = to.x > from.x;
+        lift = Math.abs(Math.sin(t * 16 + k)) * 1.5;
+      } else {
+        // All eaten: a moment of rest, then up and away.
+        const last = this.lousePos(h.bed, mine[mine.length - 1], eatAt(mine[mine.length - 1]));
+        const u = Math.max(0, (t - eatAt(LICE - 1) - 0.35) / (h.t0 + HUNT_END - eatAt(LICE - 1) - 0.35));
+        x = last.x + u * (k ? 60 : -60);
+        y = last.y;
+        lift = u * u * 140;
+        alpha = 1 - u;
+        flip = k === 1;
       }
-    };
-    ctx.save();
-    ctx.lineCap = 'round';
-    ctx.lineJoin = 'round';
-    ctx.strokeStyle = 'rgba(31,51,80,.35)';
-    ctx.lineWidth = thick + 3;
-    path();
-    ctx.stroke();
-    ctx.strokeStyle = '#3fa9f5';
-    ctx.lineWidth = thick;
-    path();
-    ctx.stroke();
-    ctx.strokeStyle = 'rgba(235,250,255,.95)';
-    ctx.lineWidth = 2;
-    ctx.translate(-1, -1.5);
-    path();
-    ctx.stroke();
-    ctx.restore();
-    // Drops running down the stream, a few flying off it.
-    ctx.save();
-    ctx.fillStyle = '#9fdcff';
-    ctx.strokeStyle = 'rgba(31,51,80,.5)';
-    ctx.lineWidth = 1;
-    for (let k = 0; k < 7; k++) {
-      const u = (t * 1.9 + k / 7) % 1;
-      if (u < tail || u > head) continue;
-      const [x, y] = at(u);
-      const off = Math.sin(k * 7.3 + t * 3) * 3;
-      ellipse(ctx, x + off, y + Math.cos(k * 3.1) * 2, 2.6, 2.6);
-      ctx.fill();
-      ctx.stroke();
+      const sx = x, sy = y;
+      add(sx, sy + 3, () => this.sprite('g-ladybug', sx, sy, 24, { flip, lift, alpha, rot: Math.sin(t * 12 + k) * 0.08, shadow: lift < 20 }));
     }
-    ctx.restore();
-    // Where it lands: a wet patch that grows, rings and little splashes jumping up.
-    const land = head >= 1 ? Math.min(1, (t - start - 0.28) / 0.6) : 0;
-    if (land <= 0) return;
-    ctx.save();
-    ctx.fillStyle = `rgba(40,25,12,${0.28 * land})`;
-    ellipse(ctx, tx, ty, 14 + land * 18, 6 + land * 7);
-    ctx.fill();
-    ctx.strokeStyle = 'rgba(200,235,255,.8)';
-    ctx.lineWidth = 2;
-    for (let k = 0; k < 2; k++) {
-      const q = (t * 2.4 + k / 2) % 1;
-      ctx.globalAlpha = (1 - q) * (1 - tail);
-      ellipse(ctx, tx, ty, 6 + q * 22, 2.5 + q * 8);
-      ctx.stroke();
-    }
-    ctx.globalAlpha = 1 - tail;
-    ctx.fillStyle = '#9edcff';
-    for (let k = 0; k < 5; k++) {
-      const q = (t * 2.2 + k * 0.37) % 1;
-      const dir = ((k % 2) * 2 - 1) * (0.5 + (k % 3) * 0.35);
-      ellipse(ctx, tx + dir * q * 22, ty - Math.sin(q * Math.PI) * (12 + (k % 3) * 5), 2, 2);
-      ctx.fill();
-    }
-    ctx.restore();
-    void pulse;
   }
 
-  /** Seeds from the shaken bag: a small handful flies in an arc to each planting spot in turn. */
+  /** Clumps of compost jumping from the top of the heap into the bucket in your hands, one after another. */
+  private drawFilling() {
+    const fl = this.filling;
+    if (!fl) return;
+    const ctx = this.ctx;
+    const t = this.time - fl.t0;
+    const [hx, hy] = this.fd.heap;
+    const hands = this.hands();
+    const [ax] = this.facingStep();
+    // Into the opening of the bucket, which hangs from the hand.
+    const bx = hands.x + ax * 6;
+    const by = hands.y + 2;
+    ctx.save();
+    ctx.strokeStyle = 'rgba(43,29,20,.8)';
+    ctx.lineWidth = 1.5;
+    for (let k = 0; k < FILL_CLUMPS; k++) {
+      const q = (t - 0.12 - k * ((FILL - 0.5) / FILL_CLUMPS)) / 0.38;
+      if (q < 0 || q >= 1) continue;
+      const sx = hx - 20 + ((k * 37) % 40);
+      const sy = hy - 62;
+      const x = sx + (bx - sx) * q;
+      const y = sy + (by - sy) * q - Math.sin(q * Math.PI) * (34 + (k % 3) * 8);
+      const r = 6.5 + (k % 2) * 2;
+      ctx.fillStyle = k % 4 === 2 ? '#5e3f27' : '#3e2a1a';
+      ellipse(ctx, x, y, r, r * 0.8);
+      ctx.fill();
+      ctx.stroke();
+      // A crumb or two trailing behind.
+      ctx.fillStyle = '#6b4426';
+      ellipse(ctx, x - (bx - sx) * 0.05, y + 4, 1.8, 1.6);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
   private drawSowing() {
     const sw = this.sowing;
     if (!sw) return;
     const ctx = this.ctx;
     const t = this.time - sw.t0;
     const hands = this.hands();
-    const [ax] = this.ahead();
+    const [ax] = this.facingStep();
     // The open top of the bag, shaking along with the hand.
     const sx = hands.x + ax * 22;
     const sy = hands.y - 12;
@@ -3533,13 +4209,68 @@ export class FarmEngine extends IsleEngine {
       const [x, y] = somewhere(pen, pad);
       return { x, y, tx: x, ty: y, wait: Math.random() * 3, flip: Math.random() < 0.5, peck: 0 };
     };
-    this.hens = Array.from({ length: Math.max(1, HENS - this.goneOf('hen')) }, () => walker(fd.coop, 30));
-    this.pigs = Array.from({ length: Math.max(0, PIGS - this.goneOf('pig')) }, () => walker(fd.sty, 40));
+    this.hens = Array.from({ length: Math.max(1, HENS - this.goneOf('hen') + this.bornOf('hen')) }, () => walker(fd.coop, 30));
+    this.pigs = Array.from({ length: Math.max(0, PIGS - this.goneOf('pig') + this.bornOf('pig')) }, () => walker(fd.sty, 40));
+    this.markYoung('hen');
+    this.markYoung('pig');
+  }
+
+  private bornOf(b: Beast): number {
+    return this.f.born?.[b] ?? 0;
+  }
+
+  /** After loading: the babies still growing up are the last animals of their kind. */
+  private markYoung(b: Beast) {
+    const herd = this.herdOf(b);
+    (this.f.young ?? []).filter((y) => y.b === b).forEach((y, k) => {
+      const w = herd[herd.length - 1 - k];
+      if (w) w.baby = y;
+    });
+  }
+
+  /** How many of this animal the farm has: in its pen, and the cows in the stable. */
+  private herdSize(b: Beast): number {
+    return this.herdOf(b).length + (b === 'cow' ? Math.max(0, this.cowsInside()) + this.following.length : 0) + (this.led?.beast === b ? 1 : 0);
+  }
+
+  /** Only one of a kind left (after the slaughterhouse): a baby is born, and walks in its pen. */
+  private birth(b: Beast) {
+    const f = this.f;
+    const pen = this.beastPen(b);
+    const [x, y] = b === 'cow' ? this.dryWay(-1, -1, pen, 70) : somewhere(pen, 40);
+    const baby: Young = { b, age: 0 };
+    (f.young ??= []).push(baby);
+    f.born = { pig: this.bornOf('pig'), hen: this.bornOf('hen'), cow: this.bornOf('cow') };
+    f.born[b] += 1;
+    if (b === 'cow') f.cows += 1;
+    this.herdOf(b).push({ x, y, tx: x, ty: y, wait: 3, flip: Math.random() < 0.5, peck: 0, baby });
+    this.burst(x, y - 16, 10, '#ffffff');
+    voice(BEAST_ART[b], { vol: 0.6 });
+    this.note(this.ft.hints[`born-${b}`] ?? '');
+    this.save();
+  }
+
+  /** The slaughterhouse is open for more animals: the job there is done. The meat goes to your stall. */
+  private extraMeat(): boolean {
+    return !!this.fd.slaughter && this.reachedTask('butcher') && this.task() !== 'butcher';
   }
 
   private butcherOn(dt: number) {
     const t = this.time;
     if (this.ruudTrip && !stepTrip(this.ruudTrip, dt)) this.ruudTrip = null;
+    // The babies grow up.
+    const young = this.f.young;
+    if (young?.length) {
+      for (const y of young) y.age += dt;
+      const grown = young.filter((y) => y.age >= GROW_UP);
+      if (grown.length) {
+        this.f.young = young.filter((y) => y.age < GROW_UP);
+        for (const b of BEASTS) for (const w of this.herdOf(b)) if (w.baby && grown.includes(w.baby)) w.baby = undefined;
+        this.save();
+      }
+    }
+    // Only one of a kind left, after the slaughterhouse took the others: a baby is born.
+    if (!this.inside && !this.led) for (const b of BEASTS) if (this.goneOf(b) > 0 && this.herdSize(b) <= 1) this.birth(b);
     // The pigs potter about the sty, slowly.
     for (const w of this.pigs) {
       if (w.wait > 0) {
@@ -3615,6 +4346,405 @@ export class FarmEngine extends IsleEngine {
     }
   }
 
+  // ---------- the runner ducks in the orchard (job 'eenden') ----------
+  //
+  // Slugs and snails eat the leaves of the fruit trees. A farm can spread poison pellets, which also kill the
+  // hedgehogs and birds that eat slugs; or it keeps runner ducks, which eat the slugs and leave droppings that
+  // feed the trees. Open the duck house by the pond, call the ducks (they swim, then follow you in a row),
+  // bring them to the trees: there they go on a slug hunt (Slakken.tsx). From then on they live in the orchard.
+
+  private duckSave() {
+    return (this.f.ducks ??= {});
+  }
+
+  /** In front of the duck house, where its ramp comes down. */
+  private hokDoor(): [number, number] {
+    const [x, y] = this.fd.ducks!.house;
+    return [x - 10, y + 22];
+  }
+
+  /** Inside the orchard: where the ducks are set free among the trees (between the trunks and the pond). */
+  /**
+   * Brought the ducks to the trees: you stand right by an orchard tree, and the whole row is with you (the last
+   * duck close behind, not still at the pond).
+   */
+  private ducksAtTrees(): boolean {
+    const p = this.p;
+    const by = this.fd.orchard.some(([tx, ty]) => dist(p.x, p.y, tx, ty + 10) < 80);
+    const last = this.ducks[this.ducks.length - 1];
+    return by && !!last && dist(last.x, last.y, p.x, p.y) < 170;
+  }
+
+  /** Somewhere for a duck to go: on the pond while they only swim, else among the trees (now and then a swim). */
+  private duckSpot(): [number, number] {
+    const [px, py] = this.fd.ducks!.pond;
+    const swim = !this.duckSave().out || Math.random() < 0.3;
+    if (swim) {
+      const a = Math.random() * Math.PI * 2;
+      const r = Math.sqrt(Math.random()) * 0.6;
+      return [px + Math.cos(a) * DUCK_POND[0] * r, py + Math.sin(a) * DUCK_POND[1] * r];
+    }
+    const [tx, ty] = this.fd.orchard[Math.floor(Math.random() * this.fd.orchard.length)];
+    return [tx + (Math.random() - 0.5) * 140, ty + 30 + Math.random() * 60];
+  }
+
+  /** Is a duck on the water (it swims) or on land (it walks)? */
+  private duckWet(x: number, y: number): boolean {
+    const [px, py] = this.fd.ducks!.pond;
+    return ((x - px) / (DUCK_POND[0] + 6)) ** 2 + ((y - py) / (DUCK_POND[1] + 6)) ** 2 < 1;
+  }
+
+  /** The ducks as they should be now: inside the closed house, on the pond, or in the orchard. */
+  private placeDucks() {
+    if (!this.fd.ducks) return;
+    const d = this.duckSave();
+    this.ducks = [];
+    this.duckTrail = [];
+    if (!d.open) return;
+    for (let i = 0; i < DUCKS; i++) {
+      const [x, y] = this.duckSpot();
+      this.ducks.push({ x, y, tx: x, ty: y, wait: Math.random() * 3, flip: Math.random() < 0.5, peck: 0, follow: false });
+    }
+    this.pailHome();
+  }
+
+  // The manure bucket: the ducks leave droppings in the orchard (a few at most); scoop them up with the bucket
+  // from beside the duck house and empty it on the compost heap.
+
+  private isPail(c: Carry | null | undefined): boolean {
+    return c?.kind === 'thing' && !!c.tag?.startsWith('farm:-1:pail-');
+  }
+
+  /** Where the manure bucket stands when it is not in use: beside the duck house. */
+  private pailSpot(): [number, number] {
+    const [x, y] = this.fd.ducks!.house;
+    return [x + 62, y + 8];
+  }
+
+  private pailItem(n: number): Carry {
+    return { kind: 'thing', art: n > 0 ? 'mestemmer' : 'mestemmer-leeg', tag: tagOf(`pail-${n}`) };
+  }
+
+  /** One manure bucket on the island once the ducks live in the orchard: in your hands, on the ground, or beside the duck house. */
+  private pailHome() {
+    if (!this.duckSave().out) return;
+    const all = this.droppedHere().filter((o) => this.isPail(o.carry));
+    const keep = this.isPail(this.s.carry) ? 0 : 1;
+    if (all.length > keep) this.s.dropped = (this.s.dropped ?? []).filter((o) => !all.slice(keep).includes(o));
+    if (keep && !all.length) {
+      const [x, y] = this.pailSpot();
+      (this.s.dropped ??= []).push({ carry: this.pailItem(0), x, y, isle: this.isleIndex });
+    }
+  }
+
+  /** Now and then a duck on land leaves a dropping in the orchard, until POO_MAX lie there. */
+  private duckPoo(dt: number) {
+    const d = this.duckSave();
+    if (!d.out) return;
+    this.nextPoo -= dt;
+    if (this.nextPoo > 0) return;
+    this.nextPoo = POO_SECS * (0.7 + Math.random() * 0.6);
+    const poo = (d.poo ??= []);
+    if (poo.length >= POO_MAX) return;
+    const k = this.ducks.find((w) => !w.follow && w.wait > 0 && !this.duckWet(w.x, w.y) && (w.tree ?? -1) < 0);
+    if (!k) return;
+    const x = k.x + (k.flip ? -16 : 16);
+    const y = k.y + 4;
+    if (this.duckWet(x, y) || poo.some(([px, py]) => dist(px, py, x, y) < 30)) return;
+    poo.push([Math.round(x), Math.round(y)]);
+    this.sfx('plop', x, y, 400, { vol: 0.4 });
+    this.save();
+  }
+
+  private duckStep(dt: number) {
+    const fd = this.fd;
+    if (!fd.ducks) return;
+    const d = this.duckSave();
+    const p = this.p;
+    // A trail of where you walked: the ducks that follow you walk over it, one behind the other.
+    const following = this.ducks.some((k) => k.follow);
+    if (following) {
+      const last = this.duckTrail[this.duckTrail.length - 1];
+      if (!last || dist(p.x, p.y, last[0], last[1]) > 10) this.duckTrail.push([p.x, p.y]);
+      if (this.duckTrail.length > 80) this.duckTrail.shift();
+    }
+    this.ducks.forEach((k, i) => {
+      if (k.peck > 0) k.peck -= dt;
+      let gx = k.tx;
+      let gy = k.ty;
+      let speed = 70;
+      if (k.follow) {
+        // The point on your trail this far behind you.
+        let keep = 46 + i * 30;
+        let [ax, ay] = [p.x, p.y];
+        for (let j = this.duckTrail.length - 1; j >= 0 && keep > 0; j--) {
+          const [bx, by] = this.duckTrail[j];
+          keep -= dist(ax, ay, bx, by);
+          [ax, ay] = [bx, by];
+        }
+        [gx, gy] = [ax, ay];
+        speed = 230;
+      } else if (k.wait > 0) {
+        k.wait -= dt;
+        return;
+      } else if (d.out && (k.tree ?? -1) < 0) {
+        // Slugs left on a tree nobody goes to yet: the nearest one.
+        const free = this.fd.orchard
+          .map(([tx, ty], t) => ({ x: tx, y: ty, t }))
+          .filter(({ t }) => this.treeSlugs[t] && !this.ducks.some((o) => o.tree === t));
+        const next = free.sort((a, b) => dist(a.x, a.y, k.x, k.y) - dist(b.x, b.y, k.x, k.y))[0];
+        if (next) {
+          k.tree = next.t;
+          k.tx = next.x + 16;
+          k.ty = next.y + 8;
+          [gx, gy] = [k.tx, k.ty];
+          speed = 150;
+        }
+      } else if ((k.tree ?? -1) >= 0) speed = 150;
+      const dd = dist(k.x, k.y, gx, gy);
+      if (dd < 3) {
+        if (k.follow) return;
+        // At a tree with slugs on it: it eats them (they are gone from the tree), then looks for the next one.
+        if ((k.tree ?? -1) >= 0) {
+          const [tx, ty] = this.fd.orchard[k.tree!];
+          this.treeSlugs[k.tree!] = false;
+          k.tree = -1;
+          k.peck = 1.4;
+          k.wait = 1.4;
+          k.flip = tx > k.x;
+          this.sfx('munch', tx, ty, 600, { vol: 0.7 });
+          this.sfx('duck', tx, ty, 600, { at: 0.5, vol: 0.6 });
+          this.burst(tx, ty - 30, 6, '#7ddc4a');
+          return;
+        }
+        // There: a while of pecking (on land) or bobbing (on the water), then off to somewhere else.
+        k.wait = 2 + Math.random() * 5;
+        if (!this.duckWet(k.x, k.y) && d.out) k.peck = 1.2;
+        [k.tx, k.ty] = this.duckSpot();
+        return;
+      }
+      const step = Math.min(dd, (this.duckWet(k.x, k.y) ? speed * 0.5 : speed) * dt);
+      k.flip = gx > k.x;
+      k.x += ((gx - k.x) / dd) * step;
+      k.y += ((gy - k.y) / dd) * step;
+    });
+    // Brought them to the trees: they run off to the slugs on the trees and eat them. Once every tree is clean,
+    // the evening comes and the slug hunt begins (Slakken.tsx).
+    if (following && !d.out && this.ducksAtTrees()) {
+      d.out = true;
+      this.treeSlugs = fd.orchard.map(() => true);
+      this.ducks.forEach((k) => {
+        k.follow = false;
+        k.wait = Math.random() * 0.4;
+        k.tree = -1;
+      });
+      this.duckTrail = [];
+      play('duck');
+      this.cheer(p.x, p.y - 60);
+      this.note(this.ft.hints.ducksEat ?? '');
+      this.pailHome();
+      if (!this.count('ducks', p.x, p.y - 80)) this.save();
+      this.huntWait = true;
+    }
+    if (this.huntWait && !this.treeSlugs.some(Boolean) && !this.ducks.some((k) => k.peck > 0)) {
+      this.huntWait = false;
+      this.huntSoon = 2.5;
+    }
+    if (this.huntSoon > 0) {
+      this.huntSoon -= dt;
+      if (this.huntSoon <= 0) this.onPlace('slakken');
+    }
+  }
+
+  /** The slug hunt closed: `won` when it was played to the end. Only the first time counts for the job. */
+  slakkenDone(won: boolean) {
+    const [x, y] = this.fd.ducks?.house ?? [this.p.x, this.p.y];
+    if (!won) return;
+    const d = this.duckSave();
+    d.hunts = (d.hunts ?? 0) + 1;
+    this.cheer(this.p.x, this.p.y - 60);
+    if (!this.count('ducks', x, y - 80)) this.save();
+  }
+
+  private duckOffers(isle: Spot) {
+    const fd = this.fd;
+    if (!fd.ducks || !this.reachedTask('ducks') || this.driving) return;
+    const L = this.ft.labels;
+    const d = this.duckSave();
+    const [hx, hy] = fd.ducks.house;
+    if (!d.open) {
+      isle(hx, hy, 90, 'hok', L.hok ?? '', 'eendenhok', HOK_H);
+      return;
+    }
+    if (!d.out) {
+      // Call them off the pond: they follow you. Pressing a duck works too.
+      if (!this.ducks.some((k) => k.follow)) this.ducks.forEach((k, i) => isle(k.x, k.y, 150, 'callducks', L.callDucks ?? '', 'g-duck', 30, { i }));
+      return;
+    }
+    // Once they live in the orchard: the slug hunt, as often as you like.
+    isle(hx, hy, 90, 'hunt', L.hunt ?? '', 'eendenhok', HOK_H);
+    // The droppings: into the manure bucket (by hand you cannot), and the bucket to the compost heap.
+    const hold = this.holding();
+    const pail = hold?.startsWith('pail-') ? Number(hold.slice(5)) : -1;
+    (d.poo ?? []).forEach(([x, y], i) => {
+      if (pail >= 0 && pail < PAIL) isle(x, y, 60, 'scooppoo', L.scoopPoo ?? '', 'eendenmest', 18, { i, done: pail, of: PAIL });
+      else if (!this.s.carry) isle(x, y, 60, 'poo', L.poo ?? '', 'eendenmest', 18, { i });
+    });
+    if (pail > 0) isle(fd.heap[0], fd.heap[1], 80, 'pailheap', L.pailHeap ?? '', 'mestemmer', 100);
+    if (pail >= 0) {
+      const [px, py] = this.pailSpot();
+      isle(px, py, 60, 'pailback', L.putBack, pail > 0 ? 'mestemmer' : 'mestemmer-leeg', 40);
+    }
+  }
+
+  private duckAct(a: Inter): boolean {
+    const act = a.isle!;
+    const H = this.ft.hints;
+    const d = this.duckSave();
+    const [hx, hy] = this.hokDoor();
+    switch (act.op) {
+      case 'poo': {
+        // Not with your bare hands: the bucket stands by the duck house.
+        const [x, y] = d.poo?.[act.i ?? -1] ?? [this.p.x, this.p.y];
+        this.face(x, y);
+        play('hmm');
+        this.note(H.needPail ?? '');
+        return true;
+      }
+      case 'scooppoo': {
+        const poo = d.poo ?? [];
+        const at = poo[act.i ?? -1];
+        const hold = this.holding();
+        if (!at || !hold?.startsWith('pail-')) return true;
+        const n = Number(hold.slice(5)) + 1;
+        poo.splice(act.i!, 1);
+        const item = this.pailItem(n);
+        this.s.carry = item;
+        this.face(at[0], at[1]);
+        this.act('dip', 0.5, item, () => play('squish'));
+        this.burst(at[0], at[1] - 6, 5, '#7a8a3a');
+        if (n >= PAIL) this.note(H.pailFull ?? '');
+        else if (n === 1) this.note(H.pailFirst ?? '');
+        this.save();
+        return true;
+      }
+      case 'pailheap': {
+        const hold = this.holding();
+        const n = hold?.startsWith('pail-') ? Number(hold.slice(5)) : 0;
+        if (n <= 0) return true;
+        const [x, y] = this.fd.heap;
+        this.face(x, y);
+        this.s.carry = this.pailItem(0);
+        d.manure = (d.manure ?? 0) + n;
+        play('squish');
+        play('good', { at: 0.2 });
+        this.poked.set('heap', { t0: this.time, how: 'bounce' });
+        this.burst(x, y - 50, 10, '#7a8a3a');
+        this.earn(1, x, y - 90);
+        this.note(H.pailHeap ?? '');
+        this.save();
+        return true;
+      }
+      case 'pailback': {
+        if (!this.isPail(this.s.carry)) return true;
+        const item = this.s.carry!;
+        const [x, y] = this.pailSpot();
+        this.s.carry = null;
+        this.layDown(item, x, y);
+        play('clank', { vol: 0.6 });
+        this.save();
+        return true;
+      }
+      case 'hok': {
+        if (d.open) return true;
+        d.open = true;
+        this.face(hx, hy);
+        play('creak');
+        this.poked.set('hok', { t0: this.time, how: 'bounce' });
+        // They come out one after the other, down the ramp and into the water.
+        this.ducks = [];
+        for (let i = 0; i < DUCKS; i++) {
+          const [x, y] = this.duckSpot();
+          this.ducks.push({ x: hx, y: hy, tx: x, ty: y, wait: 0.3 + i * 0.6, flip: false, peck: 0, follow: false });
+          this.sfx('duck', hx, hy, 600, { at: 0.4 + i * 0.6, vol: 0.7 });
+        }
+        this.note(H.ducksOut ?? '');
+        if (!this.count('ducks', hx, hy - 80)) this.save();
+        return true;
+      }
+      case 'callducks': {
+        if (d.out) return true;
+        const k = this.ducks[act.i ?? 0];
+        if (k) this.face(k.x, k.y);
+        this.ducks.forEach((w) => (w.follow = true));
+        this.duckTrail = [[this.p.x, this.p.y]];
+        this.call('g-duck', this.p.x, this.p.y);
+        this.hopAt = this.time;
+        this.note(H.ducksFollow ?? '');
+        return true;
+      }
+      case 'hunt': {
+        this.face(hx, hy);
+        play('duck');
+        this.onPlace('slakken');
+        return true;
+      }
+    }
+    return false;
+  }
+
+  private duckTarget(): { x: number; y: number; h: number } | null {
+    const fd = this.fd;
+    if (!fd.ducks) return null;
+    const d = this.duckSave();
+    const [hx, hy] = fd.ducks.house;
+    if (!d.open || d.out) return { x: hx, y: hy, h: HOK_H };
+    if (this.ducks.some((k) => k.follow)) {
+      const [tx, ty] = fd.orchard[Math.floor(fd.orchard.length / 2)];
+      return { x: tx, y: ty, h: TREE_H };
+    }
+    const k = this.nearestOf(this.ducks);
+    return k ? { x: k.x, y: k.y, h: 30 } : null;
+  }
+
+  private duckSteps(step: (k: number, done: boolean, vars?: Record<string, string | number>) => Hud['steps'][number]): Hud['steps'] {
+    const d = this.duckSave();
+    const following = this.ducks.some((k) => k.follow);
+    return [step(0, !!d.open), step(1, !!d.out || following), step(2, !!d.out), step(3, (d.hunts ?? 0) > 0)];
+  }
+
+  private drawDucks(add: (x: number, y: number, draw: () => void) => void, seeThrough: (x: number, y: number, size: number) => number) {
+    const fd = this.fd;
+    if (!fd.ducks) return;
+    const t = this.time;
+    const d = this.duckSave();
+    const [hx, hy] = fd.ducks.house;
+    add(hx, hy, () => this.sprite('eendenhok', hx, hy, HOK_H, { alpha: seeThrough(hx, hy, HOK_H), ...this.wob('hok') }));
+    // Slugs and snails on the trees, until the ducks live there; after that a few droppings: manure.
+    fd.orchard.forEach(([x, y], i) => {
+      if (!d.out || this.treeSlugs[i]) {
+        // Two crawling up the trunk, one on its way over the grass.
+        add(x + 9, y + 1, () => {
+          this.sprite('naaktslak', x + 9, y - 22 + Math.sin(t * 0.8 + i) * 3, 24, { shadow: false, rot: -1.45 });
+          this.sprite(i % 2 ? 'naaktslak' : 'slak', x - 7, y - 46 + Math.sin(t * 0.6 + i) * 3, 22, { shadow: false, rot: 1.45, flip: true });
+        });
+        add(x - 24, y + 14, () => this.sprite(i % 2 ? 'slak' : 'naaktslak', x - 26 + Math.sin(t * 0.5 + i) * 4, y + 14, 20, { shadow: false, flip: true }));
+      }
+    });
+    for (const [x, y] of d.poo ?? []) add(x, y, () => this.sprite('eendenmest', x, y, 18, { shadow: false }));
+    for (const k of this.ducks) {
+      const wet = this.duckWet(k.x, k.y);
+      add(k.x, k.y, () => {
+        if (wet) this.sprite('g-duck', k.x, k.y + 4 + Math.sin(t * 2 + k.x) * 1.5, 30, { flip: k.flip, shadow: false });
+        else {
+          const walking = !k.follow ? k.wait <= 0 : true;
+          const waddle = walking ? Math.sin(t * 14 + k.x * 0.1) * 0.08 : 0;
+          this.sprite(k.peck > 0 ? 'loopeend-pik' : 'loopeend', k.x, k.y, 46, { flip: k.flip, rot: waddle });
+        }
+      });
+    }
+  }
+
   private butcherOffers(isle: Spot, hands: Spot) {
     const fd = this.fd;
     if (!fd.slaughter || !fd.butcher || this.inside) return;
@@ -3622,7 +4752,14 @@ export class FarmEngine extends IsleEngine {
     const hold = this.holding();
     // Or hand it straight to Ruud, where he stands outside his shop: he carries it in, and you follow.
     const ruud = this.def.npcs.find((n) => n.id === 'ruud');
-    if (ruud && !this.ruudTrip && (hold === 'meat' || this.meatIn)) isle(ruud.x, ruud.y, 90, 'ruud', (hold === 'meat' ? L.ruud : L.slagerij) ?? '', 'kist', CRATE_H);
+    const extra = this.extraMeat();
+    if (ruud && !this.ruudTrip && ((hold === 'meat' && !extra) || this.meatIn)) isle(ruud.x, ruud.y, 90, 'ruud', (hold === 'meat' ? L.ruud : L.slagerij) ?? '', 'kist', dollTall(ruud.look) + 8, { person: true });
+    // After the job the meat is for your stall (see the stall's offers): only putting it back here.
+    if (hold === 'meat' && extra) {
+      const [cx, cy] = this.crateSpot();
+      isle(cx, cy, 60, 'putback', L.putBack, 'kist', CRATE_H);
+      return;
+    }
     if (hold === 'meat') {
       const [x, y] = this.shopDoor();
       isle(x, y, 110, 'slagerij', L.slagerij ?? '', 'slagerij', BUTCHER_H);
@@ -3652,7 +4789,16 @@ export class FarmEngine extends IsleEngine {
     }
     // Press the animal itself (you go into its pen through the gate): this one comes along.
     const b = this.nextBeast();
-    if (b && !this.driving) this.herdOf(b).forEach((w, i) => hands(w.x, w.y, 64, 'lead', L[`lead-${b}`] ?? '', BEAST_ART[b], BEAST_H[b], { i }));
+    if (b && !this.driving) this.herdOf(b).forEach((w, i) => hands(w.x, w.y, 64, 'lead', L[`lead-${b}`] ?? '', BEAST_ART[b], BEAST_H[b], { i, id: b }));
+    // After the job: more animals can go, for meat at the stall. Not the babies, and never the last one.
+    if (extra && !this.driving) {
+      for (const k of BEASTS) {
+        const herd = this.herdOf(k);
+        if (herd.filter((w) => !w.baby).length < 2) continue;
+        // A cow with milk is for milking first (the same press).
+        herd.forEach((w, i) => !w.baby && !(k === 'cow' && this.milkable(w) && this.reachedTask('cheese')) && hands(w.x, w.y, 56, 'lead', L[`lead-${k}`] ?? '', BEAST_ART[k], BEAST_H[k], { i, id: k }));
+      }
+    }
   }
 
   private butcherAct(a: Inter): boolean {
@@ -3661,11 +4807,11 @@ export class FarmEngine extends IsleEngine {
     const f = this.f;
     switch (act.op) {
       case 'lead': {
-        const b = this.nextBeast();
-        if (!b || this.led) return true;
+        const b = this.nextBeast() ?? (this.extraMeat() ? (act.id as Beast | undefined) : undefined);
+        if (!b || !BEASTS.includes(b) || this.led) return true;
         const list = this.herdOf(b);
-        const w = list[act.i ?? -1] ?? this.nearestOf(list);
-        if (!w) return true;
+        const w = list[act.i ?? -1] ?? this.nearestOf(list.filter((o) => !o.baby));
+        if (!w || w.baby) return true;
         list.splice(list.indexOf(w), 1);
         // It follows you, out through the gate the way you walk.
         this.led = { beast: b, w: { ...w, trail: [] } };
@@ -3706,7 +4852,7 @@ export class FarmEngine extends IsleEngine {
         if (!f.meat) return true;
         const [cx, cy] = this.crateSpot();
         this.take('meat', 'kist', cx, cy - 20);
-        this.note(H.meatTake ?? '');
+        this.note((this.extraMeat() ? H.meatStall : H.meatTake) ?? '');
         return true;
       }
       case 'ruud': {
@@ -3744,6 +4890,7 @@ export class FarmEngine extends IsleEngine {
 
   private butcherTarget(): { x: number; y: number; h: number } | null {
     if (!this.fd.slaughter || this.inside) return null;
+    if (this.holding() === 'meat' && this.extraMeat()) return { x: this.fd.stall[0], y: this.fd.stall[1], h: STALL_H };
     if (this.holding() === 'meat') {
       const [x, y] = this.shopDoor();
       return { x, y, h: BUTCHER_H * 0.9 };
@@ -3844,13 +4991,28 @@ export class FarmEngine extends IsleEngine {
   private drawCrate(b: Beast, x: number, y: number, h: number, shadow = true, filled = Infinity) {
     const meat = MEAT[b];
     this.sprite('kist', x, y, h, { shadow });
-    meat.forEach((art, k) => k < filled && this.sprite(art, x + (k - (meat.length - 1) / 2) * h * 0.3, y - h * 0.5 + (k % 2) * h * 0.08, h * 0.55, { shadow: false }));
+    // The meat lies in the crate, behind its front walls (as the load in the wheelbarrow): the crate, the meat,
+    // then the two front walls of the crate once more over the bottom of the meat.
+    let any = false;
+    meat.forEach((art, k) => k < filled && ((any = true), this.sprite(art, x + (k - (meat.length - 1) / 2) * h * 0.2, y - h * 0.4 + (k % 2) * h * 0.06, h * 0.5, { shadow: false })));
+    if (!any) return;
+    const ctx = this.ctx;
+    const w = h; // the crate picture is square
+    const top = y + h * (this.foot.get('kist') ?? 0) - h;
+    const at = (fx: number, fy: number) => [x - w / 2 + fx * w, top + fy * h] as const;
+    ctx.save();
+    ctx.beginPath();
+    // Along the top of the front rim: the left corner, the corner nearest to you, the right corner; then down.
+    for (const [fx, fy] of [[0, 0.3], [0.54, 0.5], [1, 0.3], [1, 1.02], [0, 1.02]]) ctx.lineTo(...at(fx, fy));
+    ctx.clip();
+    this.sprite('kist', x, y, h, { shadow: false });
+    ctx.restore();
   }
 
   private drawButcher(add: (x: number, y: number, draw: () => void) => void, seeThrough: (x: number, y: number, size: number) => number) {
     const fd = this.fd;
     const t = this.time;
-    this.pigs.forEach((w) => add(w.x, w.y, () => this.sprite('varken', w.x, w.y, BEAST_H.pig, { flip: !w.flip })));
+    this.pigs.forEach((w) => add(w.x, w.y, () => this.sprite('varken', w.x, w.y, BEAST_H.pig * babyScale(w), { flip: !w.flip })));
     const led = this.led;
     if (led) {
       const w = led.w;
@@ -3955,6 +5117,11 @@ export class FarmEngine extends IsleEngine {
     super.start();
     void bubbles;
   }
+}
+
+/** A baby is drawn small, and grows to full size as it grows up. */
+function babyScale(w: Walker): number {
+  return w.baby ? 0.5 + 0.3 * Math.min(1, w.baby.age / GROW_UP) : 1;
 }
 
 function isDoneFarm(job: FarmJob, done: number[]) {

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from 'react';
 import { Art } from '../components/Art';
 import { useT } from '../i18n';
 import { play } from '../lib/sound';
@@ -9,18 +9,24 @@ import type { SumSpec } from './engine';
 // what you are picking up. The sum is in pictures (rows of five, so they are easy to count), with the same
 // sum in numbers under it; you drag the right number onto the question mark (or tap it). After a wrong
 // answer the pictures get numbers under them, to count along. Solved: the thing is picked up after all.
+// The screen opens out of the thing you tried to pick up (`from`, its place on the screen) and closes back
+// into it. After a wrong answer the numbers rest for a moment, so guessing them all in a row does not pay.
 
-type Props = { spec: SumSpec; onDone: (solved: boolean) => void; debug?: boolean };
+type Props = { spec: SumSpec; onDone: (solved: boolean) => void; from?: { x: number; y: number } | null; debug?: boolean };
 type Drag = { value: number; x: number; y: number; sx: number; sy: number; moved: boolean; over: boolean };
 
 /** A group of the same picture, in rows of five. `crossed` of them, at the end, are taken away. `from` numbers them. */
-export function Group({ art, n, crossed = 0, from, size }: { art: string; n: number; crossed?: number; from?: number; size: number }) {
+export function Group({ art, n, crossed = 0, from, size, delay }: { art: string; n: number; crossed?: number; from?: number; size: number; delay?: number }) {
   return (
     <div className="sum__group" style={{ gridTemplateColumns: `repeat(${Math.min(5, n)}, ${size}px)` }}>
       {Array.from({ length: n }, (_, k) => {
         const gone = k >= n - crossed;
         return (
-          <span key={k} className={gone ? 'sum__pic is-gone' : 'sum__pic'} style={{ width: size, height: size }}>
+          <span
+            key={k}
+            className={gone ? 'sum__pic is-gone' : 'sum__pic'}
+            style={{ width: size, height: size, animationDelay: delay === undefined ? undefined : `${delay + k * 0.035}s` }}
+          >
             <Art id={art} />
             {from !== undefined && !gone && <b>{from + k}</b>}
           </span>
@@ -30,7 +36,13 @@ export function Group({ art, n, crossed = 0, from, size }: { art: string; n: num
   );
 }
 
-export function Sum({ spec, onDone, debug }: Props) {
+/** How long the wrong answer shows before the numbers can be tried again. */
+const REST = 1100;
+/** How long the screen takes to close back into the thing. */
+const CLOSE = 420;
+const calm = () => typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+
+export function Sum({ spec, onDone, from, debug }: Props) {
   const t = useT().world.sum;
   const { vw, vh } = useWindowSize();
   const [given, setGiven] = useState<number | null>(null);
@@ -40,6 +52,16 @@ export function Sum({ spec, onDone, debug }: Props) {
   const dragRef = useRef<Drag | null>(null);
   const slotRef = useRef<HTMLDivElement>(null);
   const dragged = useRef(false);
+  /** A wrong answer is showing: the numbers rest. */
+  const [resting, setResting] = useState(false);
+  const restRef = useRef(false);
+  /** Closing: the screen shrinks back into the thing, then `onDone`. */
+  const [leaving, setLeaving] = useState(false);
+  const leave = (solved: boolean) => {
+    if (leaving) return;
+    setLeaving(true);
+    window.setTimeout(() => onDone(solved), calm() ? 0 : CLOSE);
+  };
   const setDrag = (d: Drag | null) => {
     dragRef.current = d;
     setDragState(d);
@@ -52,7 +74,7 @@ export function Sum({ spec, onDone, debug }: Props) {
   const size = Math.round(Math.max(26, Math.min(56, (Math.min(vw, 720) - 140) / Math.max(5, minus ? 5 : 10) - 6)) * (total > 20 ? 0.66 : total > 12 ? 0.8 : 1));
 
   const answer = (n: number) => {
-    if (right) return;
+    if (right || restRef.current || leaving) return;
     setGiven(n);
     if (n === spec.answer) {
       play('win');
@@ -60,12 +82,18 @@ export function Sum({ spec, onDone, debug }: Props) {
     } else {
       play('bad');
       setWrong((w) => w + 1);
-      window.setTimeout(() => setGiven(null), 700);
+      restRef.current = true;
+      setResting(true);
+      window.setTimeout(() => {
+        restRef.current = false;
+        setResting(false);
+        setGiven(null);
+      }, REST);
     }
   };
 
   const grab = (value: number, e: ReactPointerEvent) => {
-    if (right) return;
+    if (right || restRef.current || leaving) return;
     setDrag({ value, x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, moved: false, over: false });
   };
   useEffect(() => {
@@ -100,12 +128,24 @@ export function Sum({ spec, onDone, debug }: Props) {
   const help = wrong > 0;
   const say = right ? t.right : wrong ? t.wrong : minus ? t.minus : times ? t.times : t.plus;
 
+  // Where the thing is: the yellow opens out of it as a growing circle, and the card flies out of it.
+  const at = from ?? { x: vw / 2, y: vh / 2 };
+  const look = {
+    '--fx': `${Math.round(at.x)}px`,
+    '--fy': `${Math.round(at.y)}px`,
+    '--dx': `${Math.round(at.x - vw / 2)}px`,
+    '--dy': `${Math.round(at.y - vh / 2)}px`,
+  } as CSSProperties;
+  // The pictures pop in one after the other once the card is there; the second group after the first.
+  const first = 0.38;
+  const second = first + 0.035 * spec.a.n + 0.12;
+
   return (
-    <div className="ws ws--sum">
+    <div className={leaving ? 'ws ws--sum is-leaving' : 'ws ws--sum'} style={look}>
       <div className="ws__room pz sum" style={{ minWidth: Math.min(vw - 20, 380), fontSize: Math.round(Math.max(16, Math.min(22, Math.min(vw, vh) / 42))) }}>
         <header className="ws__head">
           <h2>{t.title}</h2>
-          <button className="icon-btn" onClick={() => onDone(right)} aria-label={t.later}>
+          <button className="icon-btn" onClick={() => leave(right)} aria-label={t.later}>
             ✕
           </button>
         </header>
@@ -113,19 +153,19 @@ export function Sum({ spec, onDone, debug }: Props) {
         {/* The sum in pictures. Minus: the ones taken away are crossed out. */}
         <div className="sum__pics">
           {minus ? (
-            <Group art={spec.a.art} n={spec.a.n} crossed={spec.b.n} from={help ? 1 : undefined} size={size} />
+            <Group art={spec.a.art} n={spec.a.n} crossed={spec.b.n} from={help ? 1 : undefined} size={size} delay={first} />
           ) : times ? (
             Array.from({ length: spec.a.n }, (_, k) => (
               // Each group in a ring of its own, so you see "four groups of five", not twenty loose things.
               <span key={k} className="sum__bunch">
-                <Group art={spec.a.art} n={spec.b.n} from={help ? k * spec.b.n + 1 : undefined} size={size} />
+                <Group art={spec.a.art} n={spec.b.n} from={help ? k * spec.b.n + 1 : undefined} size={size} delay={first + k * (0.035 * spec.b.n + 0.08)} />
               </span>
             ))
           ) : (
             <>
-              <Group art={spec.a.art} n={spec.a.n} from={help ? 1 : undefined} size={size} />
-              <span className="sum__op">+</span>
-              <Group art={spec.b.art} n={spec.b.n} from={help ? spec.a.n + 1 : undefined} size={size} />
+              <Group art={spec.a.art} n={spec.a.n} from={help ? 1 : undefined} size={size} delay={first} />
+              <span className="sum__op" style={{ animationDelay: `${second - 0.08}s` }}>+</span>
+              <Group art={spec.b.art} n={spec.b.n} from={help ? spec.a.n + 1 : undefined} size={size} delay={second} />
             </>
           )}
         </div>
@@ -149,12 +189,13 @@ export function Sum({ spec, onDone, debug }: Props) {
         </div>
 
         {!right ? (
-          <div className="sum__choices">
+          <div className={resting ? 'sum__choices is-resting' : 'sum__choices'}>
             {spec.choices.map((n) => (
               <button
                 key={n}
                 className={drag?.value === n && drag.moved ? 'sum__choice is-lifted' : 'sum__choice'}
                 onPointerDown={(e) => grab(n, e)}
+                disabled={resting}
                 onClick={() => !dragged.current && answer(n)}
                 style={{ touchAction: 'none' }}
               >
@@ -163,7 +204,7 @@ export function Sum({ spec, onDone, debug }: Props) {
             ))}
           </div>
         ) : (
-          <button className="btn btn--big btn--green btn--pulse" onClick={() => onDone(true)}>
+          <button className="btn btn--big btn--green btn--pulse" onClick={() => leave(true)}>
             <Art id={spec.a.art} />
             {t.take}
           </button>

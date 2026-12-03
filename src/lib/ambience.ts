@@ -32,7 +32,7 @@ const PLACES: Record<Place, Partial<Mix>> = {
 };
 
 /** How loud each bed is at full strength, and how loud all of it is together. */
-const LEVEL: Record<Bed, number> = { waves: 0.28, wind: 0.42, rain: 0.24, hum: 0.12 };
+const LEVEL: Record<Bed, number> = { waves: 0.28, wind: 0.42, rain: 0.12, hum: 0.12 };
 const LOUD = 0.55;
 /** A screen on top of the island (a game, the shop): the island is heard from further away. */
 const INSIDE = 0.3;

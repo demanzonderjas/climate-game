@@ -1,12 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { Art } from '../components/Art';
-import { iconUrl } from './draw';
 import type { Hud } from './engine';
 
-/** A picture by name: one of the illustrations, or one of the hand-drawn props. */
+/** A picture by name: one of the illustrations. */
 export function Pic({ id }: { id: string }) {
-  const icon = iconUrl(id);
-  return icon ? <img className="art" src={icon} alt="" draggable={false} /> : <Art id={id} />;
+  return <Art id={id} />;
 }
 
 /** What the mouse is over: the game itself, something to press, a place to type, or nothing special. */
@@ -23,7 +21,7 @@ function overOf(target: EventTarget | null): Over {
 
 /**
  * The game's own mouse cursor (only when there is a mouse; a finger never sees it).
- * It shows what a click does: an arrow to walk or point, a hand on anything you can press,
+ * It shows what a click does: shoes on the spot to walk to, an arrow to point, a hand on anything you can press,
  * and in the world a hand holding the picture of what you will do with the thing under it.
  */
 export function Cursor({ hint, scale }: { hint: Hud['cursor']; scale: number }) {
@@ -86,6 +84,8 @@ export function Cursor({ hint, scale }: { hint: Hud['cursor']; scale: number }) 
 
   const act = over === 'world' && hint?.mode === 'act' ? hint : null;
   const hand = over === 'press' || act !== null;
+  // Over ground a click walks to: no arrow, just a pair of shoes (or what you ride) standing in the circle on the ground.
+  const walk = !hand && over === 'world' && hint?.mode === 'walk' ? hint : null;
   const cls = [
     'cursor',
     shown && over !== 'type' && 'cursor--on',
@@ -104,6 +104,10 @@ export function Cursor({ hint, scale }: { hint: Hud['cursor']; scale: number }) 
             />
             <path className="cursor__crease" d="M15.2 12.4 V17.2 M20.1 12.6 V17 M24.6 13.5 V17" />
           </svg>
+        ) : walk ? (
+          <div className="cursor__walk">
+            <Pic id={walk.art} />
+          </div>
         ) : (
           <svg className="cursor__arrow" viewBox="0 0 32 32" width="38" height="38">
             <path d="M4.5 3.5 L4.5 24.8 L10.3 19.7 L13.9 27.7 Q14.5 28.9 15.8 28.4 L17.6 27.6 Q18.8 27 18.3 25.8 L14.8 18 L22.6 17.4 Z" />

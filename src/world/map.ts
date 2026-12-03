@@ -62,6 +62,10 @@ export const SPOTS: Point[] = [
   [1170, 345], [1275, 335], [1380, 352], [1485, 340], [1192, 486], [1330, 492], [1435, 478], [1540, 488],
 ];
 export const NURSERY = { x: 1250, y: 670 };
+/** Where the watering can stands, on the edge of the pond, until you fill it. */
+export const CAN = { x: POND.x + POND.rx + 24, y: POND.y + 14 };
+/** The place in the pond, near the can, where you fill it: a circle on the water shows it. */
+export const FILL = { x: POND.x + POND.rx - 44, y: POND.y + 6 };
 
 /** Building places for windmills on the hill. */
 export const MILLS: Point[] = [[1420, 810], [1560, 860], [1450, 960]];
@@ -71,7 +75,7 @@ export const MILLS: Point[] = [[1420, 810], [1560, 860], [1450, 960]];
  */
 export const SHED = { x: 1215, y: 838 };
 /** The big switch next to the factory. */
-export const LEVER = { x: 650, y: 432 };
+export const LEVER = { x: 688, y: 452 };
 
 export const FACTORY = { x: 560, y: 400 };
 export const HOUSES: Point[] = [[320, 700], [650, 705], [300, 910]];
@@ -80,7 +84,7 @@ export const HOUSE_ROOMS: Room[] = [{ game: 'search' }, { game: 'quiz' }, { game
 
 export const TREES: { x: number; y: number; art: 'tree' | 'g-pine' }[] = [
   { x: 482, y: 1150, art: 'tree' },
-  { x: 740, y: 520, art: 'tree' },
+  { x: 805, y: 545, art: 'tree' },
   { x: 1030, y: 310, art: 'g-pine' },
   { x: 700, y: 300, art: 'tree' },
   { x: 1100, y: 1100, art: 'tree' },
@@ -131,34 +135,46 @@ export const NPCS: { id: NpcId; x: number; y: number }[] = [
  */
 export const SHOP = { x: 850, y: 852 };
 /**
- * Flower seeds for sale; the player plants them wherever they like. With `isle` the shop only
- * sells it once the boat may sail to that island (its place in the row: 1 is the first after Kanjereiland).
+ * Flower seeds for sale; the player plants them wherever they like. The shop starts small and grows
+ * job by job: with `isle` the shop only sells it once the boat may sail to that island (its place in
+ * the row: 1 is the first after Kanjereiland), and with `after` only once that many jobs on that
+ * island are finished (on Kanjereiland: litter, trees, wind, factory). Oma says so when it happens.
  */
-export const SEEDS: { art: keyof Strings['world']['shop']['seeds']; price: number; isle?: number }[] = [
-  { art: 'g-daisy', price: 2 },
-  { art: 'g-tulip', price: 2 },
+export const SEEDS: { art: keyof Strings['world']['shop']['seeds']; price: number; isle?: number; after?: number }[] = [
+  // Kanjereiland: two flowers to start with, more for every job.
   { art: 'g-sunflower', price: 2 },
-  { art: 'g-blossom', price: 2 },
-  { art: 'g-strawberry', price: 2 },
+  { art: 'g-tulip', price: 2 },
+  { art: 'g-daisy', price: 2, after: 1 },
+  { art: 'g-forgetmenot', price: 2, after: 1 },
+  { art: 'g-strawberry', price: 3, after: 2 },
+  { art: 'g-blossom', price: 3, after: 2 },
+  { art: 'g-marigold', price: 3, after: 3 },
   // Every island further along sells grander things, so they cost more: the points pile up as you go.
-  // Stadseiland: plants for a balcony.
+  // Stadseiland: plants for a balcony and a city garden.
   { art: 'g-flowerbox', price: 4, isle: 1 },
-  { art: 'g-tomato', price: 4, isle: 1 },
+  { art: 'g-tomato', price: 4, isle: 1, after: 2 },
+  { art: 'g-basil', price: 4, isle: 1, after: 4 },
+  { art: 'g-pepper', price: 5, isle: 1, after: 6 },
   // Boereneiland: from the field.
   { art: 'g-corn', price: 5, isle: 2 },
-  { art: 'g-poppy', price: 5, isle: 2 },
+  { art: 'g-poppy', price: 5, isle: 2, after: 2 },
+  { art: 'g-potato', price: 5, isle: 2, after: 5 },
+  { art: 'g-bean', price: 6, isle: 2, after: 8 },
   // IJseiland: plants that like the cold.
   { art: 'g-snowdrop', price: 6, isle: 3 },
-  { art: 'g-snowpine', price: 7, isle: 3 },
+  { art: 'g-arcticpoppy', price: 6, isle: 3, after: 3 },
+  { art: 'g-snowpine', price: 7, isle: 3, after: 6 },
   // Waterland: plants of wet land.
   { art: 'g-reed', price: 7, isle: 4 },
-  { art: 'g-iris', price: 7, isle: 4 },
-  { art: 'g-kingcup', price: 7, isle: 4 },
-  { art: 'g-fritillary', price: 8, isle: 4 },
-  { art: 'g-willow', price: 8, isle: 4 },
+  { art: 'g-iris', price: 7, isle: 4, after: 2 },
+  { art: 'g-kingcup', price: 7, isle: 4, after: 4 },
+  { art: 'g-fritillary', price: 8, isle: 4, after: 6 },
+  { art: 'g-willow', price: 8, isle: 4, after: 8 },
   // Koraalzee: from a warm beach.
   { art: 'g-palm', price: 9, isle: 5 },
-  { art: 'g-hibiscus', price: 8, isle: 5 },
+  { art: 'g-hibiscus', price: 8, isle: 5, after: 1 },
+  { art: 'g-mangrove', price: 9, isle: 5, after: 3 },
+  { art: 'g-birdofparadise', price: 9, isle: 5, after: 4 },
 ];
 /**
  * Where Oma's shop looks and sells differently. On an island where not everything works, the shop
@@ -176,7 +192,7 @@ export const SHOPS: Record<number, { look: ShopLook; only?: string[]; surprise?:
   3: {
     look: { art: 'winkel-ijs', base: 473, sign: 60, open: 190, counter: 345, oma: 'omaWarm' },
     // The woolly hat and coat are lent there by Oma (LENT in looks.ts), so she sells the other warm things.
-    only: ['g-snowdrop', 'g-snowpine', 'top-hoodie', 'bottom-overalls', 'bottom-wellies'],
+    only: ['g-snowdrop', 'g-arcticpoppy', 'g-snowpine', 'top-hoodie', 'bottom-overalls', 'bottom-wellies'],
     surprise: false,
   },
 };

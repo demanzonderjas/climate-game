@@ -4,7 +4,7 @@ import { IconBulb, IconCheck, IconClose } from '../components/Icons';
 import { ANSWERS } from '../games/TrueFalse';
 import { fmt, useT, type Strings } from '../i18n';
 import { play } from '../lib/sound';
-import { skill } from '../state/age';
+import { grade, skill } from '../state/age';
 import { useWindowSize } from '../lib/useWindowSize';
 import { shuffle, starsFor } from '../lib/util';
 import { POINTS } from './map';
@@ -48,22 +48,28 @@ type Placed = Word & { cells: number[] };
 /** Directions a word can run in, as steps in rows and columns. */
 const ACROSS = [0, 1];
 const DOWN = [1, 0];
-const SLANT = [1, 1];
+/** Slanting down to the right, and slanting up to the right. */
+const SLANTS = [[1, 1], [-1, 1]];
+/** Backwards: right to left, bottom to top, and the two slants the other way round. */
+const BACKWARDS = [[0, -1], [-1, 0], [-1, -1], [1, -1]];
+
+type Ways = { slant: boolean; back: boolean };
 
 /**
  * How big the word search is on a visit: it grows a little each time the child comes back.
- * At first words only run left to right and top to bottom (easiest to read); later also slanting.
+ * Young children only get words left to right and top to bottom (easiest to read), slanting words
+ * after a few visits. From eight on words slant from the first visit, and later also run backwards;
+ * from nine on they run backwards straight away.
  */
-function searchLevel(plays: number): { cols: number; count: number; slant: boolean } {
-  if (plays === 0) return { cols: 7, count: 5, slant: false };
-  if (plays < 3) return { cols: 8, count: 6, slant: false };
-  if (plays < 6) return { cols: 9, count: 7, slant: false };
-  return { cols: 9, count: 7, slant: true };
+function searchLevel(plays: number): { cols: number; count: number } & Ways {
+  const g = grade();
+  const size = plays === 0 ? { cols: 7, count: 5 } : plays < 3 ? { cols: 8, count: 6 } : { cols: 9, count: 7 };
+  return { ...size, slant: g >= 2 || plays >= 6, back: g >= 3 || (g >= 2 && plays >= 6) };
 }
 
 /** Puts the words in a grid. If they do not fit, the last word is left out. */
-function makeSearch(chosen: Word[], cols: number, slant: boolean): { letters: string[]; words: Placed[] } {
-  const ways = slant ? [ACROSS, DOWN, SLANT] : [ACROSS, DOWN];
+function makeSearch(chosen: Word[], cols: number, { slant, back }: Ways): { letters: string[]; words: Placed[] } {
+  const ways = [ACROSS, DOWN, ...(slant ? SLANTS : []), ...(back ? BACKWARDS.filter(([dr, dc]) => slant || dr === 0 || dc === 0) : [])];
   for (let attempt = 0; attempt < 400; attempt++) {
     if (attempt && attempt % 100 === 0) chosen = chosen.slice(0, -1);
     const grid: (string | null)[] = Array(cols * cols).fill(null);
@@ -77,7 +83,8 @@ function makeSearch(chosen: Word[], cols: number, slant: boolean): { letters: st
         for (const [dr, dc] of ways) {
           for (let r = 0; r < cols; r++) {
             for (let c = 0; c < cols; c++) {
-              const fits = r + dr * (len - 1) < cols && c + dc * (len - 1) < cols;
+              const [er, ec] = [r + dr * (len - 1), c + dc * (len - 1)];
+              const fits = er >= 0 && er < cols && ec >= 0 && ec < cols;
               const cells = [...w.word].map((_, k) => (r + dr * k) * cols + c + dc * k);
               // A word may cross another one, as long as the letter is the same.
               if (fits && cells.every((cell, k) => grid[cell] === null || grid[cell] === w.word[k])) spots.push(cells);
@@ -113,14 +120,14 @@ function line(from: number, to: number, cols: number): number[] {
 const MARKS = ['#ffd23f', '#7fd88f', '#7cc4ff', '#ffa86b', '#c8e86b', '#ffb3c1', '#b8a8ff'];
 
 function WordSearch({ h, tell, finish, plays, topics }: Game) {
-  const { cols, count, slant } = searchLevel(plays);
+  const { cols, count, slant, back } = searchLevel(plays);
   // A theme this visit (one not done before), and words from it that the child did not search for yet.
   const { theme, letters, words, notes } = useMemo(() => {
     const notes: Note[] = [];
     const [theme] = draw(notes, 'themes', about(h.themes, topics, 1), 1, (th) => th.name);
     const chosen = draw(notes, `words:${theme.name}`, theme.words.filter((w) => w.word.length <= cols), count, (w) => w.word);
-    return { theme: theme.name, notes, ...makeSearch(chosen, cols, slant) };
-  }, [h, cols, count, slant, topics]);
+    return { theme: theme.name, notes, ...makeSearch(chosen, cols, { slant, back }) };
+  }, [h, cols, count, slant, back, topics]);
   useRemember(notes);
   const [found, setFound] = useState<number[]>([]);
   /** Where each found word was marked: mostly where it was hidden, but the same letters may stand somewhere else by chance. */
@@ -310,7 +317,7 @@ function Quiz({ h, tell, finish, topics }: Game) {
     if (n + 1 >= questions.length) return finish(score.current, questions.length);
     setN(n + 1);
     setChose(null);
-    tell(h.games.quiz.intro);
+    tell('');
   };
 
   return (
@@ -379,7 +386,7 @@ function TrueOrNot({ h, tell, finish, topics }: Game) {
     if (n + 1 >= ids.length) return finish(score.current, ids.length);
     setN(n + 1);
     setChose(null);
-    tell(h.games.tf.intro);
+    tell('');
   };
   const mark = (value: boolean) =>
     ['hs__tf', value ? 'hs__tf--yes' : 'hs__tf--no', chose !== null && value === truth && 'hs__tf--right', chose === value && value !== truth && 'hs__tf--wrong', chose !== null && chose !== value && value !== truth && 'hs__tf--dim']
@@ -423,12 +430,17 @@ type Props = {
   debug?: boolean;
 };
 
+/** The games that open on a start screen, so Bo's welcome is not in the way of the questions. */
+const OPENING = new Set<Room['game']>(['quiz', 'tf']);
+
 export function House({ room, plays, onDone, onClose, debug }: Props) {
   const t = useT();
   const h = t.world.houses;
   const info = roomText(h, room);
   const [note, setNote] = useState<{ text: string; mood?: 'good' | 'wrong' }>({ text: info.intro });
   const [result, setResult] = useState<{ score: number; of: number } | null>(null);
+  // The quiz games open on a screen where Bo says what to do; the questions start with Start.
+  const [started, setStarted] = useState(!OPENING.has(room.game));
   const { vw, vh } = useWindowSize();
 
   const game: Game = {
@@ -461,7 +473,8 @@ export function House({ room, plays, onDone, onClose, debug }: Props) {
             ✕
           </button>
         </header>
-        <div className="hs__bo">
+        {/* Bo only stands here while there is something to say: the questions get the room. */}
+        <div className={note.text ? 'hs__bo' : 'hs__bo hs__bo--quiet'}>
           <Art id={result ? 'bo-wow' : note.mood === 'wrong' ? 'bo-think' : 'bo-happy'} />
           <p className={note.mood === 'wrong' ? 'ws__say ws__say--wrong' : note.mood === 'good' ? 'ws__say hs__say--good' : 'ws__say'} key={note.text}>
             {note.text}
@@ -488,8 +501,14 @@ export function House({ room, plays, onDone, onClose, debug }: Props) {
               </button>
             </div>
           </div>
-        ) : (
+        ) : started ? (
           <Board {...game} />
+        ) : (
+          <div className="hs__start">
+            <button className="btn btn--big btn--green btn--pulse" onClick={() => (play('tap'), setNote({ text: '' }), setStarted(true))}>
+              {h.start}
+            </button>
+          </div>
         )}
 
         {debug && !result && (

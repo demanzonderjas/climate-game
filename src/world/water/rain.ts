@@ -346,8 +346,10 @@ export class RainEngine extends SpongeEngine {
         const item = s.carry!;
         s.carry = null;
         this.rainPour = { i, t0: this.time };
+        this.stream = { t0: this.time, tx: x, ty: y, dur: POUR };
         this.act('pour', POUR, item, () => {
           this.rainPour = null;
+          this.stream = null;
           sv.thirst[i] = 0;
           this.rainWetAt[i] = this.time;
           this.burst(x, y - 10, 12, WATER);
@@ -453,6 +455,7 @@ export class RainEngine extends SpongeEngine {
     if (to === 'points') return;
     this.resetPart(this.rainSv, to > this.jobOf('rain') ? fullSave() : freshSave());
     this.rainPour = null;
+    this.stream = null;
     this.rainTold = false;
     this.rainAsked = -99;
     // Mats and cans that lay about are gone too.

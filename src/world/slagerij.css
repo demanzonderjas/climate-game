@@ -217,7 +217,8 @@
   flex-direction: column;
   gap: 0.2em;
 }
-.sl__rows.is-shake {
+.sl__rows.is-shake,
+.sl__ask.is-shake {
   animation: shake 0.4s;
 }
 .sl__kg {
@@ -241,6 +242,21 @@
   width: clamp(32px, 7.5vmin, 110px);
   height: clamp(32px, 7.5vmin, 110px);
   object-fit: contain;
+}
+/* Older players: the question itself, as big as the rule above it. */
+.sl__ask {
+  font-size: 1.15em;
+}
+.sl__answer {
+  min-width: 3.2em;
+  text-align: center;
+  padding: 0.05em 0.3em;
+  border: 3px dashed rgba(31, 51, 80, 0.35);
+  border-radius: 12px;
+}
+.sl__answer.is-solved {
+  border: 3px solid #5cb85c;
+  background: #e9f7e6;
 }
 /* Ten sacks in a row (the cow): smaller, so the row fits. */
 .sl__sum--many .sl__sack {

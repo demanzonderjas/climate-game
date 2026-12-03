@@ -102,6 +102,11 @@ export type CraftJob = JobBase & {
   doors: { art: string; x: number; y: number; h: number; r: number; base?: number; room?: Room }[];
   /** One puzzle per round. */
   puzzles: PuzzleSpec[];
+  /**
+   * How many of the puzzles finish the job, for a player of 6, 7, 8, 9 and 10 (see state/age.ts).
+   * The rest stay open to play; without it every puzzle has to be solved.
+   */
+  need?: number[];
   /** With a kit: every solved puzzle gives one, to carry to a building place. */
   kit?: string;
   sites?: P[];
@@ -112,9 +117,21 @@ export type CraftJob = JobBase & {
    * house with solar panels on its roof). No dotted circle on the ground then.
    */
   roofs?: Pic[];
+  /**
+   * The last step: once every kit is built, the clean power is there and this coal plant can go off.
+   * Pull its lever `pulls` times. Its state is the last number of the job (after the sites).
+   */
+  plant?: Plant;
 };
 
-export type SwitchJob = JobBase & { kind: 'switch'; x: number; y: number; pulls: number };
+/** A coal plant that smokes until its lever is pulled. `lever` is where the lever stands. */
+export type Plant = { art: string; x: number; y: number; h: number; r: number; lever: P; pulls: number };
+
+/**
+ * One big lever. With `puzzles` every pull first asks for a puzzle (one per pull, so `pulls` is
+ * as many): the lever opens it, and solving it pulls the lever once.
+ */
+export type SwitchJob = JobBase & { kind: 'switch'; x: number; y: number; pulls: number; puzzles?: PuzzleSpec[] };
 
 /**
  * Walk children one by one to a place (the school), hand in hand. They only cross a street at a
@@ -137,7 +154,9 @@ export type EscortJob = JobBase & {
  *   market   market day: customers, prices and coins
  *   cheese   milk the cows in the meadow, bring the milk to the cheese dairy, make cheese there (Kaas.tsx)
  */
-export type FarmTask = 'plough' | 'sow' | 'compost' | 'pests' | 'harvest' | 'herd' | 'market' | 'cheese' | 'butcher';
+export type FarmTask = 'plough' | 'sow' | 'compost' | 'pests' | 'ducks' | 'harvest' | 'herd' | 'market' | 'cheese' | 'butcher' | 'weigh';
+// ducks: slugs eat the orchard; open the duck house by the pond, lead the runner ducks to the trees (Slakken.tsx).
+// weigh: play the game in De Waag to the end: what a plate of beans or of meat costs the earth (Waag.tsx).
 // butcher: lead a pig (then a hen) to the slaughterhouse; what comes out goes to the butcher's (Slagerij.tsx).
 export type FarmJob = JobBase & { kind: 'farm'; task: FarmTask; need: number };
 
@@ -171,6 +190,8 @@ export type Pen = { x: number; y: number; w: number; h: number; gate?: P };
 
 /** What a farm island has besides the usual (see farm.ts). */
 export type FarmDef = {
+  /** The runner ducks of the orchard (job 'eenden'): their house, and the middle of the pond they swim on. */
+  ducks?: { house: P; pond: P };
   /** The middle of every bed in the field: a strip of earth with three plants in a row. */
   beds: P[];
   /** What you can sow, in the order the packets lie on the seed cart. */
@@ -194,7 +215,12 @@ export type FarmDef = {
   scraps: { art: string; at: P }[];
   /** The insect hotel where the ladybugs live, and the shelf in the barn with the poison nobody should use. */
   bugs: P;
-  poison: P;
+  /** The poison standing by the field (the spray first): unused, it all goes in the chemobox at the end of the aphid job. */
+  poisons: { art: string; at: P }[];
+  /** Where the wheelbarrow stands at first (it carries three crops at a time to the stall). */
+  barrow?: P;
+  /** The red box for chemical waste. */
+  chemo: P;
   coop: Pen;
   meadow: Pen;
   sty: Pen;
@@ -353,6 +379,8 @@ export type IsleDef = {
 
 // ---------- puzzles ----------
 
+export type GreenLane = { art: string; n: number; riders: number };
+
 export type PuzzleSpec =
   /** Turn cable tiles until the power reaches every lamp. */
   | { kind: 'cables'; cols: number; rows: number; source: number; lamps: number[]; seed: number; from: string; to: string }
@@ -373,9 +401,26 @@ export type PuzzleSpec =
    * Splitting numbers: give every device exactly the power it `need`s from the panels (each makes its number).
    * The panels must leave a way for every device, whatever exact split is picked first.
    */
-  | { kind: 'split'; devices: { art: string; need: number }[]; panels: number[] }
+  | {
+      kind: 'split';
+      devices: { art: string; need: number }[];
+      panels: number[];
+      /**
+       * Bigger numbers for older players: the last set whose `from` age the player has reached replaces
+       * `devices` and `panels` (those are for the youngest). The game gives no help with the sums.
+       */
+      ages?: { from: number; devices: { art: string; need: number }[]; panels: number[] }[];
+    }
   /** Tap everything that is `good`. */
   | { kind: 'pick'; things: { art: string; good: boolean }[] }
+  /**
+   * The traffic light: lanes that wait for green, each with `n` of one vehicle (its picture) and `riders`
+   * people in every one. Give them green in order: the lane that moves the most people first, then the next.
+   * No two lanes may move as many people (scripts/check-isles.ts).
+   * `ages`: as with `split`, the last set whose `from` age the player has reached replaces `lanes`
+   * (those are for the youngest): more people per car to add up, and numbers closer together.
+   */
+  | { kind: 'green'; lanes: GreenLane[]; ages?: { from: number; lanes: GreenLane[] }[] }
   /** The greenhouse lab (src/games/Lab.tsx): cool an island down while it keeps power and transport. */
   | { kind: 'lab' };
 
@@ -407,6 +452,8 @@ export type PuzzleText = {
   /** What to do, per round. */
   say: string[];
   solved: string;
+  /** Why it matters, per round: stays under the cheer once solved. `{n}` is how many were picked up on a route. */
+  after?: string[];
   /** On the button that ends it. */
   take: string;
   /** Names of the pictures, by art. */
@@ -794,6 +841,49 @@ export type FarmText = {
   slagerij?: SlagerijText;
   cheese: CheeseText;
   milking: MilkText;
+  /** The slug hunt with the runner ducks in the orchard (Slakken.tsx); a language without it speaks Dutch there. */
+  ducks?: DuckText;
+};
+
+/**
+ * The slug hunt in the orchard (Slakken.tsx): find where slugs hide, let the runner ducks eat them (a dry
+ * evening, then after rain), bring the duck droppings to the trees, and close the circle of tree, slug, duck
+ * and droppings.
+ */
+export type DuckText = {
+  title: string;
+  back: string;
+  /** Where do slugs hide by day? Each hiding place says what you found (leaves, plank, stone). */
+  hide: { ask: string; found: string[]; lawn: string; pond: string; all: string };
+  hunt: {
+    /** Before each round: a dry evening, then after the rain. */
+    start: string[];
+    /** Said when a slug reaches a tree and starts eating it. */
+    tree: string;
+    /** Said now and then while the ducks eat, in turn. */
+    eat: string[];
+    /** A round is over: `{n}` slugs eaten. */
+    round: string[];
+    /** How many are eaten so far: `{n}` of `{of}`. */
+    count: string;
+  };
+  /**
+   * Bring the droppings to the trees, `{n}` to every tree. `more`: this tree wants `{n}` more; `full`: this tree
+   * has enough; `miss`: dropped on the grass instead of at a tree.
+   */
+  poop: { ask: string; fed: string[]; more: string; full: string; miss: string; done: string };
+  cycle: {
+    ask: string;
+    /** What each place in the circle does: the tree, then the three you fill in. */
+    roles: string[];
+    poison: string;
+    wrong: string;
+    done: string[];
+  };
+  /** The things in the circle, for those who cannot see the pictures: tree, slug, duck, droppings, slug pellets. */
+  names: string[];
+  next: string;
+  finish: string;
 };
 
 /** Inside the lorry (Truck.tsx): where the food in it comes from, on a map of the world. */
@@ -917,6 +1007,9 @@ export type SlagerijText = {
   /** A wrong answer to the sum: `again` when it was close (one or two off), `far` when it was not. Same tip. */
   again: string;
   far: string;
+  /** The same for older players, who see no rows of sacks to count: a tip to multiply. */
+  againCalc: string;
+  farCalc: string;
   /** After the sum: plants need no feed. */
   beans: string;
   /** How often meat? Three answers, and what the butcher says to each. */
@@ -999,6 +1092,11 @@ export type MarketText = {
   back: string;
   /** Back, but it is still not (all) there: `{name}`, `{thing}`. */
   stillShort: string;
+  /** Milk or cheese asked for and not in the stall: the button that says to try vegetables, what they say then, the note when the stall has none, and the button to sell them some. */
+  veg: string;
+  vegSay: string;
+  vegLater: string;
+  vegOk: string;
   /** Sold a wish you arranged: `{name}`. */
   arranged: string;
   /**

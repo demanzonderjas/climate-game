@@ -5,6 +5,7 @@ import { Art } from '../components/Art';
 import { IconArrow, IconBack, IconBulb } from '../components/Icons';
 import { fmt, useT, type Strings } from '../i18n';
 import { play } from '../lib/sound';
+import { AGES, grade } from '../state/age';
 import { useWindowSize } from '../lib/useWindowSize';
 import { E, makeCables, powered, random, shuffle, SIDES, turned, type Level } from './cables';
 import type { PuzzleInfo } from './isle';
@@ -758,7 +759,16 @@ type Drag = { i: number; x: number; y: number; dx: number; dy: number; over: num
  * A panel that powers a device stays wired to it, with the power running along the cable.
  * Panels can be tapped (they go to the chosen device) or dragged onto any device.
  */
-function Split({ spec, text, solved, win, tell, fit, words }: Play<'split'>) {
+/** How wide a number house can be before its roof and picture stop growing (it only gets wider then). */
+const TALL = 200;
+
+function Split({ spec: base, text, solved, win, tell, fit, words }: Play<'split'>) {
+  // The numbers for the player's age (see the `ages` of a split puzzle).
+  const spec = useMemo(() => {
+    const age = grade() + AGES[0];
+    const set = [...(base.ages ?? [])].reverse().find((a) => age >= a.from);
+    return set ? { ...base, devices: set.devices, panels: set.panels } : base;
+  }, [base]);
   const w = words.split;
   /** For every panel, the device it powers, or -1 while it is free. Set as soon as it is sent. */
   const [on, setOn] = useState<number[]>(() => spec.panels.map(() => -1));
@@ -790,8 +800,23 @@ function Split({ spec, text, solved, win, tell, fit, words }: Play<'split'>) {
   let cols = Math.min(spec.panels.length, 7);
   while (cols > 3 && sizeFor(cols) < 64) cols--;
   const size = sizeFor(cols);
-  /** The devices stand side by side, also on a phone. */
-  const devW = Math.max(110, Math.min(Math.round(size * 2.1), fit(spec.devices.length, 1) - 44));
+  const { vw } = useWindowSize();
+  /** The most panels any exact split for one device can take: its floor must fit them on one row. */
+  const most = useMemo(() => {
+    let n = 1;
+    for (let m = 1; m < 1 << spec.panels.length; m++) {
+      const picked = spec.panels.filter((_, i) => m >> i & 1);
+      const total = picked.reduce((t, v) => t + v, 0);
+      if (spec.devices.some((dev) => dev.need === total)) n = Math.max(n, picked.length);
+    }
+    return n;
+  }, [spec]);
+  /** The devices stand side by side, also on a phone; wide enough for their longest sum (chip 34 + gap 14, plus the walls). */
+  // Only the width of the screen limits them (not `fit`, which stops at the size of a card).
+  const room = Math.floor((vw - 76) / spec.devices.length) - 44;
+  const devW = Math.max(110, Math.min(Math.max(Math.round(size * 2.6), most * 48 + 12), room));
+  // A wide house does not grow taller than a house of TALL wide: its roof and picture stop there, so the panels stay in view.
+  const roofH = Math.round(Math.min(devW, TALL) * 0.44 + 11);
   /** The first device that still needs power, starting at `from`. */
   const nextOpen = (all: number[], from: number) => {
     for (let k = 0; k < spec.devices.length; k++) {
@@ -859,10 +884,8 @@ function Split({ spec, text, solved, win, tell, fit, words }: Play<'split'>) {
       window.setTimeout(() => {
         setLanded((all) => [...all, i]);
         setZaps((all) => all.map((n, k) => (k === d ? n + 1 : n)));
-        if (now + v < need) {
-          play('flip');
-          return tell(fmt(w.more, { n: need - now - v }));
-        }
+        // Not full yet: no word about how much is missing, that sum is for the child.
+        if (now + v < need) return play('flip');
         play('power-up', { vol: 0.6 });
         play('good', { at: 0.15 });
         tell(fmt(w.done, { name: name(d), sum: parts(d, next).join(' + '), n: need }));
@@ -943,8 +966,8 @@ function Split({ spec, text, solved, win, tell, fit, words }: Play<'split'>) {
           return (
             <div key={d} data-dev={d} className={cls} onClick={() => !full && (play('flip'), setSel(d))} style={{ width: devW }}>
               <div key={nope?.d === d ? nope.n : 0} className={nope?.d === d ? 'sp__house sp__house--no' : 'sp__house'}>
-                {/* A number house: the roof says what it needs, the floor how it is split. */}
-                <div className="sp__roof">
+                {/* A number house: the roof says what it needs, the floor how it is split (what is still missing is for the child to work out). */}
+                <div className="sp__roof" style={{ height: roofH }}>
                   <svg viewBox="0 0 100 44" preserveAspectRatio="none" aria-hidden>
                     <polygon points="2,42 50,3 98,42" />
                   </svg>
@@ -958,7 +981,7 @@ function Split({ spec, text, solved, win, tell, fit, words }: Play<'split'>) {
                     className={zaps[d] ? 'sp__glow sp__glow--zap' : 'sp__glow'}
                     style={{ ['--got' as string]: got / dev.need }}
                   >
-                    <Art id={dev.art} className="sp__art" size={Math.round(devW * 0.55)} />
+                    <Art id={dev.art} className="sp__art" size={Math.round(Math.min(devW, TALL) * 0.55)} />
                   </div>
                   <span className="sp__name">{name(d)}</span>
                   <span className="sp__floor">
@@ -969,7 +992,6 @@ function Split({ spec, text, solved, win, tell, fit, words }: Play<'split'>) {
                         </button>
                       ) : null,
                     )}
-                    {!full && <span className="sp__gap">{dev.need - got}</span>}
                   </span>
                 </div>
               </div>
@@ -1054,6 +1076,97 @@ function Pick({ spec, text, solved, win, tell, fit, words }: Play<'pick'>) {
   );
 }
 
+// ---------- green ----------
+
+/**
+ * The traffic light: lanes wait at red, each full of one kind of vehicle with a number of people in each.
+ * Tap the lane that moves the most people: it gets green and drives off. Then the next. A long row of cars
+ * can carry fewer people than one bus: count the people, not the vehicles.
+ */
+function Green({ spec: base, text, round, solved, win, tell, fit, words }: Play<'green'>) {
+  // The lanes for the player's age (see the `ages` of a green puzzle).
+  const spec = useMemo(() => {
+    const age = grade() + AGES[0];
+    const set = [...(base.ages ?? [])].reverse().find((a) => age >= a.from);
+    return set ? { ...base, lanes: set.lanes } : base;
+  }, [base]);
+  const [gone, setGone] = useState<number[]>([]);
+  const [wrong, setWrong] = useState(-1);
+  const people = (i: number) => spec.lanes[i].n * spec.lanes[i].riders;
+  const longest = Math.max(...spec.lanes.map((l) => l.n));
+  // A vehicle overlaps the one in front a little, so a long lane still fits.
+  const size = Math.min(130, fit(longest * 0.72 + 1.4, spec.lanes.length, 0, 110));
+
+  // Put the lanes in order: tap the lane with the most people, then the next, until all have gone.
+  // The slots above the lanes show the order so far and which place comes next.
+  const tap = (i: number) => {
+    if (solved || gone.includes(i)) return;
+    const most = Math.max(...spec.lanes.map((_, k) => (gone.includes(k) ? 0 : people(k))));
+    if (people(i) < most) {
+      play('bad');
+      setWrong(i);
+      return tell(fmt(words.green.wrong, { n: people(i) }), true);
+    }
+    play('good');
+    play('click', { at: 0.15 });
+    setWrong(-1);
+    const next = [...gone, i];
+    setGone(next);
+    const name = text.names?.[spec.lanes[i].art] ?? '';
+    const nth = (k: number) => words.green.nth[k] ?? `${k + 1}`;
+    const last = next.length === spec.lanes.length;
+    tell(last ? fmt(words.green.last, { name, n: people(i) }) : fmt(words.green.right, { name, n: people(i), nth: nth(gone.length), next: nth(next.length) }));
+    if (last) setTimeout(() => win(), 1400);
+  };
+
+  return (
+    <div className={solved ? 'pz-gr pz-gr--done' : 'pz-gr'} style={{ ['--v' as string]: `${size}px`, minWidth: Math.round(size * (longest * 0.72 + 1.2)) }}>
+      {/* Which level this is: the lanes get harder with every pull of the lever. */}
+      <div className="pz__bar pz__bar--mid" aria-label={fmt(words.green.level, { n: round + 1, total: 3 })}>
+        <span className="pz-gr__stars" aria-hidden>
+          {[0, 1, 2].map((k) => (
+            <i key={k} className={k <= round ? 'pz-gr__star pz-gr__star--on' : 'pz-gr__star'} />
+          ))}
+        </span>
+      </div>
+      {/* The order so far: a slot per lane, filled with what got green; the next one to fill pulses. */}
+      <div className="pz-gr__order" aria-label={words.green.order}>
+        <span className="pz-gr__orderlabel">{words.green.order}</span>
+        {spec.lanes.map((_, k) => (
+          <span key={k} className={['pz-gr__slot', k < gone.length && 'pz-gr__slot--full', k === gone.length && !solved && 'pz-gr__slot--next'].filter(Boolean).join(' ')}>
+            {k < gone.length ? <Art id={spec.lanes[gone[k]].art} /> : <b>{words.green.nth[k] ?? k + 1}</b>}
+          </span>
+        ))}
+      </div>
+      {spec.lanes.map((lane, i) => {
+        const go = gone.includes(i);
+        return (
+          <button
+            key={i}
+            className={['pz-gr__lane', go && 'pz-gr__lane--go', wrong === i && 'pz-gr__lane--bad'].filter(Boolean).join(' ')}
+            onClick={() => tap(i)}
+            aria-label={`${text.names?.[lane.art] ?? lane.art}: ${fmt(words.green.people, { n: people(i) })}`}
+          >
+            <span className="pz-gr__road">
+              {Array.from({ length: lane.n }, (_, k) => (
+                <span key={k} className={lane.art.includes('bus') ? 'pz-gr__car pz-gr__car--long' : 'pz-gr__car'} style={{ transitionDelay: `${(lane.n - 1 - k) * 70}ms` }}>
+                  <Art id={lane.art} />
+                  <i className="pz-gr__riders">{lane.riders}</i>
+                </span>
+              ))}
+            </span>
+            {/* The light stands at the front of the lane: the vehicles face it. */}
+            <span className="pz-gr__light">
+              <Art id={go ? 'licht-groen' : 'licht-rood'} />
+              {go && <b className="pz-gr__turn">{gone.indexOf(i) + 1}</b>}
+            </span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
 // ---------- the room ----------
 
 type Props = {
@@ -1110,6 +1223,9 @@ export function PuzzleRoom({ info, onDone, onClose, onLevel, debug }: Props) {
     case 'pick':
       board = <Pick spec={spec} {...all} />;
       break;
+    case 'green':
+      board = <Green spec={spec} {...all} />;
+      break;
     case 'lab':
       // The lab talks in its own box, so the line at the top stays away (see styles.css).
       board = <LabIsland onSolved={win} />;
@@ -1138,11 +1254,18 @@ export function PuzzleRoom({ info, onDone, onClose, onLevel, debug }: Props) {
             ✕
           </button>
         </header>
-        <p className={note?.wrong && !solved ? 'ws__say ws__say--wrong pz__say' : 'ws__say pz__say'} key={say}>
+        {/* What you are told on the way (why it helps) stands out from the standing instruction: green, or red when wrong. */}
+        <p className={`ws__say pz__say${note && !solved ? (note.wrong ? ' ws__say--wrong' : ' ws__say--told') : ''}`} key={say}>
           {say}
         </p>
         {/* The last why (see `win`): it stays under the cheer. */}
-        {solved && note && !note.wrong && <p className="ws__say pz__say hs__say--good">{note.text}</p>}
+        {solved && note && !note.wrong && <p className="ws__say pz__say ws__say--told">{note.text}</p>}
+        {/* Why this matters (the bus instead of all those cars): a line per round. */}
+        {solved && text.after?.[round] && (
+          <p className="ws__say pz__say ws__say--told">
+            {fmt(text.after[round], { n: spec.kind === 'route' ? spec.rows.join('').split('o').length - 1 : 0 })}
+          </p>
+        )}
         {levels && beaten && (
           <nav className="pz__levels">
             {levels.map((_, i) => (
