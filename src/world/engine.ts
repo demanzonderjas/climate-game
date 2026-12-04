@@ -11,6 +11,7 @@ import {
 import { KANJER, type Animal, type Geo } from './geo';
 import { ISLE_HEALTH, ISLE_JOBS } from './isles';
 import { pickSurprise } from './sim/surprise';
+import { unturn } from './sim/turn';
 import { CLOTHES_ISLE, dressFor, lookOf, partOf, PRICES, type Style } from './looks';
 import { drawPerson, drawPoof, faceOf, lightPerson, loadDoll, lookEmote, onPerson, poofIn, speaks } from './doll';
 import { poseOf, roam } from './wander';
@@ -508,6 +509,10 @@ const RIDE_ICON: Record<string, string> = { bike: 'bike', tractor: 'tractor', sl
 
 /** A picture's shape, small: which of its pixels are solid. For pointing at the thing itself, not the air around it. */
 type Shape = { w: number; h: number; solid: Uint8Array };
+/** Where a picture was drawn: its foot, how tall, and turned (around the foot) or mirrored as `sprite` drew it. */
+type Drawn = { x: number; y: number; h: number; rot?: number; flip?: boolean };
+/** A picture to point at: which one, and where and how it is drawn. */
+type Pic = Drawn & { art: string };
 function shapeOf(img: HTMLImageElement): Shape | null {
   try {
     const w = 96;
@@ -686,7 +691,7 @@ export abstract class Engine {
    * Where the player is walking to after a click or tap, and the corners to pass on the way (see `route`).
    * With `tall` it is a thing (that tall) to use on arrival.
    */
-  protected goal: { x: number; y: number; stuck: number; path: [number, number][]; tries: number; tall?: number; wide?: number; zone?: Zone; pic?: { art: string; x: number; y: number; h: number }; person?: { x: number; y: number } } | null = null;
+  protected goal: { x: number; y: number; stuck: number; path: [number, number][]; tries: number; tall?: number; wide?: number; zone?: Zone; pic?: Pic; person?: { x: number; y: number } } | null = null;
   protected mouse: { x: number; y: number } | null = null; // where the mouse is on the canvas (a finger leaves none)
   protected hover: Inter | null = null; // the thing under the mouse that a click would use
   protected hoverWalk = false; // the mouse is over ground a click would walk to
@@ -2667,7 +2672,7 @@ export abstract class Engine {
    * pointing at the picture itself, not at the grass or the sky around it. Only for things drawn
    * plainly from their picture (not animals, which move and hop, nor stand-in icons).
    */
-  protected pointPic(a: Inter): { art: string; x: number; y: number; h: number; open?: boolean } | null {
+  protected pointPic(a: Inter): (Pic & { open?: boolean }) | null {
     if (a.kind === 'house') {
       const r = this.roomSpots().find((spot) => spot.key === a.id);
       return r ? { art: r.art, x: r.x, y: r.y, h: r.h } : null;
@@ -2702,12 +2707,12 @@ export abstract class Engine {
    * the water, sit lower in it, sway, jump when used. The glow and the place to point at follow the drawing,
    * not the spot the thing was offered at, so a layer never has to repeat its drawing offsets.
    */
-  private drawnLast = new Map<string, { x: number; y: number; h: number }[]>();
-  private drawnNow = new Map<string, { x: number; y: number; h: number }[]>();
+  private drawnLast = new Map<string, Drawn[]>();
+  private drawnNow = new Map<string, Drawn[]>();
 
   /** The drawing of `art` nearest to (x, y), if there is one close enough to be that thing. */
-  protected drawnNear(art: string, x: number, y: number, h: number): { x: number; y: number; h: number } | null {
-    let best: { x: number; y: number; h: number } | null = null;
+  protected drawnNear(art: string, x: number, y: number, h: number): Drawn | null {
+    let best: Drawn | null = null;
     let bestD = Math.max(36, h * 0.6);
     for (const d of this.drawnLast.get(art) ?? []) {
       const dd = Math.hypot(d.x - x, d.y - y);
@@ -2720,12 +2725,12 @@ export abstract class Engine {
   }
 
   /** Where the picture of a thing offered at (x, y), `h` tall, really is: its drawing nearby, else (x, y) itself. */
-  protected drawnAt(art: string, x: number, y: number, h: number): { x: number; y: number; h: number } {
+  protected drawnAt(art: string, x: number, y: number, h: number): Drawn {
     return this.drawnNear(art, x, y, h) ?? { x, y, h };
   }
 
-  /** Where a picture lands in the world when drawn by `sprite` (without lift, turn or scale). */
-  private picBox(pic: { art: string; x: number; y: number; h: number }) {
+  /** Where a picture lands in the world when drawn by `sprite`, before it is turned (around its foot) or mirrored. */
+  private picBox(pic: Pic) {
     const img = this.imgs.get(pic.art);
     if (!img?.naturalWidth) return null;
     const w = (pic.h * img.naturalWidth) / img.naturalHeight;
@@ -2737,12 +2742,14 @@ export abstract class Engine {
    * Whether (wx, wy) is on the drawn part of the picture: within `pad` of it, or with a negative
    * `pad` at least that far inside its edge. Undefined: not known (yet).
    */
-  protected onPic(pic: { art: string; x: number; y: number; h: number }, wx: number, wy: number, pad: number): boolean | undefined {
+  protected onPic(pic: Pic, wx: number, wy: number, pad: number): boolean | undefined {
     const box = this.picBox(pic);
     if (!box) return undefined;
     if (!this.picShapes.has(pic.art)) this.picShapes.set(pic.art, shapeOf(box.img));
     const shape = this.picShapes.get(pic.art);
     if (!shape) return undefined;
+    // The pointer turned back with the picture (around its foot), so it can be read off the upright shape.
+    ({ x: wx, y: wy } = unturn(pic, wx, wy));
     const k = shape.w / box.w; // shape pixels per world unit
     const cx = (wx - box.left) * k;
     const cy = (wy - box.top) * k;
@@ -2777,7 +2784,7 @@ export abstract class Engine {
    * How far the thickest part of a picture lies from its edge, in world units at this size: a deep
    * inset would leave nothing to point at on a thin thing (a drill, a pole), however tall it is.
    */
-  protected picDepth(pic: { art: string; x: number; y: number; h: number }): number | undefined {
+  protected picDepth(pic: Pic): number | undefined {
     const box = this.picBox(pic);
     if (!box) return undefined;
     if (!this.picShapes.has(pic.art)) this.picShapes.set(pic.art, shapeOf(box.img));
@@ -2808,7 +2815,7 @@ export abstract class Engine {
   }
 
   /** A soft yellow edge around a picture, drawn under it: this is the thing you point at. */
-  protected drawGlow(pic: { art: string; x: number; y: number; h: number }, pulse: number): boolean {
+  protected drawGlow(pic: Pic, pulse: number): boolean {
     const box = this.picBox(pic);
     if (!box) return false;
     let glow = this.picGlows.get(pic.art);
@@ -2817,6 +2824,13 @@ export abstract class Engine {
     const e = 4 + pulse * 1.5;
     ctx.save();
     ctx.translate(0, -this.groundLift(pic.x, pic.y));
+    // Turned and mirrored around its foot, just like the picture itself.
+    if (pic.rot || pic.flip) {
+      ctx.translate(pic.x, pic.y);
+      if (pic.rot) ctx.rotate(pic.rot);
+      if (pic.flip) ctx.scale(-1, 1);
+      ctx.translate(-pic.x, -pic.y);
+    }
     ctx.globalAlpha = 0.9;
     for (let i = 0; i < 12; i++) {
       const ang = (i / 12) * Math.PI * 2;
@@ -4380,7 +4394,7 @@ export abstract class Engine {
     if (!crop && !o.squash && (o.alpha ?? 1) > 0.3) {
       let list = this.drawnNow.get(id);
       if (!list) this.drawnNow.set(id, (list = []));
-      list.push({ x, y: y - (o.lift ?? 0), h: h * s });
+      list.push({ x, y: y - (o.lift ?? 0), h: h * s, rot: o.rot || undefined, flip: o.flip || undefined });
     }
   }
 
