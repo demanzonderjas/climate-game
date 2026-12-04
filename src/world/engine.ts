@@ -10,6 +10,7 @@ import {
 } from './draw';
 import { KANJER, type Animal, type Geo } from './geo';
 import { ISLE_HEALTH, ISLE_JOBS } from './isles';
+import { pickSurprise } from './sim/surprise';
 import { CLOTHES_ISLE, dressFor, lookOf, partOf, PRICES, type Style } from './looks';
 import { drawPerson, drawPoof, faceOf, lightPerson, loadDoll, lookEmote, onPerson, poofIn, speaks } from './doll';
 import { poseOf, roam } from './wander';
@@ -449,7 +450,10 @@ export type IsleState = {
 const PET_NEAR = 170;
 
 /** What came out of a surprise package. */
-export type Prize = { kind: 'plant'; art: (typeof M.SURPRISE.plants)[number] } | { kind: 'clothes'; id: string };
+export type Prize =
+  /** `fresh`: a plant the player had not found before; `found`: how many of all special plants they have now. */
+  | { kind: 'plant'; art: (typeof M.SURPRISE.plants)[number]; fresh: boolean; found: number }
+  | { kind: 'clothes'; id: string };
 
 export type Inter = {
   kind: ActionKind; x: number; y: number; d: number;
@@ -1252,28 +1256,41 @@ export abstract class Engine {
   }
 
   /**
-   * Buys a surprise package and opens it. Mostly a special plant comes out, and one you
-   * have not had yet comes first; now and then it is a piece of clothing.
+   * Buys a surprise package and opens it. Mostly a special plant comes out (this island's own ones
+   * most of the time, and one you have not had yet first: pickSurprise); now and then clothes.
    */
   buySurprise(): Prize | 'hands' | 'poor' {
     const s = this.s;
     if (s.carry) return 'hands';
-    if (M.SHOPS[this.isleIndex]?.surprise === false) return 'poor';
     const price = this.surprisePrice();
     if (s.points < price) return 'poor';
     s.points -= price;
-    const any = <T>(list: readonly T[]): T => list[Math.floor(Math.random() * list.length)];
-    const clothes = Object.keys(PRICES).filter((id) => PRICES[id] <= M.SURPRISE.clothesUpTo && !s.owned.includes(id) && this.sells(CLOTHES_ISLE[id]));
-    const fresh = M.SURPRISE.plants.filter((art) => !s.found.includes(art));
+    const here = this.isleIndex;
+    const local = M.SURPRISE.isles[here] ?? [];
+    const cold = M.SHOPS[here]?.surprise === 'cold';
+    const reached = this.islesNow().reduce((last, isle, i) => (isle.open ? i : last), 0);
+    const clothes = Object.keys(PRICES).filter(
+      (id) => PRICES[id] <= price + M.SURPRISE.clothesOver && !s.owned.includes(id) && this.sells(CLOTHES_ISLE[id]) && M.sellsHere(here, id),
+    );
+    const pick = pickSurprise({
+      local,
+      // The tundra's plants only grow on the cold island; there the package holds nothing else.
+      pool: cold ? local : M.surprisePlants(Math.max(reached, here)).filter((art) => !M.SURPRISE.isles.some((list, i) => M.SHOPS[i]?.surprise === 'cold' && list.includes(art))),
+      found: s.found,
+      clothes,
+      clothesChance: 0.25,
+      here: M.SURPRISE.here,
+    });
     let prize: Prize;
-    if (clothes.length > 0 && Math.random() < 0.25) {
-      prize = { kind: 'clothes', id: any(clothes) };
-      s.owned.push(prize.id);
+    if (pick.kind === 'clothes') {
+      prize = pick;
+      s.owned.push(pick.id);
     } else {
-      prize = { kind: 'plant', art: any(fresh.length > 0 ? fresh : M.SURPRISE.plants) };
-      if (!s.found.includes(prize.art)) s.found.push(prize.art);
+      const fresh = !s.found.includes(pick.art);
+      if (fresh) s.found.push(pick.art);
+      prize = { ...pick, fresh, found: s.found.filter((art) => (M.SURPRISE.plants as readonly string[]).includes(art)).length };
       // It is the player's right away; it hops into their hands once the shop has shown it.
-      s.carry = { kind: 'seed', art: prize.art };
+      s.carry = { kind: 'seed', art: pick.art };
     }
     this.deed('surprise', true);
     this.save();

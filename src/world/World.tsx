@@ -21,7 +21,7 @@ import { lazyNamed } from './lazyNamed';
 import { ISLES } from './isles';
 import { bookPages } from './doeboek';
 import { canWearHere, CLOTHES_ISLE, dressFor, isWinterPart, loadStyle, lookOf, partOf, PRESETS, PRICES, putOn, saveStyle, WARDROBE, type Part, type Style } from './looks';
-import { COLD, SEEDS, SHOPS, sellsHere, surprisePrice } from './map';
+import { COLD, SEEDS, SHOPS, sellsHere, SURPRISE, surprisePrice } from './map';
 import type { Room } from './rooms';
 import { WEATHERS, WX_ART } from './weather';
 
@@ -1015,16 +1015,23 @@ export function World({ onSwitch }: { onSwitch: () => void }) {
               <div className="w-gift">
                 <Art id="gift" className="w-gift__box" />
                 <div className="w-gift__got">
-                  <h2>{w.shop.surprise.title}</h2>
+                  <h2>{prize.kind === 'plant' ? (prize.fresh ? w.shop.surprise.fresh : w.shop.surprise.title) : w.shop.surprise.clothes}</h2>
                   {prize.kind === 'plant' ? (
                     <Art id={prize.art} className="w-gift__prize" />
                   ) : (
                     <img className="w-gift__prize" src={playerKid(lookOf(worn))} alt="" draggable={false} />
                   )}
                   <p>
-                    <b>{prize.kind === 'plant' ? w.shop.surprise.plants[prize.art] : w.shop.surprise.clothes}</b>
-                    {prize.kind === 'plant' ? w.shop.surprise.plant : w.shop.surprise.worn}
+                    <b>{prize.kind === 'plant' ? w.shop.surprise.plants[prize.art] : w.shop.wear[prize.id] ?? w.shop.surprise.clothes}</b>
+                    {prize.kind === 'plant' ? w.shop.surprise.facts[prize.art] : w.shop.surprise.worn}
                   </p>
+                  {prize.kind === 'plant' && (
+                    <p className="w-gift__count">
+                      {fmt(w.shop.surprise.found, { n: prize.found, all: SURPRISE.plants.length })}
+                      <br />
+                      {w.shop.surprise.plant}
+                    </p>
+                  )}
                   <button className="btn btn--big btn--green" onClick={() => closePrize()}>
                     {w.shop.surprise.ok}
                   </button>
@@ -1084,7 +1091,6 @@ export function World({ onSwitch }: { onSwitch: () => void }) {
               const seeds = (isles: (isle: number) => boolean, shut = false) =>
                 SEEDS.filter((seed) => isles(seed.isle ?? 0) && sellsHere(hud.isle, seed.art) && seedOpen(seed, hud.isles) !== shut);
               const clothes = (isles: (isle: number) => boolean) => notOwned.filter((id) => !colourOf(id) && isles(isleOf(id)) && sellsHere(hud.isle, id));
-              const surpriseHere = SHOPS[hud.isle]?.surprise !== false;
               // Colours stand together per part (hair, shirt, trousers), cheapest first.
               const partRank = (id: string) => ['hair', 'shirt', 'pants'].indexOf(partOf(id));
               const colours = (isles: (isle: number) => boolean) =>
@@ -1125,7 +1131,7 @@ export function World({ onSwitch }: { onSwitch: () => void }) {
                   <div className="w-shop__body" role="tabpanel" aria-label={label(shelf.id)} hidden={prize !== null} ref={shopBody}>
                     {shopNote && <p className={shopBad ? 'w-shop__note is-bad' : 'w-shop__note'}>{shopNote}</p>}
                     {SHOPS[hud.isle]?.only && shelf.id !== 'colours' && <p className="w-shop__here">{w.shop.here[hud.isle]}</p>}
-                    {shelf === shelves[0] && surpriseHere && (
+                    {shelf === shelves[0] && (
                 <button className={hud.points < surpriseCost ? 'w-item w-item--wide w-item--poor' : 'w-item w-item--wide'} onClick={buySurprise}>
                   <Art id="gift" />
                   <span>

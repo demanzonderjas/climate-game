@@ -216,6 +216,27 @@ export const assets = [
   plant('g-pumpkin', 'A low pumpkin plant seen from the side: a big round orange pumpkin resting heavily on the patch of earth at the very bottom, its short stem attached to a low green vine that creeps along the ground, with three big green leaves and one yellow flower close to the ground behind it. The pumpkin touches the ground; nothing hangs in the air.'),
   plant('g-clover', 'A low clump of clover: many small round three-part green leaves on short stems, one leaf in front with four leaves, and two round white clover flowers.'),
   plant('g-cornflower', 'A small cornflower plant: three bright blue cornflowers on thin green stems with narrow leaves.'),
+  // Every later island has special plants of its own in the package (SURPRISE in map.ts).
+  // Stadseiland: what grows between the paving stones and on a balcony.
+  plant('g-hollyhock', 'A tall hollyhock plant: one tall straight green stem with big round soft green leaves low down, and many big round bright yellow and red open flowers all along the upper half of the stem, a few small green buds at the very top.'),
+  plant('g-dandelion', 'A low dandelion plant: a flat rosette of long jagged green leaves, two bright yellow dandelion flowers on hollow stems, and one taller stem with a round white fluffy seed head (a dandelion clock), with two seeds with tiny parachutes flying off it.'),
+  plant('g-nasturtium', 'A low bushy nasturtium plant: many round flat bright-green leaves like little umbrellas on thin stems, and five open orange and yellow nasturtium flowers between them.'),
+  // Boereneiland: from the field and the kitchen garden.
+  plant('g-carrot', 'A carrot plant growing in the vegetable garden: a big bushy bunch of feathery bright-green carrot leaves standing up straight out of the earth. Only a thin orange ring, the very top of the carrot, peeks out of the patch of earth where the leaves begin: the carrot itself is hidden under the ground and cannot be seen. No whole carrot visible.'),
+  plant('g-cabbage', 'A green cabbage growing in the vegetable garden: a big round firm head of tightly folded pale-green leaves in the middle, surrounded by a few large open darker-green outer leaves with light veins, low on the ground.'),
+  plant('g-lupine', 'A lupin plant: a clump of hand-shaped green leaves with five tall upright spikes of small yellow and blue pea-like flowers, cone-shaped and pointed at the top.'),
+  // IJseiland: plants of the tundra, growing out of a little patch of snow and earth like the snowdrop.
+  thing('g-cottongrass', 'A clump of cotton grass growing out of a little mound of white snow with some brown earth: about seven thin green grass stalks with long narrow leaves, each stalk topped with a round soft fluffy white tuft like cotton wool.'),
+  thing('g-cloudberry', 'A low cloudberry plant growing out of a little mound of white snow with some brown earth: three round crinkled green leaves with wavy edges on short stems, one white five-petal flower and two plump round orange-amber berries made of little round bumps, like a raspberry.'),
+  thing('g-crowberry', 'A low crowberry shrub growing out of a little mound of white snow with some brown earth: a creeping evergreen dwarf shrub with many small needle-like dark-green leaves on short woody red-brown twigs, and about eight small round shiny black berries between them.'),
+  // Waterland: by the ditch.
+  plant('g-cattail', 'A clump of cattail (bulrush) growing in wet earth: four tall straight green stems with long flat green leaves, three of them topped with a fat brown velvety sausage-shaped seed head and a thin spike above it.'),
+  plant('g-meadowsweet', 'A meadowsweet plant: upright reddish-green stems with dark-green feathery leaves, topped with big frothy fluffy clusters of tiny creamy-white flowers.'),
+  plant('g-buttercup', 'A low buttercup plant: a clump of deep-green hand-shaped jagged leaves and five shiny bright-yellow cup-shaped buttercup flowers on thin green stems.'),
+  // Koraalzee: from a warm garden by the beach.
+  plant('g-pineapple', 'A pineapple plant: a low rosette of long stiff spiky blue-green leaves, with one golden-yellow pineapple with a crown of spiky green leaves standing upright in the middle on a short stalk.'),
+  plant('g-banana', 'A small banana plant: a smooth green trunk with a few huge long bright-green leaves, one a little torn at the edge, and a bunch of green-yellow bananas pointing upward hanging below the leaves, with a dark red flower bud dangling below the bunch.'),
+  plant('g-aloe', 'An aloe vera plant: a rosette of thick fleshy pointed grey-green leaves with small soft teeth along the edges and a few pale spots, and one tall thin stalk with a cluster of small tube-shaped orange flowers.'),
 
   // ---- plants the shop only sells once you have reached a later island (two per island) ----
   plant('g-flowerbox', 'A bushy red geranium plant: round green leaves and several round clusters of bright red flowers on upright stems, with a few yellow marigolds growing next to it.'),

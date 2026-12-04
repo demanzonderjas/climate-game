@@ -1848,6 +1848,12 @@ button.w-book__item {
   font-weight: 600;
   font-size: 20px;
 }
+/* How many special plants are found, and where this one goes: small, under the fact. */
+.w-gift__got .w-gift__count {
+  max-width: 34ch;
+  font-size: 14px;
+  opacity: 0.75;
+}
 /* Not too tall, so the button under it stays on a low screen. */
 .w-gift__prize {
   height: min(130px, 22vh);

@@ -179,8 +179,8 @@ export const SEEDS: { art: keyof Strings['world']['shop']['seeds']; price: numbe
 ];
 /**
  * Where Oma's shop looks and sells differently. On an island where not everything works, the shop
- * only sells the flowers and clothes in `only` (colours are fine anywhere), and no surprise package
- * when its plants would not grow there. `art` is the stall's picture, measured like `winkel`:
+ * only sells the flowers and clothes in `only` (colours are fine anywhere), and its surprise package
+ * (`surprise: 'cold'`) only the plants that grow there: the island's own. `art` is the stall's picture, measured like `winkel`:
  * where its posts stand (`base`), the middle of its sign board (`sign`), and the opening Oma shows
  * through, from under the awning (`open`) to the counter (`counter`); all in pixels of the 480 picture.
  * `oma`: what Oma wears there (a look in LOOKS, draw.ts).
@@ -188,13 +188,14 @@ export const SEEDS: { art: keyof Strings['world']['shop']['seeds']; price: numbe
  */
 export type ShopLook = { art: string; base: number; sign: number; open: number; counter: number; oma?: 'omaWarm' };
 export const STALL: ShopLook = { art: 'winkel', base: 471, sign: 47, open: 200, counter: 345 };
-export const SHOPS: Record<number, { look: ShopLook; only?: string[]; surprise?: boolean }> = {
+export const SHOPS: Record<number, { look: ShopLook; only?: string[]; surprise?: 'cold' }> = {
   // IJseiland: only plants that stand the cold, and warm clothes.
   3: {
     look: { art: 'winkel-ijs', base: 473, sign: 60, open: 190, counter: 345, oma: 'omaWarm' },
     // The woolly hat and coat are lent there by Oma (LENT in looks.ts), so she sells the other warm things.
     only: ['g-snowdrop', 'g-arcticpoppy', 'g-snowpine', 'top-hoodie', 'bottom-overalls', 'bottom-wellies'],
-    surprise: false,
+    // Its surprise package only holds the tundra's own plants (SURPRISE) and the warm things above.
+    surprise: 'cold',
   },
 };
 /** The cold islands, by their place in the row: there the kid only wears winter clothes (WINTER in looks.ts). */
@@ -203,18 +204,42 @@ export const COLD = new Set([3]);
 export const sellsHere = (here: number, id: string, colour = false) => colour || !SHOPS[here]?.only || SHOPS[here].only!.includes(id);
 
 /**
- * The surprise package: mostly a special plant that is not for sale on its own,
- * now and then a piece of clothing that costs at most `clothesUpTo` points.
+ * The surprise package: mostly a special plant that is not for sale on its own, now and then a piece
+ * of clothing worth at most the package's price plus `clothesOver` points.
+ * Every island has its own special plants (`isles`, by its place in the row): the package holds the
+ * plants of every island the boat may sail to, and leans to the ones of the island you buy it on.
  */
-export const SURPRISE: { price: number; step: number; plants: (keyof Strings['world']['shop']['surprise']['plants'])[]; clothesUpTo: number } = {
+type SurprisePlant = keyof Strings['world']['shop']['surprise']['plants'];
+const SURPRISE_ISLES: SurprisePlant[][] = [
+  // Kanjereiland: from the meadow and the vegetable garden.
+  ['g-mushroom', 'g-wheat', 'g-pumpkin', 'g-clover', 'g-cornflower'],
+  // Stadseiland: what grows between the paving stones and on a balcony.
+  ['g-hollyhock', 'g-dandelion', 'g-nasturtium'],
+  // Boereneiland: from the field and the kitchen garden.
+  ['g-carrot', 'g-cabbage', 'g-lupine'],
+  // IJseiland: plants of the tundra.
+  ['g-cottongrass', 'g-cloudberry', 'g-crowberry'],
+  // Waterland: by the ditch.
+  ['g-cattail', 'g-meadowsweet', 'g-buttercup'],
+  // Koraalzee: from a warm garden by the beach.
+  ['g-pineapple', 'g-banana', 'g-aloe'],
+];
+export const SURPRISE: { price: number; step: number; isles: SurprisePlant[][]; plants: SurprisePlant[]; clothesOver: number; here: number } = {
   price: 3,
   /** The package costs this much more for every island the boat may sail to. */
   step: 2,
-  plants: ['g-mushroom', 'g-wheat', 'g-pumpkin', 'g-clover', 'g-cornflower'],
-  clothesUpTo: 4,
+  isles: SURPRISE_ISLES,
+  /** Every special plant there is, for the Doeboek and for loading the pictures. */
+  plants: SURPRISE_ISLES.flat(),
+  clothesOver: 1,
+  /** How likely a plant comes from the island you buy the package on (when it has any left to find). */
+  here: 0.6,
 };
 /** What the surprise package costs once the boat may sail as far as island `reached` (0 is Kanjereiland). */
 export const surprisePrice = (reached: number) => SURPRISE.price + SURPRISE.step * reached;
+/** The special plants that can come out of a package once the boat may sail as far as island `reached`. */
+export const surprisePlants = (reached: number) => SURPRISE.isles.slice(0, reached + 1).flat();
+
 /** Climate points you earn for each good deed. */
 export const POINTS = { litter: 1, tree: 2, mill: 5, factory: 10, animal: 1, house: 3, houseAgain: 1 };
 

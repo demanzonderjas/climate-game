@@ -64,6 +64,22 @@ const PLANT_H: Record<string, number> = {
   'g-willow': 126,
   'g-snowpine': 128,
   'g-palm': 150,
+  // The surprise package's special plants of the later islands (SURPRISE in map.ts).
+  'g-crowberry': 34,
+  'g-dandelion': 36,
+  'g-cloudberry': 36,
+  'g-nasturtium': 40,
+  'g-buttercup': 40,
+  'g-carrot': 44,
+  'g-cabbage': 44,
+  'g-cottongrass': 46,
+  'g-aloe': 52,
+  'g-pineapple': 56,
+  'g-lupine': 70,
+  'g-meadowsweet': 70,
+  'g-cattail': 90,
+  'g-hollyhock': 104,
+  'g-banana': 140,
 };
 
 /** A plant growing in the ground (`fallback` for one not in the list). */
