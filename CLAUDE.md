@@ -6,3 +6,26 @@
   the page: press the in-game "Sound on" button (Dutch: "Geluid aan"), or set `sound: false` in
   localStorage `klimaatkanjers.progress.v1` and reload. The setting is per origin, so every new
   `<name>.localhost:5310` needs it again.
+
+## Checks
+
+- `npm run check`: typecheck, texts (`check:texts`), islands (`check:isles`) and unit tests (`npm test`,
+  Vitest, `src/**/*.test.ts`). Quick; run it before every commit.
+- `npm run test:play`: plays every island from a fresh save with the devbot (`src/world/devbot.ts`) in a
+  headless Chrome, on its own Vite server, and fails when an island cannot be played to healthy (a job
+  card that says "Deze klus komt binnenkort" counts as the end). `npm run test:play -- 4` for one island
+  (0 is Kanjereiland, then the order of `ISLES`), `-- --show` to watch. `npm run check:full` runs both.
+- **A new learning screen needs a line in the devbot**, or `test:play` gets stuck on it: add the place to
+  `solve` in `solveScience`, or the screen id to `waterScreens` / `reefScreens`, calling the same
+  engine function the screen's `onDone` calls. A new rule the player has to follow (like putting things
+  down first) may need the robot taught too.
+
+## Parallel sessions
+
+- Work in a session worktree (the desktop app's worktree option; they live in `.claude/worktrees`), not
+  all in the one checkout: other sessions' half-written files break your build and your checks.
+  A fresh worktree installs its packages on the first `npm run dev` or `npm run check`.
+- Each worktree runs its own dev server: use a launch config with a free port (`web-sponge` … `web-reef`
+  in `.claude/launch.json` are ports 5311–5320). Each port is its own origin, so its own saves, and
+  needs the sound turned off again.
+- Commit to your branch when a step works; small commits are what make a bad change easy to undo.

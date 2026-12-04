@@ -412,7 +412,6 @@ export class DroughtEngine extends HeatEngine {
   protected override drawFlat(inView: (x: number, y: number, pad?: number) => boolean, pulse: number) {
     super.drawFlat(inView, pulse);
     const ctx = this.ctx;
-    const sv = this.droughtSv;
     const water = this.droughtWater();
     ctx.save();
     ctx.setLineDash([]);

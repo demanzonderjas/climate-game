@@ -36,7 +36,6 @@ const VH = 440;
 const BED = 384;
 const UNIT = 44;
 const yOf = (mark: number) => BED - mark * UNIT;
-const WATER = '#5cc0f0';
 
 /** The picture is fitted to the height: on a wider screen the sea and the street simply go on to both sides. */
 const EDGE = 320;

@@ -23,3 +23,6 @@ art-raw
 *.tsbuildinfo
 .vercel
 .env*
+
+# Session worktrees (Claude desktop app)
+.claude/worktrees

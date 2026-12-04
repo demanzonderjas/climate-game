@@ -215,7 +215,6 @@ const MILL_SECS = 3.5;
 const VAT = 4;
 const MILK_SECS = 40;
 /** The seat of the tractor, from the middle of its wheels on the ground (measured on `trekker` at 92 tall). */
-const SEAT: [number, number] = [19, -50];
 /** Where the driver's hips go in `trekker`, as parts of its size: on the seat, in front of the backrest. */
 const TRACTOR_SEAT: [number, number] = [0.3, 0.34];
 /**
@@ -2344,8 +2343,6 @@ export class FarmEngine extends IsleEngine {
     // Compost.
     if (this.reachedTask('compost')) {
       const [hx, hy] = fd.heap;
-      const [kx, ky] = this.kitchenDoor();
-      const [sx, sy] = this.stableDoor();
       if (f.heap < LOADS) {
         // The scraps lying about the farm, each one until it is on the heap.
         fd.scraps.forEach((sc, k) => !this.scrapUsed(k) && hands(sc.at[0], sc.at[1], 56, 'scrap', this.scrapLabel(sc.art), sc.art, 50, { i: k }));

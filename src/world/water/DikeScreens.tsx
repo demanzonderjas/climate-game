@@ -35,7 +35,6 @@ const RIGHT: Record<Zone, Part> = { core: 'sand', coat: 'clay', skin: 'grass' };
 const GROUND = 713;
 const LOW = 700;
 const HIGH = 578;
-const BANK = 305;
 /** Where the house begins: the water never gets further. */
 const HOUSE = 945;
 /** The dike: its middle, how high its crest is, how wide its top, and how wide its foot can be. */

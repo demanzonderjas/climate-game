@@ -1702,7 +1702,7 @@ export class IceEngine extends IsleEngine {
       return { x: this.ice.photo[0], y: this.ice.photo[1], h: PHOTO_H };
     }
     if (hold === 'turbine' || hold === 'panel') {
-      const open = sv.built.map((b, i) => i).filter((i) => !sv.built[i] && this.isTurbine(i) === (hold === 'turbine')).map((i) => this.site(i));
+      const open = sv.built.map((_b, i) => i).filter((i) => !sv.built[i] && this.isTurbine(i) === (hold === 'turbine')).map((i) => this.site(i));
       if (open.length) {
         const [x, y] = near(open);
         return { x, y, h: 60 };
@@ -2548,7 +2548,6 @@ export class IceEngine extends IsleEngine {
     pulse: number,
   ) {
     super.drawThings(add, seeThrough, pulse);
-    const ctx = this.ctx;
     const t = this.time;
     const h = this.shown / 100;
     this.seals.forEach((sl, k) => this.drawSeal(sl, k, add));

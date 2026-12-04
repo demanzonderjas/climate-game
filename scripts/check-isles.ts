@@ -1,6 +1,6 @@
 // Checks every later island: is everything on land, off the paths, reachable and not hidden;
 // are all texts and pictures there; can every puzzle be solved.
-//   npx esbuild scripts/check-isles.ts --bundle --platform=node --format=esm --outfile=node_modules/.check-isles.mjs && node node_modules/.check-isles.mjs
+//   npm run check:isles
 import fs from 'node:fs';
 import { ISLES } from '../src/world/isles';
 import { isles as TEXT } from '../src/i18n/nl-isles';
@@ -462,3 +462,4 @@ for (const def of ISLES) {
   if (!free(g.start.x, g.start.y)) bad(id, 'start is blocked');
 }
 console.log(problems ? `${problems} PROBLEMS` : 'all islands fine');
+process.exit(problems ? 1 : 0);

@@ -648,7 +648,7 @@ export class DuneEngine extends RiverEngine {
 
     // The short cuts: trampled tracks with footprints. A closed one fades, and is gone once the grass is back.
     const regrown = this.duneSlopeDone();
-    DUNE_CUTS.forEach((c, i) => {
+    DUNE_CUTS.forEach((_c, i) => {
       const since = this.duneClosedAt.get(i);
       const alpha = !sv.cuts[i] ? 1 : since === undefined ? (regrown ? 0 : 0.3) : Math.max(regrown ? 0 : 0.3, 1 - (t - since) / 4);
       if (alpha <= 0.01) return;

@@ -1,6 +1,6 @@
 // Checks every language against Dutch (the source): same structure, same {placeholders}, same pictures,
 // and words the word games can use. Run it after adding or changing a translation:
-//   npx esbuild scripts/check-texts.ts --bundle --platform=node --format=esm --outfile=/tmp/check-texts.mjs && node /tmp/check-texts.mjs
+//   npm run check:texts
 import { LOCALES, type Locale } from '../src/i18n';
 
 const source = LOCALES.nl;

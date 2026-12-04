@@ -22,7 +22,8 @@ const wait = (turns: number) =>
     channel.port2.postMessage(0);
   });
 
-export function installBot(engine: () => Engine | null) {
+/** `closePanel` closes the screen on top of the game, as its own close button would (World.tsx). */
+export function installBot(engine: () => Engine | null, closePanel: () => void = () => {}) {
   const e = () => engine() as any;
 
   /** Lets game time pass without waiting for the screen. */
@@ -114,6 +115,8 @@ export function installBot(engine: () => Engine | null) {
    * finished, then the screen is closed with its cross (which does nothing more once it is done).
    */
   let lastPlace: string | null = null;
+  /** The second value of the last screen that opened: for a building, which one. */
+  let lastWhich: string | null = null;
   /** Waterland's learning screens, by id: what the engine is told when one is finished. */
   const waterScreens: Record<string, (g: any) => void> = {
     'sponge.pour': (g) => g.spongePourDone(true),
@@ -129,13 +132,29 @@ export function installBot(engine: () => Engine | null) {
     'drought.weirs': (g) => g.droughtWeirsDone(true),
     'drought.budget': (g) => g.droughtBudgetDone(2),
     'drill.plan': (g) => g.drillPlanDone(true),
+    // Fierljeppen: the next course not won yet, every ditch cleared, dry.
+    'jump.game': (g) => {
+      const course = Math.max(0, g.jumpSv.won.findIndex((w: boolean) => !w));
+      g.jumpDone([{ course, jumps: Array(12).fill(20), wet: 0, done: true }]);
+    },
+  };
+  /** The Koraalzee's learning screens (src/world/reef/Screens.tsx), by id: done, as the screen would say it. */
+  const reefScreens: Record<string, (g: any) => void> = {
+    dive: (g) => {
+      const spec = g.diveSpec();
+      g.diveDone({ found: spec.find ? true : undefined, tally: spec.count ? { ...spec.count } : undefined, freed: spec.nets?.length || undefined });
+    },
+    cut: (g) => g.cutDone(true),
+    scale: (g) => g.scaleDone(true),
+    'clear-test': (g) => g.clearTestDone(true),
   };
   const watchPlaces = (g: any) => {
     if (g.__botWatched) return;
     const orig = g.onPlace;
-    g.onPlace = (place: string) => {
+    g.onPlace = (place: string, which?: string) => {
       lastPlace = place;
-      orig(place);
+      lastWhich = which ?? null;
+      orig(place, which);
     };
     g.__botWatched = true;
   };
@@ -144,10 +163,12 @@ export function installBot(engine: () => Engine | null) {
     const place = lastPlace;
     lastPlace = null;
     const solve: Record<string, () => void> = {
+      // The picture sum that comes before some pick-ups (no `.sci` panel: with no sum left it shows nothing).
+      sum: () => g.sumDone(true),
       stake: () => g.stakeDone(true),
       board: () => g.boardDone(true),
-      // Looking at a core counts when the screen closes, whatever happens: only the drilling needs solving.
-      core: () => g.coreMode === 'drill' && g.coreDone(true),
+      // Drilling the core, or looking at it (that counts whatever happens: the core goes in the freezer).
+      core: () => g.coreDone(true),
       albedo: () => g.albedoDone(true),
       match: () => g.matchDone(true),
       glass: () => g.glassDone(2),
@@ -155,6 +176,19 @@ export function installBot(engine: () => Engine | null) {
       thennow: () => g.photoDone(true),
       lake: () => g.lakeDone(true),
       logbook: () => g.logbookDone(true),
+      // A building with a game inside (De Waag on the farm): played to the end.
+      house: () => lastWhich && g.houseDone(lastWhich),
+      // The farm's screens.
+      slakken: () => g.slakkenDone(true),
+      kaas: () => g.cheeseDone(true),
+      melken: () => g.milkDone(true),
+      slagerij: () => g.slagerijDone(true),
+      truck: () => g.truckDone(true),
+      compost: () => g.compostDone(true),
+      market: () => g.marketDone('paid'),
+      sledrun: () => g.runDone({ finished: true, time: 60 }),
+      // The skating race: the next track not won yet, won.
+      race: () => g.raceDone([{ race: g.raceSpec().race, place: 1, time: 60 }]),
       radio: () => g.radioDone(g.sv.calls.map(() => true)),
       // Waterland's screens.
       pole: () => g.poleDone(true),
@@ -163,12 +197,25 @@ export function installBot(engine: () => Engine | null) {
       jam: () => g.jamDone(true),
       // The screens of Waterland's later jobs (src/world/water): the engine says which one is open.
       water: () => waterScreens[g.screenId()]?.(g),
+      reef: () => reefScreens[g.screenId()]?.(g),
     };
+    // The puzzle rooms (a workshop, a puzzle on a later island): solved with their own Debug button.
+    if (place === 'puzzle' || place === 'workshop') {
+      await leaveRoom();
+      return place;
+    }
     if (place && solve[place]) solve[place]();
     const close = () => document.querySelector('.sci .cp__head .icon-btn') as HTMLButtonElement | null;
-    await until(close);
-    close()?.click();
-    await until(() => !document.querySelector('.sci'));
+    if (await until(close)) {
+      close()?.click();
+      await until(() => !document.querySelector('.sci'));
+    }
+    // Not a `.sci` panel (the sum, the Koraalzee's screens), or one its cross does not close (the freezer):
+    // it stays open, and the game paused, so close it here. The game runs on once React has drawn it away.
+    if (document.querySelector('.sci') || e().paused) {
+      closePanel();
+      await until(() => !e().paused);
+    }
     return place;
   };
 
@@ -203,6 +250,14 @@ export function installBot(engine: () => Engine | null) {
         note(out.label ?? '?');
         tick(30);
         presses += 1;
+        // A screen from the punt (the jam of drift wood).
+        if (lastPlace) {
+          await until(() => document.querySelector('.sci'));
+          const solved = await solveScience();
+          if (solved) note(`  screen: ${solved}`);
+          stuck = 0;
+          continue;
+        }
         if (g.punting && ++stuck > 8) {
           note('STUCK in the punt');
           break;
@@ -241,6 +296,18 @@ export function installBot(engine: () => Engine | null) {
             }
           }
         }
+        // No arrow from the Koraalzee's canoe (the next job is on land): paddle ashore and step out.
+        if (stuck === 3 && g.canoeing) {
+          g.stepOut();
+          tick(60);
+          note('step out of the canoe');
+        }
+        // No arrow while the hands hold a tool from the last job (the drop button nudges then): put it down.
+        if (stuck === 3 && g.s.carry && g.canDrop()) {
+          g.drop();
+          tick(40);
+          note('drop (no arrow)');
+        }
         // (Up to most of a minute: on Waterland you sometimes wait for the weather: a shower that fills the barrels.)
         if (++stuck > 45) {
           note('STUCK: no arrow');
@@ -250,8 +317,13 @@ export function installBot(engine: () => Engine | null) {
       }
       // On IJseiland's sled the goal is a place to drive to: arriving there is all it takes.
       if (g.driving) {
-        g.p.x = goal.x;
-        g.p.y = goal.y + 40;
+        // Driven, not jumped: the farm's plough only turns a bed while the tractor rolls over it.
+        g.goal = { x: goal.x, y: goal.y + 40, stuck: 0, path: g.route(goal.x, goal.y + 40), tries: 0 };
+        for (let i = 0; i < 40 && g.goal; i++) tick(60);
+        if (Math.hypot(g.p.x - goal.x, g.p.y - goal.y - 40) > 60) {
+          g.p.x = goal.x;
+          g.p.y = goal.y + 40;
+        }
         tick(60);
         skipTalk();
         // Off again: the rest is done on foot.
@@ -284,6 +356,15 @@ export function installBot(engine: () => Engine | null) {
         if (!standBy(bin.x, bin.y, skip)) continue;
         did = press();
         presses += 1;
+        // Hands full ("Leg hem eerst neer!", "Je handen zijn vol"): put down what you hold, like a child
+        // would, and try again.
+        if (did.hint && /neer|handen zijn vol/i.test(did.hint) && g.canDrop()) {
+          g.drop();
+          tick(40);
+          note('drop');
+          did = press();
+          presses += 1;
+        }
         if (!did.hint) break;
       }
       note(`${did.label ?? '?'}${did.hint ? ` !! ${did.hint}` : ''}`);

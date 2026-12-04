@@ -942,7 +942,7 @@ function Split({ spec: base, text, solved, win, tell, fit, words }: Play<'split'
       {/* The cables lie under the houses and the panels: they come out of one and go into the other. */}
       {geo && (
         <svg className="sp__wires" aria-hidden>
-          {spec.panels.map((v, i) =>
+          {spec.panels.map((_v, i) =>
             on[i] >= 0 ? (
               <g key={`${i}:${on[i]}`} className={landed.includes(i) ? 'sp__wire' : 'sp__wire sp__wire--new'}>
                 <path d={cable(i, on[i])} pathLength={1} className="sp__wire-base" />

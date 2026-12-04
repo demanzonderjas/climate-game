@@ -5,5 +5,6 @@ export default defineConfig({
   // Relative paths so the same build works on the web and inside the Capacitor shell.
   base: './',
   plugins: [react()],
-  server: { port: 5310, strictPort: true },
+  // Session worktrees live inside the project (.claude/worktrees): the dev server leaves them alone.
+  server: { port: 5310, strictPort: true, watch: { ignored: ['**/.claude/worktrees/**'] } },
 });

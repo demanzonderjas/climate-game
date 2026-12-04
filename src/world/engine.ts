@@ -6,7 +6,7 @@ import { forgetHalfway } from '../state/halfway';
 import { scoped } from '../state/profiles';
 import { forgetSeen } from './houseKit';
 import {
-  BOAT_SEAT, boatBob, boatBox, drawArrow, drawBoat, drawFish, drawKid, drawMill, drawPier, drawSpot, drawStall, drawThirst, drawWheel, ellipse, faceUrl, INK, LOOKS, mix,
+  BOAT_SEAT, boatBob, boatBox, drawArrow, drawBoat, drawFish, drawMill, drawPier, drawSpot, drawStall, drawThirst, drawWheel, ellipse, INK, LOOKS, mix,
   type Look, type Pose,
 } from './draw';
 import { KANJER, type Animal, type Geo } from './geo';
@@ -3505,7 +3505,7 @@ export class Engine {
   }
 
   /** Island: everything that is just there to poke at. */
-  protected scenery(poke: (p: Poke, range?: number) => void, at: { x: number; y: number }) {
+  protected scenery(poke: (p: Poke, range?: number) => void, _at: { x: number; y: number }) {
     const s = this.s;
     M.TREES.forEach((tr, i) => poke({ key: `tree:${i}`, x: tr.x, y: tr.y, tall: 132, art: tr.art, verb: 'shake', how: 'shake', say: tr.art, colour: '#5cc46a' }, 56));
     s.spots.forEach((n, i) => {
@@ -3802,8 +3802,7 @@ export class Engine {
   }
 
   /** Island: the things of this island's jobs that can be used. `at` is the player, or the mouse pointing at them. */
-  protected offers(offer: Offer, at: { x: number; y: number } = this.p) {
-    const { x, y } = at;
+  protected offers(offer: Offer, _at: { x: number; y: number } = this.p) {
     const s = this.s;
     M.LITTER.forEach((l) => !s.picked.includes(l.id) && offer('pick', l.x, l.y, 54, { id: l.id }));
     s.strays.forEach((l) => offer('pick', l.x, l.y, 54, { id: l.id }));

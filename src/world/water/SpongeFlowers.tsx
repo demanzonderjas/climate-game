@@ -71,7 +71,7 @@ export function SpongeFlowers({ spec, onDone, debug }: Props) {
     const r = Math.floor(((y - box.top) / box.height) * n);
     return c >= 0 && c < n && r >= 0 && r < n ? r * n + c : null;
   };
-  const { drag, grab, chosen, setChosen } = useDrag<number>((v, x, y) => {
+  const { drag, grab, chosen } = useDrag<number>((v, x, y) => {
     const i = spotAt(x, y);
     if (i === null) {
       setBad(false);

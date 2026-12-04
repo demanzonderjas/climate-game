@@ -208,7 +208,7 @@ export class Traffic {
     }
   }
 
-  private junctionLight(node: number, alongX: boolean): Light {
+  private junctionLight(_node: number, alongX: boolean): Light {
     if (this.clock < this.flashUntil) return Math.floor(this.clock * 4) % 2 ? 'o' : 'r';
     let t = this.clock % CYCLE_LEN;
     for (const [dur, x, y] of CYCLE) {

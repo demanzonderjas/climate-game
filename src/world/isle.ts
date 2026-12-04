@@ -1,6 +1,6 @@
 import { fmt, type Strings } from '../i18n';
 import { hold as holdSound, play, preloadRecordings, voice, type Ground } from '../lib/sound';
-import { drawMill, drawSpot, drawThirst, ellipse, INK, LOOKS, mix, type Look, type Pose } from './draw';
+import { drawMill, drawSpot, drawThirst, ellipse, INK, mix, type Look, type Pose } from './draw';
 import { dollTall, drawPerson, faceOf } from './doll';
 import { poseOf } from './wander';
 import { bubbles, dist, halves, Engine, FACES_LEFT, onFoot, type Circle, type Held, type Hud, type Inter, type IsleAct, type IsleState, type Offer, type Place, type Poke } from './engine';

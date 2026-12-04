@@ -239,7 +239,7 @@ export function World({ onSwitch }: { onSwitch: () => void }) {
     e.setUi(uiNow.current);
     // Handy while developing: lets you poke the game from the browser console.
     if (import.meta.env.DEV) (window as unknown as { __engine?: Engine }).__engine = e;
-    if (import.meta.env.DEV) void import('./devbot').then((bot) => bot.installBot(() => engine.current));
+    if (import.meta.env.DEV) void import('./devbot').then((bot) => bot.installBot(() => engine.current, () => setPanel(null)));
     if (arriving.current) e.sailIn();
     arriving.current = false;
     e.start();
