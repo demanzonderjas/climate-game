@@ -36,30 +36,8 @@ export const nl = {
     wrong: 'Net niet!',
   },
 
-  home: {
-    greetFirst: 'Hoi! Ik ben Bo, de aardbol. Help jij mij gezond te blijven? Kies een spel!',
-    greetBack: 'Fijn dat je er weer bent! Van elke ster word ik een beetje blijer.',
-    greetAll: 'Wauw, alle sterren! Jij bent een echte Superkanjer!',
-    choose: 'Kies een spel',
-    nextRank: 'Nog {n} sterren en je bent {rank}!',
-    nextRankOne: 'Nog 1 ster en je bent {rank}!',
-    maxRank: 'Je hebt de hoogste rang. Knap gedaan!',
-    garden: 'Jouw tuin',
-    gardenHint: 'Bij elke ster groeit er iets nieuws in je tuin.',
-    startHere: 'Begin hier',
-  },
 
-  ranks: ['Klimaatkuiken', 'Klimaatspeurder', 'Klimaatkenner', 'Klimaatkanjer', 'Superkanjer'],
 
-  result: {
-    titles: ['Goed geprobeerd!', 'Goed begin!', 'Knap gedaan!', 'Fantastisch!'],
-    subtitles: [
-      'Oefenen maakt je een kanjer. Probeer het nog eens!',
-      'Je hebt je eerste ster. Lukt het nog beter?',
-      'Twee sterren! Je bent al een echte kenner.',
-      'Drie sterren! Jij bent een Klimaatkanjer!',
-    ],
-  },
 
   /** The screen at the start where brothers and sisters each pick their own character. */
   players: {
@@ -858,52 +836,6 @@ export const nl = {
   },
 
   games: {
-    lab: {
-      title: 'Broeikas-lab',
-      short: 'Ontdek waarom de aarde warmer wordt',
-      how: [
-        'Kijk eerst hoe het eiland te warm wordt.',
-        'Vul dan elk plekje op het eiland. Geef de huizen 4 lampjes stroom en breng 4 kinderen naar school, zonder rook.',
-        'Er is niet van alles genoeg: puzzel hoe het past! Daarna krijg je drie vragen.',
-      ],
-      facts: [
-        'CO₂ komt in de lucht als we benzine, gas of kolen verbranden. Bijvoorbeeld in auto’s, fabrieken en energiecentrales.',
-        'Zonder broeikasgassen zou het op aarde gemiddeld ongeveer 18 graden onder nul zijn. Brrr!',
-        'De aarde is in ongeveer 150 jaar ruim 1 graad warmer geworden. Dat lijkt weinig, maar voor de natuur is het veel.',
-      ],
-      tip: 'Leg vanavond aan iemand thuis uit hoe de “deken” om de aarde werkt.',
-    },
-    sorting: {
-      title: 'Afvalheld',
-      short: 'Sorteer het afval',
-      how: [
-        'Sleep elk ding naar de goede bak.',
-        'Je mag ook gewoon op de bak tikken.',
-        'Van goed gesorteerd afval kunnen nieuwe spullen gemaakt worden!',
-      ],
-      facts: [
-        'Van oud papier wordt nieuw papier gemaakt. Zo hoeven er minder bomen gekapt te worden.',
-        'Van GFT-afval wordt compost gemaakt. Daar groeien nieuwe planten goed op.',
-        'Van oude plastic flessen kunnen nieuwe flessen gemaakt worden, en zelfs warme fleecetruien.',
-        'Iets nieuws maken van oud materiaal kost meestal minder energie dan helemaal opnieuw beginnen.',
-      ],
-      tip: 'Kijk thuis eens welke bakken jullie hebben. De regels zijn niet in elke gemeente precies hetzelfde!',
-    },
-    energy: {
-      title: 'Stroomspaarder',
-      short: 'Zet uit wat niemand gebruikt',
-      how: [
-        'Tik op dingen die aanstaan terwijl niemand ze gebruikt.',
-        'Staat er iemand bij? Dan is het in gebruik. Laat het aan!',
-        'Wees snel, anders gaat er energie verloren.',
-      ],
-      facts: [
-        'Veel stroom wordt nog gemaakt met gas en kolen. Daarbij komt CO₂ vrij. Minder stroom gebruiken helpt dus mee!',
-        'Korter douchen bespaart water én energie. Warm water maken kost namelijk veel energie.',
-        'Een oplader in het stopcontact gebruikt een klein beetje stroom, ook als er geen telefoon aan hangt.',
-      ],
-      tip: 'Doe vandaag het licht uit als jij als laatste een kamer uit loopt.',
-    },
     memory: {
       title: 'Groene memory',
       short: 'Zoek de setjes',
@@ -918,51 +850,6 @@ export const nl = {
         'In Nederland zijn er meer fietsen dan mensen!',
       ],
       tip: 'Welke groene helden zie jij vandaag buiten? Een fiets, een boom, een zonnepaneel?',
-    },
-    quiz: {
-      title: 'Waar of niet waar?',
-      short: 'Test wat je weet',
-      how: [
-        'Lees de zin goed.',
-        'Veeg het kaartje naar rechts als het waar is. Veeg naar links als het niet waar is.',
-        'Je mag ook op de knoppen tikken.',
-      ],
-      facts: [
-        'Weer is wat er vandaag buiten gebeurt. Klimaat is het weer over heel veel jaren bij elkaar.',
-        'Bijna alle klimaatwetenschappers zijn het erover eens: de aarde warmt op door wat mensen doen.',
-        'Overal ter wereld bedenken mensen slimme oplossingen. Jij kunt ook meehelpen!',
-      ],
-      tip: 'Stel één van de vragen aan iemand thuis. Weten zij het antwoord?',
-    },
-    travel: {
-      title: 'Slim op reis',
-      short: 'Kies de groenste reis',
-      how: [
-        'Je krijgt steeds een reisje.',
-        'Kies de manier van reizen die het minste CO₂ uitstoot.',
-        'Hoe minder wolkjes, hoe beter voor het klimaat.',
-      ],
-      facts: [
-        'Lopen en fietsen stoten geen CO₂ uit. En je blijft er ook nog fit van!',
-        'Een vliegtuig stoot per persoon veel meer CO₂ uit dan een trein.',
-        'Samen in één auto rijden is zuiniger dan ieder in een eigen auto.',
-      ],
-      tip: 'Welk ritje kun jij deze week lopend of op de fiets doen?',
-    },
-    bike: {
-      title: 'Fietsheld',
-      short: 'Vang schone energie',
-      how: [
-        'Tik links of rechts om van baan te wisselen.',
-        'Vang de zon, de wind en de bomen.',
-        'Ontwijk de auto’s en de rook! Je hebt 3 levens.',
-      ],
-      facts: [
-        'Op de fiets stoot je geen uitlaatgassen uit. De lucht blijft dus schoner.',
-        'Heel veel autoritjes zijn korter dan 5 kilometer. Dat kan vaak prima op de fiets!',
-        'Windmolens en zonnepanelen maken stroom zonder dat er CO₂ uit een schoorsteen komt.',
-      ],
-      tip: 'Ga je morgen op de fiets of lopend naar school? Dan ben je een echte fietsheld.',
     },
   },
 
@@ -1038,13 +925,6 @@ export const nl = {
     },
   },
 
-  energy: {
-    good: 'Goed zo! Uit is zuinig.',
-    late: 'Te laat! Daar ging energie verloren.',
-    oops: 'Oeps! Die was nog in gebruik.',
-    ready: 'Tik op wat niemand gebruikt!',
-    score: '{n} keer energie bespaard',
-  },
 
   memory: {
     turns: 'Beurten: {n}',
@@ -1155,54 +1035,6 @@ export const nl = {
     },
   },
 
-  travel: {
-    progress: 'Reis {n} van {total}',
-    score: '{n} van de {total} keer de groenste reis',
-    noCo2: 'Geen CO₂',
-    bestChoice: 'Groenste keuze',
-    times: '{n}×',
-    right: 'Slim gekozen!',
-    wrong: 'Er was een groenere manier.',
-    trips: {
-      school: {
-        q: 'Je gaat naar school. Dat is 1 kilometer verderop.',
-        options: ['Met de auto', 'Lopen', 'Met de bus'],
-        explain: 'Lopen stoot geen CO₂ uit. En je komt lekker wakker op school aan!',
-      },
-      friend: {
-        q: 'Je gaat spelen bij een vriendje, 3 kilometer verderop.',
-        options: ['Op de fiets', 'Met de auto', 'Achterop de scooter'],
-        explain: 'Op de fiets ben je er zo, zonder uitlaatgassen.',
-      },
-      grandma: {
-        q: 'Je gaat naar oma. Zij woont 40 kilometer verderop.',
-        options: ['Met de helikopter', 'Met de auto', 'Met de trein'],
-        explain: 'In de trein reis je met heel veel mensen tegelijk. Dat is veel zuiniger.',
-      },
-      paris: {
-        q: 'Jullie gaan op vakantie naar Parijs. Dat is 500 kilometer!',
-        options: ['Met het vliegtuig', 'Met de trein', 'Met de auto'],
-        explain: 'De trein stoot veel minder CO₂ uit dan het vliegtuig of de auto.',
-      },
-      team: {
-        q: 'Je gaat met drie teamgenoten naar een wedstrijd, 5 kilometer verderop.',
-        options: ['Ieder in een eigen auto', 'Samen in één auto', 'Samen op de fiets'],
-        explain: 'Samen fietsen is het groenst. Samen in één auto is al veel beter dan vier auto’s.',
-      },
-      newCar: {
-        q: 'De oude auto is stuk. Welke auto is het best voor het klimaat?',
-        options: ['Een elektrische auto', 'Een grote terreinwagen', 'Een auto op benzine'],
-        explain: 'Een elektrische auto heeft geen uitlaat. Met groene stroom is hij het zuinigst.',
-      },
-    },
-  },
 
-  bike: {
-    score: '{n} keer schone energie gevangen',
-    hintLeft: 'links',
-    lives: 'Levens',
-    hintRight: 'rechts',
-    go: 'Daar gaan we!',
-  },
   isles,
 };

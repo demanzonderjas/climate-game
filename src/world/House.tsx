@@ -4,7 +4,7 @@ import './css/ws.css';
 import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { Art } from '../components/Art';
 import { IconBulb, IconCheck, IconClose } from '../components/Icons';
-import { ANSWERS } from '../games/TrueFalse';
+import { ANSWERS } from '../games/quiz';
 import { fmt, useT, type Strings } from '../i18n';
 import { play } from '../lib/sound';
 import { grade, skill } from '../state/age';

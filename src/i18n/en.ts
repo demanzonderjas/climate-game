@@ -35,30 +35,8 @@ export const en: Strings = {
     wrong: 'Almost!',
   },
 
-  home: {
-    greetFirst: 'Hi! I am Bo, the earth. Will you help me stay healthy? Pick a game!',
-    greetBack: 'Great to see you again! Every star makes me a bit happier.',
-    greetAll: 'Wow, all the stars! You are a real Super Hero!',
-    choose: 'Pick a game',
-    nextRank: '{n} more stars and you are {rank}!',
-    nextRankOne: '1 more star and you are {rank}!',
-    maxRank: 'You have the top rank. Well done!',
-    garden: 'Your garden',
-    gardenHint: 'With every star, something new grows in your garden.',
-    startHere: 'Start here',
-  },
 
-  ranks: ['Climate Chick', 'Climate Detective', 'Climate Expert', 'Climate Hero', 'Super Hero'],
 
-  result: {
-    titles: ['Good try!', 'Good start!', 'Well done!', 'Fantastic!'],
-    subtitles: [
-      'Practice makes you a hero. Try again!',
-      'You got your first star. Can you do even better?',
-      'Two stars! You really know your stuff.',
-      'Three stars! You are a Climate Hero!',
-    ],
-  },
 
   /** The screen at the start where brothers and sisters each pick their own character. */
   players: {
@@ -838,52 +816,6 @@ export const en: Strings = {
   },
 
   games: {
-    lab: {
-      title: 'Greenhouse lab',
-      short: 'Find out why the earth is getting warmer',
-      how: [
-        'First watch how the island gets too warm.',
-        'Then fill every spot on the island. Give the houses 4 lamps of power and bring 4 children to school, without smoke.',
-        'There is not enough of everything: puzzle out what fits! Then you get three questions.',
-      ],
-      facts: [
-        'CO₂ goes into the air when we burn petrol, gas or coal. For example in cars, factories and power stations.',
-        'Without greenhouse gases, it would be about 18 degrees below zero on earth. Brrr!',
-        'In about 150 years, the earth has warmed up by more than 1 degree. That sounds small, but for nature it is a lot.',
-      ],
-      tip: 'Tonight, tell someone at home how the “blanket” around the earth works.',
-    },
-    sorting: {
-      title: 'Waste hero',
-      short: 'Sort the rubbish',
-      how: [
-        'Drag each thing to the right bin.',
-        'You can also just tap the bin.',
-        'Rubbish that is sorted well can be made into new things!',
-      ],
-      facts: [
-        'Old paper is made into new paper. That way, fewer trees need to be cut down.',
-        'Food and garden waste is made into compost. New plants grow well in it.',
-        'Old plastic bottles can be made into new bottles, and even warm fleece sweaters.',
-        'Making something new from old stuff usually uses less energy than starting from scratch.',
-      ],
-      tip: 'Look at the bins you have at home. The rules are not the same everywhere!',
-    },
-    energy: {
-      title: 'Power saver',
-      short: 'Turn off what nobody uses',
-      how: [
-        'Tap things that are on while nobody is using them.',
-        'Is someone next to it? Then it is being used. Leave it on!',
-        'Be quick, or energy gets wasted.',
-      ],
-      facts: [
-        'A lot of power is still made with gas and coal. That lets out CO₂. So using less power helps!',
-        'Shorter showers save water and energy. Heating water takes lots of energy.',
-        'A charger in the socket uses a tiny bit of power, even with no phone on it.',
-      ],
-      tip: 'Today, turn off the light when you are the last one to leave a room.',
-    },
     memory: {
       title: 'Green memory',
       short: 'Find the pairs',
@@ -898,51 +830,6 @@ export const en: Strings = {
         'In the Netherlands, there are more bikes than people!',
       ],
       tip: 'Which green heroes do you see outside today? A bike, a tree, a solar panel?',
-    },
-    quiz: {
-      title: 'True or not true?',
-      short: 'Test what you know',
-      how: [
-        'Read the sentence carefully.',
-        'Swipe the card right if it is true. Swipe left if it is not true.',
-        'You can also tap the buttons.',
-      ],
-      facts: [
-        'Weather is what happens outside today. Climate is the weather over many, many years.',
-        'Almost all climate scientists agree: the earth is warming because of what people do.',
-        'All over the world, people come up with clever ideas. You can help too!',
-      ],
-      tip: 'Ask someone at home one of the questions. Do they know the answer?',
-    },
-    travel: {
-      title: 'Smart trips',
-      short: 'Pick the greenest trip',
-      how: [
-        'Each time you get a trip.',
-        'Pick the way to travel that makes the least CO₂.',
-        'The fewer clouds, the better for the climate.',
-      ],
-      facts: [
-        'Walking and cycling make no CO₂. And they keep you fit too!',
-        'A plane makes much more CO₂ per person than a train.',
-        'Sharing one car is better than everyone driving their own car.',
-      ],
-      tip: 'Which trip could you walk or cycle this week?',
-    },
-    bike: {
-      title: 'Bike hero',
-      short: 'Catch clean energy',
-      how: [
-        'Tap left or right to change lanes.',
-        'Catch the sun, the wind and the trees.',
-        'Dodge the cars and the smoke! You have 3 lives.',
-      ],
-      facts: [
-        'A bike makes no exhaust fumes. So the air stays cleaner.',
-        'Lots of car trips are shorter than 5 kilometres. You can often do those by bike!',
-        'Wind turbines and solar panels make power without CO₂ coming out of a chimney.',
-      ],
-      tip: 'Will you cycle or walk to school tomorrow? Then you are a real bike hero.',
     },
   },
 
@@ -1018,13 +905,6 @@ export const en: Strings = {
     },
   },
 
-  energy: {
-    good: 'Well done! Off saves power.',
-    late: 'Too late! Energy was wasted.',
-    oops: 'Oops! Someone was using that.',
-    ready: 'Tap what nobody is using!',
-    score: 'Energy saved {n} times',
-  },
 
   memory: {
     turns: 'Turns: {n}',
@@ -1135,54 +1015,6 @@ export const en: Strings = {
     },
   },
 
-  travel: {
-    progress: 'Trip {n} of {total}',
-    score: 'Greenest trip {n} of {total} times',
-    noCo2: 'No CO₂',
-    bestChoice: 'Greenest pick',
-    times: '{n}×',
-    right: 'Smart choice!',
-    wrong: 'There was a greener way.',
-    trips: {
-      school: {
-        q: 'You are going to school. It is 1 kilometre away.',
-        options: ['By car', 'Walk', 'By bus'],
-        explain: 'Walking makes no CO₂. And you get to school wide awake!',
-      },
-      friend: {
-        q: 'You are going to play at a friend\'s house, 3 kilometres away.',
-        options: ['By bike', 'By car', 'On the back of a scooter'],
-        explain: 'By bike you are there in no time, with no exhaust fumes.',
-      },
-      grandma: {
-        q: 'You are going to see Grandma. She lives 40 kilometres away.',
-        options: ['By helicopter', 'By car', 'By train'],
-        explain: 'On a train you travel with lots of people at once. That is much greener.',
-      },
-      paris: {
-        q: 'Your family is going on holiday to Paris. That is 500 kilometres!',
-        options: ['By plane', 'By train', 'By car'],
-        explain: 'The train makes much less CO₂ than the plane or the car.',
-      },
-      team: {
-        q: 'You and three teammates are going to a match, 5 kilometres away.',
-        options: ['Everyone in their own car', 'All in one car', 'All on bikes'],
-        explain: 'Cycling together is the greenest. One car together is still much better than four cars.',
-      },
-      newCar: {
-        q: 'The old car is broken. Which car is best for the climate?',
-        options: ['An electric car', 'A big off-road car', 'A petrol car'],
-        explain: 'An electric car has no exhaust pipe. With green power, it is the cleanest.',
-      },
-    },
-  },
 
-  bike: {
-    score: 'Clean energy caught {n} times',
-    hintLeft: 'left',
-    lives: 'Lives',
-    hintRight: 'right',
-    go: 'Here we go!',
-  },
   isles,
 };

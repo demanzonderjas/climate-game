@@ -5,8 +5,7 @@ import { ageOf, saveAge } from './state/age';
 import { activePlayer, addPlayer, choosePlayer, players } from './state/profiles';
 import { World } from './world/World';
 
-// The game is one island world (src/world). The earlier mini-games still live in
-// src/games and can be opened from places on an island later on.
+// The game is one island world (src/world).
 // Before it, each player on this device picks their own character; the very first player goes straight in.
 // A player who has not said how old they are is asked first (the sums and words fit their age, see state/age.ts).
 export function App() {

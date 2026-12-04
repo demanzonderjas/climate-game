@@ -16,7 +16,6 @@ export const STYLE = [
   'Background: one perfectly flat solid magenta colour (#FF00FF) covering the whole image edge to edge, no gradient, no texture.',
 ].join(' ');
 
-
 const BO =
   'The mascot "Bo": planet Earth as a cute round character. Round blue ocean body with green continents, ' +
   'big friendly dark eyes with a white sparkle, rosy coral-orange cheeks, short stubby blue arms, little blue feet, ' +
@@ -52,27 +51,6 @@ export const assets = [
   creature('bo-think', `${SAME_BO} thinking along, curious and friendly: head tilted a little, one hand on the chin, eyes looking up to one side, one eyebrow raised, a small closed smile. Not sad, not worried.`, { ref: 'bo-happy', size: 520 }),
   creature('bo-hot', `${SAME_BO} far too hot: sweating with big sweat drops, tongue out, tired half-closed eyes, the blue body tinted warm orange-red, fanning itself with one hand.`, { ref: 'bo-happy', size: 520 }),
   creature('bo-cold', `${SAME_BO} freezing cold: shivering, wearing a knitted orange scarf and a woolly hat, body pale icy blue with a little frost, chattering teeth, a few white snowflakes around.`, { ref: 'bo-happy', size: 520 }),
-
-  // ---- background ----
-  {
-    id: 'bg-home',
-    kind: 'scene',
-    aspect: '9:16',
-    prompt:
-      "Background illustration for a children's mobile game, portrait format. Soft rolling green hills in the lower third " +
-      'with a few round trees, two white wind turbines and small flowers. A large calm light-blue sky fills the rest, with a few ' +
-      'soft white clouds and a gentle yellow sun in the top right corner. Modern flat cartoon style, bold rounded shapes, ' +
-      'bright cheerful colours, low detail, lots of empty sky. No characters, no animals, no buildings, no text.',
-  },
-
-  // ---- game icons ----
-  thing('icon-lab', 'A small glass greenhouse with green plants inside and a red thermometer standing next to it.'),
-  thing('icon-sorting', 'A green recycling bin with its lid open and a white recycling-arrows symbol on the front, a banana peel and a plastic bottle dropping into it.'),
-  thing('icon-energy', 'A glowing yellow light bulb with a small green leaf inside the glass.'),
-  thing('icon-memory', 'Two playing cards overlapping: one face down with an orange leaf pattern on its back, one face up showing a green tree.'),
-  thing('icon-quiz', 'A white speech bubble with one big bold blue question-mark symbol inside.'),
-  thing('icon-travel', 'A cute friendly yellow and blue train, front three-quarter view.'),
-  thing('icon-bike', "A child's red bicycle with a wicker basket on the handlebars, side view."),
 
   // ---- Oma Tine's shop: every piece of clothing on its own, as you buy it (World.tsx, clothesTile) ----
   // The fabric that takes the player's colour is painted plain light grey: the game tints it to the shirt,
@@ -113,7 +91,6 @@ export const assets = [
   thing('toothbrush', 'An old worn-out toothbrush with frayed bristles, green handle.'),
   thing('mug', 'A broken ceramic mug, cracked with one shard next to it, yellow.'),
   thing('pen', 'An empty blue ballpoint pen with its cap off.'),
-  thing('plaster', 'A used beige adhesive plaster (band-aid).'),
   thing('sponge', 'An old worn kitchen sponge, yellow with a green scrubbing side.'),
   thing('balloon', 'One burst party balloon: a limp, torn, deflated red rubber balloon with its knot and a short white string, lying flat. Clearly a balloon, not food.'),
 
@@ -167,11 +144,6 @@ export const assets = [
   thing('sweater', 'A cosy knitted orange woollen sweater.'),
 
   // ---- travel ----
-  thing('trip-school', 'A friendly small school building with a red roof, a clock and a bell tower.'),
-  creature('trip-friend', 'Two happy children playing together with a ball, full body.'),
-  thing('trip-paris', 'The Eiffel Tower.'),
-  thing('trip-team', 'A classic black and white football (soccer ball) with a small yellow trophy behind it.'),
-  thing('trip-newcar', 'An old broken-down car with its bonnet open and a little grey smoke coming out, and a wrench next to it.'),
   thing('walk', 'A pair of colourful children\'s sneakers walking, one in front of the other.'),
   thing('car', 'A small red petrol car seen from the front three-quarter view with a little grey exhaust cloud behind it.'),
   thing('bus', 'A green city bus, front three-quarter view.'),
@@ -210,13 +182,6 @@ export const assets = [
   thing('thermometer', 'A red liquid thermometer.'),
   thing('ice', 'A light-blue block of ice (iceberg chunk).'),
   thing('wave', 'A curling blue ocean wave with white foam.'),
-
-  // ---- ranks ----
-  creature('rank-0', 'A cute yellow chick hatching out of a cracked egg.'),
-  thing('rank-1', 'A magnifying glass with a brown handle, and a green leaf seen through the lens.'),
-  creature('rank-2', 'A wise little brown owl wearing round glasses and a dark-blue graduation cap.'),
-  thing('rank-3', 'A shiny gold medal on a green ribbon with a star embossed in the middle.'),
-  thing('rank-4', 'A shiny golden trophy cup with a small planet Earth sitting on top.'),
 
   // ---- garden rewards (tree and bee are reused from above) ----
   thing('g-sprout', 'A tiny green seedling sprout growing from a small mound of soil.'),

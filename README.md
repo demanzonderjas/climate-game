@@ -1,6 +1,6 @@
 # Klimaatkanjers
 
-Een educatieve app voor kinderen (± 7–11 jaar) over klimaatverandering, met zeven mini-games.
+Een educatieve app voor kinderen (± 7–11 jaar) over klimaatverandering: één eilandenwereld waarin je als klimaatkanjer rondloopt.
 Web-first (Vite + React + TypeScript), verpakt als iOS-app met Capacitor.
 
 ## Draaien
@@ -13,7 +13,8 @@ npm run ios        # build + sync + open het Xcode-project
 
 ## Structuur
 
-- `src/games/` – de mini-games; `registry.ts` bepaalt welke er zijn en in welke volgorde.
+- `src/world/` – het spel: de eilanden, de klussen en hun leerschermen (zie hieronder en `CLAUDE.md`).
+- `src/games/` – drie spellen die in een gebouw gespeeld worden (het broeikas-lab, memory, de antwoorden van waar-of-niet).
 - `src/i18n/nl.ts` – alle teksten. Nieuwe taal: kopieer dit bestand, vertaal, registreer in `src/i18n/index.ts`.
 - `public/art/` – alle illustraties (WebP met transparante achtergrond).
 - `scripts/art/` – de illustratie-pijplijn (zie hieronder).
@@ -77,5 +78,3 @@ npx esbuild scripts/check-isles.ts --bundle --platform=node --format=esm --outfi
 ```
 
 Tijdens het ontwikkelen speelt een robot een eiland voor je uit (in de console van de browser): `await __bot.play()`. In het debug-scherm kun je naar elke klus springen en alle eilanden openzetten.
-
-De eerdere losse spelletjes staan nog in `src/games`, maar worden nu niet gebruikt.
