@@ -1,14 +1,15 @@
 # Klimaatkanjers
 
 Een educatieve app voor kinderen (± 7–11 jaar) over klimaatverandering: één eilandenwereld waarin je als klimaatkanjer rondloopt.
-Web-first (Vite + React + TypeScript), verpakt als iOS-app met Capacitor.
+Web-first (Vite + React + TypeScript), verpakt als iOS- en Android-app met Capacitor.
 
 ## Draaien
 
 ```bash
 npm install
 npm run dev        # web, http://localhost:5310
-npm run ios        # build + sync + open het Xcode-project
+npm run app:ios      # build + sync + open het Xcode-project
+npm run app:android  # build + sync + open Android Studio (de apps en de stores: docs/apps.md)
 ```
 
 ## Structuur

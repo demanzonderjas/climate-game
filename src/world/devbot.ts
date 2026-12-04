@@ -9,6 +9,9 @@ import type { Engine } from './engine';
 //   __bot.zones()             shows where a click or tap counts for each thing (again to hide)
 //
 // It reaches into the engine's insides on purpose; nothing in the game uses it.
+//
+// `window.__botLook`, when set, is awaited on every screen the robot opens and every line of talk, before it
+// solves or skips it: scripts/check-phone.ts looks at the screen then. Without it the robot does not wait.
 
 /**
  * Gives the screen a moment to catch up. Not a timer: browsers slow timers down in a tab
@@ -37,10 +40,16 @@ export function installBot(engine: () => Engine | null, closePanel: () => void =
     g.emit();
   };
 
-  const skipTalk = () => {
+  const look = (what: string) => (window as any).__botLook?.(what) as Promise<void> | undefined;
+
+  const skipTalk = async () => {
     const g = e();
     let said = 0;
     while (g.dialog && said < 40) {
+      if ((window as any).__botLook) {
+        g.emit();
+        await look('talk');
+      }
       g.advance();
       said += 1;
     }
@@ -199,6 +208,7 @@ export function installBot(engine: () => Engine | null, closePanel: () => void =
     const g = e();
     const place = lastPlace;
     lastPlace = null;
+    await look(`screen ${place}`);
     const solve: Record<string, () => void> = {
       // The picture sum that comes before some pick-ups (no `.sci` panel: with no sum left it shows nothing).
       sum: () => g.sumDone(true),
@@ -267,7 +277,7 @@ export function installBot(engine: () => Engine | null, closePanel: () => void =
     let stuck = 0;
     let presses = 0;
     const hunted = new Map<string, number>();
-    skipTalk();
+    await skipTalk();
     while (presses < maxPresses) {
       const g = e();
       watchPlaces(g);
@@ -282,7 +292,7 @@ export function installBot(engine: () => Engine | null, closePanel: () => void =
           tick(60);
           note('punt');
         }
-        skipTalk();
+        await skipTalk();
         const out = press();
         note(out.label ?? '?');
         tick(30);
@@ -304,7 +314,7 @@ export function installBot(engine: () => Engine | null, closePanel: () => void =
       if (!goal) {
         // Something is still going on (a windmill going up): let time pass.
         tick(60);
-        skipTalk();
+        await skipTalk();
         // On Waterland some things have to be found by looking (the dike's weak spots, the places to see in the
         // storm): no arrow points at them. The robot goes round everything the job at hand offers.
         const task = typeof g.task === 'function' ? g.task() : null;
@@ -327,7 +337,7 @@ export function installBot(engine: () => Engine | null, closePanel: () => void =
                 const solved = await solveScience();
                 if (solved) note(`  screen: ${solved}`);
               }
-              skipTalk();
+              await skipTalk();
               stuck = 0;
               continue;
             }
@@ -362,7 +372,7 @@ export function installBot(engine: () => Engine | null, closePanel: () => void =
           g.p.y = goal.y + 40;
         }
         tick(60);
-        skipTalk();
+        await skipTalk();
         // Off again: the rest is done on foot.
         if (g.driving) g.park();
         note('drive');
@@ -382,7 +392,7 @@ export function installBot(engine: () => Engine | null, closePanel: () => void =
           g.goal = { x: goal.x, y: goal.y, stuck: 0, path: g.route(goal.x, goal.y), tries: 0 };
           for (let i = 0; i < 40 && g.goal; i++) tick(60);
           tick(120);
-          skipTalk();
+          await skipTalk();
           note('walk there');
           presses += 1;
           continue;
@@ -417,10 +427,10 @@ export function installBot(engine: () => Engine | null, closePanel: () => void =
         if (solved) note(`  screen: ${solved}`);
       };
       await science();
-      const said = skipTalk();
+      const said = await skipTalk();
       tick(130);
       await science();
-      skipTalk();
+      await skipTalk();
       stuck = did.hint && !said ? stuck + 1 : 0;
       if (stuck > 8) {
         note('STUCK');
@@ -429,7 +439,7 @@ export function installBot(engine: () => Engine | null, closePanel: () => void =
     }
     const g = e();
     tick(120);
-    skipTalk();
+    await skipTalk();
     return { presses, health: g.health(), finished: g.finished, carry: g.s.carry, log };
   };
 

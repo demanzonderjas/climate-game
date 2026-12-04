@@ -106,6 +106,28 @@
 .wm-therm__line-tag .art {
   width: 2.4em;
 }
+.wm-line--left {
+  display: none;
+}
+/* A phone held upright: right of the tube there is no room for the words, so the tag hangs left of it. */
+@media (max-aspect-ratio: 3/4) {
+  .wm-line--left {
+    display: inline;
+  }
+  .wm-line--right {
+    display: none;
+  }
+  .wm-therm__line-tag {
+    left: auto;
+    right: 60%;
+    flex-direction: row-reverse;
+  }
+  .wm-therm__line-tag .wm__tag {
+    white-space: normal;
+    max-width: 6.5em;
+    text-align: center;
+  }
+}
 @keyframes wm-bob {
   to {
     transform: translateY(6px) rotate(3deg);

@@ -402,7 +402,10 @@
   color: var(--ink-soft);
 }
 
-.doe__rename,
+.doe__rename {
+  flex: none;
+}
+
 @media (max-width: 560px) {
   .doe__info {
     flex-wrap: wrap;

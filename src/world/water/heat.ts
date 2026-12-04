@@ -757,7 +757,7 @@ export class HeatFeature implements WaterFeature {
   // ---------- the job card and the arrow ----------
 
   job(base: JobCard): JobCard | undefined {
-    if (this.k.task() !== 'heat' || this.k.s.carry?.kind === 'seed') return base;
+    if (this.k.task() !== 'heat' || this.k.s.carry?.kind === 'seed') return undefined;
     const text = this.text.job.steps;
     const sv = this.sv;
     const step = (k: number, done: boolean, vars: Record<string, string | number> = {}) => ({ text: fmt(text[k] ?? '', vars), done });

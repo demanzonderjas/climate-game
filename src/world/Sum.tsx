@@ -73,8 +73,14 @@ export function Sum({ spec, onDone, from, debug }: Props) {
   /** Groups of the same: `a` groups of `b` pictures. */
   const times = spec.op === '×';
   const total = minus ? spec.a.n : times ? spec.a.n * spec.b.n : spec.a.n + spec.b.n;
-  // The pictures get smaller the more there are to count.
-  const size = Math.round(Math.max(26, Math.min(56, (Math.min(vw, 720) - 140) / Math.max(5, minus ? 5 : 10) - 6)) * (total > 20 ? 0.66 : total > 12 ? 0.8 : 1));
+  // A phone on its side: the pictures on the left, the sum and the numbers beside them (sum.css), so all of it
+  // fits without scrolling.
+  const wide = vw > vh && vh < 560;
+  // The pictures get smaller the more there are to count, and fit the height as well as the width.
+  const across = wide ? vw - 360 : Math.min(vw, 720) - 140;
+  const rows = minus ? Math.ceil(spec.a.n / 5) : times ? Math.ceil(spec.b.n / 5) * Math.ceil(spec.a.n / 2) : Math.ceil(Math.max(spec.a.n, spec.b.n) / 5);
+  const tall = (wide ? vh - 150 : vh - 380) / rows - 8;
+  const size = Math.round(Math.max(26, Math.min(56, tall, across / Math.max(5, minus ? 5 : 10) - 6)) * (total > 20 ? 0.66 : total > 12 ? 0.8 : 1));
 
   const answer = (n: number) => {
     if (right || restRef.current || leaving) return;
@@ -145,7 +151,7 @@ export function Sum({ spec, onDone, from, debug }: Props) {
 
   return (
     <div className={leaving ? 'ws ws--sum is-leaving' : 'ws ws--sum'} style={look}>
-      <div className="ws__room pz sum" style={{ minWidth: Math.min(vw - 20, 380), fontSize: Math.round(Math.max(16, Math.min(22, Math.min(vw, vh) / 42))) }}>
+      <div className={wide ? 'ws__room pz sum sum--wide' : 'ws__room pz sum'} style={{ minWidth: Math.min(vw - 20, 380), fontSize: Math.round(Math.max(16, Math.min(22, Math.min(vw, vh) / 42))) }}>
         <header className="ws__head">
           <h2>{t.title}</h2>
           <button className="icon-btn" onClick={() => leave(right)} aria-label={t.later}>

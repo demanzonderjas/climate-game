@@ -1454,6 +1454,21 @@ button.w-book__item {
   height: 32px;
   flex: none;
 }
+/* Three things can sit at the bottom at once: the put-down button (left), an animal's welcome note and a
+   message (both in the middle). They stack instead of covering each other: the message above the note, and on
+   a narrow screen, where the middle reaches the button, both above the button. */
+.w-reward ~ .w-toast {
+  bottom: calc(env(safe-area-inset-bottom) + 66px);
+}
+@media (max-width: 900px) {
+  .w-drop ~ .w-toast,
+  .w-drop ~ .w-reward {
+    bottom: calc(env(safe-area-inset-bottom) + 76px);
+  }
+  .w-drop ~ .w-reward ~ .w-toast {
+    bottom: calc(env(safe-area-inset-bottom) + 130px);
+  }
+}
 .w-shop {
   max-height: calc(100% - 32px);
 }

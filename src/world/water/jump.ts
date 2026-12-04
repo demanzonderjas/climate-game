@@ -121,7 +121,7 @@ export class JumpFeature implements WaterFeature {
   }
 
   job(base: JobCard): JobCard | undefined {
-    if (this.k.task() !== 'jump' || this.k.s.carry?.kind === 'seed') return base;
+    if (this.k.task() !== 'jump' || this.k.s.carry?.kind === 'seed') return undefined;
     const text = this.k.jt(this.k.def.jobs[this.k.active()]).steps;
     const won = this.sv.won;
     return { ...base, steps: [{ text: fmt(text[0] ?? '', {}), done: won[0] }, { text: fmt(text[1] ?? '', {}), done: won[0] && won[1] }] };

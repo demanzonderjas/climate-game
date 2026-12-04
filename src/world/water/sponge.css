@@ -777,6 +777,23 @@
     margin-bottom: 0;
   }
 }
+/* A phone on its side: one column of four flowers is taller than the room under the question, so two columns
+   of smaller ones. */
+@media (min-aspect-ratio: 4/3) and (max-height: 560px) {
+  .wsponge-flowers__tray {
+    display: grid;
+    grid-template-columns: repeat(2, auto);
+    gap: 8px;
+  }
+  .wsponge-flowers__src {
+    min-width: 0;
+    padding: 2px 8px 4px;
+  }
+  .wsponge-flowers__src .art {
+    width: 44px;
+    height: 44px;
+  }
+}
 /* A bed or tile being dragged out of its square: what stays behind is faint. */
 .wsponge-plan__cell.is-lifted > * {
   opacity: 0.35;

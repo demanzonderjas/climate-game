@@ -183,8 +183,8 @@ export function Slakken({ onDone, debug }: Props) {
     let id = 0;
     const R = ROUNDS[round];
     const tick = (now: number) => {
-      const dt = Math.min(0.05, (now - last) / 1000);
-      last = now;
+      const dt = Math.min(0.05, Math.max(0, (now - last) / 1000)); // the first frame can start before `last`
+      last = Math.max(last, now);
       // New slugs come out of their hiding places, each to a tree.
       nextIn.current -= dt;
       if (spawned.current < R.n && nextIn.current <= 0) {

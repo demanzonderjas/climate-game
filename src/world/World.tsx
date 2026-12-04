@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react';
 import { Art, artUrl } from '../components/Art';
 import { Cursor, Pic } from './Cursor';
 import { type Look } from './draw';
@@ -24,6 +24,7 @@ import { canWearHere, CLOTHES_ISLE, dressFor, isWinterPart, loadStyle, lookOf, p
 import { COLD, SEEDS, SHOPS, sellsHere, SURPRISE, surprisePrice } from './map';
 import type { Room } from './rooms';
 import { WEATHERS, WX_ART } from './weather';
+import { cornerOf, magicTap, type MagicState } from './sim/magic';
 
 /** The wardrobe in parts: who you are, your hair, your clothes. */
 const LOOK_TABS: { id: 'me' | 'hair' | 'clothes'; parts: Part[] }[] = [
@@ -39,7 +40,7 @@ type ShopTab = 'fresh' | 'flowers' | 'clothes' | 'colours';
 type Panel = 'book' | 'boat' | 'shop' | 'workshop' | 'puzzle' | 'house' | 'market' | 'compost' | 'hotel' | 'truck' | 'kaas' | 'melken' | 'slagerij' | 'slakken' | 'sum' | 'stake' | 'board' | 'core' | 'albedo' | 'glass' | 'cave' | 'match' | 'thennow' | 'lake' | 'race' | 'sledrun' | 'logbook' | 'radio' | 'thermo' | 'power' | 'snowman' | 'pole' | 'meter' | 'diary' | 'jam' | 'water' | 'reef' | 'look' | 'info' | 'debug' | 'name' | null;
 
 // Testing tools (jump ahead, solve a puzzle at once). Always there while developing;
-// in a built app they appear after tapping the title of the parents screen five times.
+// in a built app they appear after a secret tap on the corners of the parents box (sim/magic.ts).
 const DEBUG_KEY = 'klimaatkanjers.debug';
 const debugSaved = () => {
   try {
@@ -156,14 +157,15 @@ export function World({ onSwitch }: { onSwitch: () => void }) {
       window.removeEventListener('keydown', seen);
     };
   }, [hand?.key]);
-  const titleTaps = useRef(0);
-  /** Five taps on the title of the parents screen switch the testing tools on or off. */
-  const tapTitle = () => {
-    titleTaps.current += 1;
-    if (titleTaps.current < 5) return;
-    titleTaps.current = 0;
+  const magic = useRef<MagicState>({ got: 0, since: 0 });
+  /** A tap on the parents box: top left, bottom left, bottom right, top left switch the testing tools on or off. */
+  const tapParents = (e: PointerEvent<HTMLDivElement>) => {
+    const r = magicTap(magic.current, cornerOf(e.clientX, e.clientY, e.currentTarget.getBoundingClientRect()), performance.now());
+    magic.current = r.st;
+    if (!r.done) return;
     const next = !debug;
     setDebug(next);
+    play(next ? 'chime' : 'tap');
     try {
       localStorage.setItem(DEBUG_KEY, next ? '1' : '0');
     } catch {
@@ -1175,9 +1177,9 @@ export function World({ onSwitch }: { onSwitch: () => void }) {
 
       {panel === 'info' && (
         <div className="modal" onClick={() => setPanel(null)}>
-          <div className="modal__box" onClick={(e) => e.stopPropagation()}>
+          <div className="modal__box" onClick={(e) => e.stopPropagation()} onPointerDown={tapParents}>
             <div className="modal__head">
-              <h2 onClick={tapTitle}>{t.parents.title}</h2>
+              <h2>{t.parents.title}</h2>
               <button className="icon-btn modal__x" onClick={() => setPanel(null)} aria-label={t.common.close}>
                 ✕
               </button>

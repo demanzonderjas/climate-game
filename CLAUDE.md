@@ -15,6 +15,10 @@
   headless Chrome, on its own Vite server, and fails when an island cannot be played to healthy (a job
   card that says "Deze klus komt binnenkort" counts as the end). `npm run test:play -- 4` for one island
   (0 is Kanjereiland, then the order of `ISLES`), `-- --show` to watch. `npm run check:full` runs both.
+- `npx tsx scripts/check-phone.ts <out dir>` (`--portrait`, `--landscape`, `--all` for a picture at every stop):
+  plays every island at phone size and lists text and buttons that overlap, run off screen or show a raw
+  `{placeholder}` (`report.txt`). Slow (all islands, both ways round); run it after layout changes. The devbot
+  awaits `window.__botLook` at every screen and line of talk, which is how it gets a look.
 - **A new learning screen needs a line in the devbot**, or `test:play` gets stuck on it: add the place to
   `solve` in `solveScience`, or the screen id to `waterScreens` / `reefScreens`, calling the same
   engine function the screen's `onDone` calls. A new rule the player has to follow (like putting things

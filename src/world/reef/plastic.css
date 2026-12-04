@@ -555,6 +555,26 @@
   max-width: 600px;
   margin-bottom: 9vh;
 }
+/* A phone on its side: the board and the cards under it are taller than the screen. The cards become low
+   chips (picture beside the name) and the board gets less room around it. */
+@media (max-height: 500px) {
+  .tl__board {
+    padding: 6px clamp(28px, 5vw, 64px) 28px;
+  }
+  .tl__tray {
+    max-width: none;
+    margin-bottom: 1vh;
+  }
+  .tl__tray .fc__card {
+    flex-direction: row;
+    gap: 0.3em;
+    width: auto;
+    padding: 0.2em 0.7em 0.2em 0.2em;
+  }
+  .tl__tray .fc__card .art {
+    width: 40px;
+  }
+}
 
 /* Done: room at the foot of the screen for the big button. */
 .pk.is-done {

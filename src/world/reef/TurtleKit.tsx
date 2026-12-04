@@ -135,10 +135,11 @@ export function useFrames(on: boolean, step: (dt: number, t: number) => void) {
     let raf = 0;
     let last = performance.now();
     const t0 = last;
+    // The first frame's time is when that frame began, which can be just before t0: never let time run backwards.
     const frame = (now: number) => {
-      const dt = Math.min(0.1, (now - last) / 1000);
-      last = now;
-      ref.current(dt, (now - t0) / 1000);
+      const dt = Math.min(0.1, Math.max(0, (now - last) / 1000));
+      last = Math.max(last, now);
+      ref.current(dt, Math.max(0, (now - t0) / 1000));
       raf = requestAnimationFrame(frame);
     };
     raf = requestAnimationFrame(frame);
