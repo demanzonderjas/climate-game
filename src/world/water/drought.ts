@@ -12,6 +12,7 @@ import {
   DROUGHT_TANK_H, DROUGHT_THINGS, DROUGHT_WEIRS, DROUGHT_WHEEL_H, type DroughtWeir,
 } from './droughtMap';
 import type { DroughtText } from './droughtText';
+import { W_MARSH } from './spread';
 
 // Job 9: a dry summer: the weirs, the wet marsh, the water tank sums. See docs/waterland-plan.md.
 //
@@ -53,7 +54,7 @@ export type DroughtBudgetSpec = { day: number; grade: number; again: boolean };
 /** What a reed in your hands is called in the save. */
 const REED_TAG = 'drought:-1:reed';
 /** The marsh: its patch of ground and its pond (src/world/isles/water.ts), as this layer draws over them. */
-const MARSH = { x: 2200, y: 560, rx: 270, ry: 150 };
+const MARSH = W_MARSH;
 /** How fast a weir's board goes down and up, the marsh gets wet and dries (per second). */
 const BOARD_SPEED = 0.9;
 const WET_SPEED = 0.22;
@@ -214,7 +215,13 @@ export class DroughtEngine extends HeatEngine {
     const [gx, gy] = DROUGHT_DRAIN.gate;
     if (!sv.drain) this.offerIsle(offer, gx, gy, 62, 'drought.drain', L.drain, 'handwiel', DROUGHT_GATE_H);
     const [tx, ty] = DROUGHT_TANK;
-    this.offerIsle(offer, tx, ty, 92, 'drought.tank', sv.days >= DROUGHT_DAYS ? L.tankAgain : L.tank, 'watertank', DROUGHT_TANK_H);
+    this.offerIsle(offer, tx, ty, 92, 'drought.tank', sv.days >= DROUGHT_DAYS ? L.tankAgain : L.tank, 'watertank', DROUGHT_TANK_H, { pic: { art: 'watertank', h: DROUGHT_TANK_H } });
+  }
+
+  /** Reed from the bed gets a sum first now and then (see Engine.sumGate). */
+  protected override pickupArt(a: Inter): string | null {
+    if (a.isle?.op !== 'drought.take') return super.pickupArt(a);
+    return this.s.carry ? null : 'riet';
   }
 
   protected override isleAct(a: Inter) {
@@ -611,7 +618,8 @@ export class DroughtEngine extends HeatEngine {
       else add(x, y + 20, () => this.droughtDrawWeirSide(w, down));
       add(wx, wy, () => {
         this.droughtDrawWheel(wx, wy, DROUGHT_WHEEL_H, 30, down * Math.PI * 3, `drought-wheel-${i}`);
-        if (reached && sv.weirs[i]) this.drawTick(wx + 20, wy - DROUGHT_WHEEL_H - 2, 0);
+        // (The tick only while this is the job: in a later job, the storm drill, the wheel may be something still to do.)
+        if (this.task() === 'drought' && sv.weirs[i]) this.drawTick(wx + 20, wy - DROUGHT_WHEEL_H - 2, 0);
       });
     });
 

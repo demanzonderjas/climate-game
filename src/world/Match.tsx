@@ -6,6 +6,8 @@ import { isles as NL } from '../i18n/nl-isles';
 import { play } from '../lib/sound';
 import type { AgainSpec } from './ice';
 import { over } from './sciDrag';
+import { mid } from './GhostHand';
+import { HintButton, move, useDemo } from './useDemo';
 
 // Cause and effect at IJseiland's shore-power post: draw a line from each cause on the left to what it
 // leads to on the right. Drag from a cause's dot to an effect, or tap a cause and then an effect.
@@ -72,6 +74,23 @@ export function Match({ onDone, debug }: Props) {
     return { x: (side === 'l' ? r.right : r.left) - base.left, y: r.top + r.height / 2 - base.top };
   };
 
+  /** The cause whose effect blinks (asked for with the ? button). */
+  const [helped, setHelped] = useState<number | null>(null);
+  // The hand shows how: from a cause's dot along to its effect (the line it draws).
+  const demoFor = (i: number | undefined) =>
+    i === undefined || i < 0 ? null : move(mid(left.current[i]?.querySelector('.mt__dot')), mid(right.current[order.indexOf(i)]));
+  const { show, ghost } = useDemo(done ? null : 'link', () => demoFor(from ?? linked.findIndex((v) => !v)));
+  const hint = () => {
+    const i = from !== null && !linked[from] ? from : linked.findIndex((v) => !v);
+    if (i < 0) return;
+    play('chime');
+    setBad(false);
+    setFrom(i);
+    setHelped(i);
+    setSay(m.hint);
+    show(demoFor(i));
+  };
+
   const link = (cause: number, effect: number) => {
     setPen(null);
     if (linked[cause]) return setFrom(null);
@@ -85,10 +104,12 @@ export function Match({ onDone, debug }: Props) {
       setBad(true);
       setShake(effect);
       setSay(now.length >= HINT_AFTER ? m.hint : m.wrong);
+      if (now.length >= HINT_AFTER) show(demoFor(cause));
       window.setTimeout(() => setShake(null), 450);
       return;
     }
     setFrom(null);
+    setHelped(null);
     const next = linked.map((v, i) => v || i === cause);
     setLinked(next);
     setBad(false);
@@ -161,9 +182,12 @@ export function Match({ onDone, debug }: Props) {
     <div className="sci sci--harbour">
       <header className="cp__head">
         <h2>{m.title}</h2>
-        <button className="icon-btn" onClick={() => onDone(done)} aria-label={m.back}>
-          ✕
-        </button>
+        <span className="ic__btns">
+          {!done && <HintButton onClick={hint} label={t.common.hint} />}
+          <button className="icon-btn" onClick={() => onDone(done)} aria-label={m.back}>
+            ✕
+          </button>
+        </span>
       </header>
       <p className={bad ? 'cp__say is-bad' : 'cp__say'} key={say}>
         {say}
@@ -206,7 +230,7 @@ export function Match({ onDone, debug }: Props) {
                 shake === e && 'is-shake',
                 from !== null && !linked[e] && 'is-open',
                 from !== null && !linked[e] && (tried[from] ?? []).includes(e) && 'is-tried',
-                from !== null && e === from && !linked[e] && (tried[from] ?? []).length >= HINT_AFTER && 'is-hint',
+                from !== null && e === from && !linked[e] && ((tried[from] ?? []).length >= HINT_AFTER || helped === from) && 'is-hint',
               ]
                 .filter(Boolean)
                 .join(' ')}
@@ -223,6 +247,7 @@ export function Match({ onDone, debug }: Props) {
         </div>
       </div>
 
+      {pen === null && ghost}
       {done && (
         <button className="btn btn--big btn--green btn--pulse sci__go" onClick={() => onDone(true)}>
           {m.back}

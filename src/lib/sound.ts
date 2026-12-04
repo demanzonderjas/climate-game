@@ -757,6 +757,34 @@ const SOUNDS = {
       at += 0.09 - i * 0.005;
     }
   },
+  /** Kraak! A heron's hoarse croak. */
+  heron: (k) => {
+    cry(k, 0, 0.32, [420, 300], [1600, 900], { type: 'sawtooth', vol: 0.11, q: 1.5, trem: 70, depth: 0.7, attack: 0.01 });
+    hiss(k, 0, 0.25, 1800, 0.05, { q: 1 });
+  },
+  /** Kie-wiet: the lapwing says its name, the second part sliding up. */
+  peewit: (k) => {
+    tone(k, 1500, 0, 0.1, 'sine', 0.07, 1100, 0.01);
+    tone(k, 1100, 0.14, 0.22, 'sine', 0.07, 2300, 0.02);
+  },
+  /** Pitsj: a coot's short sharp call. */
+  coot: (k) => {
+    for (const at of [0, 0.22]) cry(k, at, 0.07, [1400, 1100], [3000, 2400], { type: 'square', vol: 0.06, q: 3, attack: 0.004 });
+  },
+  /** Tjiet: a kingfisher's thin high whistle as it darts off. */
+  kingfisher: (k) => {
+    for (let i = 0; i < 3; i++) tone(k, 4200, i * 0.1, 0.06, 'sine', 0.05, 3700, 0.005);
+  },
+  /** A beaver slaps the water with its flat tail. */
+  beaver: (k) => {
+    tone(k, 140, 0, 0.09, 'sine', 0.14, 70, 0.002);
+    hiss(k, 0, 0.05, 1200, 0.18, { attack: 0.002 });
+    splash(k, 0.6);
+  },
+  /** Kluut, kluut: an avocet's clear fluting. */
+  avocet: (k) => {
+    for (const at of [0, 0.3]) tone(k, 1900, at, 0.14, 'sine', 0.07, 2300, 0.015);
+  },
   /** An otter squeaks. */
   squeak: (k) => {
     for (let i = 0; i < 3; i++) tone(k, 2400, i * 0.12, 0.07, 'sine', 0.06, 3100, 0.01);
@@ -842,6 +870,7 @@ const VOICE: Record<string, SoundName> = {
   hond: 'bark', husky: 'bark', zeehond: 'seal', polarbear: 'growl', ijsbeer: 'growl', poolvos: 'yap', rendier: 'grunt',
   sneeuwuil: 'hoot', walrus: 'walrus', papegaaiduiker: 'puffin',
   grutto: 'godwit', lepelaar: 'grunt', libel: 'whirr', ooievaar: 'clatter', otter: 'squeak',
+  reiger: 'heron', kievit: 'peewit', meerkoet: 'coot', ijsvogel: 'kingfisher', bever: 'beaver', kluut: 'avocet',
   dolfijn: 'dolphin', pelikaan: 'grunt', clownvis: 'bubble', zeepaardje: 'bubble', schildpad: 'bubble', krab: 'bubble', zeester: 'bubble',
 };
 

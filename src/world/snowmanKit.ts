@@ -75,6 +75,19 @@ export const tinted = (k: Kind, tint: Tint): string => (k.tint && tint ? `${k.id
 /** Every picture a snowman can be made of (for the engine to load). */
 export const SNOWMAN_ART = [BALL, ...KINDS.flatMap((k) => (k.tint ? TINTS.map((c) => tinted(k, c)) : [k.id]))];
 
+/** Each ball is at most this part of the ball under it, so a snowman gets smaller going up. */
+const STEP = 0.8;
+/**
+ * How big the next ball on the pile may be (the sizer): `hi` keeps it smaller than the ball under it, `lo`
+ * makes it big enough to look like a step and leaves room for the smaller balls that still go on top.
+ */
+export function sizeFor(balls: number[]): { lo: number; hi: number } {
+  const i = balls.length;
+  const hi = i === 0 ? R_MAX : Math.max(R_MIN, balls[i - 1] * STEP);
+  const room = R_MIN / STEP ** Math.max(0, BALLS - 1 - i);
+  return { lo: Math.min(hi, Math.max(room, hi * 0.7)), hi };
+}
+
 /** How high the middle of each ball is above the ground. */
 export function centres(balls: number[]): number[] {
   const out: number[] = [];

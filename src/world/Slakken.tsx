@@ -3,6 +3,8 @@ import { Art } from '../components/Art';
 import { fmt, useT } from '../i18n';
 import { isles as NL } from '../i18n/nl-isles';
 import { play } from '../lib/sound';
+import { mid } from './GhostHand';
+import { HintButton, carryPic, move, spot, useDemo } from './useDemo';
 
 // The slug hunt in the orchard of Boereneiland, the way a real farm keeps snails and slugs off its fruit
 // trees without poison: with runner ducks. On the picture of the orchard (bg-boomgaard) you:
@@ -105,11 +107,19 @@ export function Slakken({ onDone, debug }: Props) {
 
   // ---------- hide: where are the slugs? ----------
 
+  /** Wrong hiding places guessed: after two the hand shows a right one (the hint is made further down). */
+  const hideMisses = useRef(0);
+  const showRef = useRef(() => {});
   const look = (i: number) => {
     if (phase !== 'hide') return;
     if (i >= HIDES.length) {
       play('bad');
       talk(i === HIDES.length ? d.hide.lawn : d.hide.pond, 'bad');
+      hideMisses.current += 1;
+      if (hideMisses.current >= 2) {
+        hideMisses.current = 0;
+        showRef.current();
+      }
       return;
     }
     if (foundRef.current[i]) return;
@@ -449,6 +459,42 @@ export function Slakken({ onDone, debug }: Props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [drag !== null, phase, slots]);
 
+  // ---------- the hand that shows how ----------
+
+  /** A place in the scene (scene units), on the screen. */
+  const onScreen = (x: number, y: number) => {
+    const r = stageRef.current?.getBoundingClientRect();
+    return r && r.width > 0 ? { x: r.left + (x / W) * r.width, y: r.top + (y / H) * r.height } : null;
+  };
+  const howTo = () => {
+    // Where slugs hide: a tap on a hiding place not found yet (only when asked, or after two wrong guesses).
+    if (phase === 'hide') {
+      const k = found.findIndex((f) => !f);
+      return k < 0 ? null : move(onScreen(HIDES[k][0], HIDES[k][1] - 4));
+    }
+    // A duck dragged to the middle tree, where the slugs crawl to.
+    if (phase === 'hunt') return move(spot('.sk__duck'), onScreen(TREES[1][0], TREES[1][1] + 4), carryPic('loopeend'));
+    if (phase === 'poop') {
+      const tree = TREES.findIndex((_, k) => given(k) < PER_TREE);
+      return tree < 0 ? null : move(spot('.sk__poop.is-ready'), onScreen(TREES[tree][0], TREES[tree][1] + 3), carryPic('eendenmest'));
+    }
+    if (phase === 'cycle') {
+      const k = slots.findIndex((v) => v === null);
+      return k < 0 ? null : move(spot(`[data-demo="piece${k}"]`), mid(document.querySelectorAll('.sk-cycle__slot')[k]), carryPic(PIECES[k]));
+    }
+    return null;
+  };
+  const { show, ghost: hand } = useDemo(phase === 'poop' || phase === 'cycle' || (phase === 'hunt' && round === 0) ? phase : null, howTo);
+  showRef.current = () => show();
+  const hint = () => {
+    play('chime');
+    if (phase === 'hide') talk(d.hide.ask);
+    if (phase === 'hunt') talk(d.hunt.start[round]);
+    if (phase === 'poop') talk(fmt(d.poop.ask, { n: PER_TREE }));
+    if (phase === 'cycle') talk(d.cycle.ask);
+    show();
+  };
+
   const R = ROUNDS[round];
   const rain = round === 1 && phase !== 'hide';
   const lifting = (what: Drag['what'], i: number) => drag?.moved && drag.what === what && drag.i === i;
@@ -459,9 +505,12 @@ export function Slakken({ onDone, debug }: Props) {
     <div className="sk">
       <header className="kz__head">
         <h2>{d.title}</h2>
-        <button className="icon-btn" onClick={() => onDone(phase === 'won')} aria-label={d.back}>
-          ✕
-        </button>
+        <span className="ic__btns">
+          {(phase === 'hide' || phase === 'hunt' || phase === 'poop' || phase === 'cycle') && <HintButton onClick={hint} label={t.common.hint} />}
+          <button className="icon-btn" onClick={() => onDone(phase === 'won')} aria-label={d.back}>
+            ✕
+          </button>
+        </span>
       </header>
 
       <p className={`kz__say${sayKind ? ` is-${sayKind}` : ''}`} key={`say:${say}`}>
@@ -601,6 +650,7 @@ export function Slakken({ onDone, debug }: Props) {
                 style={{ touchAction: 'none' }}
                 onPointerDown={grab('piece', k)}
                 aria-label={d.names[k]}
+                data-demo={`piece${k}`}
               >
                 <Art id={PIECES[k]} />
               </button>
@@ -639,6 +689,7 @@ export function Slakken({ onDone, debug }: Props) {
         </button>
       )}
 
+      {!drag && hand}
       {ghost && drag && (
         <div className="kz__ghost" style={{ left: drag.x, top: drag.y }}>
           <Art id={ghost} />

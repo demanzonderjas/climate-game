@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import type { ScreenProps, Screens } from './kit';
+import { SpongeFlowers } from './SpongeFlowers';
 import { SpongePlan } from './SpongePlan';
 import { SpongePour } from './SpongePour';
 import './sponge.css';
@@ -38,4 +39,19 @@ function Plan({ engine, debug, onClose }: ScreenProps) {
   );
 }
 
-export const SPONGE_SCREENS: Screens = { 'sponge.pour': Pour, 'sponge.plan': Plan };
+/** The flower sudoku (SpongeFlowers.tsx): set out the plants for a place before the crate is full. */
+function Flowers({ engine, debug, onClose }: ScreenProps) {
+  const spec = useMemo(() => engine.spongeFlowersSpec(), [engine]);
+  return (
+    <SpongeFlowers
+      spec={spec}
+      debug={debug}
+      onDone={(ok) => {
+        engine.spongeFlowersDone(ok);
+        onClose();
+      }}
+    />
+  );
+}
+
+export const SPONGE_SCREENS: Screens = { 'sponge.pour': Pour, 'sponge.plan': Plan, 'sponge.flowers': Flowers };

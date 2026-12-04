@@ -407,7 +407,7 @@ export function LabIsland({ onSolved, button }: { onSolved: () => void; button?:
                 : !travel
                   ? L.say.needTravel
                   : L.say.spots;
-  const tone = showing ? 'warm' : solved ? 'good' : full ? 'info' : zone === 'hot' ? 'hot' : zone === 'warm' || smoky ? 'warm' : 'info';
+  const tone = showing ? 'warm' : solved ? 'good' : full ? 'hot' : zone === 'hot' ? 'hot' : zone === 'warm' || smoky ? 'warm' : 'info';
 
   return (
     <div className="lab">

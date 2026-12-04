@@ -1,7 +1,7 @@
-import type { PartText } from './kit';
+import type { JobPartText } from './kit';
 
-/** The texts of the pole-jump game (fierljeppen) over the ditches: open at all times, not a job (src/i18n/water/nl-jump.ts and en-jump.ts). */
-export type JumpText = PartText & {
+/** The texts of the pole-jump game (fierljeppen) over the ditches: open at all times, and also a job: jump the first two courses (src/i18n/water/nl-jump.ts and en-jump.ts). */
+export type JumpText = JobPartText & {
   /** The game itself (JumpGame.tsx). */
   game: {
     title: string;
@@ -30,7 +30,7 @@ export type JumpText = PartText & {
     /** Words that pop up for a moment. `plant`: an early, a good and a perfect take-off. */
     pops: { early: string; plant: string[]; top: string; over: string; wait: string; land: string; flop: string; record: string; splash: string[]; now: string };
     /** Why you got wet, and what to do about it. */
-    why: { edge: string; early: string; low: string; slip: string };
+    why: { edge: string; plant: string; early: string; low: string; slip: string };
     /** After two misses at one ditch: the way is shown. */
     help: string;
     result: {

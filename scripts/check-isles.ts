@@ -80,7 +80,7 @@ for (const def of ISLES) {
   const walk = (x: number, y: number) => (x > pier.x + 8 && x < pier.x + pier.w - 8 && y > pier.y && y < pier.y + pier.h - 10) || (inside(sand, x, y) && !inPond(x, y, 8) && !waters?.wet(x, y));
 
   // everything that is placed
-  type Thing = { n: string; x: number; y: number; r: number; tall: number; kind: 'solid' | 'touch' | 'look'; water?: boolean };
+  type Thing = { n: string; x: number; y: number; r: number; tall: number; kind: 'solid' | 'touch' | 'look'; water?: boolean; boat?: boolean };
   const things: Thing[] = [];
   const solids: { x: number; y: number; r: number }[] = [];
   def.props.forEach((p, i) => {
@@ -96,7 +96,8 @@ for (const def of ISLES) {
     const wd = def.water;
     const own: [string, P, number, number, 'solid' | 'touch'][] = [['rack', wd.rack, 14, 88, 'touch'], ['pole', wd.pole, 10, 190, 'touch'], ['rain gauge', wd.rainGauge, 10, 74, 'touch'], ['weather hut', wd.hut, 48, 170, 'solid'], ['diary', wd.diary, 22, 62, 'touch']];
     for (const [n, [x, y], r, tall, kind] of own) {
-      things.push({ n: `water ${n}`, x, y, r, tall, kind });
+      // The height pole stands on the islet: you get there by punt, not on foot.
+      things.push({ n: `water ${n}`, x, y, r, tall, kind, boat: n === 'pole' });
       solids.push({ x, y: y - (kind === 'solid' ? 22 : 4), r });
     }
     // The things of the later jobs, each from its own map (src/world/water/<task>Map.ts).
@@ -308,7 +309,8 @@ for (const def of ISLES) {
         const y = t.y + Math.sin((a / 24) * Math.PI * 2) * range * f;
         if (free(x, y)) { ok = true; break; }
       }
-      if (!ok) bad(id, `${t.n} (${t.x},${t.y}) cannot be reached`);
+      // On the Koraalzee you swim in the lagoon (src/world/reef/base.ts): what swims there is reached by swimming.
+      if (!ok && !(def.reef && t.water)) bad(id, `${t.n} (${t.x},${t.y}) cannot be reached`);
     }
   }
   // hidden behind something tall
@@ -356,7 +358,7 @@ for (const def of ISLES) {
       }
     }
     const near = (x: number, y: number, reach: number) => { for (let dx = -reach; dx <= reach; dx += STEP) for (let dy = -reach; dy <= reach; dy += STEP) if (seen.has(key(Math.round((x + dx) / STEP), Math.round((y + dy) / STEP)))) return true; return false; };
-    for (const t of things) if ((t.kind === 'touch' || t.n === 'shop') && !t.water && !near(t.x, t.y, t.n === 'shop' ? 80 : t.n.startsWith('animal') ? 80 : 56)) bad(id, `${t.n} (${t.x},${t.y}) cannot be walked to from the pier`);
+    for (const t of things) if ((t.kind === 'touch' || t.n === 'shop') && !t.water && !t.boat && !near(t.x, t.y, t.n === 'shop' ? 80 : t.n.startsWith('animal') ? 80 : 56)) bad(id, `${t.n} (${t.x},${t.y}) cannot be walked to from the pier`);
     g.paths.forEach((path, i) => path.forEach(([x, y]) => !near(x, y, 32) && bad(id, `path ${i} point (${x},${y}) cannot be walked to from the pier`)));
     if (!text.water) bad(id, 'water island without water texts');
     for (const h of [...new Set(wd.basins.map((b) => `wade-${b.fix ?? b.from}`))]) if (!text.water?.hints[h]) bad(id, `no water hint ${h}`);
@@ -433,7 +435,11 @@ for (const def of ISLES) {
     if (!text.ice) bad(id, 'ice island without ice texts');
     for (const l of ['harness', 'hitch', 'drive', 'park', 'crate', 'panel', 'build', 'genoff', 'read', 'board', 'drill', 'freeze', 'hut', 'cable', 'plug', 'broom', 'sweep', 'cave', 'post', 'photo']) if (!text.ice?.labels[l]) bad(id, `no ice label ${l}`);
     for (const l of ['harness', 'ready', 'toCamp', 'allBuilt', 'notYet', 'toBoard', 'hurry', 'melted']) if (!text.ice?.hints[l]) bad(id, `no ice hint ${l}`);
-    jt.forEach((job) => (text.jobs[job.id]?.steps.length ?? 0) < 3 && bad(id, `${job.id}: ice job needs 3 steps`));
+    // Each ice job lists at least three steps, or one per thing it counts when it counts fewer (skating: measure, race).
+    jt.forEach((job) => {
+      const need = Math.min(3, job.need);
+      if ((text.jobs[job.id]?.steps.length ?? 0) < need) bad(id, `${job.id}: ice job needs ${need} steps`);
+    });
     // The science: a stake shows more stripes now than a year ago; the screens have their texts.
     ice.stakes.forEach((k, i) => { if (k.now <= k.before) bad(id, `stake ${i}: no more stripes now than before`); if (k.now > 8) bad(id, `stake ${i}: too many stripes to count`); });
     const melts = ice.stakes.map((k) => k.now - k.before).sort((a, b) => a - b);

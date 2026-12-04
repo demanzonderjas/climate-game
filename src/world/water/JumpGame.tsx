@@ -31,7 +31,7 @@ import './jump.css';
 type Mode = 'story' | 'pick' | 'play' | 'result';
 type Pop = { id: number; text: string; bad?: boolean };
 /** What the buttons show: which step of the jump it is, and how far the climb is. */
-type Ui = { phase: Phase; over: boolean; grips: number; of: number; auto: boolean; cue: boolean; k: number };
+type Ui = { phase: Phase; over: boolean; grips: number; of: number; auto: boolean; cue: boolean; k: number; early: boolean };
 type Drop = { x: number; y: number; vx: number; vy: number; r: number };
 
 const DT = 1 / 60;
@@ -132,7 +132,7 @@ export function JumpGame({ engine, debug, onClose }: ScreenProps) {
   const [pops, setPops] = useState<Pop[]>([]);
   const [note, setNote] = useState('');
   const [locked, setLocked] = useState(false);
-  const [ui, setUi] = useState<Ui>({ phase: 'ready', over: false, grips: 0, of: 4, auto: false, cue: false, k: 0 });
+  const [ui, setUi] = useState<Ui>({ phase: 'ready', over: false, grips: 0, of: 4, auto: false, cue: false, k: 0, early: false });
   const [last, setLast] = useState<{ course: number; jumps: number[]; wet: number; records: boolean[] } | null>(null);
 
   const wrapRef = useRef<HTMLDivElement>(null);
@@ -234,8 +234,13 @@ export function JumpGame({ engine, debug, onClose }: ScreenProps) {
           play('whoosh', { vol: 0.5 });
           setNote('');
           break;
+        case 'step':
+          play('tok', { vol: 0.25, rate: 1.4 });
+          break;
         case 'early':
-          play('hmm', { vol: 0.7 });
+          // The pole thuds into the grass and stays there.
+          play('thump', { vol: 0.6 });
+          play('hmm', { at: 0.1, vol: 0.7 });
           pop(T.pops.early, true);
           break;
         case 'plant': {
@@ -396,8 +401,8 @@ export function JumpGame({ engine, debug, onClose }: ScreenProps) {
           cue = aim(now2)?.ok === 'bank' && (!far || now2.phi >= far.phi - 0.22);
         }
       }
-      const next: Ui = { phase: now2.phase, over: now2.phi >= OVER, grips: now2.grips, of: now2.d.grips, auto: now2.d.auto, cue, k: run.current.k };
-      const nk = `${next.phase}|${next.over}|${next.grips}|${next.of}|${next.auto}|${next.cue}|${next.k}|${now2.t > 0.7}`;
+      const next: Ui = { phase: now2.phase, over: now2.phi >= OVER, grips: now2.grips, of: now2.d.grips, auto: now2.d.auto, cue, k: run.current.k, early: now2.early };
+      const nk = `${next.phase}|${next.over}|${next.grips}|${next.of}|${next.auto}|${next.cue}|${next.k}|${next.early}|${now2.t > 0.7}`;
       if (nk !== key) {
         key = nk;
         setUi(next);
@@ -899,6 +904,12 @@ export function JumpGame({ engine, debug, onClose }: ScreenProps) {
       case 'ready':
       case 'run': {
         const moving = j.phase !== 'ready';
+        if (j.early) {
+          // The pole stuck in the grass behind you; you stumble on without it.
+          drawPole();
+          person(look, sx(kidX), gy, 'side', j.x * 7, moving, j.stumble > 0 ? 0.3 : 0);
+          break;
+        }
         person(look, sx(kidX), gy, 'side', j.x * 7, moving, j.stumble > 0 ? 0.3 : 0);
         drawPole();
         const hx = sx(X + pose.hx), hy = sy(pose.hy);
@@ -984,6 +995,12 @@ export function JumpGame({ engine, debug, onClose }: ScreenProps) {
       const fx = hx + ux * 1.7, fy = hy + uy * 1.7;
       return { fx, fy, tx: fx - ux * d.pole, ty: Math.max(0.06, fy - uy * d.pole), hx, hy };
     };
+    // Planted before the board: it stays behind, stuck in the grass, leaning back.
+    if (j.early && !v.planted) {
+      const lean = 0.42, sink = 0.3;
+      const fx = j.stuckAt, fy = -sink;
+      return { fx, fy, tx: fx - Math.sin(lean) * d.pole, ty: fy + Math.cos(lean) * d.pole, hx: 0, hy: 0 };
+    }
     if (j.phase === 'walk' || j.phase === 'ready' || j.phase === 'run') return carry(j.x);
     if (!v.planted) return carry(0.1, clamp(j.t / 0.3));
     const line = v.free
@@ -1005,7 +1022,7 @@ export function JumpGame({ engine, debug, onClose }: ScreenProps) {
       if (key === ' ' || key === 'Enter') {
         if (!e.repeat) input.current.act = true;
         e.preventDefault();
-      } else if (key === 'ArrowUp' || key === 'w' || key === 'k') {
+      } else if (key === 'ArrowUp' || key === 'ArrowRight' || key === 'w' || key === 'd' || key === 'k') {
         if (!e.repeat) input.current.climb = true;
         input.current.hold = true;
         e.preventDefault();
@@ -1013,7 +1030,7 @@ export function JumpGame({ engine, debug, onClose }: ScreenProps) {
     };
     const up = (e: KeyboardEvent) => {
       const key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
-      if (key === 'ArrowUp' || key === 'w' || key === 'k') input.current.hold = false;
+      if (key === 'ArrowUp' || key === 'ArrowRight' || key === 'w' || key === 'd' || key === 'k') input.current.hold = false;
     };
     window.addEventListener('keydown', down);
     window.addEventListener('keyup', up);
@@ -1035,10 +1052,11 @@ export function JumpGame({ engine, debug, onClose }: ScreenProps) {
   const liftClimb = () => {
     input.current.hold = false;
   };
-  /** A tap on the picture: climbing while you hang on the pole, otherwise what the big button does. */
+  /** A tap on the picture: a step while you run, a grip while you hang on the pole. The pole and letting go only with their button; after a jump, on to the next. */
   const pressScene = (e: ReactPointerEvent) => {
     if (mode !== 'play') return;
-    if (jump.current?.phase === 'swing') pressClimb(e);
+    const ph = jump.current?.phase;
+    if (ph === 'ready' || ph === 'run' || ph === 'swing') pressClimb(e);
     else input.current.act = true;
   };
 
@@ -1050,12 +1068,15 @@ export function JumpGame({ engine, debug, onClose }: ScreenProps) {
   const actLabel =
     ui.phase === 'wet' ? tx.buttons.again
     : ui.phase === 'landed' ? tx.buttons.next
-    : ui.phase === 'run' ? tx.buttons.plant
+    : ui.phase === 'run' || ui.phase === 'ready' || ui.phase === 'walk' ? tx.buttons.plant
     : ui.phase === 'swing' ? (ui.over ? tx.buttons.let : tx.buttons.wait)
     : ui.phase === 'fly' || ui.phase === 'slide' || ui.phase === 'fall' ? tx.buttons.let
-    : tx.buttons.run;
-  const actOff = ui.phase === 'walk' || ui.phase === 'fly' || ui.phase === 'fall' || ui.phase === 'slide' || (ui.phase === 'swing' && !ui.over);
-  const climbOn = ui.phase === 'swing' && !ui.auto && ui.grips < ui.of;
+    : tx.buttons.plant;
+  const actOff = ui.phase === 'walk' || ui.phase === 'ready' || ui.early || ui.phase === 'fly' || ui.phase === 'fall' || ui.phase === 'slide' || (ui.phase === 'swing' && !ui.over);
+  // The left button: run while you run up, climb while you hang on the pole.
+  const running = ui.phase === 'ready' || ui.phase === 'run' || ui.phase === 'walk';
+  const climbOn = running ? ui.phase !== 'walk' && !ui.early : ui.phase === 'swing' && !ui.auto && ui.grips < ui.of;
+  const leftLabel = running ? tx.buttons.run : tx.buttons.climb;
   const isOpen = (n: number) => !!debug || n === 0 || won[n - 1];
   const allWon = won.every(Boolean);
   const isle = coping < 0.34 ? tx.isle.sick : coping < 0.75 ? tx.isle.mid : tx.isle.well;
@@ -1087,20 +1108,22 @@ export function JumpGame({ engine, debug, onClose }: ScreenProps) {
           </div>
           <div className="wjump__pad">
             <button
-              className={['wjump__btn wjump__btn--climb', climbOn && 'is-on'].filter(Boolean).join(' ')}
+              className={['wjump__btn wjump__btn--climb', climbOn && 'is-on', ui.phase === 'ready' && 'is-go'].filter(Boolean).join(' ')}
               onPointerDown={pressClimb}
               onPointerUp={liftClimb}
               onPointerCancel={liftClimb}
               onPointerLeave={liftClimb}
               disabled={!climbOn}
-              aria-label={tx.buttons.climb}
+              aria-label={leftLabel}
             >
-              <span>{tx.buttons.climb}</span>
-              <i className="wjump__grips" aria-hidden>
-                {Array.from({ length: ui.of }, (_, i) => (
-                  <b key={i} className={ui.phase === 'swing' && i < ui.grips ? 'is-done' : ''} />
-                ))}
-              </i>
+              <span key={leftLabel}>{leftLabel}</span>
+              {!running && (
+                <i className="wjump__grips" aria-hidden>
+                  {Array.from({ length: ui.of }, (_, i) => (
+                    <b key={i} className={ui.phase === 'swing' && i < ui.grips ? 'is-done' : ''} />
+                  ))}
+                </i>
+              )}
             </button>
             <button
               className={['wjump__btn wjump__btn--act', `is-${ui.phase}`, !actOff && 'is-on', ui.cue && 'is-now', settled && 'is-next'].filter(Boolean).join(' ')}

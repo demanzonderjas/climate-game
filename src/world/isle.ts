@@ -52,6 +52,9 @@ type Pup = Runner & { moving: boolean };
 /** Seconds a click on a young animal keeps you running after it. */
 const CHASE_BURST = 1.5;
 
+/** The job number the island's own bikes (`IsleDef.bikes`) go by: they belong to no job. */
+const FREE_BIKES = -1;
+
 export class IsleEngine extends Engine {
   protected def: IsleDef;
   protected st: IsleState;
@@ -84,8 +87,6 @@ export class IsleEngine extends Engine {
   protected loosed = new Map<string, number>();
   /** The young animal the arrow points at (it sticks with one until it is caught). */
   protected aimPup = '';
-  /** The young animal you offered to the wrong mother: now the arrow shows the right one. */
-  protected wrongFor = '';
   protected toldChase = false;
   /** A click on a young animal: which walk that was, and until when you keep after it. */
   protected chaseGoal: object | null = null;
@@ -126,6 +127,7 @@ export class IsleEngine extends Engine {
     }
     for (const job of def.jobs) if (job.kind === 'escort') arts.push(...job.kids.map((k) => k.face));
     if (def.jobs.some((job) => job.kind === 'tend' && job.ride) || def.roads?.fleet.some((f) => f.kinds.includes('bike'))) arts.push('bike-frame', 'bike-d', 'bike-u');
+    if (def.bikes?.length) arts.push('bike', 'bike-frame', 'bike-d', 'bike-u');
     this.load(arts);
   }
 
@@ -504,7 +506,6 @@ export class IsleEngine extends Engine {
     this.st.picked.push(tag);
     this.pups.delete(`${j}:${item.id}`);
     this.aimPup = '';
-    this.wrongFor = '';
     this.burst(at.x, at.y - 14, 10, '#ffffff');
     play('good');
     // Caught: the little one squeaks (its mother's call, a good deal higher).
@@ -785,9 +786,9 @@ export class IsleEngine extends Engine {
 
   // ---------- bikes ----------
 
-  /** Where a bike of a `ride` job stands now. */
+  /** Where a bike of a `ride` job (or, as job FREE_BIKES, one of the island's own `bikes`) stands now. */
   protected bikeAt(j: number, i: number): [number, number] {
-    return this.parked.get(`${j}:${i}`) ?? (this.def.jobs[j] as TendJob).spots[i];
+    return this.parked.get(`${j}:${i}`) ?? (j === FREE_BIKES ? this.def.bikes![i] : (this.def.jobs[j] as TendJob).spots[i]);
   }
 
   protected isRidden(j: number, i: number): boolean {
@@ -1071,6 +1072,12 @@ export class IsleEngine extends Engine {
         isle(x, y, 60, { op: 'ride', i, label: this.gen().ride, art: 'bike', tall: 80 }, k);
       });
     });
+    // The island's own bikes: ready to ride from the start.
+    this.def.bikes?.forEach((_, i) => {
+      if (this.isRidden(FREE_BIKES, i)) return;
+      const [x, y] = this.bikeAt(FREE_BIKES, i);
+      isle(x, y, 60, { op: 'ride', i, label: this.gen().ride, art: 'bike', tall: 80 }, FREE_BIKES);
+    });
     // Knock on a house where somebody lives (not while carrying a solar panel for its roof).
     if (this.carried()?.kind !== 'kit') {
       this.def.props.forEach((p, i) => {
@@ -1110,8 +1117,11 @@ export class IsleEngine extends Engine {
 
     if (job.kind === 'sort') {
       if (hold?.kind === 'sort') {
-        // A mother walking about: a little more reach, so the drop wins from saying hello to her.
+        // A mother walking about: a little more reach, so the drop wins from saying hello to her. A young
+        // animal you caught only goes to its own mother: the others stay just animals to greet.
+        const to = job.items.find((i) => i.id === hold.id)?.to;
         job.bins.forEach((b) => {
+          if (job.catch && b.id !== to) return;
           const at = this.binAt(b);
           isle(at.x, at.y, b.animal ? 96 : 60, { op: 'drop', id: b.id, label: fmt(text.labels[1], { bin: text.bins?.[b.id] ?? '' }), art: b.art, tall: at.h + 24 });
         });
@@ -1248,14 +1258,12 @@ export class IsleEngine extends Engine {
         const item = job.items.find((i) => i.id === hold.id)!;
         const bin = job.bins.find((b) => b.id === act.id)!;
         if (item.to !== bin.id) {
-          this.wrongFor = item.id;
           return this.hint(fmt(text.wrong ?? '', { bin: text.bins?.[item.to] ?? '' }));
         }
         done[0] += 1;
         if (bin.animal) {
           // Back with its mother: she gives a happy jump, and from now on it trots after her.
           const m = this.binAt(bin);
-          this.wrongFor = '';
           this.face(m.x, m.y);
           this.putDown(`pup:${j}:${item.id}`, m.x, m.y - 10, () => {
             this.poked.set(`animal:${bin.animal}`, { t0: this.time, how: 'hop' });
@@ -1521,11 +1529,11 @@ export class IsleEngine extends Engine {
 
     if (job.kind === 'sort') {
       if (hold?.kind === 'sort' && job.catch) {
-        // The nearest mother; after a wrong one, the right one.
+        // Its own mother, wherever she walks.
         const item = job.items.find((i) => i.id === hold.id);
         const right = job.bins.find((b) => b.id === item?.to);
-        const m = this.wrongFor === hold.id && right ? this.binAt(right) : this.nearest(job.bins.map((b) => this.binAt(b)));
-        return m && { x: m.x, y: m.y, h: m.h + 20 };
+        const m = right && this.binAt(right);
+        return m ? { x: m.x, y: m.y, h: m.h + 20 } : null;
       }
       if (job.catch) {
         // One young animal at a time (picking the nearest every frame makes the arrow jump about).
@@ -1727,6 +1735,12 @@ export class IsleEngine extends Engine {
       const w = this.wob(key);
       return { rot: w.rot || undefined, lift: w.lift || undefined, scale: w.scale };
     };
+    // The island's own bikes, where they were parked (not the one you ride).
+    this.def.bikes?.forEach((_, i) => {
+      if (this.isRidden(FREE_BIKES, i)) return;
+      const [x, y] = this.bikeAt(FREE_BIKES, i);
+      add(x, y, () => this.sprite('bike', x, y + 4, 92, { ...wob(`bike:${i}`) }));
+    });
     this.def.props.forEach((p, i) => {
       if (p.gone !== undefined && (active < 0 || active > p.gone)) return;
       const art = this.roofAt(p.x, p.y) ?? (p.heal !== undefined && this.reached(p.heal) ? p.art2! : p.art);

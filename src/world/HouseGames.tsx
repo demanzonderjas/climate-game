@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { Art } from '../components/Art';
 import { IconBack, IconCheck } from '../components/Icons';
-import { fmt } from '../i18n';
+import { fmt, useT } from '../i18n';
 import { play } from '../lib/sound';
 import { patience, young } from '../state/age';
 import { useWindowSize } from '../lib/useWindowSize';
 import { shuffle } from '../lib/util';
 import { about, draw, useRemember, type Game, type H, type Note } from './houseKit';
+import { HintButton, carryPic, carryWord, move, spot, useDemo } from './useDemo';
 
 // More games for inside the buildings (House.tsx picks one per building, see rooms.ts):
 //   Kriskras        drag climate words into a crossword
@@ -283,6 +284,22 @@ export function Kriskras({ h, tell, finish, plays, topics }: Game) {
     tryPut(picked, key);
   };
 
+  // The hand shows how: the first word of the list into the middle of its own place in the puzzle.
+  const t = useT();
+  const kkDemo = () => {
+    const i = bank.find((k) => !right(placeOf(k) ?? -1));
+    if (i === undefined) return null;
+    const cs = cellsOf(slots[i]);
+    const [r, c] = cs[Math.floor((cs.length - 1) / 2)];
+    return move(spot(`[data-demo="${i}"]`), spot(`[data-cell="${at(r, c)}"]`), carryWord(slots[i].word.word));
+  };
+  const { show, ghost } = useDemo(done ? null : 'kriskras', kkDemo);
+  const hint = () => {
+    play('chime');
+    tell(h.games.kriskras.intro);
+    show();
+  };
+
   const step = size + 3; // a square and the gap after it
   return (
     <div className={wide ? 'hg__kk hg__kk--wide' : 'hg__kk'}>
@@ -332,6 +349,11 @@ export function Kriskras({ h, tell, finish, plays, topics }: Game) {
         })}
       </div>
       <ul className="hg__bank">
+        {!done && (
+          <li>
+            <HintButton onClick={hint} label={t.common.hint} />
+          </li>
+        )}
         {bank.map((i) => {
           const spot = placeOf(i);
           const ok = spot === i;
@@ -341,6 +363,7 @@ export function Kriskras({ h, tell, finish, plays, topics }: Game) {
                 className={['hg__chip', picked === i && 'hg__chip--on', ok && 'hg__chip--done', spot !== undefined && !ok && 'hg__chip--laid'].filter(Boolean).join(' ')}
                 onPointerDown={(e) => grab(i, e)}
                 disabled={ok}
+                data-demo={i}
               >
                 <Art id={slots[i].word.art} />
                 <span>{slots[i].word.word}</span>
@@ -357,6 +380,7 @@ export function Kriskras({ h, tell, finish, plays, topics }: Game) {
           </li>
         )}
       </ul>
+      {!drag && ghost}
       {drag?.moved && over === null && (
         <div className="hg__ghost hg__ghost--word" style={{ left: drag.x, top: drag.y }}>
           {slots[drag.i].word.word}
@@ -538,9 +562,27 @@ export function Woordmix({ h, tell, finish, plays, topics }: Game) {
   const { vw } = useWindowSize();
   const size = Math.floor(Math.max(40, Math.min(70, (Math.min(vw, 900) - 80) / word.length - 8)));
 
+  // The hand shows how (for the first word): the first letter of the word into the first square.
+  const t = useT();
+  const mixDemo = () => {
+    const k = put.findIndex((v, i) => v === null || tiles[v] !== word[i]);
+    if (k < 0) return null;
+    const tile = tiles.findIndex((l, i) => l === word[k] && !put.includes(i));
+    return tile < 0 ? null : move(spot(`[data-tile="${tile}"]`), spot(`[data-square="${k}"]`), carryWord(tiles[tile]));
+  };
+  const { show, ghost } = useDemo(n === 0 && !solved ? 'woordmix' : null, mixDemo);
+  const hint = () => {
+    play('chime');
+    tell(h.games.woordmix.intro);
+    show();
+  };
+
   return (
     <div className="hs__quiz">
-      <p className="hs__count">{fmt(w.letters, { n: n + 1, total: words.length })}</p>
+      <p className="hs__count hs__count--hint">
+        {fmt(w.letters, { n: n + 1, total: words.length })}
+        {!solved && <HintButton onClick={hint} label={t.common.hint} />}
+      </p>
       {pic || solved ? <Art id={words[n].art} className="hg__pic hg__pic--shown" /> : <div className="hg__pic hg__pic--hidden">?</div>}
       <div className={solved ? 'hg__slots hg__slots--right' : shake ? 'hg__slots hg__slots--miss' : 'hg__slots'} key={shake} style={{ fontSize: Math.round(size * 0.55) }}>
         {put.map((t, k) => (
@@ -565,6 +607,7 @@ export function Woordmix({ h, tell, finish, plays, topics }: Game) {
             onPointerDown={(e) => !put.includes(t) && grab(t, null, e)}
             onClick={() => !dragged.current && tapTile(t)}
             disabled={put.includes(t) || solved}
+            data-tile={t}
           >
             {put.includes(t) ? '' : l}
           </button>
@@ -579,6 +622,7 @@ export function Woordmix({ h, tell, finish, plays, topics }: Game) {
           {w.tip}
         </button>
       )}
+      {!drag && ghost}
       {drag?.moved && (
         <div className="hg__ghost hg__ghost--letter" style={{ left: drag.x, top: drag.y, width: size, height: size, fontSize: Math.round(size * 0.55) }}>
           {tiles[drag.tile]}
@@ -804,6 +848,17 @@ export function Groepen({ h, tell, finish, topics }: Game) {
     };
   });
 
+  // The hand shows how (for the first card): the card dragged to its group.
+  const t = useT();
+  const { show, ghost } = useDemo(n === 0 && chose === null ? 'groepen' : null, () =>
+    chose === null ? move(spot('.hg__card--grab'), spot(`[data-side="${card.group}"]`), carryPic(card.art)) : null,
+  );
+  const hint = () => {
+    play('chime');
+    tell(h.games.groepen.intro);
+    show();
+  };
+
   const side = (k: 0 | 1) => (
     <button
       data-side={k}
@@ -823,8 +878,9 @@ export function Groepen({ h, tell, finish, topics }: Game) {
 
   return (
     <div className="hs__quiz">
-      <p className="hs__count">
+      <p className="hs__count hs__count--hint">
         {set.name} · {fmt(s.card, { n: n + 1, total: cards.length })}
+        {chose === null && <HintButton onClick={hint} label={t.common.hint} />}
       </p>
       <div className="hg__sort">
         {side(0)}
@@ -849,6 +905,7 @@ export function Groepen({ h, tell, finish, topics }: Game) {
           {n + 1 >= cards.length ? h.done : h.next}
         </button>
       )}
+      {!drag && ghost}
     </div>
   );
 }
@@ -1002,10 +1059,25 @@ export function Volgorde({ h, tell, finish, plays, topics }: Game) {
   const size = Math.floor(Math.max(96, Math.min(160, (Math.min(vw, 960) - 60) / set.steps.length - 14)));
   const full = row.every((v) => v !== null);
 
+  // The hand shows how (for the first set): the first step from the pile into the first place.
+  const t = useT();
+  const orderDemo = () => {
+    const k = row.findIndex((v, i) => v !== i && !locked[i]);
+    if (k < 0 || row.includes(k)) return null;
+    return move(spot(`[data-step="${k}"]`), spot(`[data-place="${k}"]`), carryPic(set.steps[k].art));
+  };
+  const { show, ghost } = useDemo(n === 0 && !solved ? 'volgorde' : null, orderDemo);
+  const hint = () => {
+    play('chime');
+    tell(h.games.volgorde.intro);
+    show();
+  };
+
   return (
     <div className="hs__quiz">
-      <p className="hs__count">
+      <p className="hs__count hs__count--hint">
         {set.name} · {fmt(s.set, { n: n + 1, total: sets.length })}
+        {!solved && <HintButton onClick={hint} label={t.common.hint} />}
       </p>
       <ol className="hg__row">
         {row.map((v, k) => (
@@ -1045,6 +1117,7 @@ export function Volgorde({ h, tell, finish, plays, topics }: Game) {
                 style={{ width: size, minHeight: size + 30, ...held(step) }}
                 onPointerDown={(e) => grab(step, null, e)}
                 onClick={() => !dragged.current && place(step)}
+                data-step={step}
               >
                 <Art id={set.steps[step].art} />
                 <span>{set.steps[step].text}</span>
@@ -1053,6 +1126,7 @@ export function Volgorde({ h, tell, finish, plays, topics }: Game) {
           )}
         </div>
       )}
+      {!drag && ghost}
       {solved ? (
         <button className="btn btn--big btn--green btn--pulse" onClick={next}>
           {n + 1 >= sets.length ? h.done : h.next}

@@ -1,4 +1,5 @@
 import type { P } from '../geo';
+import { by, s, sp } from './spread';
 import type { WaterThing } from './kit';
 
 // Where everything of this layer stands, and what it needs: plain data, no engine (scripts/check-isles.ts reads it too).
@@ -13,24 +14,24 @@ import type { WaterThing } from './kit';
 export type DroughtWeir = { at: P; tall: boolean; wheel: P; back: P };
 export const DROUGHT_WEIRS: DroughtWeir[] = [
   // In the north ditch (y = 640), its wheel on the grass north of it. The water runs east, to the Poldervaart.
-  { at: [800, 640], tall: false, wheel: [824, 608], back: [634, 640] },
+  { at: sp(800, 640), tall: false, wheel: by(sp(800, 640), 24, -32), back: [s(620) + 14, s(640)] },
   // In the ditch between the two fields (y = 900), west of the plank, its wheel on the edge of the north field.
-  { at: [716, 900], tall: false, wheel: [740, 868], back: [634, 900] },
+  { at: sp(716, 900), tall: false, wheel: by(sp(716, 900), 24, -32), back: [s(620) + 14, s(900)] },
   // In the west ditch (x = 620), beside the south field, its wheel on the edge of that field. The water runs south, to the dike canal.
-  { at: [620, 1076], tall: true, wheel: [652, 1076], back: [620, 914] },
+  { at: sp(620, 1076), tall: true, wheel: by(sp(620, 1076), 32, 0), back: [s(620), s(900) + 14] },
 ];
 export const DROUGHT_WHEEL_H = 56;
 
 /** The bed of young reeds at the edge of the marsh, by the end of the path: you take the reeds to plant from here. */
-export const DROUGHT_BED: P = [2246, 722];
+export const DROUGHT_BED: P = sp(2246, 722);
 export const DROUGHT_BED_H = 62;
 /** Where the reeds go, around the marsh's pond (which is at (2200, 520)). */
 export const DROUGHT_REEDS: P[] = [
-  [2006, 598],
-  [2096, 644],
-  [2190, 618],
-  [2130, 420],
-  [2290, 424],
+  sp(2006, 598),
+  sp(2096, 644),
+  sp(2190, 618),
+  sp(2130, 420),
+  sp(2290, 424),
 ];
 export const DROUGHT_REED_H = 84;
 
@@ -39,13 +40,14 @@ export const DROUGHT_REED_H = 84;
  * water runs away. `gate` is the board that closes it (you stand there), `line` the trench as it is drawn.
  */
 export const DROUGHT_DRAIN: { gate: P; line: P[] } = {
-  gate: [2340, 606],
-  line: [[2296, 574], [2340, 596], [2386, 624]],
+  // From the pond's edge to the pool: its last point is a step from the pool (src/world/isles/water.ts), so it reaches it.
+  gate: sp(2340, 606),
+  line: [sp(2296, 574), sp(2340, 596), [s(2440) - 54, s(660) - 36]],
 };
 export const DROUGHT_GATE_H = 40;
 
 /** The village's drinking water tank, at Sami's weather station (west of Sami): the water tank sums are here. */
-export const DROUGHT_TANK: P = [636, 462];
+export const DROUGHT_TANK: P = sp(636, 462);
 export const DROUGHT_TANK_H = 128;
 export const DROUGHT_TANK_R = 30;
 

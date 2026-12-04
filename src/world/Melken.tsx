@@ -267,8 +267,8 @@ export function Melken({ onDone, fact, debug }: Props) {
               {moo.text}
             </span>
           )}
-          {/* Dirt on the udder until it is washed; bubbles while you rub. */}
-          {step === 'wash' && (
+          {/* Dirt on the udder from the start until it is washed; bubbles while you rub. */}
+          {(step === 'bucket' || step === 'wash') && (
             <span className="mk-milk__dirt" style={{ left: `${UDDER.x0 * 100}%`, top: `${UDDER.y0 * 100}%`, width: `${(UDDER.x1 - UDDER.x0) * 100}%`, height: `${(UDDER.y1 - UDDER.y0) * 100}%`, opacity: 1 - clean }} />
           )}
           {step === 'wash' && drag?.over && drag.what === 'cloth' && <span className="mk-milk__bubbles" style={{ left: `${((UDDER.x0 + UDDER.x1) / 2) * 100}%`, top: `${UDDER.y0 * 100}%` }} />}

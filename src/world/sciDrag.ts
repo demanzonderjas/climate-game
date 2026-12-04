@@ -12,9 +12,11 @@ export type Drag<T> = { item: T; x: number; y: number; sx: number; sy: number; m
 const LIFT = 44;
 
 /**
+ * `opts.tap: false`: a press without a drag picks nothing up (the element's own click handles it).
  * `drop(item, x, y)` is called where a drag ends: where the thing floats (screen coordinates). `chosen` is what a tap picked up.
  */
-export function useDrag<T>(drop: (item: T, x: number, y: number) => void) {
+export function useDrag<T>(drop: (item: T, x: number, y: number) => void, opts: { tap?: boolean } = {}) {
+  const taps = opts.tap !== false;
   const [drag, setDragState] = useState<Drag<T> | null>(null);
   const [chosen, setChosen] = useState<T | null>(null);
   const ref = useRef<Drag<T> | null>(null);
@@ -41,6 +43,8 @@ export function useDrag<T>(drop: (item: T, x: number, y: number) => void) {
       setDrag(null);
       if (!d) return;
       if (!d.moved && Math.hypot(ev.clientX - d.sx, ev.clientY - d.sy) <= 8) {
+        // With `tap: false` a tap is left to the element's own click.
+        if (!taps) return;
         setChosen((c) => (c === d.item ? null : d.item));
         play('tap');
         return;

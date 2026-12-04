@@ -11,10 +11,10 @@ export const race = {
   the: { kid: 'Jij', fox: 'De poolvos', seal: 'De zeehond', bear: 'De ijsbeer' },
   /** Wat de dieren zeggen voor de start: één regel per baan, van de tegenstander die die baan wil winnen. */
   rivals: [
-    'Poolvos: "Ik ben klein en snel in de bochten. Kun jij me bijhouden?"',
-    'Zeehond: "Op mijn buik glij ik het hardst. Op rechte stukken haal je me nooit in!"',
-    'IJsbeer: "Ik ben groot en sterk. Kom niet te dichtbij, dan duw ik je opzij!"',
-    'IJsbeer: "De grote finale! Wie wint, krijgt de beker."',
+    'Poolvos: "Ik ben snel in de bochten!"',
+    'Zeehond: "Op rechte stukken ben ik het snelst!"',
+    'IJsbeer: "Kom niet te dichtbij, dan duw ik je!"',
+    'IJsbeer: "De finale! Wie wint, krijgt de beker."',
   ],
   /** Het verhaal voor de eerste race. */
   story: [
@@ -23,15 +23,10 @@ export const race = {
     'Maar de winters zijn te warm geworden. Sinds 1997 is hij niet meer gereden.',
     'Hier is het ijs nog dik genoeg. Zullen we racen?',
   ],
-  how: {
-    steer: 'Sleep of wijs waar je heen wilt.',
-    auto: 'Je schaatst vanzelf. Jij stuurt!',
-    items: 'Rij door een ijsblok en kijk wat erin zit.',
-  },
-  thin: {
-    few: 'Het eiland is mooi koud: er is maar weinig dun ijs.',
-    many: 'Pas op: het eiland is warm geworden, er is veel dun ijs.',
-  },
+  /** Alleen als het eiland warm is. */
+  thin: 'Het eiland is warm: veel dun ijs!',
+  /** Boven de dingen die in een ijsblok kunnen zitten. */
+  inBlock: 'In de ijsblokken:',
   start: 'Start!',
   /** Na het verhaal: naar het kiezen van een baan. */
   toTracks: 'Kies een baan',
@@ -40,11 +35,13 @@ export const race = {
   last: 'Laatste ronde!',
   places: ['1e', '2e', '3e', '4e'],
   use: 'Gebruik',
+  throwBack: 'Gooi naar achteren',
+  /** Wat in een ijsblok kan zitten: wat het doet, zo kort mogelijk. */
   items: {
-    flake: 'Sneeuwvlok: even supersnel!',
-    ball: 'Sneeuwbal: rol hem naar wie voor je rijdt.',
-    wind: 'Koude wind blaast je vooruit.',
-    fish: 'Vis! Een zeehond of ijsbeer stopt om hem op te eten.',
+    flake: 'Supersnel!',
+    ball: 'Gooi naar voren',
+    wind: 'Duwt je vooruit',
+    fish: 'Lokt de dieren',
   },
   /** Alleen de naam: dat zie je even als je iets oppakt. */
   itemNames: { flake: 'Sneeuwvlok!', ball: 'Sneeuwbal!', wind: 'Koude wind!', fish: 'Vis!' },

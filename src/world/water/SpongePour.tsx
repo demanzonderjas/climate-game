@@ -106,6 +106,9 @@ function TrayPic({ tray, q, running }: { tray: Tray; q: number; running: boolean
       )}
       {/* The glass, in front. */}
       <rect x="8" y="44" width="104" height="100" rx="6" fill="none" stroke={INK} strokeWidth="3.2" />
+      {/* Where pointing counts: the glass itself (well inside its edge), and the flowers on top. Not the air above. */}
+      <rect className="wsponge-pour__hit" x="14" y="50" width="92" height="88" />
+      {tray === 'plants' && <rect className="wsponge-pour__hit" x="18" y="28" width="84" height="24" />}
       <path d="M15 52 v22" stroke="#fff" strokeWidth="3" strokeLinecap="round" opacity=".7" />
       {/* The water from the can. */}
       {running && q < POURING && <path className="wsponge-pour__stream" d={`M52 15 Q46 30 46 ${TOP - ph}`} fill="none" stroke="#5cc8f4" strokeWidth="5" strokeLinecap="round" />}
@@ -201,6 +204,10 @@ export function SpongePour({ spec, onDone, debug }: Props) {
   };
 
   const canFree = step === 'pour' && !now;
+  /** Whether a tap on a tray does something now: then the tray under the mouse lights up. */
+  const live = step === 'guess' || step === 'ask' || canFree;
+  /** While the can is dragged: the tray it would be poured on. */
+  const under = drag ? TRAYS.find((k) => over(refs.current[k], drag.x, drag.y, 6)) : undefined;
   return (
     <div className="sci sci--town wsponge-pour">
       <header className="cp__head">
@@ -214,7 +221,7 @@ export function SpongePour({ spec, onDone, debug }: Props) {
         {say}
       </p>
 
-      <div className={`wsponge-pour__bench is-${step}`}>
+      <div className={['wsponge-pour__bench', `is-${step}`, live && !drag && 'is-live', under && 'has-over'].filter(Boolean).join(' ')}>
         {TRAYS.map((tray) => {
           const running = now?.tray === tray;
           const q = running ? now.q : poured.includes(tray) ? 1 : 0;
@@ -222,7 +229,7 @@ export function SpongePour({ spec, onDone, debug }: Props) {
             <button
               key={tray}
               ref={(el) => void (refs.current[tray] = el)}
-              className={['wsponge-pour__tray', shake === tray && 'is-shake', help && tray === 'plants' && 'is-hint', drag && !poured.includes(tray) && 'is-open'].filter(Boolean).join(' ')}
+              className={['wsponge-pour__tray', shake === tray && 'is-shake', help && tray === 'plants' && 'is-hint', under === tray && 'is-over'].filter(Boolean).join(' ')}
               onClick={() => tap(tray)}
               aria-label={s.names[tray]}
             >

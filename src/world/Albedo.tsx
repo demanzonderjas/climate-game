@@ -5,6 +5,8 @@ import { isles as NL } from "../i18n/nl-isles";
 import { play } from "../lib/sound";
 import type { AgainSpec } from "./ice";
 import { over, useDrag, useRun } from "./sciDrag";
+import { mid } from "./GhostHand";
+import { HintButton, carryPic, move, spot, useDemo } from "./useDemo";
 
 // The blanket test in IJseiland's experiment hut: predict, then test.
 //
@@ -34,6 +36,8 @@ const CUBES: [number, number][] = [
   [0.51, 0.3],
   [0.34, 0.6],
 ];
+/** The folded blankets waiting in the tray. */
+const FOLDED: Record<Cloth, string> = { black: "deken-zwart", white: "deken" };
 /** How much of a heap melts by the end, under each blanket. */
 const MELTS: Record<Cloth, number> = { black: 0.85, white: 0.2 };
 
@@ -47,6 +51,8 @@ export function Albedo({ onDone, debug }: Props) {
   const [cover, setCover] = useState<(Cloth | null)[]>([null, null]);
   const [lifted, setLifted] = useState<boolean[]>([false, false]);
   const heaps = useRef<(HTMLDivElement | null)[]>([]);
+  /** The heap the mouse is over while you can pick one (never set by touch). */
+  const [hover, setHover] = useState<number | null>(null);
   const used = (c: Cloth) => cover.includes(c);
 
   const lay = (c: Cloth, k: number) => {
@@ -66,6 +72,7 @@ export function Albedo({ onDone, debug }: Props) {
 
   const guess = (k: number) => {
     if (step !== "guess") return;
+    setHover(null);
     const right = cover[k] === "black";
     play(right ? "good" : "tap");
     setBad(!right);
@@ -89,6 +96,7 @@ export function Albedo({ onDone, debug }: Props) {
   const lift = (k: number) => {
     if (step !== "lift" || lifted[k]) return;
     play("rustle");
+    setHover(null);
     const next = lifted.map((v, i) => v || i === k);
     setLifted(next);
     if (next.every(Boolean)) {
@@ -106,17 +114,43 @@ export function Albedo({ onDone, debug }: Props) {
   const melted = (k: number) => (cover[k] ? MELTS[cover[k]!] * heat : 0);
   const clothName = (c: Cloth) => (c === "black" ? a.black : a.white);
 
+  // The hand shows how: a blanket onto a bare heap; later, lifting a blanket off.
+  const { show, ghost } = useDemo(
+    step === "cover" || step === "lift" ? step : null,
+    () => {
+      if (step === "cover") {
+        const c = (["black", "white"] as Cloth[]).find((k) => !used(k));
+        const k = cover.findIndex((v) => !v);
+        return c && k >= 0
+          ? move(spot(`.al__fold--${c}`), mid(heaps.current[k]), carryPic(FOLDED[c]))
+          : null;
+      }
+      const k = lifted.findIndex((v) => !v);
+      return step === "lift" && k >= 0 ? move(mid(heaps.current[k])) : null;
+    },
+  );
+  const hint = () => {
+    play("chime");
+    setBad(false);
+    setSay(step === "cover" ? a.lay : step === "guess" ? a.guess : a.lift);
+    show();
+  };
+  const hintable = step === "cover" || step === "guess" || step === "lift";
+
   return (
     <div className="sci sci--hut">
       <header className="cp__head">
         <h2>{a.title}</h2>
-        <button
-          className="icon-btn"
-          onClick={() => onDone(step === "done")}
-          aria-label={a.back}
-        >
-          ✕
-        </button>
+        <span className="ic__btns">
+          {hintable && <HintButton onClick={hint} label={t.common.hint} />}
+          <button
+            className="icon-btn"
+            onClick={() => onDone(step === "done")}
+            aria-label={a.back}
+          >
+            ✕
+          </button>
+        </span>
       </header>
       <p className={bad ? "cp__say is-bad" : "cp__say"} key={say}>
         {say}
@@ -136,6 +170,9 @@ export function Albedo({ onDone, debug }: Props) {
               /** Cubes still there: the top ones go first. */
               const left = Math.max(1, Math.ceil(CUBES.length * (1 - m)));
               const covered = !!c && !lifted[k];
+              const pick =
+                step === "guess" || (step === "lift" && !lifted[k]);
+              const hot = pick && hover === k;
               return (
                 <div
                   key={k}
@@ -146,11 +183,21 @@ export function Albedo({ onDone, debug }: Props) {
                     "al__heap",
                     !c && chosen && "is-ready",
                     !c && "is-open",
-                    step === "guess" && "is-pick",
-                    step === "lift" && !lifted[k] && "is-pick",
+                    pick && "is-pick",
+                    hot && "is-hover",
+                    pick && hover !== null && !hot && "is-other",
+                    step === "lift" && "is-lift",
                   ]
                     .filter(Boolean)
                     .join(" ")}
+                  onPointerEnter={(e) => {
+                    if (!pick || e.pointerType === "touch") return;
+                    setHover(k);
+                    play("tok", { vol: 0.5 });
+                  }}
+                  onPointerLeave={() =>
+                    setHover((h) => (h === k ? null : h))
+                  }
                   onClick={() => {
                     if (!c && chosen) return lay(chosen, k);
                     if (step === "guess") return guess(k);
@@ -188,6 +235,12 @@ export function Albedo({ onDone, debug }: Props) {
                     </span>
                   )}
                   {c && <span className="al__name">{clothName(c)}</span>}
+                  {/* What a click here would do: your guess, or lifting this blanket. */}
+                  {hot && c && (
+                    <span className="al__tip">
+                      {step === "guess" ? a.pick[c] : a.peek}
+                    </span>
+                  )}
                 </div>
               );
             })}
@@ -215,6 +268,7 @@ export function Albedo({ onDone, debug }: Props) {
                 style={{ touchAction: "none" }}
                 aria-label={clothName(c)}
               >
+                <Art id={FOLDED[c]} />
                 <span>{clothName(c)}</span>
               </button>
             ),
@@ -250,12 +304,13 @@ export function Albedo({ onDone, debug }: Props) {
           Debug: cover
         </button>
       )}
+      {!drag && ghost}
       {drag && drag.moved && (
         <div
           className={`al__fold al__fold--${drag.item} sci__ghost`}
           style={{ left: drag.x, top: drag.y }}
         >
-          <span>{clothName(drag.item)}</span>
+          <Art id={FOLDED[drag.item]} />
         </div>
       )}
     </div>

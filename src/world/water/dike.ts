@@ -50,9 +50,11 @@ const FENCE_H = 24;
 const FENCE_STEP = 13;
 /** How long the gate takes to swing open. */
 const GATE_T = 0.5;
-/** The raised stretch: how much higher it is drawn, and how much wider its foot is. */
-const RAISE = 9;
-const RAISE_FOOT = 12;
+/** The low stretch: how high it is next to the rest of the dike, and how much higher than the rest it is once built up. */
+const LOW = 0.45;
+const BUILT = 1.1;
+/** Over how far the dike runs down to the low stretch at each end. */
+const LOW_RAMP = 40;
 
 export class DikeEngine extends RainEngine {
   protected dikeText: DikeText;
@@ -71,8 +73,6 @@ export class DikeEngine extends RainEngine {
   private dikeWatch = false;
   private dikeToldClay = false;
   private dikeToldLow = false;
-  /** The dike's crest between the ends of the low stretch, as a path to draw along. */
-  private dikeLowPath = new Path2D();
   private dikeFence: Circle[] = [];
   private dikeGate: Circle[] = [];
   /** The island's low place behind the low stretch (its place in the basins). */
@@ -84,9 +84,6 @@ export class DikeEngine extends RainEngine {
     this.load(DIKE_ART);
     this.dikeSv = this.part('dike', freshSave());
     this.dikeBasin = this.wd.basins.findIndex((b) => b.fix === 'dike');
-    // The low stretch follows the crest of the island's dike.
-    const { x0, x1 } = DIKE_LOW;
-    for (let x = x0; x <= x1; x += 20) (x === x0 ? this.dikeLowPath.moveTo : this.dikeLowPath.lineTo).call(this.dikeLowPath, x, this.dikeCrest(x));
     // The fence around the pen, as a row of small circles; the gate's are apart (they go when it opens).
     const pen = DIKE_PEN;
     const post = (x: number, y: number): Circle => ({ x, y, r: 7 });
@@ -106,6 +103,17 @@ export class DikeEngine extends RainEngine {
   }
 
   // ---------- helpers ----------
+
+  /** The low stretch lies lower than the rest of the dike, until it is built up (then it pops up, a little higher than the rest). */
+  protected override dikeHeight(x: number): number {
+    const full = super.dikeHeight(x);
+    const { x0, x1 } = DIKE_LOW;
+    const e = Math.min(1, Math.max(0, Math.min(x - (x0 - LOW_RAMP), x1 + LOW_RAMP - x) / LOW_RAMP));
+    if (!e || !this.dikeSv) return full;
+    const k = e * e * (3 - 2 * e);
+    const now = this.dikeSv.built ? LOW + (BUILT - LOW) * this.pop(this.dikeRaisedAt, 1.4) : LOW;
+    return full * (1 + (now - 1) * k);
+  }
 
   /** How far south the crest of the dike lies at `x`. */
   private dikeCrest(x: number): number {
@@ -195,13 +203,20 @@ export class DikeEngine extends RainEngine {
       if (!sv.sheep) {
         const pen = DIKE_PEN;
         if (this.dikeHerd === 'pen') this.offerIsle(offer, pen.x + pen.w + 14, pen.gate + pen.gateH / 2 + 6, 70, 'dike.gate', L.gate, 'schaap', 44);
-        const first = this.dikeFlock[0];
-        if (this.dikeHerd === 'wait' && first) this.offerIsle(offer, first.x, first.y, 80, 'dike.call', L.call, 'schaap', SHEEP_H + 6);
+        // Any of them: they all come when you call.
+        if (this.dikeHerd === 'wait') this.dikeFlock.forEach((s, i) => this.offerIsle(offer, s.x, s.y, 80, 'dike.call', L.call, 'schaap', SHEEP_H + 6, { i }));
       }
       if (!sv.built) this.offerIsle(offer, low[0], low[1], 70, 'dike.build', L.build, 'shovel', 34, { zone });
     }
     // Built: the screen can be played again, for fun.
     if (sv.built) this.offerIsle(offer, low[0], low[1], 60, 'dike.build', L.again, 'shovel', 34);
+  }
+
+  /** A clod of clay from the pile gets a sum first now and then (see Engine.sumGate). */
+  protected override pickupArt(a: Inter): string | null {
+    if (a.isle?.op !== 'dike.clay') return super.pickupArt(a);
+    const sv = this.dikeSv;
+    return !this.s.carry && sv.list && sv.found.some((n, i) => n && !sv.fixed[i]) ? 'kleikluit' : null;
   }
 
   protected override isleAct(a: Inter) {
@@ -281,7 +296,8 @@ export class DikeEngine extends RainEngine {
       }
       case 'dike.call': {
         const first = this.dikeFlock[0];
-        this.face(first.x, first.y);
+        const s = this.dikeFlock[act.i ?? 0] ?? first;
+        this.face(s.x, s.y);
         this.dikeHerd = 'follow';
         this.dikeTrail = [[first.x, first.y], [this.p.x, this.p.y]];
         this.call('schaap', first.x, first.y, 900);
@@ -567,13 +583,16 @@ export class DikeEngine extends RainEngine {
     ctx.lineJoin = 'round';
 
     if (inView(mx, my, 260)) {
+      // The crest of the low stretch, as high as it is drawn.
+      const crest = new Path2D();
+      for (let x = x0; x <= x1; x += 10) (x === x0 ? crest.moveTo : crest.lineTo).call(crest, x, this.dikeCrest(x) - this.dikeHeight(x));
       const stroke = (width: number, colour: string, dy = 0, cap: CanvasLineCap = 'round') => {
         ctx.save();
         ctx.translate(0, dy);
         ctx.lineCap = cap;
         ctx.lineWidth = width;
         ctx.strokeStyle = colour;
-        ctx.stroke(this.dikeLowPath);
+        ctx.stroke(crest);
         ctx.restore();
       };
       // A very high river stands against the foot of the dike here.
@@ -582,17 +601,14 @@ export class DikeEngine extends RainEngine {
       if (high > 0.02) {
         ctx.globalAlpha = 0.85 * high;
         ctx.fillStyle = water;
-        ellipse(ctx, mx, my + dk + 28, (x1 - x0) / 2 + 56, 27);
+        ellipse(ctx, mx, my + this.dikeRidge.foot + 6, (x1 - x0) / 2 + 56, 27);
         ctx.fill();
         ctx.globalAlpha = 1;
       }
       const up = sv.built ? this.pop(this.dikeRaisedAt, 1.4) : 0;
       if (up > 0) {
-        // Built up: a wider foot, a shaded slope to the river, and a crest that lies higher than the rest of the dike.
-        stroke(dk * 2 + 16 + RAISE_FOOT * 2 * up, mix(edge, '#3d4a2c', 0.4));
-        stroke(dk * 2 + RAISE_FOOT * up, mix(grass, '#3d4a2c', 0.3));
-        stroke(dk * 2 - 2, mix(grass, '#c4f58a', 0.3), -RAISE * up);
-        stroke(dk * 0.62, mix(grass, '#ffffff', 0.5), -RAISE * up - dk * 0.3);
+        // Built up (the dike itself stands higher now: dikeHeight): fresh green on its new crest.
+        stroke(dk * 1.4, mix(grass, '#c4f58a', 0.3 * Math.min(1, up)), 0, 'butt');
         // The water laps against it, and stays where it is.
         if (high > 0.05) {
           ctx.strokeStyle = `rgba(255,255,255,${0.75 * high})`;
@@ -601,7 +617,7 @@ export class DikeEngine extends RainEngine {
           for (let x = x0 - 20; x < x1 + 20; x += 34) {
             const q = Math.sin(t * 2.2 + x * 0.05);
             ctx.beginPath();
-            ctx.arc(x + 10, my + dk + RAISE_FOOT + 10 + q * 3, 9, Math.PI * 1.15, Math.PI * 1.85);
+            ctx.arc(x + 10, my + this.dikeRidge.foot + 4 + q * 3, 9, Math.PI * 1.15, Math.PI * 1.85);
             ctx.stroke();
           }
         }
@@ -617,14 +633,18 @@ export class DikeEngine extends RainEngine {
           const y = this.dikeCrest(x);
           ctx.beginPath();
           for (let k = -2; k <= 2; k++) {
-            ctx.moveTo(x, y + k * 9);
-            ctx.lineTo(x + dir * 9, y + k * 9 + 2);
+            const up = this.groundLift(x, y + k * 9);
+            ctx.moveTo(x, y + k * 9 - up);
+            ctx.lineTo(x + dir * 9, y + k * 9 + 2 - up);
           }
           ctx.stroke();
         }
         // The river comes over it: a stream across the dike, down to the canal and the low land behind it.
         const over = this.dikeBasin >= 0 ? clamp(this.fill[this.dikeBasin] * 4) * clamp((lv.river - 0.82) / 0.1) : 0;
         if (over > 0.02) {
+          ctx.save();
+          // Over the low crest, which stands this high.
+          ctx.translate(0, -this.dikeHeight(mx) * 0.6);
           ctx.globalAlpha = 0.8 * over;
           ctx.fillStyle = water;
           ctx.beginPath();
@@ -646,6 +666,7 @@ export class DikeEngine extends RainEngine {
           }
           ctx.setLineDash([]);
           ctx.globalAlpha = 1;
+          ctx.restore();
         }
       }
     }
@@ -655,8 +676,9 @@ export class DikeEngine extends RainEngine {
       const [x, y] = s.at;
       if (!inView(x, y, 60)) return;
       const w = this.wob(`dike-spot-${i}`);
+      const up = this.groundLift(x, y);
       ctx.save();
-      ctx.translate(x, y);
+      ctx.translate(x, y - up);
       ctx.scale(w.scale, w.scale);
       if (sv.fixed[i]) this.dikeClayPatch(i, grass);
       else this.dikeWeak(s.kind, grass, t);
@@ -665,7 +687,7 @@ export class DikeEngine extends RainEngine {
       if (!sv.fixed[i] && sv.found[i] && this.dikeHolds() && this.task() === 'dike') {
         ctx.strokeStyle = `rgba(255,255,255,${0.5 + pulse * 0.4})`;
         ctx.lineWidth = 4;
-        ellipse(ctx, x, y, 34 + pulse * 3, 14 + pulse * 1.5);
+        ellipse(ctx, x, y - up, 34 + pulse * 3, 14 + pulse * 1.5);
         ctx.stroke();
       }
     });
@@ -674,7 +696,7 @@ export class DikeEngine extends RainEngine {
     if (this.task() === 'dike' && !sv.sheep && this.dikeHerd === 'follow') {
       ctx.strokeStyle = `rgba(255,255,255,${0.5 + pulse * 0.4})`;
       ctx.lineWidth = 4;
-      ellipse(ctx, DIKE_MEADOW[0], DIKE_MEADOW[1], 60 + pulse * 3, 18 + pulse * 1.5);
+      ellipse(ctx, DIKE_MEADOW[0], DIKE_MEADOW[1] - this.groundLift(DIKE_MEADOW[0], DIKE_MEADOW[1]), 60 + pulse * 3, 18 + pulse * 1.5);
       ctx.stroke();
     }
     ctx.restore();

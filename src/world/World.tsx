@@ -1,14 +1,16 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Art, artUrl } from '../components/Art';
 import { Cursor, Pic } from './Cursor';
 import { type Look } from './draw';
 import { dollUrl, playerClothes, playerFace, playerKid, playerWear, useDollReady, type ViewName } from './doll';
-import { IconSoundOff, IconSoundOn, IconZoomIn, IconZoomOut } from '../components/Icons';
+import { IconClose, IconMenu, IconSoundOff, IconSoundOn, IconZoomIn, IconZoomOut } from '../components/Icons';
 import { changeLocale, fmt, getLocale, LANGUAGE_NAMES, LOCALES, useT, type Locale } from '../i18n';
 import { setAmbience, type Place as SoundPlace } from '../lib/ambience';
 import { play, setSoundEnabled } from '../lib/sound';
 import { useWindowSize } from '../lib/useWindowSize';
 import { loadProgress, saveProgress } from '../state/progress';
+import { GhostHand, type Spot } from './GhostHand';
+import { carryPic } from './useDemo';
 import { Engine, loadSave, PET_NAME_MAX, portrait, seedOpen, type Hud, type Prize } from './engine';
 import { FarmEngine } from './farm';
 import { IceEngine } from './ice';
@@ -35,13 +37,17 @@ import { LakeIce } from './LakeIce';
 import { Logbook } from './Logbook';
 import { Radio } from './Radio';
 import { Race } from './Race';
+import { SledRun } from './SledRun';
 import { Thermo } from './Thermo';
 import { Power } from './Power';
 import { ISLES } from './isles';
 import { WaterEngine } from './water';
+import { ReefEngine } from './reef';
+import { ReefScreens } from './reef/Screens';
 import { WaterScreens } from './water/Screens';
 import { HeightPole } from './HeightPole';
 import { Meter } from './Meter';
+import { DriftJam } from './DriftJam';
 import { WeatherBook } from './WeatherBook';
 import { Book } from './Book';
 import { bookPages } from './doeboek';
@@ -65,7 +71,7 @@ const LOOK_TABS: { id: 'me' | 'hair' | 'clothes'; parts: Part[] }[] = [
 const PICTURED: Part[] = ['hat', 'cut', 'top', 'bottom'];
 
 type ShopTab = 'fresh' | 'flowers' | 'clothes' | 'colours';
-type Panel = 'book' | 'boat' | 'shop' | 'workshop' | 'puzzle' | 'house' | 'market' | 'compost' | 'hotel' | 'truck' | 'kaas' | 'melken' | 'slagerij' | 'slakken' | 'sum' | 'stake' | 'board' | 'core' | 'albedo' | 'glass' | 'cave' | 'match' | 'thennow' | 'lake' | 'race' | 'logbook' | 'radio' | 'thermo' | 'power' | 'snowman' | 'pole' | 'meter' | 'diary' | 'water' | 'look' | 'info' | 'debug' | 'name' | null;
+type Panel = 'book' | 'boat' | 'shop' | 'workshop' | 'puzzle' | 'house' | 'market' | 'compost' | 'hotel' | 'truck' | 'kaas' | 'melken' | 'slagerij' | 'slakken' | 'sum' | 'stake' | 'board' | 'core' | 'albedo' | 'glass' | 'cave' | 'match' | 'thennow' | 'lake' | 'race' | 'sledrun' | 'logbook' | 'radio' | 'thermo' | 'power' | 'snowman' | 'pole' | 'meter' | 'diary' | 'jam' | 'water' | 'reef' | 'look' | 'info' | 'debug' | 'name' | null;
 
 // Testing tools (jump ahead, solve a puzzle at once). Always there while developing;
 // in a built app they appear after tapping the title of the parents screen five times.
@@ -103,6 +109,8 @@ export function World({ onSwitch }: { onSwitch: () => void }) {
   const engine = useRef<Engine | null>(null);
   const [hud, setHud] = useState<Hud | null>(null);
   const [panel, setPanel] = useState<Panel>(null);
+  /** Closing a learning screen of the Koraalzee (the same function every time, so the screen does not close itself again). */
+  const closeReef = useCallback(() => setPanel(null), []);
   /** Bumped when the market customer gets a new deal with the screen still open (see FarmEngine.marketDone). */
   const [dealNo, setDealNo] = useState(0);
   /** Bumped when the puzzle room switches level, so it is drawn again. */
@@ -113,6 +121,10 @@ export function World({ onSwitch }: { onSwitch: () => void }) {
   const healthyAtLaunch = useRef<number | null | undefined>(undefined);
   if (hud && healthyAtLaunch.current === undefined) healthyAtLaunch.current = hud.isles[hud.isle].health >= 100 ? hud.isle : null;
   const [onwardOff, setOnwardOff] = useState(false);
+  /** On a small screen: the job whose whole checklist is open (it folds again for the next job). */
+  const [stepsOpen, setStepsOpen] = useState<string | null>(null);
+  /** On a small screen: the menu with the map, sound, zoom, the Doe-boek and the wardrobe is open. */
+  const [menuOpen, setMenuOpen] = useState(false);
   /** The building the player went into (its key on this island), and what its game is. */
   const [house, setHouse] = useState<{ key: string; room: Room; plays: number } | null>(null);
   const [confirmReset, setConfirmReset] = useState(false);
@@ -124,6 +136,8 @@ export function World({ onSwitch }: { onSwitch: () => void }) {
   const [shopTab, setShopTab] = useState<ShopTab | null>(null);
   const shopBody = useRef<HTMLDivElement>(null);
   const [shopNote, setShopNote] = useState('');
+  /** The note says no (hands full, too few points): shown in red. */
+  const [shopBad, setShopBad] = useState(false);
   /** What just came out of a surprise package, while the shop shows it. */
   const [prize, setPrize] = useState<Prize | null>(null);
   /** The animal that is getting a name, what is typed so far, and whether we came here from the animal book. */
@@ -135,6 +149,40 @@ export function World({ onSwitch }: { onSwitch: () => void }) {
   /** The next island opens with the boat sailing in. */
   const arriving = useRef(false);
   const [debug, setDebug] = useState(() => import.meta.env.DEV || debugSaved());
+
+  // The see-through hand on the island (engine demo()): once the player has stood still a moment, it shows
+  // the next move, each kind once, until the child touches the screen or a key.
+  const [hand, setHand] = useState<{ key: string; from: Spot; to: Spot; art?: string } | null>(null);
+  const handSeen = useRef(new Set<string>());
+  const busy = !!(panel || house || naming || prize || confirmReset || trip);
+  useEffect(() => {
+    let first: { key: string; since: number } | null = null;
+    const id = window.setInterval(() => {
+      const d = busy ? null : engine.current?.demo() ?? null;
+      if (!d || handSeen.current.has(d.key)) {
+        first = null;
+        setHand(null);
+        return;
+      }
+      const now = performance.now();
+      if (first?.key !== d.key) first = { key: d.key, since: now };
+      if (now - first.since >= 900) setHand((h) => (h && h.key === d.key && Math.hypot(h.to.x - d.to.x, h.to.y - d.to.y) < 8 ? h : d));
+    }, 300);
+    return () => window.clearInterval(id);
+  }, [busy]);
+  useEffect(() => {
+    if (!hand) return;
+    const seen = () => {
+      handSeen.current.add(hand.key);
+      setHand(null);
+    };
+    window.addEventListener('pointerdown', seen);
+    window.addEventListener('keydown', seen);
+    return () => {
+      window.removeEventListener('pointerdown', seen);
+      window.removeEventListener('keydown', seen);
+    };
+  }, [hand?.key]);
   const titleTaps = useRef(0);
   /** Five taps on the title of the parents screen switch the testing tools on or off. */
   const tapTitle = () => {
@@ -182,6 +230,8 @@ export function World({ onSwitch }: { onSwitch: () => void }) {
       ? new IceEngine(canvas.current!, t, firstStyle.current, setHud, onPlace, def, at)
       : def?.water
       ? new WaterEngine(canvas.current!, t, firstStyle.current, setHud, onPlace, def, at)
+      : def?.reef
+      ? new ReefEngine(canvas.current!, t, firstStyle.current, setHud, onPlace, def, at)
       : def
       ? new IsleEngine(canvas.current!, t, firstStyle.current, setHud, onPlace, def, at)
       : new Engine(canvas.current!, t, firstStyle.current, setHud, onPlace);
@@ -247,6 +297,7 @@ export function World({ onSwitch }: { onSwitch: () => void }) {
   const shopNo = (why: 'hands' | 'poor', price: number) => {
     play('hmm');
     const short = price - (hud?.points ?? 0);
+    setShopBad(true);
     setShopNote(why === 'hands' ? w.shop.hands : short === 1 ? w.shop.poorOne : short > 1 ? fmt(w.shop.poorBy, { n: short }) : w.shop.poor);
   };
   const buySeed = (art: string) => {
@@ -281,6 +332,7 @@ export function World({ onSwitch }: { onSwitch: () => void }) {
   const buyClothes = (id: string) => {
     if (engine.current?.buyClothes(id)) {
       setStyle((now) => putOn(now, id, cold));
+      setShopBad(false);
       setShopNote(w.shop.bought);
     } else {
       shopNo('poor', PRICES[id] ?? 0);
@@ -407,6 +459,24 @@ export function World({ onSwitch }: { onSwitch: () => void }) {
     }
   });
 
+  // A colour for the hair, shirt or trousers: the tile shows the colour itself too, as in the wardrobe.
+  const colourOf = (id: string) => {
+    const part = partOf(id);
+    return part === 'hair' || part === 'shirt' || part === 'pants' ? WARDROBE[part].find((o) => o.id === id)!.colour : undefined;
+  };
+  // Which shop picture (public/art/wear-*.webp) shows a piece, and the colour its grey fabric takes:
+  // a cap its own colour, a top the kid's shirt colour, dungarees the trouser colour.
+  const wearPic = (id: string) => {
+    const part = partOf(id);
+    const opt = WARDROBE[part].find((o) => o.id === id)!;
+    const look = lookOf(worn);
+    if (part === 'hair') return playerFace(lookOf({ ...worn, hair: id, hat: 'hat-none' }));
+    if (part === 'shirt') return playerWear('wear-tee', opt.colour);
+    if (part === 'pants') return playerWear('wear-trousers', opt.colour);
+    if (part === 'hat') return opt.hat === 'cap' ? playerWear('wear-cap', opt.colour) : playerWear(`wear-${opt.hat}`);
+    if (part === 'top') return playerWear(`wear-${opt.top}`, look.shirt);
+    return opt.bottom === 'overalls' ? playerWear('wear-overalls', look.pants) : playerWear(`wear-${opt.bottom}`);
+  };
   return (
     <div className="world">
       <canvas ref={canvas} className="world__canvas" />
@@ -442,6 +512,49 @@ export function World({ onSwitch }: { onSwitch: () => void }) {
               <button className="icon-btn" onClick={() => setSound(!sound)} aria-label={sound ? t.common.soundOn : t.common.soundOff}>
                 {sound ? <IconSoundOn /> : <IconSoundOff />}
               </button>
+            </div>
+            {/* A phone: the buttons above (and the book and wardrobe on the right) wait in a menu. */}
+            <div className="w-menu">
+              <button
+                className={`icon-btn w-menu__btn${hud.bookNew && !menuOpen ? ' w-menu__btn--new' : ''}`}
+                onClick={() => setMenuOpen(!menuOpen)}
+                aria-label={menuOpen ? t.common.close : t.common.menu}
+                aria-expanded={menuOpen}
+              >
+                {menuOpen ? <IconClose /> : <IconMenu />}
+              </button>
+              {menuOpen && (
+                <>
+                  <button className="w-menu__away" onClick={() => setMenuOpen(false)} aria-label={t.common.close} />
+                  <div className="w-menu__panel">
+                    <div className="w-menu__zoom">
+                      <button className="icon-btn" disabled={!hud.zoom.out} onClick={() => engine.current?.zoomBy(-1)} aria-label={t.common.zoomOut}>
+                        <IconZoomOut />
+                      </button>
+                      <button className="icon-btn" disabled={!hud.zoom.in} onClick={() => engine.current?.zoomBy(1)} aria-label={t.common.zoomIn}>
+                        <IconZoomIn />
+                      </button>
+                    </div>
+                    <button className="w-menu__item" onClick={() => setSound(!sound)}>
+                      <span className="w-menu__pic">{sound ? <IconSoundOn /> : <IconSoundOff />}</span>
+                      {sound ? t.common.soundOn : t.common.soundOff}
+                    </button>
+                    <button className="w-menu__item" onClick={() => { setMenuOpen(false); open('boat'); }}>
+                      <span className="w-menu__pic"><Art id="map" /></span>
+                      {w.boat.title}
+                    </button>
+                    <button className="w-menu__item" onClick={() => { setMenuOpen(false); openBook(); }}>
+                      <span className="w-menu__pic"><Art id="doeboek" /></span>
+                      {w.doeboek.open}
+                      {hud.bookNew && <span className="w-doe__new w-menu__new">{w.doeboek.fresh}</span>}
+                    </button>
+                    <button className="w-menu__item" onClick={() => { setMenuOpen(false); open('look'); }}>
+                      <span className="w-menu__pic w-menu__pic--me"><img src={playerFace(lookOf(worn))} alt="" draggable={false} /></span>
+                      {w.wardrobe.title}
+                    </button>
+                  </div>
+                </>
+              )}
             </div>
           </header>
 
@@ -508,16 +621,31 @@ export function World({ onSwitch }: { onSwitch: () => void }) {
                 </b>
               )}
             </div>
-            {hud.steps.length > 0 && (
-              <ul className="w-steps">
-                {hud.steps.map((step) => (
-                  <li key={step.text} className={step.done ? 'w-steps__item w-steps__item--done' : 'w-steps__item'}>
-                    <i aria-hidden />
-                    {step.text}
-                  </li>
-                ))}
-              </ul>
-            )}
+            {hud.steps.length > 0 && (() => {
+              // On a small screen only the step at hand shows; a tap opens the whole list.
+              const now = Math.max(0, hud.steps.findIndex((st) => !st.done));
+              const more = hud.steps.length - 1;
+              const open = stepsOpen === hud.jobKey;
+              return (
+                <ul
+                  className={open ? 'w-steps is-open' : 'w-steps'}
+                  role={more > 0 ? 'button' : undefined}
+                  aria-expanded={more > 0 ? open : undefined}
+                  onClick={more > 0 ? () => setStepsOpen(open ? null : hud.jobKey) : undefined}
+                >
+                  {hud.steps.map((step, i) => (
+                    <li
+                      key={step.text}
+                      className={`w-steps__item${step.done ? ' w-steps__item--done' : ''}${i === now ? ' w-steps__item--now' : ''}`}
+                    >
+                      <i aria-hidden />
+                      <span>{step.text}</span>
+                      {i === now && more > 0 && <b className="w-steps__more" aria-hidden>+{more}</b>}
+                    </li>
+                  ))}
+                </ul>
+              );
+            })()}
           </div>
 
           {hud.holding && !hud.dialog && (
@@ -613,6 +741,27 @@ export function World({ onSwitch }: { onSwitch: () => void }) {
             <Art id="bo-wow" />
             <h2>{hud.finish.title}</h2>
             <p>{fmt(hud.finish.body, { name })}</p>
+            {hud.isle + 1 < hud.isles.length && (() => {
+              // The next island opens, and with it Oma Tine's shop gets its things: say so, with a few of them.
+              const nextIsle = hud.isle + 1;
+              const seeds = SEEDS.filter((seed) => (seed.isle ?? 0) === nextIsle && !seed.after).map((seed) => <Art key={seed.art} id={seed.art} />);
+              const wear = Object.keys(CLOTHES_ISLE)
+                .filter((id) => CLOTHES_ISLE[id] === nextIsle && !hud.owned.includes(id))
+                .map((id) => (
+                  <span key={id} className="w-finish__wear">
+                    <img src={wearPic(id)} alt="" draggable={false} />
+                    {partOf(id) === 'hair' && <i style={{ background: colourOf(id) }} />}
+                  </span>
+                ));
+              const pics = [...seeds, ...wear].slice(0, 5);
+              if (pics.length === 0) return null;
+              return (
+                <div className="w-finish__shop">
+                  <b>{fmt(w.shop.newIsle, { isle: isleNames[nextIsle].name })}</b>
+                  <div>{pics}</div>
+                </div>
+              );
+            })()}
             {hud.isle + 1 < hud.isles.length && (
               <button
                 className="btn btn--big btn--green btn--pulse"
@@ -915,24 +1064,6 @@ export function World({ onSwitch }: { onSwitch: () => void }) {
                   {locked && opener(seed) && <small className="w-item__after">{fmt(w.shop.after, { job: opener(seed) })}</small>}
                 </button>
               );
-              // A colour for the hair, shirt or trousers: the tile shows the colour itself too, as in the wardrobe.
-              const colourOf = (id: string) => {
-                const part = partOf(id);
-                return part === 'hair' || part === 'shirt' || part === 'pants' ? WARDROBE[part].find((o) => o.id === id)!.colour : undefined;
-              };
-              // Which shop picture (public/art/wear-*.webp) shows a piece, and the colour its grey fabric takes:
-              // a cap its own colour, a top the kid's shirt colour, dungarees the trouser colour.
-              const wearPic = (id: string) => {
-                const part = partOf(id);
-                const opt = WARDROBE[part].find((o) => o.id === id)!;
-                const look = lookOf(worn);
-                if (part === 'hair') return playerFace(lookOf({ ...worn, hair: id, hat: 'hat-none' }));
-                if (part === 'shirt') return playerWear('wear-tee', opt.colour);
-                if (part === 'pants') return playerWear('wear-trousers', opt.colour);
-                if (part === 'hat') return opt.hat === 'cap' ? playerWear('wear-cap', opt.colour) : playerWear(`wear-${opt.hat}`);
-                if (part === 'top') return playerWear(`wear-${opt.top}`, look.shirt);
-                return opt.bottom === 'overalls' ? playerWear('wear-overalls', look.pants) : playerWear(`wear-${opt.bottom}`);
-              };
               const clothesTile = (id: string, locked = false) => (
                 <button
                   key={id}
@@ -964,10 +1095,11 @@ export function World({ onSwitch }: { onSwitch: () => void }) {
               const open = (isle: number) => isle <= reached;
               const fresh = (isle: number) => isle === reached;
               const soon = (isle: number) => isle === next;
+              const freshTiles = [...seeds(fresh).map((x) => seedTile(x)), ...clothes(fresh).map((id) => clothesTile(id)), ...colours(fresh).map((id) => clothesTile(id))];
+              const freshLater = seeds(fresh, true).map((x) => seedTile(x, true));
+              // The "Nieuw" tab only stands there while the newest island still has something in it.
               const shelves: { id: ShopTab; tiles: ReactNode[]; later: ReactNode[]; locked: ReactNode[] }[] = [
-                ...(reached > 0
-                  ? [{ id: 'fresh' as const, tiles: [...seeds(fresh).map((x) => seedTile(x)), ...clothes(fresh).map((id) => clothesTile(id)), ...colours(fresh).map((id) => clothesTile(id))], later: seeds(fresh, true).map((x) => seedTile(x, true)), locked: [] }]
-                  : []),
+                ...(reached > 0 && freshTiles.length + freshLater.length > 0 ? [{ id: 'fresh' as const, tiles: freshTiles, later: freshLater, locked: [] }] : []),
                 { id: 'flowers', tiles: seeds(open).map((x) => seedTile(x)), later: seeds(open, true).map((x) => seedTile(x, true)), locked: seeds(soon, true).map((x) => seedTile(x, true)) },
                 { id: 'clothes', tiles: clothes(open).map((id) => clothesTile(id)), later: [], locked: clothes(soon).map((id) => clothesTile(id, true)) },
                 { id: 'colours', tiles: colours(open).map((id) => clothesTile(id)), later: [], locked: colours(soon).map((id) => clothesTile(id, true)) },
@@ -994,7 +1126,7 @@ export function World({ onSwitch }: { onSwitch: () => void }) {
                     ))}
                   </div>
                   <div className="w-shop__body" role="tabpanel" aria-label={label(shelf.id)} hidden={prize !== null} ref={shopBody}>
-                    {shopNote && <p className="w-shop__note">{shopNote}</p>}
+                    {shopNote && <p className={shopBad ? 'w-shop__note is-bad' : 'w-shop__note'}>{shopNote}</p>}
                     {SHOPS[hud.isle]?.only && shelf.id !== 'colours' && <p className="w-shop__here">{w.shop.here[hud.isle]}</p>}
                     {shelf === shelves[0] && surpriseHere && (
                 <button className={hud.points < surpriseCost ? 'w-item w-item--wide w-item--poor' : 'w-item w-item--wide'} onClick={buySurprise}>
@@ -1260,6 +1392,17 @@ export function World({ onSwitch }: { onSwitch: () => void }) {
         />
       )}
 
+      {panel === 'jam' && engine.current instanceof WaterEngine && (
+        <DriftJam
+          spec={engine.current.jamSpec()}
+          debug={debug}
+          onDone={(ok) => {
+            (engine.current as WaterEngine).jamDone(ok);
+            setPanel(null);
+          }}
+        />
+      )}
+
       {panel === 'meter' && engine.current instanceof WaterEngine && (
         <Meter
           spec={engine.current.meterSpec()}
@@ -1283,6 +1426,7 @@ export function World({ onSwitch }: { onSwitch: () => void }) {
       )}
 
       {panel === 'water' && engine.current instanceof WaterEngine && <WaterScreens engine={engine.current} debug={debug} onClose={() => setPanel(null)} />}
+      {panel === 'reef' && engine.current instanceof ReefEngine && <ReefScreens engine={engine.current} debug={debug} onClose={closeReef} />}
 
       {panel === 'power' && engine.current instanceof IceEngine && <Power spec={engine.current.powerSpec()} onDone={() => setPanel(null)} />}
 
@@ -1337,6 +1481,17 @@ export function World({ onSwitch }: { onSwitch: () => void }) {
           debug={debug}
           onDone={(results) => {
             (engine.current as IceEngine).raceDone(results);
+            setPanel(null);
+          }}
+        />
+      )}
+
+      {panel === 'sledrun' && engine.current instanceof IceEngine && (
+        <SledRun
+          {...engine.current.runSpec()}
+          debug={debug}
+          onDone={(r) => {
+            (engine.current as IceEngine).runDone(r);
             setPanel(null);
           }}
         />
@@ -1416,6 +1571,7 @@ export function World({ onSwitch }: { onSwitch: () => void }) {
         />
       )}
 
+      {hand && <GhostHand from={hand.from} to={hand.to} carry={hand.art ? carryPic(hand.art) : undefined} />}
       {panel === 'debug' && (
         <div className="modal" onClick={() => setPanel(null)}>
           <div className="modal__box w-debugbox" onClick={(e) => e.stopPropagation()}>

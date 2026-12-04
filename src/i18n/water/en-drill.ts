@@ -95,6 +95,31 @@ const text: DrillText = {
     },
     works: 'The plan works! The low land by the river fills up: that is fine. There is only a little water in the street, and every door stays dry.',
     done: 'Done',
+    guide: {
+      intro: 'Sami forecasts a big storm. Let’s make the plan together, step by step. Follow the yellow arrow!',
+      title: 'The plan',
+      list: {
+        gate: 'Shut the gate',
+        weirs: 'Open the weirs',
+        pump: 'Pump on',
+        sheep: 'Sheep to the mound',
+        bags: 'Sandbags at the lowest houses',
+        bell: 'Ring the bell',
+      },
+      point: {
+        gate: 'Tap here: shut the gate!',
+        weirs: 'Tap here: open the weirs!',
+        pump: 'Tap here: pump on!',
+        sheep: 'Drag the sheep',
+        bags: 'Drag a sandbag to a house on dark green',
+        bell: 'Tap here: ring the bell!',
+      },
+      here: 'Over here!',
+      notYet: 'Wait! First this: {do}. Follow the yellow arrow.',
+      bagHigh: 'This house stands high. The water won’t come here. Find a house on dark green!',
+      bagHint: 'Look, these three houses stand on dark green. The sandbags go there.',
+      ready: 'The plan is ready! Tap Test the plan. Then the storm comes over the map.',
+    },
   },
 };
 

@@ -26,6 +26,8 @@ const HEAR = 20;
 const START = 50;
 /** Seconds you read the report out before the answer comes. */
 const READ = 1.8;
+/** Degrees the knob turns for one step on the dial: 0 to 100 is a little under a full turn. */
+const KNOB = 3.2;
 
 type Phase = 'tune' | 'locked' | 'sending' | 'reply';
 
@@ -91,8 +93,11 @@ export function Radio({ spec, onCall, onDone, debug }: Props) {
   const lift = () => {
     dragging.current = false;
   };
-  /** The knob: turn it by dragging up and down or left and right, a little at a time. */
-  const knob = useRef<{ x: number; y: number; f: number } | null>(null);
+  /** The knob: turn it round like a real one. Its mark follows the finger's angle around the middle,
+   *  so a full turn of the finger is a full turn of the knob (KNOB degrees per step on the dial). */
+  const knob = useRef<{ cx: number; cy: number; a: number; f: number } | null>(null);
+  const angle = (k: { cx: number; cy: number }, e: { clientX: number; clientY: number }) =>
+    (Math.atan2(e.clientY - k.cy, e.clientX - k.cx) * 180) / Math.PI;
   const knobPress = (e: ReactPointerEvent) => {
     if (phase !== 'tune' && phase !== 'reply') return;
     try {
@@ -100,12 +105,24 @@ export function Radio({ spec, onCall, onDone, debug }: Props) {
     } catch {
       // As above.
     }
-    knob.current = { x: e.clientX, y: e.clientY, f };
+    const b = (e.currentTarget as HTMLElement).getBoundingClientRect();
+    const c = { cx: b.left + b.width / 2, cy: b.top + b.height / 2 };
+    knob.current = { ...c, a: angle(c, e), f };
   };
   const knobMove = (e: ReactPointerEvent) => {
     const k = knob.current;
     if (!k) return;
-    tune(k.f + ((e.clientX - k.x) - (e.clientY - k.y)) * 0.25);
+    // Right on the middle the angle jumps about: wait until the finger is a little way out.
+    if (Math.hypot(e.clientX - k.cx, e.clientY - k.cy) < 6) return;
+    const a = angle(k, e);
+    // The turn since the last move, taken the short way round (so crossing the left side does not jump).
+    const d = ((a - k.a + 540) % 360) - 180;
+    k.a = a;
+    k.f = Math.max(0, Math.min(100, k.f + d / KNOB));
+    tune(k.f);
+  };
+  const knobLift = () => {
+    knob.current = null;
   };
 
   const send = () => {
@@ -233,7 +250,7 @@ export function Radio({ spec, onCall, onDone, debug }: Props) {
             <b className="rd__needle" style={{ left: `${f}%` }} />
           </div>
           <div className="rd__controls">
-            <span className="rd__knob" onPointerDown={knobPress} onPointerMove={knobMove} onPointerUp={() => (knob.current = null)} onPointerCancel={() => (knob.current = null)} style={{ touchAction: 'none', transform: `rotate(${f * 3.2}deg)` }}>
+            <span className="rd__knob" onPointerDown={knobPress} onPointerMove={knobMove} onPointerUp={knobLift} onPointerCancel={knobLift} onLostPointerCapture={knobLift} style={{ touchAction: 'none', transform: `rotate(${f * KNOB}deg)` }}>
               <i />
             </span>
             <i className={phase === 'sending' ? 'rd__lamp is-on' : phase === 'locked' ? 'rd__lamp is-ready' : 'rd__lamp'} aria-hidden />

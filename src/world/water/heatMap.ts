@@ -1,7 +1,8 @@
 import type { P } from '../geo';
+import { by, sp, W_SQUARE } from './spread';
 import type { WaterThing } from './kit';
 
-// Where everything of this layer stands, and what it needs: plain data, no engine (scripts/check-isles.ts reads it too).
+// Where everything of this layer stands (the numbers in plan units: ./spread.ts), and what it needs: plain data, no engine (scripts/check-isles.ts reads it too).
 // Job 8 of docs/waterland-plan.md: a hot day: the heat goggles and the heat map, shade trees, the shade sail, opa Koos's cool day.
 //
 //     Sami's weather station: the stand with the heat goggles (800, 512)
@@ -24,7 +25,7 @@ export const HEAT_TREE_COUNT = 5;
 export const HEAT_NEED = HEAT_PLACE_COUNT + 1 + HEAT_TREE_COUNT + 1 + 1;
 
 /** The stand at Sami's weather station where the heat goggles hang. */
-export const HEAT_STAND: P = [800, 512];
+export const HEAT_STAND: P = sp(800, 512);
 export const HEAT_STAND_H = 66;
 
 /** The six places to measure, in the order of the job. */
@@ -32,14 +33,14 @@ export type HeatPlaceId = 'square' | 'tree' | 'pond' | 'dark' | 'green' | 'slide
 export const HEAT_PLACE_IDS: HeatPlaceId[] = ['square', 'tree', 'pond', 'dark', 'green', 'slide'];
 
 /** The old tree north of the school (a prop of src/world/isles/water.ts), and huis-c with its dark roof. */
-export const HEAT_OLD_TREE: P = [1690, 600];
-export const HEAT_DARK_HOUSE: P = [1860, 830];
+export const HEAT_OLD_TREE: P = sp(1690, 600);
+export const HEAT_DARK_HOUSE: P = sp(1860, 830);
 
 /** The playground, behind the school: its tiles as an oval, the slide, and the four posts of the shade sail (back left, back right, front left, front right). */
-export const HEAT_PLAYGROUND = { x: 1556, y: 620, rx: 76, ry: 46 };
-export const HEAT_SLIDE: P = [1556, 626];
+export const HEAT_SLIDE: P = sp(1556, 626);
+export const HEAT_PLAYGROUND = { x: HEAT_SLIDE[0], y: HEAT_SLIDE[1] - 6, rx: 76, ry: 46 };
 export const HEAT_SLIDE_H = 84;
-export const HEAT_POSTS: P[] = [[1500, 590], [1610, 588], [1496, 658], [1614, 656]];
+export const HEAT_POSTS: P[] = [by(HEAT_SLIDE, -56, -36), by(HEAT_SLIDE, 54, -38), by(HEAT_SLIDE, -60, 32), by(HEAT_SLIDE, 58, 30)];
 export const HEAT_POST_H = 118;
 
 /**
@@ -48,13 +49,13 @@ export const HEAT_POST_H = 118;
  */
 export const HEAT_SPOTS: Record<Exclude<HeatPlaceId, 'green'>, { at: P; tag: P; up: number }> = {
   // The middle of the square: bare stone all around. (A mark on the paving: nothing stands there.)
-  square: { at: [1400, 984], tag: [1400, 984], up: 30 },
-  tree: { at: [1690, 642], tag: [1690, 642], up: 30 },
+  square: { at: [W_SQUARE.x, W_SQUARE.y + 4], tag: [W_SQUARE.x, W_SQUARE.y + 4], up: 30 },
+  tree: { at: by(HEAT_OLD_TREE, 0, 42), tag: by(HEAT_OLD_TREE, 0, 42), up: 30 },
   // The west end of the pond's south bank.
-  pond: { at: [2136, 600], tag: [2150, 566], up: 20 },
+  pond: { at: sp(2136, 600), tag: sp(2150, 566), up: 20 },
   // In front of huis-c; the reading hangs at its roof.
-  dark: { at: [1850, 866], tag: [1860, 830], up: 168 },
-  slide: { at: [1556, 650], tag: HEAT_SLIDE, up: HEAT_SLIDE_H },
+  dark: { at: by(HEAT_DARK_HOUSE, -10, 36), tag: HEAT_DARK_HOUSE, up: 168 },
+  slide: { at: by(HEAT_SLIDE, 0, 24), tag: HEAT_SLIDE, up: HEAT_SLIDE_H },
 };
 
 /** What each place reads on a hot day, in degrees. The shed's roof reads `greenRoof` once it is green, else as dark as the other. */
@@ -89,37 +90,39 @@ export function heatRgb(deg: number): [number, number, number] {
 }
 
 /** The cart with the young trees, the rolled-up shade sail and the water bowls: south of the street, past the school. */
-export const HEAT_CART: P = [1752, 1078];
+export const HEAT_CART: P = sp(1752, 1078);
 export const HEAT_CART_H = 78;
 
 /** The five places for a shade tree, along the street from the square past the school. */
 export const HEAT_TREES: P[] = [
-  [1528, 917],
-  [1588, 916],
-  [1648, 917],
-  [1700, 1020],
-  [1760, 1020],
+  sp(1528, 917),
+  sp(1588, 916),
+  sp(1648, 917),
+  sp(1700, 1020),
+  sp(1760, 1020),
 ];
 /** How tall a planted shade tree stands (a young tree: smaller than the old ones). */
 export const HEAT_TREE_H = 98;
 
 /** The board with the heat map, on the edge of the square where the street to the school begins. */
-export const HEAT_BOARD: P = [1520, 1026];
+export const HEAT_BOARD: P = sp(1520, 1026);
 export const HEAT_BOARD_H = 88;
 
 /** Where the water bowls go: by opa Koos's bench (for his cat), by the school yard, and between the playground and the old tree. */
+/** Opa Koos on his bench (his npc in src/world/isles/water.ts). */
+const KOOS: P = sp(1300, 1098);
 export const HEAT_BOWLS: P[] = [
-  [1272, 1128],
-  [1580, 872],
-  [1638, 640],
+  by(KOOS, -28, 30),
+  sp(1580, 872),
+  by(HEAT_SLIDE, 82, 14),
 ];
 export const HEAT_BOWL_H = 30;
 
 /** Opa Koos's cat, and the sparrows of the square: where they live. */
-export const HEAT_CAT: P = [1250, 1136];
-export const HEAT_SPARROWS: P[] = [[1436, 946], [1560, 990], [1668, 968]];
+export const HEAT_CAT: P = by(KOOS, -50, 38);
+export const HEAT_SPARROWS: P[] = [sp(1436, 946), sp(1560, 990), sp(1668, 968)];
 /** The school children: where they play when it is not hot. */
-export const HEAT_KIDS: P[] = [[1616, 886], [1668, 878], [1524, 646], [1592, 640]];
+export const HEAT_KIDS: P[] = [sp(1616, 886), sp(1668, 878), by(HEAT_SLIDE, -32, 20), by(HEAT_SLIDE, 36, 14)];
 
 /** The pictures this layer uses: the engine loads them, the check makes sure they exist. */
 export const HEAT_ART: string[] = [

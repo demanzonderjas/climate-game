@@ -27,6 +27,13 @@ export const IconClose = (p: P) => (
   </Icon>
 );
 
+/** Three lines: a menu. */
+export const IconMenu = (p: P) => (
+  <Icon {...p}>
+    <path d="M5 7h14M5 12h14M5 17h14" />
+  </Icon>
+);
+
 /** A light bulb: a tip. */
 export const IconBulb = (p: P) => (
   <Icon {...p}>

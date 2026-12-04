@@ -7,6 +7,10 @@
   --blue-d: #1b74cf;
   --coral: #ff6b5e;
   --coral-d: #d44a3e;
+  /* Doing something wrong, or something missing: always shown in these reds. */
+  --wrong: #e5483b;
+  --wrong-soft: #ffe1dc;
+  --wrong-ink: #b3261e;
   --sun: #ffd23f;
   --cream: #fffaf0;
   --c: var(--blue);
@@ -1812,7 +1816,9 @@ button {
   border-left-color: #ffb020;
 }
 .lab__say--hot {
-  border-left-color: var(--coral);
+  border-left-color: var(--wrong);
+  background: var(--wrong-soft);
+  color: var(--wrong-ink);
 }
 
 .lab__needs {
@@ -2393,7 +2399,8 @@ button {
   position: relative;
   align-items: center;
   text-align: center;
-  overflow: hidden;
+  overflow: hidden auto;
+  max-height: calc(100dvh - 24px);
 }
 .w-finish > .art {
   width: 130px;
@@ -2404,6 +2411,50 @@ button {
 .w-finish .confetti span:nth-child(4n + 1) { background: var(--coral); animation-duration: 3.1s; }
 .w-finish .confetti span:nth-child(4n + 2) { background: var(--green); animation-duration: 2.2s; }
 .w-finish .confetti span:nth-child(4n + 3) { background: var(--blue); animation-duration: 3.4s; }
+.w-finish__shop {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  margin: 4px 0 10px;
+  padding: 10px 14px;
+  border-radius: 18px;
+  background: #fff6d6;
+}
+.w-finish__shop > div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+.w-finish__shop .art,
+.w-finish__wear {
+  position: relative;
+  width: 56px;
+  height: 56px;
+}
+.w-finish__wear img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.w-finish__wear i {
+  position: absolute;
+  right: 2px;
+  bottom: 2px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 2px solid #fff;
+}
+@media (max-height: 640px) {
+  .w-finish { gap: 8px; padding: 14px 20px; }
+  .w-finish > .art { width: 70px; height: 70px; flex: none; }
+  .w-finish h2 { font-size: 20px; }
+  .w-finish__shop { padding: 6px 10px; margin-bottom: 6px; }
+  .w-finish__shop .art,
+  .w-finish__wear { width: 40px; height: 40px; }
+}
 
 .w-book__grid {
   display: grid;
@@ -2644,6 +2695,214 @@ button.w-book__item {
 .w-steps__item--done i {
   background: var(--green);
   animation: pop 0.3s both;
+}
+/* The menu button: only on a phone, where it holds zoom, sound, the map, the Doe-boek and the wardrobe. */
+.w-menu {
+  display: none;
+  position: relative;
+}
+.w-menu__btn {
+  position: relative;
+}
+/* Something new in the Doe-boek: a red dot on the closed menu. */
+.w-menu__btn--new::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--coral);
+  border: 2px solid #fff;
+  animation: pop 0.45s both;
+}
+.w-menu__away {
+  position: fixed;
+  inset: -100vmax;
+  z-index: 0;
+  background: transparent;
+  cursor: default;
+}
+.w-menu__panel {
+  position: absolute;
+  z-index: 1;
+  top: calc(100% + 10px);
+  right: 0;
+  width: max-content;
+  max-width: calc(100vw - 24px);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px;
+  background: #fff;
+  border-radius: 22px;
+  box-shadow: 0 5px 0 rgba(31, 51, 80, 0.2), 0 10px 22px rgba(31, 51, 80, 0.22);
+  transform-origin: top right;
+  animation: menu-in 0.18s ease-out both;
+}
+@keyframes menu-in {
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.94);
+  }
+}
+.w-menu__zoom {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  padding: 4px 0 8px;
+  border-bottom: 2px solid #e3e9f2;
+  margin-bottom: 2px;
+}
+.w-menu__zoom .icon-btn {
+  width: 44px;
+  height: 44px;
+  box-shadow: 0 3px 0 rgba(31, 51, 80, 0.18);
+  background: #f1f5fa;
+}
+.w-menu__zoom .icon-btn:disabled {
+  opacity: 0.4;
+}
+.w-menu__item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 5px 14px 5px 5px;
+  border-radius: 16px;
+  font-family: var(--display);
+  font-weight: 600;
+  font-size: 16px;
+  color: var(--ink);
+  text-align: left;
+  background: transparent;
+}
+.w-menu__item:active {
+  background: #eef3f9;
+}
+.w-menu__pic {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: #f1f5fa;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+}
+.w-menu__pic .art {
+  width: 34px;
+  height: 34px;
+}
+.w-menu__pic--me {
+  background: #cfeeff;
+}
+.w-menu__pic--me img {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.w-menu__item .w-menu__new {
+  position: static;
+  margin-left: 4px;
+  border: 0;
+}
+@media (max-width: 640px), (orientation: landscape) and (max-height: 500px) {
+  .w-menu {
+    display: block;
+  }
+  .w-top__btns,
+  .w-right .w-doe,
+  .w-right .w-me {
+    display: none;
+  }
+  .w-health {
+    flex-basis: 200px;
+  }
+  .w-top {
+    top: calc(env(safe-area-inset-top) + 8px);
+  }
+  .w-side,
+  .w-right {
+    top: calc(env(safe-area-inset-top) + 66px);
+  }
+  .w-right {
+    gap: 6px;
+  }
+  .w-weather,
+  .w-bell {
+    width: 50px;
+    height: 50px;
+  }
+  .w-weather .art,
+  .w-bell .art {
+    width: 38px;
+    height: 38px;
+  }
+  .w-points {
+    font-size: 16px;
+    padding: 5px 10px 5px 7px;
+  }
+}
+/* The "+2" behind the step at hand: only on a small screen, where the other steps are folded away. */
+.w-steps__more {
+  display: none;
+}
+/* A phone: the goal pill and checklist get smaller, and the checklist shows only the step at hand.
+   A tap on it opens the whole list (and closes it again). */
+@media (max-width: 640px), (orientation: landscape) and (max-height: 500px) {
+  .w-side {
+    gap: 6px;
+    max-width: calc(100% - 110px);
+  }
+  .w-quest {
+    font-size: 14px;
+    padding: 6px 11px;
+    gap: 6px;
+  }
+  .w-quest b {
+    padding: 0 7px;
+  }
+  .w-steps {
+    pointer-events: auto;
+    cursor: pointer;
+    padding: 6px 8px 6px 7px;
+    border-radius: 13px;
+    max-width: 210px;
+  }
+  .w-steps__item {
+    font-size: 13px;
+    gap: 6px;
+  }
+  .w-steps__item i {
+    width: 16px;
+    height: 16px;
+    border-radius: 5px;
+  }
+  .w-steps .w-steps__item--done i::after {
+    left: 3.5px;
+    top: -0.5px;
+  }
+  .w-steps:not(.is-open) .w-steps__item:not(.w-steps__item--now) {
+    display: none;
+  }
+  .w-steps:not(.is-open) .w-steps__item--now {
+    animation: pop 0.3s both;
+  }
+  .w-steps:not(.is-open) .w-steps__more {
+    display: block;
+    flex: none;
+    align-self: flex-start;
+    margin-left: auto;
+    background: var(--ink);
+    color: #fff;
+    font-weight: 600;
+    font-size: 11.5px;
+    line-height: 1;
+    padding: 3px 6px;
+    border-radius: 999px;
+  }
 }
 .w-steps__item--done i::after {
   content: '';
@@ -2999,6 +3258,12 @@ button.w-book__item {
   border-radius: 14px;
   padding: 8px 12px;
   font-weight: 800;
+}
+/* Not enough coins, or full hands: what is missing, in red. */
+.w-shop__note.is-bad {
+  background: var(--wrong-soft);
+  color: var(--wrong-ink);
+  box-shadow: inset 0 0 0 3px var(--wrong), 0 5px 0 rgba(179, 38, 30, 0.25);
 }
 .w-shop__here {
   margin: 0;
@@ -3586,7 +3851,8 @@ button.w-book__item {
 }
 .ws__thing--wrong {
   animation: shake 0.35s;
-  background: #ffd9d4;
+  background: var(--wrong-soft);
+  box-shadow: inset 0 0 0 3px var(--wrong);
 }
 @keyframes shake {
   25% {
@@ -4232,7 +4498,8 @@ button.w-book__item {
   border-color: var(--green);
 }
 .pz__thing--bad {
-  background: #ffd9d4;
+  background: var(--wrong-soft);
+  box-shadow: inset 0 0 0 3px var(--wrong);
   animation: shake 0.35s;
 }
 .pz__thing .pz__got {
@@ -4369,6 +4636,15 @@ button.w-book__item {
   font-size: clamp(15px, 2.2vmin, 21px);
   text-align: center;
   text-shadow: 0 2px 0 rgba(31, 51, 80, 0.2);
+}
+/* A locked island: what is still missing, in red. */
+.sea__say.is-bad {
+  background: var(--wrong-soft);
+  color: var(--wrong-ink);
+  box-shadow: inset 0 0 0 3px var(--wrong), 0 5px 0 rgba(179, 38, 30, 0.25);
+  text-shadow: none;
+  border-radius: 16px;
+  padding: 0.35em 0.9em;
 }
 .sea__map {
   position: relative;
@@ -5518,7 +5794,7 @@ button.w-book__item {
   box-shadow: 0 4px 0 var(--green-d);
 }
 .hg__key--wrong {
-  background: #c9ced8;
+  background: #f08b80;
   box-shadow: none;
   color: #fff;
 }
@@ -6503,7 +6779,9 @@ button.w-book__item {
   animation: pop 0.3s ease-out;
 }
 .cp__say.is-bad {
-  background: #ffe9d6;
+  background: var(--wrong-soft);
+  color: var(--wrong-ink);
+  box-shadow: inset 0 0 0 3px var(--wrong), 0 5px 0 rgba(179, 38, 30, 0.25);
 }
 .cp__top {
   width: min(900px, 100%);
@@ -7041,19 +7319,10 @@ button.w-book__item {
   box-shadow: 0 0 0 4px rgba(255, 210, 63, 0.8);
   cursor: pointer;
 }
-/* Blocks of melted ice, one per stripe the ice went down. */
-.mb__melt {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-}
-.mb__melt i {
+/* Above each box: a pole with that many stripes come out of the ice, as on the notes. */
+.mb__head {
   display: block;
-  width: clamp(30px, 6vmin, 54px);
-  height: clamp(8px, 1.8vmin, 16px);
-  border-radius: 4px;
-  border: 2px solid #4f8fbf;
-  background: repeating-linear-gradient(-45deg, #bfe3f6 0 5px, #ffffff 5px 10px);
+  width: clamp(54px, 9vmin, 96px);
 }
 .mb__label {
   font-weight: 900;
@@ -7072,55 +7341,97 @@ button.w-book__item {
   font-size: 0.8em;
   white-space: nowrap;
 }
-.mb__pair {
-  display: flex;
-  align-items: flex-end;
-  justify-content: center;
-  gap: clamp(6px, 1.4vw, 14px);
-  padding-bottom: 2px;
-}
-.mb__reading {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 2px;
-}
-.mb__reading small {
-  font-size: clamp(9px, 1.4vmin, 13px);
-  font-weight: 800;
-  white-space: nowrap;
-}
-/* A little pole standing in the ice (the line under it). */
-.mb__mini {
+/* A striped pole in the glacier: the ice of now at the bottom, last year's ice as a see-through layer over it.
+   --u is one stripe, --n the stripes above the ice now, --m the stripes the ice went down. */
+.mb__pole {
+  /* Whole pixels, so every stripe edge lands exactly on the dashed line and on the ice. */
+  --u: round(down, clamp(7px, min(2vmin, calc((100dvh - 440px) / 16)), 15px), 1px);
+  --ice: calc(var(--u) * 1.5);
   position: relative;
+  display: block;
+  width: clamp(112px, 17vmin, 170px);
+  height: calc((var(--n) + 0.4) * var(--u) + var(--ice));
+}
+.mb__head .mb__pole,
+.mb__note.is-hung .mb__pole {
+  width: 100%;
+}
+.mb__stick {
+  position: absolute;
+  z-index: 1;
+  left: 16%;
+  /* One stripe more sits behind the ice: the pole goes on into it, and the stripe edges meet the ice's top. */
+  bottom: calc(var(--ice) - var(--u));
   display: flex;
   flex-direction: column;
   width: clamp(12px, 2.4vmin, 20px);
   border: 2px solid var(--ink);
+  border-bottom: 0;
   border-radius: 5px 5px 0 0;
-  box-shadow: 0 3px 0 #9fd0ec;
 }
-.mb__mini i {
+.mb__head .mb__stick {
+  left: 50%;
+  translate: -50% 0;
+}
+.mb__stick i {
   display: block;
-  height: clamp(7px, min(2vmin, calc((100dvh - 460px) / 12)), 15px);
+  height: var(--u);
   background: #fff;
 }
-.mb__mini i.is-red {
+.mb__stick i.is-red {
   background: #ff5a4e;
 }
 /* Stripes that came out of the ice this year. */
-.mb__mini i.is-lit {
-  box-shadow: inset 0 0 0 2px #ffd23f, 0 0 0 2px #ffd23f;
+.mb__stick i.is-lit {
+  box-shadow: inset 0 0 0 2px #ffd23f, 0 0 0 3px #ffd23f;
 }
-.mb__mini.is-faded {
-  opacity: 0.55;
+/* The ice of now. */
+.mb__ice {
+  position: absolute;
+  z-index: 2;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: var(--ice);
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  padding: 0 6px;
+  border-top: 3px solid #1f5a8f;
+  border-radius: 3px 3px 8px 8px;
+  background: linear-gradient(#d9f1ff, #9fd0ec);
+  box-shadow: inset 0 -3px 0 rgba(47, 111, 168, 0.25);
 }
-/* Where the ice was last year. */
+/* Last year's ice: still see-through, its old top a dashed line. */
+.mb__was {
+  position: absolute;
+  left: 4%;
+  right: 4%;
+  bottom: var(--ice);
+  height: calc(var(--m) * var(--u));
+  border-radius: 4px 4px 0 0;
+  background: repeating-linear-gradient(-45deg, rgba(191, 227, 246, 0.65) 0 5px, rgba(255, 255, 255, 0.45) 5px 10px);
+}
+/* The dashed line: where the ice was last year. It runs over the pole, right on a stripe's edge. */
 .mb__line {
   position: absolute;
-  left: -8px;
-  right: -8px;
-  border-top: 2px dashed #2f6fa8;
+  z-index: 3;
+  left: 0;
+  right: 0;
+  bottom: calc(var(--ice) + var(--m) * var(--u) - 1.5px);
+  border-top: 3px dashed #1f5a8f;
+}
+.mb__was small {
+  position: absolute;
+  right: 2px;
+  bottom: 100%;
+}
+.mb__pole small {
+  font-size: clamp(9px, 1.4vmin, 13px);
+  font-weight: 800;
+  line-height: 1.3;
+  white-space: nowrap;
+  color: #1f5a8f;
 }
 .mb__tray {
   display: flex;
@@ -7169,9 +7480,8 @@ button.w-book__item {
   .mb__board {
     font-size: clamp(1rem, 2.4vw, 1.4rem);
   }
-  .mb__melt i {
-    width: 8vw;
-    height: 2.2vw;
+  .mb__head {
+    width: 13vw;
   }
   .mb__label {
     font-size: 2.6vw;
@@ -7179,14 +7489,15 @@ button.w-book__item {
   .mb__slot {
     height: 28vw;
   }
-  .mb__mini {
-    width: 3vw;
+  .mb__pole {
+    --u: round(down, min(2.4vw, calc((100dvh - 540px) / 16)), 1px);
+    width: 22vw;
   }
-  .mb__mini i {
-    height: min(2.4vw, calc((100dvh - 560px) / 12));
+  .mb__stick {
+    width: 2.6vw;
   }
-  .mb__reading small {
-    font-size: 1.8vw;
+  .mb__pole small {
+    font-size: 1.5vw;
   }
 }
 .mb__ghost {
@@ -7358,46 +7669,365 @@ button.w-book__item {
   transition: width 0.15s;
 }
 
-/* Looking at a core in the freezer: tap the air bubbles. */
-/* The core lies on the steel table, under the lamp. */
+/* Measuring a core in the freezer: the core and the air meter side by side on the steel table. */
 .ic__look {
   flex: 1 1 auto;
   min-height: 0;
   display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 12px;
+  flex-direction: row;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 2vw;
   width: 100%;
-  padding-bottom: 3vh;
-}
-.ic__look .cp__meter {
-  padding: 6px 14px;
-  border-radius: 16px;
-  background: rgba(255, 255, 255, 0.85);
+  padding: 0 2vw 3vh;
 }
 .ic__big {
   position: relative;
-  width: min(900px, 96vw, calc((100dvh - 300px) * 1.8));
+  flex: 0 1 auto;
+  width: min(640px, 50vw, calc((100dvh - 230px) * 1.3));
   aspect-ratio: 1.8;
+  margin-bottom: 6vh;
 }
-/* A phone on its side: the counter goes up into the header, so the core can be big enough to tap its bubbles. */
-@media (orientation: landscape) and (max-height: 500px) {
-  .ic__look {
-    padding-bottom: 1vh;
+.ic__lab {
+  position: relative;
+  flex: 0 1 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+.ic__meter {
+  position: relative;
+  width: min(520px, 42vw, calc(100dvh - 250px));
+  aspect-ratio: 1;
+  margin: -6% 0 -8%;
+  border-radius: 24px;
+  transition: filter 0.2s;
+}
+.ic__meter > .art {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  filter: drop-shadow(0 12px 6px rgba(31, 51, 80, 0.25));
+}
+/* Something is lifted: the meter glows, here it goes. */
+.ic__meter.is-open {
+  cursor: pointer;
+  filter: drop-shadow(0 0 14px #ffd23f);
+}
+.ic__meter.is-busy > .art {
+  animation: ic-hum 0.12s linear infinite;
+}
+@keyframes ic-hum {
+  50% {
+    translate: 1px 0;
   }
-  .ic__look .cp__meter {
-    position: absolute;
-    top: calc(env(safe-area-inset-top) + 18px);
-    left: 50%;
-    translate: -50% 0;
-    width: min(340px, 40vw);
-    flex-direction: row;
-    gap: 10px;
-    white-space: nowrap;
+}
+/* The bubble in the glass bell: it shrinks away while the meter measures it. */
+.ic__sniff {
+  position: absolute;
+  width: 9%;
+  aspect-ratio: 1;
+  translate: -50% -50%;
+  border-radius: 50%;
+  border: 3px solid #fff;
+  background: radial-gradient(circle at 35% 30%, #fff 0 18%, rgba(170, 220, 245, 0.6) 40%, rgba(90, 160, 205, 0.4));
+  pointer-events: none;
+}
+.ic__screen {
+  position: absolute;
+  pointer-events: none;
+  overflow: visible;
+  font-family: inherit;
+  font-weight: 800;
+}
+.ic__grid path {
+  stroke: #3d5f8c;
+  stroke-width: 1.5;
+  stroke-dasharray: 3 6;
+}
+.ic__grid text,
+.ic__year,
+.ic__unit,
+.ic__axname {
+  fill: #9fc3e6;
+  font-size: 15px;
+}
+.ic__unit {
+  fill: #7fe0b0;
+  font-size: 18px;
+}
+.ic__axname {
+  font-size: 13px;
+}
+.ic__year {
+  fill: #e8f4ff;
+  font-size: 16px;
+}
+.ic__axis {
+  stroke: #9fc3e6;
+  stroke-width: 2;
+}
+.ic__bar rect {
+  fill: #5fd3a0;
+}
+.ic__bar.is-now rect {
+  fill: #ff7a45;
+}
+.ic__bar.is-now .ic__year {
+  fill: #ffb08a;
+}
+.ic__val {
+  fill: #fff;
+  font-size: 20px;
+}
+.ic__bubble {
+  position: absolute;
+  width: calc(clamp(38px, 7vmin, 70px) * var(--s, 1));
+  aspect-ratio: 1;
+  translate: -50% -50%;
+  padding: 0;
+  border-radius: 50%;
+  border: 3px solid rgba(255, 255, 255, 0.95);
+  background: radial-gradient(circle at 35% 30%, #fff 0 18%, rgba(170, 220, 245, 0.55) 40%, rgba(90, 160, 205, 0.35));
+  box-shadow: 0 0 0 3px rgba(47, 111, 168, 0.35);
+  cursor: grab;
+  animation: bob 2.2s ease-in-out infinite;
+}
+.ic__bubble:nth-child(odd) {
+  animation-delay: -1.1s;
+}
+.ic__bubble.is-chosen {
+  box-shadow: 0 0 0 5px #ffd23f;
+}
+.ic__bubble.is-lifted {
+  opacity: 0.3;
+}
+/* While the meter measures, the other bubbles wait. */
+.ic__bubble.is-wait {
+  opacity: 0.5;
+  animation: none;
+  cursor: default;
+}
+/* Today's air: a warm-tinted bubble from outside, with its name under it. */
+.ic__bubble--now {
+  background: radial-gradient(circle at 35% 30%, #fff 0 18%, rgba(255, 190, 150, 0.6) 40%, rgba(255, 122, 69, 0.4));
+  box-shadow: 0 0 0 3px rgba(255, 122, 69, 0.45);
+}
+.ic__today {
+  position: absolute;
+  right: 100%;
+  top: 4%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: grab;
+  font: inherit;
+  font-weight: 800;
+  color: var(--ink);
+  text-shadow: 0 0 6px #fff, 0 0 10px #fff;
+}
+.ic__today .ic__bubble {
+  position: relative;
+  translate: none;
+  width: clamp(54px, 9vmin, 84px);
+}
+.ic__today.is-chosen .ic__bubble {
+  box-shadow: 0 0 0 5px #ffd23f;
+}
+.ic__today.is-lifted {
+  opacity: 0.3;
+}
+.ic__ghost .ic__bubble {
+  position: relative;
+  display: block;
+  translate: none;
+  width: clamp(44px, 8vmin, 80px);
+  animation: none;
+}
+/* The three guesses stand beside the meter (above it on an upright screen), so the meter stays put. */
+.ic__guess {
+  position: absolute;
+  right: 100%;
+  bottom: 12%;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-right: 2vw;
+}
+.ic__btns {
+  display: flex;
+  gap: 10px;
+}
+.ic__hintbtn {
+  background: #ffd23f;
+}
+.ic__slot.is-hint {
+  outline: none;
+  fill: rgba(255, 210, 63, 0.3);
+  animation: ic-slot 0.9s ease-in-out infinite;
+}
+@keyframes ic-slot {
+  50% {
+    fill: rgba(255, 210, 63, 0.05);
+  }
+}
+/* Where a bubble or thermometer may go: the empty bars light up while you aim. */
+.ic__slot {
+  fill: rgba(255, 210, 63, 0.14);
+  stroke: #ffd23f;
+  stroke-width: 2;
+  stroke-dasharray: 5 5;
+}
+.ic__bar.is-shake {
+  animation: ic-shake 0.4s;
+}
+@keyframes ic-shake {
+  25% {
+    translate: -5px 0;
+  }
+  75% {
+    translate: 5px 0;
+  }
+}
+/* The 1000-year core: pulling today's bar up on the screen. */
+.ic__screen.is-pull {
+  pointer-events: auto;
+  touch-action: none;
+  cursor: ns-resize;
+}
+.ic__est rect {
+  fill: rgba(255, 122, 69, 0.18);
+  stroke: #ff7a45;
+  stroke-width: 2.5;
+  stroke-dasharray: 6 4;
+}
+.ic__est path {
+  stroke: #fff;
+  stroke-width: 3;
+  stroke-dasharray: 6 4;
+}
+.ic__est text {
+  fill: #ffb08a;
+  font-size: 20px;
+}
+.ic__up {
+  fill: none;
+  stroke: #ffd23f;
+  stroke-width: 5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  animation: ic-up 1s ease-in-out infinite;
+}
+@keyframes ic-up {
+  50% {
+    translate: 0 -10px;
+  }
+}
+/* Which end of the core was the top of the glacier, and which was deep down. */
+.ic__end {
+  position: absolute;
+  top: 2%;
+  padding: 3px 10px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.9);
+  border: 2px solid var(--ink);
+  font-weight: 800;
+  font-size: clamp(12px, 1.8vmin, 16px);
+  white-space: nowrap;
+  color: var(--ink);
+}
+.ic__end--top {
+  left: 4%;
+}
+.ic__end--deep {
+  right: 2%;
+  background: #cfe0f2;
+}
+/* The ice age: the thermometers wait above the meter, mixed up. */
+.ic__therms {
+  display: flex;
+  gap: 0;
+  margin-bottom: -2%;
+}
+.ic__therm {
+  width: clamp(64px, min(13vmin, 8.4vw), 120px);
+  aspect-ratio: 1;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: grab;
+}
+.ic__therm.is-gone {
+  visibility: hidden;
+}
+.ic__therm.is-chosen .ic__thermpic {
+  filter: drop-shadow(0 0 6px #ffd23f) drop-shadow(0 0 3px #ffd23f);
+}
+.ic__therm.is-lifted {
+  opacity: 0.3;
+}
+.ic__thermpic {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.ic__thermpic {
+  scale: 1.45;
+}
+.ic__thermpic .art {
+  width: 100%;
+  height: 100%;
+}
+/* The red in the tube: up from the bulb, as warm as it was. */
+.ic__thermpic i {
+  position: absolute;
+  left: 48.2%;
+  width: 6.1%;
+  bottom: 42%;
+  border-radius: 6px 6px 0 0;
+}
+.ic__ghost .ic__thermpic {
+  width: clamp(60px, 9vmin, 90px);
+  height: clamp(60px, 9vmin, 90px);
+}
+/* Upright screens: the meter under the core. */
+@media (orientation: portrait) {
+  .ic__look {
+    flex-direction: column;
+    align-items: center;
   }
   .ic__big {
-    width: min(96vw, calc((100dvh - 150px) * 1.8));
+    width: min(94vw, 600px, calc((100dvh - 200px) * 0.75));
+    margin-bottom: 0;
+  }
+  .ic__meter {
+    width: min(88vw, 520px, calc(100dvh - 520px));
+  }
+  .ic__today {
+    right: auto;
+    left: 0;
+    top: -8%;
+  }
+  .ic__guess {
+    right: auto;
+    bottom: 100%;
+    left: 50%;
+    translate: -50% 0;
+    flex-direction: row;
+    margin: 0 0 8px;
+  }
+  .ic__guess .btn {
+    min-width: 0;
+    padding: 10px 14px;
+    font-size: 17px;
+    white-space: nowrap;
   }
 }
 .sci--freezer .cp__head h2 {
@@ -7411,39 +8041,6 @@ button.w-book__item {
   filter: drop-shadow(0 16px 8px rgba(31, 51, 80, 0.28));
   width: 100%;
   height: 144%;
-}
-.ic__bubble {
-  position: absolute;
-  width: calc(clamp(34px, 7vmin, 70px) * var(--s));
-  aspect-ratio: 1;
-  translate: -50% -50%;
-  padding: 0;
-  border-radius: 50%;
-  border: 3px solid rgba(255, 255, 255, 0.95);
-  background: radial-gradient(circle at 35% 30%, #fff 0 18%, rgba(170, 220, 245, 0.55) 40%, rgba(90, 160, 205, 0.35));
-  box-shadow: 0 0 0 3px rgba(47, 111, 168, 0.35);
-  cursor: pointer;
-  animation: bob 2.2s ease-in-out infinite;
-}
-.ic__bubble:nth-child(odd) {
-  animation-delay: -1.1s;
-}
-.ic__bubble.is-popped {
-  animation: none;
-  background: #ffd23f;
-  border-color: var(--ink);
-  box-shadow: none;
-}
-/* Just after a bubble was tapped the others wait, so its fact can be read. */
-.ic__bubble.is-wait {
-  opacity: 0.5;
-  animation: none;
-  cursor: default;
-}
-.ic__bubble b {
-  font-size: clamp(11px, 1.8vmin, 17px);
-  font-weight: 900;
-  color: var(--ink);
 }
 
 /* ---------- IJseiland step 4: light and dark, the glass test, the ice cave, the photo wall ---------- */
@@ -7600,6 +8197,88 @@ button.w-book__item {
     filter: drop-shadow(0 0 12px #ffd23f);
   }
 }
+/* While you pick, only the drawn blanket answers the mouse, not the empty corners of the heap's box. */
+.al__heap {
+  transition: transform 0.18s ease-out, opacity 0.18s ease-out;
+}
+.al__heap.is-pick {
+  pointer-events: none;
+}
+.al__heap.is-pick .al__blanket,
+.al__heap.is-pick .al__name {
+  pointer-events: auto;
+  cursor: pointer;
+}
+/* The heap under the mouse rises and gets a sunny outline; the other one steps back. */
+.al__heap.is-hover {
+  animation: none;
+  transform: translateY(-8px) scale(1.05);
+}
+.al__heap.is-hover .al__blanket {
+  box-shadow: 0 0 0 5px var(--sun), 0 12px 16px rgba(31, 51, 80, 0.3);
+}
+.al__heap.is-other {
+  animation: none;
+  opacity: 0.6;
+}
+.al__heap.is-hover .al__name {
+  transform: translateX(-50%) scale(1.25);
+}
+.al__name {
+  transition: transform 0.18s ease-out;
+}
+/* Before lifting: the blanket under the mouse peeks up at one corner. */
+.al__blanket {
+  transform-origin: 0% 100%;
+  transition: height 0.3s linear, transform 0.2s ease-out;
+}
+.al__heap.is-lift.is-hover .al__blanket {
+  transform: translateY(-6%) rotate(-5deg);
+  animation: al-peek 0.9s ease-in-out infinite;
+}
+@keyframes al-peek {
+  50% {
+    transform: translateY(-11%) rotate(-8deg);
+  }
+}
+/* The little question above the heap under the mouse. */
+.al__tip {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 18px);
+  transform: translateX(-50%);
+  white-space: nowrap;
+  padding: 8px 16px;
+  border-radius: 16px;
+  border: 3px solid var(--ink);
+  background: #fff;
+  color: var(--ink);
+  font-weight: 800;
+  font-size: clamp(16px, 2.4vmin, 22px);
+  box-shadow: 0 4px 0 rgba(31, 51, 80, 0.2);
+  pointer-events: none;
+  z-index: 3;
+  animation: al-tip 0.2s ease-out;
+}
+.al__tip::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 100%;
+  width: 14px;
+  height: 14px;
+  background: #fff;
+  border: 3px solid var(--ink);
+  border-top: 0;
+  border-left: 0;
+  transform: translate(-50%, -50%) rotate(45deg);
+}
+@keyframes al-tip {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 8px);
+  }
+}
 .al__cube {
   position: absolute;
   width: 32%;
@@ -7629,7 +8308,6 @@ button.w-book__item {
   bottom: -4%;
   border-radius: 48% 48% 10% 10% / 70% 70% 14% 14%;
   border: 4px solid var(--ink);
-  transition: height 0.3s linear;
   overflow: hidden;
 }
 .al__blanket i {
@@ -7656,24 +8334,45 @@ button.w-book__item {
   color: #fff;
   text-shadow: 0 2px 0 rgba(31, 51, 80, 0.5);
 }
-/* The folded blankets waiting in the tray. */
+/* The folded blankets waiting in the tray: a picture of each, its name under it. */
 .al__fold {
-  width: clamp(110px, 20vmin, 170px);
-  height: clamp(64px, 11vmin, 96px);
-  border-radius: 14px;
-  border: 4px solid var(--ink);
+  position: relative;
+  width: clamp(120px, 22vmin, 190px);
+  padding: 0;
+  border: 0;
+  background: none;
   font: inherit;
   font-weight: 800;
-  cursor: grab;
-  box-shadow: 0 5px 0 rgba(31, 51, 80, 0.2), inset 0 -14px 0 rgba(0, 0, 0, 0.12);
-}
-.al__fold--black {
-  background: repeating-linear-gradient(0deg, #1c1d22 0 12px, #33363d 12px 15px);
-  color: #fff;
-}
-.al__fold--white {
-  background: repeating-linear-gradient(0deg, #ffffff 0 12px, #e3eaf0 12px 15px);
   color: var(--ink);
+  cursor: grab;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  transition: transform 0.15s ease-out;
+}
+.al__fold img {
+  width: 100%;
+  display: block;
+  pointer-events: none;
+  filter: drop-shadow(0 6px 0 rgba(31, 51, 80, 0.18));
+}
+.al__fold > span {
+  margin-top: -4px;
+  font-size: clamp(16px, 2.6vmin, 22px);
+}
+.al__fold.is-gone {
+  visibility: hidden;
+}
+@media (hover: hover) {
+  .al__fold:not(.is-gone):hover {
+    transform: translateY(-6px) rotate(-3deg);
+  }
+}
+.sci .al__fold.is-chosen {
+  outline: none;
+}
+.al__fold.is-chosen img {
+  filter: drop-shadow(0 0 0 var(--sun)) drop-shadow(0 0 6px var(--sun));
 }
 .al__tray,
 .gl__tray {
@@ -7908,42 +8607,88 @@ button.w-book__item {
 .gl__map {
   position: relative;
   flex: none;
-  width: min(760px, 100%, calc((100dvh - 250px) * 400 / 260));
-  aspect-ratio: 400 / 260;
+  width: min(820px, 100%, calc((100dvh - 250px) * 1080 / 725));
+  aspect-ratio: 1080 / 725;
   margin: auto 0;
+  border-radius: 20px;
+  overflow: hidden;
+  border: 4px solid var(--ink);
 }
-.gl__mapsvg {
+.gl__map > img {
   width: 100%;
   height: 100%;
-  border-radius: 18px;
-  border: 4px solid var(--ink);
   display: block;
 }
-.gl__pick {
+/* An answer on the map: only its picture (the glacier, the floe) and its label take taps. */
+.gl__spot {
   position: absolute;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 4px;
-  padding: 6px 10px;
-  border-radius: 14px;
-  border: 3px solid var(--ink);
-  background: rgba(255, 250, 240, 0.92);
+  inset: 0;
+  padding: 0;
+  border: 0;
+  background: none;
   font: inherit;
-  font-weight: 800;
-  color: var(--ink);
+  pointer-events: none;
+}
+.gl__area,
+.gl__label {
+  pointer-events: auto;
   cursor: pointer;
 }
-.gl__pick--glacier {
-  left: 30%;
-  top: 46%;
+.gl__area {
+  position: absolute;
+  transition: background-color 0.15s ease-out;
 }
-.gl__pick--floe {
-  right: 6%;
-  bottom: 10%;
+.gl__spot--glacier .gl__area {
+  inset: 0;
+  clip-path: polygon(17% 21%, 31% 26%, 31% 41%, 56% 46%, 59% 58%, 58% 77%, 42% 81%, 34% 77%, 30% 59%, 23% 46%, 20% 32%);
 }
-.gl__pick img {
-  width: clamp(60px, 12vmin, 110px);
+.gl__spot--floe .gl__area {
+  left: 67.5%;
+  top: 64%;
+  width: 26%;
+  height: 21.5%;
+  border-radius: 50%;
+}
+.gl__label {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  white-space: nowrap;
+  padding: 6px 14px;
+  border-radius: 14px;
+  border: 3px solid var(--ink);
+  background: #fffaf0;
+  color: var(--ink);
+  font-weight: 800;
+  font-size: clamp(15px, 2.6vmin, 24px);
+  box-shadow: 0 4px 0 rgba(31, 51, 80, 0.2);
+  transition: transform 0.15s ease-out, background-color 0.15s ease-out;
+}
+.gl__spot--glacier .gl__label {
+  left: 50%;
+  top: 29%;
+}
+.gl__spot--floe .gl__label {
+  left: 80.5%;
+  top: 55%;
+}
+/* Under the mouse: the thing lights up and its label grows a little. */
+.gl__spot.is-hover .gl__area {
+  background-color: rgba(255, 210, 63, 0.35);
+}
+.gl__spot.is-hover .gl__label {
+  background: var(--sun);
+  transform: translate(-50%, -50%) scale(1.08);
+}
+.gl__spot.is-shake .gl__label {
+  animation: gl-shake 0.4s;
+}
+@keyframes gl-shake {
+  25% {
+    transform: translate(calc(-50% - 8px), -50%);
+  }
+  75% {
+    transform: translate(calc(-50% + 8px), -50%);
+  }
 }
 
 /* ---- the ice cave (IceCave.tsx) ---- */
@@ -8510,7 +9255,6 @@ button.w-book__item {
   display: flex;
   flex-direction: column;
   justify-content: space-around;
-  background: repeating-linear-gradient(transparent 0 calc(2.6em - 2px), #bfe0f4 calc(2.6em - 2px) 2.6em);
 }
 .lb__line {
   display: flex;
@@ -8518,7 +9262,12 @@ button.w-book__item {
   gap: 12px;
   padding: 4px 0;
   color: #1f3350;
-  line-height: 1.5;
+}
+/* The ruled lines belong to the sentence, one per line of text, so wrapped lines sit on a rule too. */
+.lb__text {
+  flex: 1 1 auto;
+  line-height: 2em;
+  background: repeating-linear-gradient(transparent 0 1.62em, #bfe0f4 1.62em calc(1.62em + 2px), transparent calc(1.62em + 2px) 2em);
 }
 .lb__pic {
   flex: none;
@@ -8538,6 +9287,7 @@ button.w-book__item {
   margin: 0 4px;
   padding: 0 8px;
   border-bottom: 3px dashed #4aa3e8;
+  line-height: 1.3;
   text-align: center;
   font-weight: 800;
   color: #2f6fd0;
@@ -9796,7 +10546,9 @@ button.w-book__item {
   animation: pop 0.3s ease-out;
 }
 .kz__say.is-bad {
-  background: #ffe9d6;
+  background: var(--wrong-soft);
+  color: var(--wrong-ink);
+  box-shadow: inset 0 0 0 3px var(--wrong), 0 5px 0 rgba(179, 38, 30, 0.25);
 }
 .kz__say.is-learn {
   background: #fff6cf;
@@ -12134,8 +12886,7 @@ button.w-book__item {
     padding-bottom: 18px;
   }
   .al__fold {
-    width: 110px;
-    height: 48px;
+    width: 96px;
   }
   .pw__thing {
     --s: clamp(40px, 12vh, 120px);
@@ -12649,15 +13400,30 @@ button.w-book__item {
   flex-direction: column;
   align-items: center;
   gap: 10px;
-  flex: none;
   max-width: 100%;
 }
+/* The book gets all the room the chart and the answers leave over: nothing has to guess their height. */
+.wb__main {
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
+}
 .wb__side {
-  width: min(760px, 94vw);
+  flex: none;
+  width: min(860px, 94vw);
+}
+.wb__desk {
+  flex: 1 1 0;
+  min-height: 0;
+  width: 100%;
+  container-type: size;
+  display: flex;
+  justify-content: center;
+  align-items: center;
 }
 .wb__book {
   --zoom: 1.12;
-  --bw: min(94vw, calc((100dvh - 410px) * 1.79), 1040px);
+  --bw: min(100cqw, 100cqh * 1.79, 1040px);
   --c: min(calc((var(--bw) * 0.33 * var(--zoom) - 16px) / 5), calc((var(--bw) * 0.38 * var(--zoom) - 50px) / 4));
   position: relative;
   flex: none;
@@ -12694,9 +13460,37 @@ button.w-book__item {
     gap: 14px;
     width: 100%;
   }
+  .wb__desk {
+    flex: 0 0 44vw;
+    height: 100%;
+  }
+  /* The side is narrow here: the name of a summer goes above its row, so the row gets the whole width. (.sci--diary: these must win over the plain rules further down.) */
+  .sci--diary .wb__chart {
+    --c: clamp(18px, calc((52vw - 100px) / 14), 34px);
+    padding: 8px 12px 6px;
+  }
+  .sci--diary .wb__chart h3 {
+    margin-bottom: 2px;
+  }
+  .sci--diary .wb__row {
+    flex-wrap: wrap;
+    gap: 0 6px;
+    padding: 1px 0;
+  }
+  .sci--diary .wb__label {
+    flex: 1 0 100%;
+  }
+  .sci--diary .wb__bar {
+    flex-basis: 0;
+  }
+  .sci--diary .wb__foot {
+    min-height: 48px;
+  }
+  .sci--diary .wb__foot .btn {
+    min-height: 48px;
+  }
   .wb__book {
     --zoom: 1.22;
-    --bw: min(56vw, calc((100dvh - 124px) * 1.79));
   }
   .wb__side {
     flex: 1 1 0;
@@ -12707,7 +13501,8 @@ button.w-book__item {
 /* A phone held upright has no room for the open book: there the two pages lie under each other, as loose sheets. */
 @media (max-aspect-ratio: 2/3) {
   .wb__book {
-    --c: clamp(22px, min(11.6vw, calc((100dvh - 570px) / 6)), 60px);
+    /* Two sheets of three weeks, with their headings and edges: about seven days high and 100px more. */
+    --c: clamp(18px, min(11.6vw, calc((100cqh - 100px) / 7)), 60px);
     width: auto;
     aspect-ratio: auto;
     display: flex;
@@ -12732,6 +13527,20 @@ button.w-book__item {
   /* A week in a row there. */
   .wb__book .wb__cal {
     grid-template-columns: repeat(7, var(--c));
+  }
+  /* The name of a summer above its row in the chart, so the row gets the whole width. */
+  .sci--diary .wb__chart {
+    --c: clamp(16px, calc((100vw - 110px) / 14), 34px);
+  }
+  .sci--diary .wb__row {
+    flex-wrap: wrap;
+    gap: 0 6px;
+  }
+  .sci--diary .wb__label {
+    flex: 1 0 100%;
+  }
+  .sci--diary .wb__bar {
+    flex-basis: 0;
   }
 }
 .wb__page h3,
@@ -12763,22 +13572,15 @@ button.w-book__item {
   font-weight: 800;
   color: rgba(31, 51, 80, 0.55);
 }
-.sci .wb__day.is-gone {
-  /* The day stays in the book; only the drawing went to the chart. */
-  visibility: visible;
-  border-style: dashed;
-}
 .wb__art {
   position: absolute;
   inset: 0;
   padding: 2px;
   border: 0;
   background: none;
-  cursor: grab;
-  touch-action: none;
+  cursor: pointer;
 }
-.wb__art .art,
-.wb__in.art {
+.wb__art .art {
   width: 100%;
   height: 100%;
   object-fit: contain;
@@ -12811,10 +13613,6 @@ button.w-book__item {
   border: 2px solid rgba(31, 51, 80, 0.35);
   background: rgba(255, 221, 120, 0.85);
 }
-.wb__chart.is-ready {
-  outline: 4px dashed #ffd23f;
-  outline-offset: 3px;
-}
 .wb__row {
   display: flex;
   align-items: center;
@@ -12823,7 +13621,7 @@ button.w-book__item {
   border-top: 2px solid rgba(31, 51, 80, 0.12);
 }
 .wb__label {
-  flex: 0 0 34%;
+  flex: 0 0 26%;
   font-weight: 800;
   font-size: 0.82em;
   line-height: 1.15;
@@ -12836,11 +13634,50 @@ button.w-book__item {
   height: var(--c);
   min-width: 0;
 }
-.wb__in.art {
+.wb__bar.is-open {
+  cursor: pointer;
+  /* Sliding along a row makes it longer or shorter; it must not scroll the screen. */
+  touch-action: none;
+}
+.wb__in {
   flex: 0 1 var(--c);
   min-width: 0;
   width: var(--c);
+  height: var(--c);
+}
+.wb__in .art {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  /* An empty place in the row: a pale outline of the drawing, to tap. */
+  opacity: 0.22;
+  filter: grayscale(1);
+  transition: opacity 0.12s, filter 0.12s;
+}
+.wb__in.is-on .art {
+  opacity: 1;
+  filter: none;
   animation: pop 0.25s ease-out;
+}
+.wb__row.is-ok .wb__n {
+  background: #7bd389;
+}
+.wb__row.is-shake {
+  animation: shake 0.4s;
+}
+/* A drawing in the book you ticked off while counting. */
+.wb__day.is-ticked .wb__art .art {
+  opacity: 0.45;
+}
+.wb__day.is-ticked::after {
+  content: '✓';
+  position: absolute;
+  right: 2px;
+  bottom: -2px;
+  color: #2f9e44;
+  font-weight: 900;
+  font-size: calc(var(--c) * 0.5);
+  pointer-events: none;
 }
 .wb__n {
   flex: none;
@@ -12859,6 +13696,8 @@ button.w-book__item {
   justify-content: center;
   gap: 10px 14px;
   flex: none;
+  /* Kept free even while empty, so the book does not jump when a button comes. */
+  min-height: 56px;
   max-width: 100%;
 }
 .wb__foot .btn {
@@ -12866,8 +13705,9 @@ button.w-book__item {
   font-size: 1.15rem;
   white-space: nowrap;
 }
-.wb__ghost {
-  width: clamp(48px, 9vmin, 84px);
+.wb__foot .wb__num {
+  min-width: 72px;
+  font-size: 1.6rem;
 }
 
 /* ---- Build your own snowman on IJseiland (BuildSnowman.tsx) ---- */
@@ -13020,10 +13860,31 @@ button.w-book__item {
   cursor: pointer;
   animation: sm-ring 1.5s ease-in-out infinite;
 }
+.sm__ring.is-fits {
+  border-style: solid;
+  border-color: var(--green-d);
+  background: rgba(63, 191, 99, 0.22);
+  animation: none;
+}
 .sm__ring.is-over {
   border-color: var(--green-d);
   background: rgba(63, 191, 99, 0.3);
   animation: none;
+}
+.sm__ring.is-fits.is-over {
+  background: rgba(63, 191, 99, 0.45);
+}
+/* The sizer: the biggest this ball may be (a soft disc) and the smallest (a dotted circle). */
+.sm__aim {
+  position: absolute;
+  border-radius: 50%;
+  border: 3px solid rgba(47, 134, 238, 0.55);
+  background: rgba(47, 134, 238, 0.1);
+  pointer-events: none;
+}
+.sm__aim--lo {
+  border: 3px dotted rgba(47, 134, 238, 0.75);
+  background: none;
 }
 @keyframes sm-ring {
   50% {
@@ -13726,4 +14587,125 @@ button.w-book__item {
 .sk__poop.is-held {
   filter: drop-shadow(0 0 6px #ffd23f) drop-shadow(0 0 3px #ffd23f);
   scale: 1.2;
+}
+
+/* Doing something wrong: whatever shakes also glows red while it shakes, everywhere in the game.
+   Only the keyframes are swapped (each rule keeps its own duration); !important because the
+   island stylesheets load later and set their own shake. */
+.is-shake,
+.sorting__item.is-wrong,
+.hg__slots--miss,
+.hg__side--wrong,
+.hg__step--wrong,
+.hs__option--wrong,
+.hs__tf--wrong,
+.sp__house--no,
+.isle--nope .isle__float,
+.ws__thing--wrong,
+.pz__thing--bad,
+.pz__slot--wrong,
+.option.is-wrong,
+.kz__choice.is-wrong,
+.sum__slot.is-wrong,
+.wdr-b__slot.is-wrong,
+.pz-gr__lane--bad {
+  animation-name: shake-wrong !important;
+}
+@keyframes shake-wrong {
+  0%,
+  100% {
+    filter: none;
+  }
+  10%,
+  90% {
+    filter: drop-shadow(0 0 3px var(--wrong)) drop-shadow(0 0 6px var(--wrong));
+  }
+  20%,
+  60% {
+    transform: translateX(-7px);
+    filter: drop-shadow(0 0 3px var(--wrong)) drop-shadow(0 0 6px var(--wrong));
+  }
+  40%,
+  80% {
+    transform: translateX(7px);
+    filter: drop-shadow(0 0 3px var(--wrong)) drop-shadow(0 0 6px var(--wrong));
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .is-shake,
+  .sorting__item.is-wrong,
+  .hg__slots--miss {
+    animation-name: glow-wrong !important;
+  }
+}
+@keyframes glow-wrong {
+  10%,
+  90% {
+    filter: drop-shadow(0 0 3px var(--wrong)) drop-shadow(0 0 6px var(--wrong));
+  }
+}
+
+/* ---------- The ghost hand (GhostHand.tsx): shows how a game is played, over and over ---------- */
+.ghost {
+  position: fixed;
+  inset: 0;
+  z-index: 45;
+  pointer-events: none;
+}
+.ghost__hand,
+.ghost__carry {
+  position: absolute;
+  left: 0;
+  top: 0;
+  opacity: 0;
+}
+/* The fingertip (at 12, 3 of the drawing's 32) is what lands on the spot. */
+.ghost__hand {
+  width: 56px;
+  height: 56px;
+  margin: -5px 0 0 -21px;
+  transform-origin: 21px 5px;
+  overflow: visible;
+  filter: drop-shadow(0 4px 6px rgba(31, 51, 80, 0.35));
+}
+.ghost__hand path {
+  fill: #fff;
+  stroke: var(--ink);
+  stroke-width: 1.8;
+  stroke-linejoin: round;
+}
+.ghost__hand .ghost__crease {
+  fill: none;
+  stroke-width: 1.3;
+  stroke-linecap: round;
+}
+.ghost__carry > * {
+  display: block;
+  translate: -50% -50%;
+}
+/* What the hand carries on the other screens (useDemo.tsx): a picture, or a word on its scrap of paper. */
+.ghost__pic {
+  width: clamp(56px, 11vmin, 110px);
+  aspect-ratio: 1;
+}
+.ghost__pic .art {
+  width: 100%;
+  height: 100%;
+}
+.ghost__word {
+  padding: 6px 14px;
+  border: 3px solid var(--ink);
+  border-radius: 12px;
+  background: #fffdf2;
+  color: var(--ink);
+  font-weight: 800;
+  font-size: clamp(16px, 2.4vmin, 22px);
+  white-space: nowrap;
+}
+/* A ? beside a game's header line (the house games). */
+.hs__count--hint {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
 }

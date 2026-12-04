@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from 'react';
 import { keepsHalfway } from '../state/halfway';
 import { fmt, useT } from '../i18n';
 import { isles as NL } from '../i18n/nl-isles';
@@ -8,11 +8,11 @@ import type { BoardSpec, StakeSpec } from './ice';
 // The measuring board in IJseiland's research camp: a puzzle about what you read on the glacier.
 //
 // Every stake gave a note with two readings on it: how many stripes stuck out last year, and how many now.
-// The board has a box for each amount the ice went down: 1 stripe, 2 stripes, and so on. Work out for each
-// note how much more sticks out now (compare the two little poles) and drag it to the right box, or tap a
-// note and then a box. Every note shows a dashed line on its pole of now: where the ice was last year. After a
-// wrong box, and once a note hangs, the stripes under that line light up: they came out of the ice this year,
-// so they can be counted. At the end you see that the edge of the glacier melts fastest.
+// The board has a box for each amount the ice went down: 1 stripe, 2 stripes, and so on. Every note shows its
+// pole standing in the ice now, with last year's ice as a see-through layer over it, its top a dashed line.
+// Count the stripes between that line and the ice of now, and drag the note to the box that shows the same
+// (or tap a note and then a box). After a wrong box, and once a note hangs, those stripes light up. At the end
+// you see that the edge of the glacier melts fastest.
 
 type Props = { spec: BoardSpec; onDone: (posted: boolean) => void; debug?: boolean };
 
@@ -27,19 +27,24 @@ keepsHalfway(() => {
 });
 
 /**
- * A little striped pole standing in the ice, `stripes` showing. With `line` a dashed line at that many
- * stripes up (where the ice was last year); with `glow` the stripes below it are lit: they came out of the
- * ice since.
+ * A striped pole standing in the glacier, `stripes` of it above the ice now. Over the ice lies a see-through
+ * layer `melt` stripes high: the ice that was still there last year, its top a dashed line. The stripes beside
+ * that layer came out of the ice this year: counting them says how far the ice went down. With `glow` they are
+ * lit; with `tags` the dashed line and the ice say "last year" and "now".
  */
-function Mini({ stripes, line, glow, faded }: { stripes: number; line?: number; glow?: boolean; faded?: boolean }) {
+function Pole({ stripes, melt, glow, tags }: { stripes: number; melt: number; glow?: boolean; tags?: { before: string; now: string } }) {
   return (
-    <span className={faded ? 'mb__mini is-faded' : 'mb__mini'}>
-      {Array.from({ length: stripes }, (_, k) => {
-        const up = stripes - 1 - k;
-        const lit = !!glow && line !== undefined && up < stripes - line;
-        return <i key={k} className={[up % 2 === 0 && 'is-red', lit && 'is-lit'].filter(Boolean).join(' ')} />;
-      })}
-      {line !== undefined && <em className="mb__line" style={{ bottom: `${((stripes - line) / stripes) * 100}%` }} />}
+    <span className="mb__pole" style={{ '--n': stripes, '--m': melt } as CSSProperties}>
+      <span className="mb__was">{tags && <small>{tags.before}</small>}</span>
+      <span className="mb__stick">
+        {Array.from({ length: stripes + 1 }, (_, k) => {
+          const up = stripes - 1 - k;
+          const freed = up >= 0 && up < melt;
+          return <i key={k} className={[up % 2 === 0 && 'is-red', freed && glow && 'is-lit'].filter(Boolean).join(' ')} />;
+        })}
+      </span>
+      <span className="mb__line" />
+      <span className="mb__ice">{tags && <small>{tags.now}</small>}</span>
     </span>
   );
 }
@@ -159,16 +164,7 @@ export function Board({ spec, onDone, debug }: Props) {
     return (
       <>
         <span className="mb__name">{fmt(b.stake, { n: k.n })}</span>
-        <span className="mb__pair">
-          <span className="mb__reading">
-            <Mini stripes={k.before} faded />
-            <small>{b.before}</small>
-          </span>
-          <span className="mb__reading">
-            <Mini stripes={k.now} line={k.before} glow={glow} />
-            <small>{b.now}</small>
-          </span>
-        </span>
+        <Pole stripes={k.now} melt={meltOf(k)} glow={glow} tags={{ before: b.before, now: b.now }} />
       </>
     );
   };
@@ -196,11 +192,9 @@ export function Board({ spec, onDone, debug }: Props) {
             className={['mb__col', drag?.over === i && 'is-over', shake === i && 'is-shake', chosen !== null && hung[i] < 0 && 'is-open'].filter(Boolean).join(' ')}
             onClick={() => chosen !== null && hang(chosen, i)}
           >
-            {/* How much went down: that many blocks of melted ice. */}
-            <span className="mb__melt">
-              {Array.from({ length: m }, (_, k) => (
-                <i key={k} />
-              ))}
+            {/* How much went down: a pole with that many stripes come out of the ice, like on the notes. */}
+            <span className="mb__head">
+              <Pole stripes={m + 1} melt={m} glow />
             </span>
             <span className="mb__label">{fmt(b.melted, { n: m })}</span>
             {hung[i] >= 0 ? (

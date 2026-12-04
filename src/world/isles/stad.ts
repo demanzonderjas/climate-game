@@ -212,7 +212,7 @@ export const STAD: IsleDef = {
       goal: { x: 1080, y: 905 },
       play: [[925, 760], [1240, 700], [930, 900]],
       kids: [
-        { id: 'noor', x: 990, y: 420, face: 'kid-2', look: { skin: '#ffe0c7', hair: '#f2c94c', shirt: '#4ec3ff', pants: '#3b4f7a', shoes: '#ff6b5e', cut: 'tails' } },
+        { id: 'noor', x: 990, y: 390, face: 'kid-2', look: { skin: '#ffe0c7', hair: '#f2c94c', shirt: '#4ec3ff', pants: '#3b4f7a', shoes: '#ff6b5e', cut: 'tails' } },
         { id: 'sem', x: 1560, y: 1770, face: 'kid-1', look: { skin: '#a8714a', hair: '#1f1611', shirt: '#7bd389', pants: '#55698a', shoes: '#ffffff', cut: 'short', cap: '#ff6b5e' } },
         { id: 'lina', x: 2370, y: 1090, face: 'kid-3', look: { skin: '#e8b48a', hair: '#5a3825', shirt: '#ffd23f', pants: '#6b4f9a', shoes: '#2b1d14', cut: 'bun' } },
       ],

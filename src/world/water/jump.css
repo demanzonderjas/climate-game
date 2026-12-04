@@ -83,7 +83,9 @@
   animation: wjump-pop 1.5s ease-out forwards;
 }
 .wjump__pop.is-bad {
-  background: #ffe9d6;
+  background: var(--wrong-soft);
+  color: var(--wrong-ink);
+  box-shadow: inset 0 0 0 3px var(--wrong), 0 5px 0 rgba(179, 38, 30, 0.25);
 }
 @keyframes wjump-pop {
   0% {
@@ -184,6 +186,11 @@
   --b: #3f8fe8;
   --bd: #2a6cba;
   animation: pulse 0.7s ease-in-out infinite;
+}
+/* Before the run: the run button is the one to press. */
+.wjump__btn--climb.is-on.is-go {
+  --b: var(--green);
+  --bd: var(--green-d);
 }
 .wjump__btn--act.is-on {
   --b: #ff8a3d;

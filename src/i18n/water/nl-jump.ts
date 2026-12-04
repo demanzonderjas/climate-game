@@ -4,6 +4,13 @@ import type { JumpText } from '../../world/water/jumpText';
 // Short sentences: a child of six should be able to read them. Keep nl-jump.ts and en-jump.ts in step.
 
 const text: JumpText = {
+  job: {
+    title: 'Fierljeppen',
+    intro: ['Bij de sloot ligt een rek met lange stokken. Daarmee spring je over het water!', 'Spring over de greppel. En dan over de sloot.'],
+    done: ['Droog over! Zo kwamen boeren vroeger bij hun koeien.', 'Hoe beter het eiland het water aankan, hoe smaller de sloten. Dan spring je makkelijker.'],
+    steps: ['Spring over de greppel', 'Spring over de sloot. Nu klim je zelf!'],
+    labels: ['Slootje springen'],
+  },
   labels: { go: 'Slootje springen' },
   hints: {},
   game: {
@@ -19,17 +26,17 @@ const text: JumpText = {
     row: { one: '1 sloot', many: '{n} sloten op een rij' },
     locked: 'Spring eerst over de sloot hiervoor.',
     isle: {
-      sick: 'Het eiland kan het water nog niet aan. De sloten staan vol en breed. De oevers zijn modder. Glad!',
-      mid: 'Het eiland kan al meer water aan. De sloten worden smaller en de oevers steviger.',
-      well: 'Het eiland kan het water aan. De sloten zijn smal en de oevers stevig. Lekker springen!',
+      sick: 'De sloten zijn breed. De oevers zijn glad!',
+      mid: 'De sloten worden smaller.',
+      well: 'Smalle sloten. Lekker springen!',
     },
     how: {
-      run: 'Ren naar de sloot. Druk op Stok als je op de plank bent. Hoe dichter bij de rand, hoe beter.',
-      climb: 'Klim! Elke tik is een greep hoger. Hoe hoger je zit, hoe verder je komt.',
-      auto: 'Klimmen gaat bij deze sloot vanzelf.',
-      let: 'Laat los als het kruisje groen is. Te vroeg? Plons!',
+      run: 'Tik snel op Ren. Stok op de plank.',
+      climb: 'Klim hoog.',
+      auto: 'Klimmen gaat vanzelf.',
+      let: 'Los bij groen.',
     },
-    keys: 'Met toetsen: spatie voor rennen, stok en los. Pijltje omhoog om te klimmen.',
+    keys: 'Pijltje omhoog: ren en klim. Spatie: stok en los.',
     start: 'Start',
     buttons: { run: 'Ren!', plant: 'Stok!', wait: 'Wacht...', let: 'Los!', climb: 'Klim!', again: 'Nog een keer!', next: 'Verder!' },
     ditch: 'Sloot {n} van {of}',
@@ -37,7 +44,7 @@ const text: JumpText = {
     decimal: ',',
     flag: '{m} m',
     pops: {
-      early: 'Te vroeg! Wacht op de plank.',
+      early: 'Te vroeg! Je stok zit vast.',
       plant: ['Stok erin!', 'Mooi gezet!', 'Precies op de rand!'],
       top: 'Helemaal boven!',
       over: 'Nu mag je los!',
@@ -49,6 +56,7 @@ const text: JumpText = {
       now: 'Nu!',
     },
     why: {
+      plant: 'Te vroeg op Stok. Je stok bleef in het gras steken. Wacht tot je op de plank bent.',
       edge: 'Je rende de sloot in. Druk op Stok als je op de plank bent.',
       early: 'Te vroeg los. Wacht tot het kruisje groen is.',
       low: 'Je zat niet hoog genoeg. Klim hoger, dan kom je verder.',

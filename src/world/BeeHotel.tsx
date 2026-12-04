@@ -3,6 +3,7 @@ import { Art } from '../components/Art';
 import { fmt, useT } from '../i18n';
 import { isles as NL } from '../i18n/nl-isles';
 import { play, type SoundName } from '../lib/sound';
+import { HintButton, move, spot, useDemo } from './useDemo';
 
 // Inside the insect hotel on Boereneiland: the hotel opens up like a doll's house. Its six rooms have the
 // lights off, and you only see a shadow. Tap a room: the light goes on and whoever lives there says hello
@@ -82,6 +83,8 @@ export function BeeHotel({ onDone }: Props) {
         hear(who);
         setMisses((k) => k + 1);
         setSay(`${reply} ${h.askAgain}`);
+        // The second miss: the right rooms light up, and the hand taps one.
+        if (misses + 1 === 2) show(roomTap(rooms.findIndex((k) => EATS_APHIDS.includes(k))));
       }
       return;
     }
@@ -126,16 +129,36 @@ export function BeeHotel({ onDone }: Props) {
     };
   }, [rooms]);
 
+  // The hand shows how: a tap on a dark room. For the question, the ? lights up who eats aphids and taps one.
+  const roomTap = (k: number) => (k < 0 ? null : move(spot(`[data-room="${k}"]`)));
+  const { show, ghost } = useDemo(phase === 'meet' ? 'meet' : null, () => roomTap(taps.findIndex((k) => k === 0)));
+  const hint = () => {
+    play('chime');
+    if (phase === 'ask') {
+      setMisses((k) => Math.max(k, 2));
+      setSay(h.ask);
+      show(roomTap(rooms.findIndex((who) => EATS_APHIDS.includes(who))));
+      return;
+    }
+    setSay(h.intro);
+    // Everyone met already: the room with more to hear.
+    const dark = taps.findIndex((k) => k === 0);
+    show(roomTap(dark >= 0 ? dark : taps.findIndex((k, i) => k < (h.residents[rooms[i]]?.length ?? 0))));
+  };
+
   return (
     <div className="bh">
       <header className="cp__head bh__head">
         <h2>{h.title}</h2>
-        <button className="icon-btn" onClick={onDone} aria-label={h.back}>
-          ✕
-        </button>
+        <span className="ic__btns">
+          {phase !== 'end' && <HintButton onClick={hint} label={t.common.hint} />}
+          <button className="icon-btn" onClick={onDone} aria-label={h.back}>
+            ✕
+          </button>
+        </span>
       </header>
 
-      <p className="cp__say bh__say" key={say}>
+      <p className={phase === 'ask' && misses > 0 && say.endsWith(h.askAgain) ? 'cp__say bh__say is-bad' : 'cp__say bh__say'} key={say}>
         {say}
       </p>
 
@@ -166,6 +189,7 @@ export function BeeHotel({ onDone }: Props) {
               style={{ left: `${x}%`, top: `${y}%`, width: `${w}%`, height: `${ht}%` }}
               onPointerDown={() => tap(i)}
               aria-label={lit ? who : '?'}
+              data-room={i}
             >
               {who === 'spinnetje' && <span className="bh__thread" />}
               <span key={jumping ? hop!.n : 'still'} className={['bh__who', `bh__who--${who}`, jumping && 'is-hop'].filter(Boolean).join(' ')}>
@@ -210,6 +234,7 @@ export function BeeHotel({ onDone }: Props) {
           </button>
         )}
       </div>
+      {ghost}
     </div>
   );
 }

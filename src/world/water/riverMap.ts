@@ -1,10 +1,11 @@
 import type { P } from '../geo';
+import { by, s, sp, W_RIVER } from './spread';
 import type { WaterThing } from './kit';
 
 // Where everything of this layer stands, and what it needs: plain data, no engine (scripts/check-isles.ts reads it too).
 // Job 6 of docs/waterland-plan.md: room for the river: the sand table, the side channel, the sheep to the mound, the inlet.
 //
-// All of it lies in the floodplain, between the dike (its crest along y≈1245) and the river (y≈1490):
+// All of it lies in the floodplain, between the dike (its crest along y≈1245) and the river (y≈1490), in plan units (./spread.ts):
 //
 //     ═════════════════════ the dike ═══════════════════ path ════════════
 //      the mound                                           ║   sand table
@@ -16,11 +17,11 @@ import type { WaterThing } from './kit';
 export const RIVER_NEED = 11;
 
 /** The water board's sand table, east of the path, at the foot of the dike. */
-export const RIVER_TABLE: P = [1500, 1330];
+export const RIVER_TABLE: P = sp(1500, 1330);
 export const RIVER_TABLE_H = 92;
 
 /** Where the digger's spade stands in the ground until you take it. */
-export const RIVER_SPADE: P = [1336, 1346];
+export const RIVER_SPADE: P = sp(1336, 1346);
 export const RIVER_SPADE_H = 62;
 
 /**
@@ -28,15 +29,16 @@ export const RIVER_SPADE_H = 62;
  * (west). Nine points, so eight stretches to dig.
  */
 export const RIVER_COURSE: P[] = [
-  [1310, 1424],
-  [1262, 1380],
-  [1196, 1354],
-  [1126, 1343],
-  [1056, 1340],
-  [986, 1343],
-  [916, 1354],
-  [850, 1380],
-  [806, 1428],
+  // Its two ends lie in the river's bank, so they are a step from the river and not spread out.
+  [s(1310), W_RIVER - 71],
+  sp(1262, 1380),
+  sp(1196, 1354),
+  sp(1126, 1343),
+  sp(1056, 1340),
+  sp(986, 1343),
+  sp(916, 1354),
+  sp(850, 1380),
+  [s(806), W_RIVER - 67],
 ];
 /** Half the width of the channel. */
 export const RIVER_CHANNEL_HALF = 17;
@@ -52,19 +54,19 @@ export const RIVER_GATE_H = 60;
 
 /** The sheep in the floodplain: where they graze at first (between the channel and the river). */
 export const RIVER_SHEEP: P[] = [
-  [962, 1392],
-  [1014, 1404],
-  [1066, 1390],
-  [1112, 1402],
+  sp(962, 1392),
+  sp(1014, 1404),
+  sp(1066, 1390),
+  sp(1112, 1402),
 ];
 export const RIVER_SHEEP_H = 46;
 /** The mound (the patch at 640, 1345), and where each sheep stands on it. */
-export const RIVER_MOUND: P = [640, 1345];
+export const RIVER_MOUND: P = sp(640, 1345);
 export const RIVER_MOUND_SPOTS: P[] = [
-  [598, 1338],
-  [650, 1352],
-  [694, 1336],
-  [618, 1374],
+  by(RIVER_MOUND, -42, -7),
+  by(RIVER_MOUND, 10, 7),
+  by(RIVER_MOUND, 54, -9),
+  by(RIVER_MOUND, -22, 29),
 ];
 
 /** The pictures this layer uses: the engine loads them, the check makes sure they exist. */

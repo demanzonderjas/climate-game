@@ -79,10 +79,53 @@
   white-space: nowrap;
   animation: pop 0.3s ease-out;
 }
-/* While the can is being dragged, the trays that still want water show it. */
-.wsponge-pour__tray.is-open {
-  outline: 4px dashed rgba(255, 255, 255, 0.9);
-  outline-offset: 2px;
+/* Pointing counts only on the tray's picture and its name, not on the air above it (see .wsponge-pour__hit). */
+.wsponge-pour__tray {
+  pointer-events: none;
+}
+.wsponge-pour__hit {
+  fill: transparent;
+  pointer-events: all;
+}
+.wsponge-pour__name {
+  pointer-events: auto;
+  transition: transform 0.18s ease-out, background-color 0.18s ease-out;
+}
+.wsponge-pour__pic,
+.wsponge-pour__tray {
+  transition: transform 0.18s ease-out, opacity 0.18s ease-out, filter 0.18s ease-out;
+}
+/* The tray under the mouse (or under the dragged can) rises and gets a sunny outline round its picture;
+   its name lights up, and the other trays step back. */
+.wsponge-pour__tray.is-over {
+  animation: none;
+  transform: translateY(-6px) scale(1.04);
+}
+.wsponge-pour__tray.is-over .wsponge-pour__pic {
+  filter: drop-shadow(3px 0 0 var(--sun)) drop-shadow(-3px 0 0 var(--sun)) drop-shadow(0 3px 0 var(--sun)) drop-shadow(0 -3px 0 var(--sun));
+}
+.wsponge-pour__tray.is-over .wsponge-pour__name {
+  background: var(--sun);
+  transform: scale(1.15);
+}
+.wsponge-pour__bench.has-over .wsponge-pour__tray:not(.is-over) {
+  opacity: 0.6;
+}
+@media (hover: hover) {
+  .wsponge-pour__bench.is-live .wsponge-pour__tray:hover {
+    animation: none;
+    transform: translateY(-6px) scale(1.04);
+  }
+  .wsponge-pour__bench.is-live .wsponge-pour__tray:hover .wsponge-pour__pic {
+    filter: drop-shadow(3px 0 0 var(--sun)) drop-shadow(-3px 0 0 var(--sun)) drop-shadow(0 3px 0 var(--sun)) drop-shadow(0 -3px 0 var(--sun));
+  }
+  .wsponge-pour__bench.is-live .wsponge-pour__tray:hover .wsponge-pour__name {
+    background: var(--sun);
+    transform: scale(1.15);
+  }
+  .wsponge-pour__bench.is-live:has(.wsponge-pour__tray:hover) .wsponge-pour__tray:not(:hover) {
+    opacity: 0.6;
+  }
 }
 .wsponge-pour__bench.is-guess .wsponge-pour__tray,
 .wsponge-pour__bench.is-ask .wsponge-pour__tray {
@@ -364,10 +407,10 @@
   pointer-events: none;
 }
 .wsponge-plan__cell.is-tree .art {
+  /* The tree stays inside its own square: it does not grow over the bed or tile above it. */
   position: relative;
-  width: 125%;
-  height: 125%;
-  margin-top: -40%;
+  width: 88%;
+  height: 88%;
   pointer-events: none;
 }
 .wsponge-plan__cell.is-tree {
@@ -570,4 +613,171 @@
     min-height: 48px;
     font-size: 1.05rem;
   }
+}
+
+/* ---------- The flower sudoku: the potting table with its grid, the row of flowers beside or under it ---------- */
+.wsponge-flowers {
+  --chrome: 330px;
+  --spot: min(calc((100vw - 60px) / var(--n)), calc((100dvh - var(--chrome)) / var(--n)), 120px);
+}
+.wsponge-flowers__main {
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+}
+/* The potting table: a wooden top with the grid of earth on it. */
+.wsponge-flowers__table {
+  padding: calc(var(--spot) * 0.14);
+  border-radius: 22px;
+  background: linear-gradient(#c98f55, #a8703d);
+  border: 3px solid var(--ink);
+  box-shadow: 0 7px 0 rgba(31, 51, 80, 0.25);
+}
+.wsponge-flowers__board {
+  display: grid;
+  grid-template-columns: repeat(var(--n), var(--spot));
+  grid-template-rows: repeat(var(--n), var(--spot));
+  border: 3px solid var(--ink);
+  border-radius: 12px;
+  overflow: hidden;
+  background: #6e5034;
+}
+/* Every spot is a little bed of earth; in the bigger grids a thicker line marks the blocks of four. */
+.wsponge-flowers__spot {
+  position: relative;
+  padding: 0;
+  border: 0;
+  border-right: 2px solid rgba(31, 51, 80, 0.45);
+  border-bottom: 2px solid rgba(31, 51, 80, 0.45);
+  background: radial-gradient(ellipse 38% 26% at 50% 72%, #5a3f26 0 98%, transparent), #8a6238;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+.wsponge-flowers__spot:nth-child(2n of .wsponge-flowers__spot) {
+  background-color: #84603a;
+}
+.has-blocks .wsponge-flowers__spot:nth-child(4n + 2) {
+  border-right: 4px solid var(--ink);
+}
+.has-blocks .wsponge-flowers__spot:nth-child(n + 5):nth-child(-n + 8) {
+  border-bottom: 4px solid var(--ink);
+}
+.wsponge-flowers__spot .art {
+  width: 86%;
+  height: 86%;
+  object-fit: contain;
+  pointer-events: none;
+}
+/* The flowers that were there from the start stand on a lighter bed, so you see which ones you set. */
+.wsponge-flowers__spot.is-given {
+  background-color: #9c7a52;
+  cursor: default;
+}
+.wsponge-flowers__spot.is-open::after {
+  content: '';
+  position: absolute;
+  inset: 22%;
+  border-radius: 50%;
+  border: 3px dashed rgba(255, 240, 220, 0.55);
+}
+.wsponge-flowers__spot.is-target::after {
+  border-color: rgba(255, 255, 255, 0.95);
+  animation: bob 1.2s ease-in-out infinite;
+}
+.wsponge-flowers__spot.is-fresh .art {
+  animation: pop 0.35s ease-out;
+}
+.wsponge-flowers__spot.is-shake .art {
+  animation: shake 0.4s;
+}
+.wsponge-flowers__spot.is-shake {
+  box-shadow: inset 0 0 0 4px #e8574a;
+}
+.wsponge-flowers__spot.is-help::after {
+  border-color: #ffe14d;
+  border-style: solid;
+}
+.wsponge-flowers.is-done .wsponge-flowers__spot .art {
+  animation: bob 1.4s ease-in-out infinite;
+}
+/* The row of flowers you drag from. */
+.wsponge-flowers__tray {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(8px, 2.4vw, 22px);
+  flex-wrap: wrap;
+  min-height: 96px;
+  margin-bottom: calc(env(safe-area-inset-bottom) + 4px);
+}
+.wsponge-flowers__src {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 4px 10px 6px;
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.9);
+  border: 3px solid var(--ink);
+  box-shadow: 0 5px 0 rgba(31, 51, 80, 0.2);
+  touch-action: none;
+  cursor: grab;
+  color: var(--ink);
+  font-family: var(--display);
+  font-weight: 600;
+  font-size: clamp(13px, 2vmin, 19px);
+  line-height: 1.1;
+  min-width: clamp(70px, 12vmin, 110px);
+}
+.wsponge-flowers__src .art {
+  width: clamp(52px, 10vmin, 88px);
+  height: clamp(52px, 10vmin, 88px);
+  object-fit: contain;
+}
+.wsponge-flowers__src.is-lifted {
+  opacity: 0.5;
+}
+.wsponge-flowers__src.is-chosen {
+  background: #fff6c8;
+  transform: translateY(-4px);
+  box-shadow: 0 0 0 4px #ffd23f, 0 5px 0 rgba(31, 51, 80, 0.2);
+}
+.wsponge-flowers__src.is-help {
+  animation: bob 1s ease-in-out infinite;
+  box-shadow: 0 0 0 4px #ffe14d, 0 5px 0 rgba(31, 51, 80, 0.2);
+}
+.wsponge-flowers__crate {
+  width: clamp(80px, 16vmin, 140px);
+  height: clamp(80px, 16vmin, 140px);
+  object-fit: contain;
+  animation: pop 0.4s ease-out;
+}
+.wsponge-flowers .wsponge-flowers__ghost {
+  width: calc(var(--spot) * 0.85);
+  height: calc(var(--spot) * 0.85);
+}
+@media (min-aspect-ratio: 4/3) {
+  .wsponge-flowers {
+    --chrome: 230px;
+    --spot: min(calc((100vw - 340px) / var(--n)), calc((100dvh - var(--chrome)) / var(--n)), 130px);
+  }
+  .wsponge-flowers__main {
+    flex-direction: row;
+    gap: clamp(16px, 4vw, 56px);
+  }
+  .wsponge-flowers__tray {
+    flex-direction: column;
+    flex-wrap: nowrap;
+    margin-bottom: 0;
+  }
+}
+/* A bed or tile being dragged out of its square: what stays behind is faint. */
+.wsponge-plan__cell.is-lifted > * {
+  opacity: 0.35;
 }

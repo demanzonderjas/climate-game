@@ -1,10 +1,11 @@
 import { fmt, type Strings } from '../i18n';
 import { isles as NL } from '../i18n/nl-isles';
 import { play, type Ground } from '../lib/sound';
-import { drawPerson, playerKid } from './doll';
-import { drawPier, ellipse, INK } from './draw';
+import { dollTall, drawPerson, faceOf, playerKid } from './doll';
+import { drawPier, ellipse, INK, type Look } from './draw';
 import type { Circle, Hud, Inter, IsleAct, Offer, Place, Poke } from './engine';
 import type { P } from './geo';
+import { drawRidge, type Ridge } from './rise';
 import { IsleEngine } from './isle';
 import { count } from './isles/progress';
 import type { Basin, IsleDef, WaterDef, WaterTask, WaterText } from './isles/types';
@@ -12,6 +13,10 @@ import type { Style } from './looks';
 import type { WaterThing } from './water/kit';
 import { toLine, watersOf, type Waters } from './waterGeo';
 import { fadeOf, type Wx } from './weather';
+
+/** How high the dike stands (the child is 75 tall), and how far its foot reaches from the middle of its crest. */
+const DIKE_RISE = 56;
+const DIKE_FOOT = 62;
 
 // Waterland's own engine. On top of an ordinary island it has water that moves with the weather: a river
 // that swells in a storm and shrinks in a hot spell, ditches that fill and run dry, a sea that a storm
@@ -44,6 +49,10 @@ export type PoleSpec = { kid: string };
 export type MeterSpec = { kind: 'rain' | 'temp'; value: number; usual: number; again: boolean };
 /** The weather diary: the page to open at (0 or 1), and whether both were done before. */
 export type BookSpec = { from: number; again: boolean };
+/** The branch jam screen: which branch it is (so it always lies the same) and how many branches are in its jam. */
+export type JamSpec = { seed: number; n: number };
+/** How long a branch takes to come out of the water and swing into the punt, in the world (seconds). */
+const LIFT_T = 1.1;
 /** How many pages the weather diary has. */
 export const BOOK_PAGES = 2;
 /** What the rain gauge holds after the last shower and what an ordinary shower gives (mm); the week's warmest day, and from where a day is called tropical (degrees). */
@@ -62,6 +71,8 @@ const PUNT_UP_H = 108;
 /** A branch that drifted in: how big, and from how far the punt reaches it. */
 const DRIFT_H = 46;
 const DRIFT_REACH = 120;
+/** A branch lies across the whole waterway: the punt stops this far before it (past its own half), close enough to fish it out. */
+const DRIFT_STOP = 16;
 /**
  * The punt's picture (320 × 320, the keel at row 205) shows a little of its inside: the far rim, then the
  * dark inside, then the near rim. `rail` is the top of the near rim from end to end, in picture pixels:
@@ -83,6 +94,8 @@ const LAND_NEAR = 46;
 const CANAL_END = 60;
 /** What you can do without getting out of the punt first. */
 const AFLOAT = new Set(['moor', 'lever', 'fish']);
+/** How far past the bank a tap from the punt still means "sail there", not "step out there". */
+const SHORE_TAP = 40;
 /** Half the punt, for what it bumps into: a closed bridge stops it here. Lengthways, and seen from behind. */
 const HULL = 70;
 const HULL_TALL = 54;
@@ -109,7 +122,7 @@ type Way = 'e' | 'w' | 'n' | 's';
  * punt goes through). `reach` is the waterway under it, `at` its middle along that waterway and `half` half
  * its width along it. (x, y, w, h) is its deck lying down; (cx, cy) the middle of that.
  */
-type Bridge = { i: number; reach: Reach; at: number; half: number; x: number; y: number; w: number; h: number; cx: number; cy: number; lever: P; open: number; want: boolean; pulled: number };
+type Bridge = { i: number; reach: Reach; at: number; half: number; x: number; y: number; w: number; h: number; cx: number; cy: number; lever: P; open: number; want: boolean; pulled: number; foot?: boolean };
 
 /** Where the weather wants everything: the river, the ditches and the sea (0 empty, 1 to the brim), how hard it rains and how dry the ground gets. */
 export type Levels = { river: number; ditch: number; sea: number; rain: number; dry: number };
@@ -176,6 +189,8 @@ export class WaterBase extends IsleEngine {
   protected wt: WaterText;
   protected riverPath = new Path2D();
   protected dikePath = new Path2D();
+  /** The dike as raised ground: what stands on it stands higher (rise.ts). */
+  protected dikeRidge!: Ridge;
   protected ditchPath = new Path2D();
   protected canalPath = new Path2D();
   /** The dike canal, where job 1 is: how far south it lies, from where to where, and half its width. */
@@ -185,6 +200,8 @@ export class WaterBase extends IsleEngine {
   protected sv: WaterSave;
   /** In the punt; the waterway it is on, how fast it goes along it, and which way it points (kept while it lies still). */
   protected punting = false;
+  /** While looking what the pointer is on: leave stepping out of it (see findHover). */
+  private noMoor = false;
   private reach: Reach;
   private puntV = 0;
   private way: Way = 'w';
@@ -205,6 +222,10 @@ export class WaterBase extends IsleEngine {
   protected tidy: WaterTask | null = null;
   /** Which instrument the meter screen is open for. */
   protected meterKind: 'rain' | 'temp' = 'rain';
+  /** The drifting branch whose jam screen is open. */
+  protected jamAt = -1;
+  /** Branches being lifted out of the water into the punt: from where, and since when. */
+  protected lifts: { x: number; y: number; t0: number; flip: boolean }[] = [];
   /** Where everything is now; `null` until the first weather is known, so nothing has to rise from empty. */
   protected lv: Levels | null = null;
   /** How full each low place is (0-1), in the order of the island's basins. */
@@ -258,6 +279,7 @@ export class WaterBase extends IsleEngine {
     const trace = (path: Path2D, line: P[]) => line.forEach(([x, y], i) => (i ? path.lineTo(x, y) : path.moveTo(x, y)));
     trace(this.riverPath, this.waters.river);
     trace(this.dikePath, this.waters.dike);
+    this.dikeRidge = { line: this.waters.dike, foot: DIKE_FOOT, top: 0.35, most: DIKE_RISE * 1.1, rise: (x) => this.dikeHeight(x) };
     this.wd.ditches.forEach((d, i) => trace(this.wd.canal.ditches.includes(i) ? this.canalPath : this.ditchPath, d));
 
     // No grass tufts in the water, and no flowers planted in it: the water counts as a path for that.
@@ -317,6 +339,20 @@ export class WaterBase extends IsleEngine {
   }
 
   /** Something to do at a place: `op` comes back in `isleAct` (prefix it with your task: 'sponge.lift'). */
+  /**
+   * Somebody of a job who is just about (a school child, a walker in the dunes): you can still have a chat, like
+   * with the people walking about on Stadseiland. `id` is what `passerby` knows them by; drawn `scale` times as big.
+   */
+  protected offerChat(offer: Offer, id: string, x: number, y: number, look: Look, scale = 1) {
+    if (this.s.carry || this.punting) return;
+    offer('isle', x, y, 58, { isle: { op: 'chat', job: -1, id, label: this.t.world.actions.talk, art: faceOf(look), tall: (dollTall(look) + 6) * scale, person: true } });
+  }
+
+  /** Are you talking with this person (see `offerChat`), or on your way to? Then they stand still. */
+  protected chattingWith(id: string): boolean {
+    return (this.dialog?.who === id) || this.want?.split('|')[9] === id;
+  }
+
   protected offerIsle(offer: Offer, x: number, y: number, range: number, op: string, label: string, art: string, tall: number, extra: Partial<IsleAct> = {}) {
     offer('isle', x, y, range, { isle: { op, job: this.active(), label, art, tall, wide: this.artWide(art, tall), ...extra } });
   }
@@ -502,11 +538,24 @@ export class WaterBase extends IsleEngine {
     return this.bridges.find((b) => b.reach === r && b.open < 0.92 && Math.abs(along - b.at) < b.half + this.puntHull(r));
   }
 
+  /** Where along this waterway a drifting branch lies that the punt would run into here, if any. */
+  private driftAt(r: Reach, along: number): number | undefined {
+    for (const i of this.sv.drift) {
+      const [x, y] = this.wd.drift[i];
+      const [d, off] = this.puntAlong(r, x, y);
+      if (Math.abs(off) < 40 && Math.abs(along - d) < this.puntHull(r) + DRIFT_STOP) return d;
+    }
+    return undefined;
+  }
+
   /** The bridges go up and down, and come down again by themselves once the punt is through or tied up. */
   private bridgesOn(dt: number) {
     for (const b of this.bridges) {
-      if (b.want && (!this.punting || Math.hypot(this.p.x - b.cx, this.p.y - b.cy) > BRIDGE_CLEAR)) {
+      // Lifted from the bank it stays up until you pull the lever again or walk away; lifted from the punt it
+      // comes down as soon as you step out.
+      if (b.want && ((!this.punting && !b.foot) || Math.hypot(this.p.x - b.cx, this.p.y - b.cy) > BRIDGE_CLEAR)) {
         b.want = false;
+        b.foot = false;
         b.pulled = this.time;
         if (this.onScreen(b.cx, b.cy)) this.sfx('creak', b.cx, b.cy, 900, { dur: BRIDGE_T });
       }
@@ -635,6 +684,17 @@ export class WaterBase extends IsleEngine {
         this.hint(this.wt.hints.bridgeShut ?? '');
       }
     }
+    // So does a branch drifting in the water: it lies right across. Fish it out first (backing away is fine).
+    const d = this.driftAt(r, next);
+    if (d !== undefined && Math.abs(next - d) < Math.abs(a - d)) {
+      next = a;
+      if (this.time > this.bumpedAt + 4) {
+        this.bumpedAt = this.time;
+        play('thump');
+        play('rustle', { at: 0.05 });
+        this.hint(this.wt.hints.driftShut ?? '');
+      }
+    }
     if (next === a) this.puntV = 0;
     this.puntPoint(r, Math.abs(this.puntV) > 8 ? this.puntV : step / dt);
     [p.x, p.y] = this.puntSpot(r, next);
@@ -699,7 +759,8 @@ export class WaterBase extends IsleEngine {
   protected override route(tx: number, ty: number): [number, number][] {
     if (!this.punting) return super.route(tx, ty);
     const to = this.puntNear(tx, ty);
-    this.ashore = to.far > this.canal.half + 6 ? { x: tx, y: ty, hx: to.at[0], hy: to.at[1], want: null, px: this.p.x, py: this.p.y, since: this.time } : null;
+    // A tap near the water counts as the water: only a tap well onto the land means stepping out there.
+    this.ashore = to.far > this.canal.half + SHORE_TAP ? { x: tx, y: ty, hx: to.at[0], hy: to.at[1], want: null, px: this.p.x, py: this.p.y, since: this.time } : null;
     return [...this.puntVia(this.reach, to.reach), to.at];
   }
 
@@ -707,9 +768,30 @@ export class WaterBase extends IsleEngine {
     return this.punting ? 'punt' : super.riding();
   }
 
+  /**
+   * Stepping out is pointed at on the punt itself, not on the water around it (the engine gives a thing some
+   * room around it): a tap beside the punt means sailing there. Inside the punt: the boat as it lies.
+   */
+  protected override findHover(wx: number, wy: number, room = 1): Inter | null {
+    const best = super.findHover(wx, wy, room);
+    if (best?.isle?.op !== 'moor') return best;
+    const dx = Math.abs(wx - this.p.x);
+    const dy = wy - this.p.y;
+    const on = this.reach.tall ? dx <= 22 * room && Math.abs(dy) <= PUNT_UP_H / 2 : dx <= (PUNT_H / 2) * room && dy >= -70 && dy <= 12;
+    if (on) return best;
+    this.noMoor = true;
+    try {
+      return super.findHover(wx, wy, room);
+    } finally {
+      this.noMoor = false;
+    }
+  }
+
   protected override beforeAction(a: Inter) {
     const op = a.kind === 'isle' ? a.isle?.op : undefined;
     if (this.punting && (!op || !AFLOAT.has(op))) this.moor([a.x, a.y]);
+    // Done from the punt (the lever, a branch): the way there was on the water, so no stepping out after it.
+    if (this.punting && op && AFLOAT.has(op)) this.ashore = null;
     if (!this.punting) super.beforeAction(a);
   }
 
@@ -743,14 +825,20 @@ export class WaterBase extends IsleEngine {
     // And held up by a closed bridge, its lever does.
     const [here] = this.puntAlong(this.reach, this.p.x, this.p.y);
     const held = this.punting && this.bridges.some((b) => b.reach === this.reach && !b.want && b.open < 0.92 && Math.abs(here - b.at) < b.half + this.puntHull(b.reach) + 40 && (b.at - here) * (this.way === 'e' || this.way === 's' ? 1 : -1) > 0);
-    if (this.punting && !this.p.moving && !catchable && !held) isle(this.p.x, this.p.y, 60, 'moor', L.moor, 'punter', 70, { wide: PUNT_H / 2 });
+    // Pointed at by the punt itself, the way it lies: on a north-south waterway it is long and narrow, and
+    // the water beside it is for sailing on, not stepping out.
+    if (this.punting && !this.p.moving && !catchable && !held && !this.noMoor) {
+      if (this.reach.tall) isle(this.p.x, this.p.y + PUNT_UP_H / 2 - 6, 70, 'moor', L.moor, 'punter', PUNT_UP_H - 12, { wide: 22 });
+      else isle(this.p.x, this.p.y, 60, 'moor', L.moor, 'punter', 70, { wide: PUNT_H / 2 });
+    }
     // The lever of a bridge that is down: from the punt it opens the bridge, even from a little way off.
-    // Only the bridge ahead: with one behind you, stepping out is what you want.
+    // Only the bridge ahead: with one behind you, stepping out is what you want. On foot it lifts the bridge
+    // and lets it down again.
     for (const b of this.bridges) {
-      if (b.want) continue;
+      if (b.want && this.punting) continue;
       const [a] = this.puntAlong(b.reach, this.p.x, this.p.y);
       const ahead = b.reach === this.reach && (b.at - a) * (this.way === 'e' || this.way === 's' ? 1 : -1) > 0;
-      if (!this.punting || ahead) isle(b.lever[0], b.lever[1], this.punting ? LEVER_REACH : 56, 'lever', L.lever ?? '', 'hendel', LEVER_H, { i: b.i });
+      if (!this.punting || ahead) isle(b.lever[0], b.lever[1], this.punting ? LEVER_REACH : 56, 'lever', (b.want ? L.leverDown : L.lever) ?? '', 'hendel', LEVER_H, { i: b.i });
     }
     // Branches that drifted into the water: fished out from the punt. (On foot you only hear that.)
     for (const i of sv.drift) {
@@ -761,9 +849,14 @@ export class WaterBase extends IsleEngine {
       const [rx, ry] = wd.rack;
       if (!sv.jacket) isle(rx, ry, 70, 'jacket', L.jacket, 'zwemvest', RACK_H);
       // No stepping in without a life jacket: until you have one, the punt just lies there.
-      if (!this.punting && sv.jacket) isle(sv.punt[0], sv.punt[1], 84, 'board', L.board, 'punter', PUNT_TALL, { wide: PUNT_H / 2 });
+      if (!this.punting && sv.jacket) {
+        const b = this.puntBox();
+        isle(b.x, b.y, 84, 'board', L.board, b.art, b.h, { wide: b.wide, pic: b.pic });
+      }
+      // The height pole on its islet: from the bank across the water it is out of reach. In the punt a tap on it
+      // sails there and steps out onto the islet.
       const [px, py] = wd.pole;
-      isle(px, py, 80, 'pole', L.pole, 'peilpaal', POLE_H);
+      if (this.punting || this.onIslet()) isle(px, py, 80, 'pole', L.pole, 'peilpaal', POLE_H);
     }
     // The weather station, and the diary on opa Koos's table.
     if (this.reachedTask('weather')) {
@@ -800,15 +893,16 @@ export class WaterBase extends IsleEngine {
       case 'lever': {
         const b = this.bridges.find((k) => k.i === act.i);
         if (!b) return;
-        b.pulled = this.time;
-        this.poked.set(`lever${b.i}`, { t0: this.time, how: 'shake' });
-        // On foot there is nothing to open it for: the bridge is how you get across.
-        if (!this.punting) {
-          this.face(b.lever[0], b.lever[1]);
+        this.face(b.lever[0], b.lever[1]);
+        // Not with you (or the punt) still standing on it.
+        if (!b.want && this.onBridge(b, this.p.x, this.p.y, 14)) {
           play('clunk');
           return this.hint(H.leverFoot ?? '');
         }
-        b.want = true;
+        b.pulled = this.time;
+        this.poked.set(`lever${b.i}`, { t0: this.time, how: 'shake' });
+        b.want = !b.want;
+        b.foot = b.want && !this.punting;
         // The lever, and the bridge groaning as it lifts.
         play('clunk');
         play('creak', { at: 0.1, dur: BRIDGE_T });
@@ -823,16 +917,11 @@ export class WaterBase extends IsleEngine {
           this.face(x, y);
           return this.hint(H.fishFoot ?? '');
         }
-        sv.drift = sv.drift.filter((k) => k !== i);
-        play('splash');
-        for (const big of [1.4, 2.2]) this.rings.push({ x, y: y + 4, t0: this.time, big });
-        const left = sv.drift.length;
-        if (!left) {
-          this.note(H.allClear ?? '');
-          this.earn(2, x, y - 40);
-        } else this.note(fmt((left === wd.drift.length - 1 ? H.fishWhy : H.fished) ?? '', { n: left }));
-        this.save();
-        return;
+        // Up close: the jam of branches, to hook out one by one (DriftJam.tsx).
+        this.face(x, y);
+        this.jamAt = i;
+        play('tap');
+        return this.onPlace('jam');
       }
       case 'moor':
         this.moor();
@@ -840,8 +929,8 @@ export class WaterBase extends IsleEngine {
       case 'pole': {
         const [x, y] = wd.pole;
         this.face(x, y);
-        // The ride comes first: that is how you get to know the canal.
-        if (!sv.landed) return this.hint(H.poleLater ?? '');
+        // It stands on the islet: the ride there comes first, and that is how you get to know the canal.
+        if (!sv.landed || !this.onIslet()) return this.hint(H.poleLater ?? '');
         play('tap');
         return this.onPlace('pole');
       }
@@ -866,6 +955,25 @@ export class WaterBase extends IsleEngine {
     }
   }
 
+  /**
+   * The punt where you left it, as a box to tap or point at: where it stands, how high and half how wide it is.
+   * On a waterway that runs north-south it lies lengthwise, so it is narrow and tall (as drawn in `drawJobs`).
+   */
+  private puntBox(): { art: string; x: number; y: number; h: number; wide: number; pic?: { art: string; h: number } } {
+    const [x, y] = this.sv.punt;
+    const r = this.puntNear(x, y).reach;
+    // Drawn from half its length below where it lies to half its length above (flipped when it came going south).
+    // Lengthwise it gets an outline of its own picture.
+    if (r.tall) return { art: 'punter-op', x, y: this.puntLies(r, y) + PUNT_UP_H / 2, h: PUNT_UP_H, wide: 22, pic: { art: 'punter-op', h: PUNT_UP_H } };
+    return { art: 'punter', x, y, h: PUNT_TALL, wide: PUNT_H / 2 };
+  }
+
+  /** Standing on the islet of the height pole (with a little room: its bank counts too). */
+  private onIslet(): boolean {
+    const il = this.wd.islet;
+    return ((this.p.x - il.x) / (il.rx + 16)) ** 2 + ((this.p.y - il.y) / (il.ry + 16)) ** 2 <= 1;
+  }
+
   // ---------- the learning screens ----------
 
   poleSpec(): PoleSpec {
@@ -884,6 +992,33 @@ export class WaterBase extends IsleEngine {
   meterSpec(): MeterSpec {
     const rain = this.meterKind === 'rain';
     return { kind: this.meterKind, value: rain ? RAIN_MM : TEMP_C, usual: rain ? RAIN_USUAL : TEMP_TROPICAL, again: rain ? this.sv.rain : this.sv.temp };
+  }
+
+  jamSpec(): JamSpec {
+    return { seed: this.jamAt, n: 4 + (this.jamAt % 2) };
+  }
+
+  /** The branch jam screen closed: `ok` when every branch is in the punt. Then the branch comes out of the water here too. */
+  jamDone(ok: boolean) {
+    const sv = this.sv;
+    const wd = this.wd;
+    const i = this.jamAt;
+    this.jamAt = -1;
+    if (!ok || !sv.drift.includes(i)) return;
+    const [x, y] = wd.drift[i];
+    const H = this.wt.hints;
+    sv.drift = sv.drift.filter((k) => k !== i);
+    this.lifts.push({ x, y, t0: this.time, flip: i % 2 === 1 });
+    play('splash');
+    play('drip', { at: 0.3 });
+    play('thump', { at: LIFT_T - 0.1 });
+    for (const big of [1.4, 2.2]) this.rings.push({ x, y: y + 4, t0: this.time, big });
+    const left = sv.drift.length;
+    if (!left) {
+      this.note(H.allClear ?? '');
+      this.earn(2, x, y - 40);
+    } else this.note(fmt((left === wd.drift.length - 1 ? H.fishWhy : H.fished) ?? '', { n: left }));
+    this.save();
   }
 
   /** An instrument screen closed: `ok` when it was read right. */
@@ -939,8 +1074,11 @@ export class WaterBase extends IsleEngine {
     const wd = this.wd;
     if (task === 'punt') {
       if (!sv.jacket) return { x: wd.rack[0], y: wd.rack[1], h: RACK_H };
-      if (!sv.landed) return this.punting ? { x: wd.landing, y: this.canal.y, h: 70 } : { x: sv.punt[0], y: sv.punt[1], h: PUNT_TALL };
-      return this.punting ? null : { x: wd.pole[0], y: wd.pole[1], h: POLE_H };
+      // The pole stands on the islet: on it, the arrow shows the pole; in the punt, the jetty; anywhere else, the punt.
+      if (!this.punting && this.onIslet()) return { x: wd.pole[0], y: wd.pole[1], h: POLE_H };
+      if (this.punting) return { x: wd.landing, y: this.canal.y, h: 70 };
+      const b = this.puntBox();
+      return { x: b.x, y: b.y, h: b.h, wide: b.wide > 40 };
     }
     if (task === 'weather') {
       if (!sv.rain) return { x: wd.rainGauge[0], y: wd.rainGauge[1], h: RAIN_H };
@@ -995,7 +1133,14 @@ export class WaterBase extends IsleEngine {
   /** You cannot walk through the river or a ditch: only over the bridge and the planks. In the punt it is the other way round. */
   protected override walkable(x: number, y: number): boolean {
     if (this.punting) return this.onWater(x, y);
+    // A bridge that is up (or on its way) is no way across.
+    if (this.bridges.some((b) => b.open > 0 && this.onBridge(b, x, y))) return false;
     return super.walkable(x, y) && !this.waters.wet(x, y);
+  }
+
+  /** Whether (x, y) lies on the deck of bridge `b` as it lies down, `pad` wider all round. */
+  private onBridge(b: Bridge, x: number, y: number, pad = 0): boolean {
+    return x > b.x - pad && x < b.x + b.w + pad && y > b.y - pad && y < b.y + b.h + pad;
   }
 
   protected override animalMay(x: number, y: number): boolean {
@@ -1097,6 +1242,7 @@ export class WaterBase extends IsleEngine {
       }
     }
     this.rings = this.rings.filter((r) => this.time - r.t0 < RING_T);
+    this.lifts = this.lifts.filter((l) => this.time - l.t0 < LIFT_T);
   }
 
   protected override ambient(dt: number) {
@@ -1138,6 +1284,17 @@ export class WaterBase extends IsleEngine {
   }
 
   // ---------- drawing ----------
+
+  protected override ridges(): Ridge[] {
+    return this.dikeRidge ? [this.dikeRidge] : [];
+  }
+
+  /** How high the dike is at `x`: all the same, running out at its two ends. (The dike job has a low stretch.) */
+  protected dikeHeight(x: number): number {
+    const line = this.waters.dike;
+    const e = Math.min(1, Math.max(0, Math.min(x - line[0][0], line[line.length - 1][0] - x) / 110));
+    return DIKE_RISE * e * e * (3 - 2 * e);
+  }
 
   protected override drawFlat(inView: (x: number, y: number, pad?: number) => boolean, pulse: number) {
     const ctx = this.ctx;
@@ -1232,6 +1389,17 @@ export class WaterBase extends IsleEngine {
     pools(-1, mud);
     stroke(this.canalPath, (ch * 2 - 4) * level, water);
     pools(-2 - (1 - level) * ch, water);
+    // The islet of the height pole: a bank, then grass, with water all round it.
+    const il = this.wd.islet;
+    ctx.fillStyle = mud;
+    ellipse(ctx, il.x, il.y + 3, il.rx + 5, il.ry + 5);
+    ctx.fill();
+    ctx.fillStyle = tone(th.grassEdge);
+    ellipse(ctx, il.x, il.y + 1, il.rx + 1, il.ry + 1);
+    ctx.fill();
+    ctx.fillStyle = tone(th.grass);
+    ellipse(ctx, il.x, il.y - 2, il.rx - 4, il.ry - 5);
+    ctx.fill();
     ctx.save();
     ctx.setLineDash([18, 70]);
     ctx.lineCap = 'round';
@@ -1263,31 +1431,16 @@ export class WaterBase extends IsleEngine {
     ctx.setLineDash([]);
     ctx.restore();
 
-    // The dike: a long grassy bank, lighter on its crest.
-    ctx.lineCap = 'round';
-    const dk = this.wd.dike.half;
-    stroke(this.dikePath, dk * 2 + 16, mix(tone(th.grassEdge), '#3d4a2c', 0.34));
-    stroke(this.dikePath, dk * 2, mix(tone(th.grass), '#ffffff', 0.12));
-    // Its slope to the river lies in the shade, its crest catches the light.
-    ctx.save();
-    ctx.translate(0, dk * 0.56);
-    stroke(this.dikePath, dk * 0.8, mix(tone(th.grass), '#3d4a2c', 0.26));
-    ctx.restore();
-    ctx.save();
-    ctx.translate(0, -dk * 0.34);
-    stroke(this.dikePath, dk * 0.55, mix(tone(th.grass), '#ffffff', 0.36));
-    ctx.restore();
+    // The dike: a long, high grassy bank (raised ground: what stands on it stands higher). Its slope to the
+    // river faces you and lies in the shade, its crest catches the light.
+    const vx0 = this.cam.x - 40;
+    const vx1 = this.cam.x + this.vw / this.zoom + 40;
+    drawRidge(ctx, this.dikeRidge, tone(th.grass), vx0, vx1);
     // The path climbs over it.
-    for (const [x, y] of this.wd.dikePaths) {
-      for (const [width, colour] of [[50, tone(th.pathEdge)], [40, tone(th.path)]] as const) {
-        ctx.lineCap = 'butt';
-        ctx.lineWidth = width;
-        ctx.strokeStyle = colour;
-        ctx.beginPath();
-        ctx.moveTo(x, y - dk - 14);
-        ctx.lineTo(x, y + dk + 14);
-        ctx.stroke();
-      }
+    for (const [x] of this.wd.dikePaths) {
+      if (x < vx0 - 30 || x > vx1 + 30) continue;
+      drawRidge(ctx, this.dikeRidge, tone(th.pathEdge), vx0, vx1, [x - 25, x + 25]);
+      drawRidge(ctx, this.dikeRidge, tone(th.path), vx0, vx1, [x - 20, x + 20]);
     }
 
     // The low places: water stands where there is more than the island can cope with.
@@ -1323,8 +1476,11 @@ export class WaterBase extends IsleEngine {
     this.wd.crossings.forEach((c, i) => {
       if (!inView(c.x, c.y, 200)) return;
       if (c.over === 'river') return drawPier(ctx, c.x + 4, c.y, c.w - 8, c.h);
-      // The drawbridges stand up when they open: they are drawn with the things, not flat on the ground.
-      if (!this.bridges.some((b) => b.i === i)) this.drawPlank(i);
+      // The drawbridges stand up when they open: then they are drawn with the things. Down, they lie flat on
+      // the ground, under whoever walks over them.
+      const b = this.bridges.find((k) => k.i === i);
+      if (!b) this.drawPlank(i);
+      else if (b.open === 0) this.drawBridge(b);
     });
 
     // Rings on the water: raindrops, and your own steps when you wade.
@@ -1706,6 +1862,29 @@ export class WaterBase extends IsleEngine {
         add(x, ly, () => this.sprite('punter-op', x, ly + ((south ? -1 : 1) * PUNT_UP_H) / 2 + bob(), PUNT_UP_H, { shadow: false, squash: south ? -1 : 1 }));
       } else add(x, y + 6, () => this.sprite('punter', x, y + 16 + bob(), PUNT_H, { flip: this.way !== 'e', shadow: false }));
     }
+    // A branch fished out: up out of the water, dripping, and over into the punt.
+    for (const l of this.lifts) {
+      const k = Math.min(1, (this.time - l.t0) / LIFT_T);
+      const e = k * k * (3 - 2 * k);
+      const [tx, ty] = this.punting ? [this.p.x, this.p.y] : sv.punt;
+      const x = l.x + (tx - l.x) * e;
+      const y = l.y + (ty - l.y) * e;
+      const up = Math.sin(Math.PI * Math.min(1, k * 1.15)) * 70;
+      // In front of the punt, so it lands in it.
+      add(x, y + 10, () => {
+        const ctx = this.ctx;
+        this.sprite('drijftak', x, y + DRIFT_H * 0.45, DRIFT_H * (1 - 0.35 * e), { shadow: false, lift: up, rot: Math.sin(k * 9) * 0.12, flip: l.flip });
+        // Drops falling off it while it hangs in the air.
+        ctx.fillStyle = '#7cc4f2';
+        for (let d = 0; d < 3 && k < 0.8; d++) {
+          const f = (this.time * 2.2 + d / 3) % 1;
+          ctx.globalAlpha = 1 - f;
+          ellipse(ctx, x - 12 + d * 12, y + DRIFT_H * 0.2 - up + f * up, 2.2, 3.2);
+          ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+      });
+    }
     // The branches that drifted in, bobbing on the water.
     for (const i of sv.drift) {
       const [x, y] = wd.drift[i];
@@ -1716,7 +1895,7 @@ export class WaterBase extends IsleEngine {
     }
     // The drawbridges and their levers. A lever leans the other way while its bridge is up.
     for (const b of this.bridges) {
-      add(b.cx, b.reach.tall ? b.y + b.h : b.y + 1, () => this.drawBridge(b));
+      if (b.open > 0) add(b.cx, b.reach.tall ? b.y + b.h : b.y + 1, () => this.drawBridge(b));
       const [lx, ly] = b.lever;
       add(lx, ly, () => {
         const w = this.wob(`lever${b.i}`);

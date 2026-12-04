@@ -53,7 +53,8 @@ export const IJS: IsleDef = {
       // The camp: hard-trodden snow.
       { x: 1280, y: 930, rx: 380, ry: 175, colour: ['#b8bbb4', '#eef3f5'] },
     ],
-    // Up north the glacier: ice on land, blue-white even on a warm day, with a cliff of ice at its foot.
+    // Up north the glacier: ice on land, blue-white even on a warm day. It is raised ground (rise.ts): its top
+    // stands high above the land, with a wall of ice in front, and a slope of snow where the path goes up onto it.
     // Around it rolling snow hills (the wind ridge under the turbines), bare ice and rocks.
     relief: {
       glacier: {
@@ -63,8 +64,11 @@ export const IJS: IsleDef = {
           [[990, 370], [1030, 392], [1065, 378], [1105, 402]],
           [[1290, 410], [1330, 432], [1370, 418], [1405, 438]],
           [[1580, 350], [1620, 374], [1665, 360], [1700, 384]],
-          [[1500, 505], [1545, 525], [1585, 512]],
+          [[1500, 485], [1545, 503], [1585, 492]],
         ],
+        high: 90,
+        wall: 34,
+        ramps: [{ x: 1345, w: 90, depth: 170 }],
       },
       drifts: MOUNTAINS.map((m) => ({ x: m.x + m.h * 0.04, y: m.y - m.h * 0.02, rx: m.h * 0.62, ry: m.h * 0.15 })),
       hills: [
@@ -163,28 +167,28 @@ export const IJS: IsleDef = {
     { art: 'generator', x: 1600, y: 960, h: 88, r: 32 },
     // The research station: inside, a true-or-false game about the sea and the weather.
     { art: 'station', x: 1160, y: 860, h: 180, r: 58, room: { game: 'tf', topics: ['sea', 'weather'] } },
-    // Olaf's sled dogs live here.
-    { art: 'kennel', x: 780, y: 1700, h: 120, r: 58 },
+    // Olaf's sled dogs live here, far out on the north-east coast: the sled trail runs from here to the camp.
+    { art: 'kennel', x: 2160, y: 585, h: 120, r: 58 },
     { art: 'ijsblok', x: 720, y: 640, h: 60, r: 22 },
     { art: 'ijsblok', x: 2120, y: 1520, h: 60, r: 22 },
   ],
   npcs: [
     { id: 'noor', x: 1250, y: 990, face: 'kid-3', look: { skin: '#ffd9bd', hair: '#f2c14e', shirt: '#ff6b5e', pants: '#3b4f7a', shoes: '#2b1d14', cut: 'tails', cap: '#ff6b5e', hat: 'beanie', body: 'adult', top: 'coat' } },
-    { id: 'olaf', x: 1010, y: 1510, face: 'kid-2', look: { skin: '#f3bd8c', hair: '#6b3f22', shirt: '#4aa3e8', pants: '#55698a', shoes: '#2b1d14', cap: '#4aa3e8', hat: 'beanie', glasses: true, body: 'adult', top: 'coat' } },
+    { id: 'olaf', x: 2250, y: 735, face: 'kid-2', look: { skin: '#f3bd8c', hair: '#6b3f22', shirt: '#4aa3e8', pants: '#55698a', shoes: '#2b1d14', cap: '#4aa3e8', hat: 'beanie', glasses: true, body: 'adult', top: 'coat' } },
   ],
   // The plan (docs/ijseiland-plan.md) replaces the old jobs step by step: the sled, the power and the science are new.
   jobs: [
     // Harness Olaf's four dogs (4), then drive the sled up to the camp (1).
-    { id: 'slee', kind: 'ice', task: 'sled', heal: 10, points: 2, need: 5 },
+    { id: 'slee', kind: 'ice', task: 'sled', heal: 8, points: 2, need: 5 },
     // Three wind turbines and two solar panels from the ship (5), then the diesel off (1).
-    { id: 'stroom', kind: 'ice', task: 'power', heal: 14, points: 3, need: 6 },
+    { id: 'stroom', kind: 'ice', task: 'power', heal: 12, points: 3, need: 6 },
     // Read the five melt stakes on the glacier (5), then hang the notes on the board in the camp (1).
-    { id: 'meten', kind: 'ice', task: 'measure', heal: 14, points: 3, need: 6 },
+    { id: 'meten', kind: 'ice', task: 'measure', heal: 12, points: 3, need: 6 },
     // Drill three ice cores and look at the old air in them, in the freezer by the station.
-    { id: 'boorkern', kind: 'ice', task: 'core', heal: 14, points: 3, need: 3 },
+    { id: 'boorkern', kind: 'ice', task: 'core', heal: 12, points: 3, need: 3 },
     // Light and dark: the cloth test in the experiment hut (1), cause and effect at the shore-power post (1),
     // the ship at the harbour onto shore power (1), and its soot swept off the snow (4).
-    { id: 'wit', kind: 'ice', task: 'white', heal: 14, points: 3, need: 7 },
+    { id: 'wit', kind: 'ice', task: 'white', heal: 12, points: 3, need: 7 },
     // Ice on land raises the sea, ice in the sea doesn't: the ice-cube test (1), the little map (1), the ice
     // cave with its meltwater stream (1), and the photo wall's then and now (1).
     { id: 'glas', kind: 'ice', task: 'glass', heal: 12, points: 3, need: 4 },
@@ -209,6 +213,9 @@ export const IJS: IsleDef = {
         { id: 'poolvos', art: 'poolvos', x: 360, y: 860, h: 78, animal: 'poolvos' },
       ],
     },
+    // Skating: measure the lake ice (1), then win a race on it (1). The lake stays open at all times, so a child
+    // who did this before the job came up has it done at once.
+    { id: 'schaatsen', kind: 'ice', task: 'skate', heal: 10, points: 3, need: 2 },
     // The report: fill in Noor's logbook at the board (1), carry it to the radio post (1), and send it to the
     // other islands, tuning in to each in turn (1).
     { id: 'rapport', kind: 'ice', task: 'report', heal: 10, points: 4, need: 3 },
@@ -228,9 +235,10 @@ export const IJS: IsleDef = {
     bearFloe: 2,
     bearLand: [2010, 1660],
     camp: [1280, 930],
-    kennel: [780, 1700],
+    kennel: [2160, 585],
     dogs: 4,
-    sled: [1010, 1660],
+    sled: [2330, 675],
+    trail: [[2330, 675], [2120, 720], [1930, 770], [1760, 810], [1655, 808], [1530, 788], [1400, 790]],
     cargo: [1560, 1800],
     turbines: [[400, 730], [540, 650], [670, 770]],
     panels: [[985, 815], [1050, 760]],
@@ -249,7 +257,7 @@ export const IJS: IsleDef = {
     freezer: [1268, 900],
     board: [1420, 1010],
     hut: [1756, 1079],
-    cave: [1640, 560],
+    cave: [1640, 541],
     ship: [1870, 2085],
     post: [1715, 1893],
     quay: [1760, 1925],

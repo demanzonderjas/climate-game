@@ -8,6 +8,7 @@ import drought from './drought.mjs';
 import drill from './drill.mjs';
 import jump from './jump.mjs';
 import shop from './shop.mjs';
+import drift from './drift.mjs';
 
 // The pictures of Waterland's later jobs, one file per job.
-export default [...sponge, ...rain, ...dike, ...river, ...dune, ...heat, ...drought, ...drill, ...jump, ...shop];
+export default [...sponge, ...rain, ...dike, ...river, ...dune, ...heat, ...drought, ...drill, ...jump, ...shop, ...drift];

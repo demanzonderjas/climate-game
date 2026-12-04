@@ -26,6 +26,10 @@ export const nl = {
     soundOff: 'Geluid uit',
     zoomIn: 'Inzoomen',
     zoomOut: 'Uitzoomen',
+    /** Op een telefoon: de knop met de kaart, het geluid, zoomen en de rest erin. */
+    menu: 'Menu',
+    /** The yellow ? on a game: says what to do and shows how. */
+    hint: 'Laat zien hoe',
     info: 'Informatie',
     stop: 'Stoppen',
     correct: 'Goed zo!',
@@ -162,6 +166,14 @@ export const nl = {
       animal: ['{animal} is blij dat je er bent!', '{animal} vindt het hier fijn.', 'Je bent vrienden met {animal}!', '{animal} kijkt je vrolijk aan.', '{animal} wil nog wel een aai!', 'Wat lief! {animal} vertrouwt je.'],
       things: {
         done: ['Hier ben je al klaar. Goed gedaan!', 'Alles is hier af. Knap, {name}!'],
+        proefhut: ['Dit is de proefhut. Hier doe je proeven met ijs en sneeuw.', 'In de proefhut ontdek je hoe het ijs smelt.'],
+        ijsgrot: ['Een grot van ijs! Het ijs is hier blauw.', 'Hoor je het druppen? Het ijs smelt.'],
+        fotobord: ['Op dit bord komen foto’s van het ijs.', 'Foto’s van vroeger en nu. Zie je het verschil?'],
+        meetbord: ['Op het meetbord hangen de metingen van het ijs.', 'Hier zie je hoeveel ijs er gesmolten is.'],
+        radiopost: ['Met de radio praat je met de andere eilanden.', 'Hallo, hallo! Hoort iemand mij?'],
+        'paneel-ijs': ['In de zomer gaat de zon hier nooit onder. Dit paneel maakt dag én nacht stroom!', 'In de winter blijft het maandenlang donker. Dan doen de windmolens het werk.', 'Sneeuw kaatst zonlicht terug. Zo vangt het paneel nog meer licht.', 'Zonnepanelen houden van kou. Ze werken beter in de kou dan in de hitte!'],
+        ijsboor: ['Met deze boor haal je ijs uit de gletsjer.', 'Een ijsboor boort heel diep.'],
+        vriezer: ['In de vriezer blijven de ijskernen koud.', 'Brr, de vriezer is ijskoud!'],
         rainbow: ['Dit eiland is helemaal schoon! Goed gedaan, {name}!', 'Jij hebt dit eiland gezond gemaakt. Daarom staat hier een regenboog!'],
         tree: ['Ritsel ritsel! Er vallen wat blaadjes.', 'Een boom maakt de lucht schoon.', 'In een boom wonen vogels.'],
         'g-pine': ['Een den blijft in de winter groen.', 'Mmm, dat ruikt naar dennennaalden!'],
@@ -236,6 +248,7 @@ export const nl = {
         poldermolen: ['Deze molen pompt het water uit het lage land.', 'Zonder de molen zou het land vollopen.'],
         knotwilg: ['Een knotwilg. Hij staat graag met zijn voeten in het water.', 'Wilgen drinken veel water. Handig langs de sloot!'],
         riet: ['Riet groeit waar het nat is.', 'In het riet verstoppen zich vogels.'],
+        helmgras: ['Helmgras! Zijn lange wortels houden het zand vast.', 'Waar helmgras groeit, waait het duin niet weg.', 'Het duin met helmgras houdt de zee tegen bij storm.'],
         'peil-laag': ['Het water staat laag. Het is al lang droog.'],
         'peil-gewoon': ['Het water staat gewoon. Niks aan de hand.'],
         'peil-hoog': ['Het water staat hoog! Het heeft flink geregend.'],
@@ -451,12 +464,12 @@ export const nl = {
       intro: [
         'Kijk, je krijgt een klimaatpunt! Die krijg je voor elke goede daad.',
         'Met punten koop je leuke dingen bij oma Tine. Haar winkel staat bij de vijver.',
-        'Bloemen voor het eiland. Of een nieuwe pet!',
+        'Planten voor het eiland. Of een nieuwe pet!',
       ],
       have: 'Jij hebt',
       earn: 'Elke goede daad geeft punten. Ruim afval op of plant een boom!',
       /** The shop's menu: what the newest island brought, then a shelf per kind of thing. */
-      tabs: { fresh: 'Nieuw', flowers: 'Bloemen', clothes: 'Kleren', colours: 'Kleuren' },
+      tabs: { fresh: 'Nieuw', flowers: 'Planten', clothes: 'Kleren', colours: 'Kleuren' },
       buy: 'Koop',
       poor: 'Je hebt nog niet genoeg punten. Doe een klus!',
       /** Not enough points: how many are still missing. */
@@ -477,6 +490,8 @@ export const nl = {
       after: 'Na: {job}',
       /** Said when a finished job brings new seeds to the shop. */
       unlocked: 'Nieuw bij oma Tine: {what}!',
+      /** On the screen that says an island is healthy: the next island's things are in the shop now. */
+      newIsle: 'Oma Tine heeft nieuwe spullen van {isle}!',
       /** The surprise package: you only see what is inside after buying it. */
       surprise: {
         name: 'Verrassingspakket',
@@ -689,6 +704,7 @@ export const nl = {
         market: { name: 'Marktdag', how: 'Verkoop je groente aan de klanten op de markt.' },
         truck: { name: 'De haven', how: 'Tik op de containers in de haven. Hoe ver heeft ons eten gereisd?' },
         race: { name: 'Schaatsrace', how: 'Ga naar het bevroren meer en race tegen de dieren.' },
+        sledrun: { name: 'Sledepad', how: 'Stap bij het hondenhok op de slee en rij het pad naar het kamp.' },
         snowman: { name: 'Sneeuwpop bouwen', how: 'Rol drie sneeuwballen bij de steiger en kleed je sneeuwpop aan.' },
         lake: { name: 'IJs meten', how: 'Boor een gat in het ijs op het meer. Is het dik genoeg om te schaatsen?' },
         thermo: { name: 'De thermometer', how: 'Tik op de thermometer in het kamp. Hoe koud is het hier?' },

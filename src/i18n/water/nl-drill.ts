@@ -95,6 +95,31 @@ const text: DrillText = {
     },
     works: 'Het plan werkt! Het lage land bij de rivier loopt vol: dat mag. In de straat staat maar een laagje water, en alle deuren blijven droog.',
     done: 'Klaar',
+    guide: {
+      intro: 'Sami voorspelt een zware storm. We maken samen het plan, stap voor stap. Volg de gele pijl!',
+      title: 'Het plan',
+      list: {
+        gate: 'Sluis dicht',
+        weirs: 'Stuwen open',
+        pump: 'Pomp aan',
+        sheep: 'Schapen naar de terp',
+        bags: 'Zandzakken bij de laagste huizen',
+        bell: 'Bel luiden',
+      },
+      point: {
+        gate: 'Tik hier: sluis dicht!',
+        weirs: 'Tik hier: stuwen open!',
+        pump: 'Tik hier: pomp aan!',
+        sheep: 'Sleep de schapen',
+        bags: 'Sleep een zandzak naar een huis op donkergroen',
+        bell: 'Tik hier: luid de bel!',
+      },
+      here: 'Hierheen!',
+      notYet: 'Wacht even! Eerst dit: {do}. Volg de gele pijl.',
+      bagHigh: 'Dit huis staat hoog. Daar komt het water niet. Zoek een huis op donkergroen!',
+      bagHint: 'Kijk, deze drie huizen staan op donkergroen. Daar moeten de zandzakken heen.',
+      ready: 'Het plan is klaar! Tik op Test het plan. Dan komt de storm over de kaart.',
+    },
   },
 };
 

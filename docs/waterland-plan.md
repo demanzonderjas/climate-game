@@ -57,7 +57,7 @@ floods the square at the start runs into the gardens and the wadi at the end.
                          shop      pier
 ```
 
-- The town lies lower than the river and the sea. A height pole on the square shows it.
+- The town lies lower than the river and the sea. A height pole on an islet in the canal below the square shows it: you can only get there by punt.
 - Ditches run through the polder as a network, the way streets do on Stadseiland.
 - River, ditches, puddles and the sea are drawn by the engine, because their levels change.
 
@@ -90,16 +90,17 @@ with a `WaterTask`.
 
 | # | Task | What the child does | Count | What they learn |
 |---|---|---|---|---|
-| 1 | `punter` | Meet Jet at the dike watch house. Put on the life jacket, take the pole, punt along the ditch to the square. At the **height pole** measure yourself against the marks: where is the sea at high tide? Above your head | 3 (jacket, punt, pole) | This land lies lower than the sea; the dike is why it is dry |
+| 1 | `punter` | Meet Jet at the dike watch house. Put on the life jacket, take the pole, punt along the ditch to the islet below the square. At the **height pole** on it measure yourself against the marks: where is the sea at high tide? Above your head | 3 (jacket, punt, pole) | This land lies lower than the sea; the dike is why it is dry |
 | 2 | `weer` | At Sami's weather station: empty and read the rain gauge, read the thermometer. Then open grandpa's weather diary: build two picture charts (hot days then and now, big showers then and now) by dragging suns and clouds onto the years | 4 (2 readings, 2 charts) | Weather and climate; fewer but heavier showers, more hot days |
-| 3 | `spons` | Pour test in the school yard: a watering can over tiles, grass and a planted bed. Predict where the puddle stays, then watch. Then lift the tiles in the square and three gardens (crowbar, wheelbarrow to the tile heap), plant the open soil, and dig the wadi. Each garden starts with the **garden planner** | 1 test + 4 places + wadi | Stone can't drink; soil is a sponge |
+| 3 | `spons` | Pour test in the school yard: a watering can over tiles, grass and a planted bed. Predict where the puddle stays, then watch. Then lift the tiles in the square and three gardens (crowbar, wheelbarrow to the tile container), plant the open soil (each new round of plants first fills the crate with the **flower sudoku**, its size set by the player's age), and dig the wadi. Each garden starts with the **garden planner** | 1 test + 4 places + wadi | Stone can't drink; soil is a sponge |
 | 4 | `regen` | Catch the rain. At three houses the roof water runs into the drain: lay the gutters so it runs into a barrel and the overflow into the garden (**gutter run**). Roll sedum mats onto the bike shed roof. In the next dry spell, water the gardens from your barrels | 3 houses + roof + watering | Save rain for dry days |
 | 5 | `dijk` | Walk the dike with Jet's checklist and find five weak spots: a mole hill, a crack, a wet patch, a bare patch, a hole. Fill each with clay. Bring the sheep onto the dike. Then raise the low stretch: **build the dike** in cross-section and test it with a wave | 5 spots + sheep + 1 build | A dike needs care, and must grow as the sea rises |
 | 6 | `rivier` | At the water board's **sand table**: three river models (narrow between high dikes, with a floodplain, with a side channel). Predict which keeps the town driest, then pour. Outside: dig the side channel in eight stretches, lead the sheep in the floodplain to the mound, open the inlet. Then the high river comes | 1 table + 8 stretches + sheep + inlet | Room for water works better than only higher walls |
 | 7 | `duin` | The dunes are trampled bare and blow away. Fan test: a bare sand heap and one with grass, which blows away? Plant marram grass over the whole bare slope, set sand fences, close the short cuts so one path is left. Then the **tide gate**: read the tide gauge and Sami's forecast and close the gate in time | 1 test + slope + fences + gate | Dunes are dikes made by plants; the sea reaches further than before |
 | 8 | `hitte` | A hot day. Take the heat goggles to six places (square, under a tree, pond, dark roof, green roof, slide) and colour the **heat map** from what you measured. Plant five shade trees on the school route, hang the shade sail over the playground, put out water bowls for animals. Then help opa Koos through the day (**cool day**) | 6 places + map + 5 trees + sail + opa | Stone towns are hotter; shade, green and water cool; look after each other |
 | 9 | `droogte` | A dry summer: low ditches, cracked fields, the marsh sinks. Set the **weirs** so every field keeps water. Plant reeds in the marsh and close its drain so it stays wet. At home: the **water tank** sums | weirs + marsh + sums | Hold water where it falls; wet marsh keeps water and carbon; use less |
-| 10 | `oefening` | The big storm drill. Sami's forecast: storm, high river and high tide together. Make the **storm plan** on the map: gate shut, weirs open, pump on (it runs on the mill and solar panels), sheep on the mound, sandbags at the lowest doors, the bell for the neighbours. Then the storm plays out and every measure does its work | plan + storm | Everything you built works together. And: a dike can't grow forever |
+| 10 | `springen` | Fierljeppen (the pole-jump game below) as a job: jump the trench, then the ditch, where you climb yourself. The game stays open at all times; courses won before the job comes up count at once | 2 courses | Ditches carry water away; the better the island copes, the narrower they are |
+| 11 | `oefening` | The big storm drill. Sami's forecast: storm, high river and high tide together. Make the **storm plan** on the map: gate shut, weirs open, pump on (it runs on the mill and solar panels), sheep on the mound, sandbags at the lowest doors, the bell for the neighbours. Then the storm plays out and every measure does its work | plan + storm | Everything you built works together. And: a dike can't grow forever |
 
 Ten jobs, like Boereneiland.
 
@@ -128,13 +129,15 @@ All new kinds, not the house games, and mostly not the IJseiland kinds either:
   what fits. Grows with the child like the market sums.
 - **Plan on a height map** (`StormPlan`): six sandbags, and the colours show which doors lie lowest.
 
-## The pole-jump game (open at all times, not a job)
+## The pole-jump game (open at all times, and job 10 `springen`)
 
 Jumping ditches with a long pole, a real sport in Friesland (*fierljeppen*). A post by the widest
 ditch opens it.
 
-- Run up, plant the pole in the ditch, climb while it swings over, lean, and let go on the far bank.
-  Three inputs with timing; the easiest ditch climbs by itself for the youngest.
+- Run up by tapping **Ren** (faster taps, faster run, a higher jump onto the pole), plant the pole
+  with the separate **Stok** button on the take-off board, climb while it swings over (the Ren button
+  becomes **Klim**), and let go on the far bank. Stok before the board: the pole sticks in the grass
+  and you run into the ditch. The easiest ditch climbs by itself for the youngest.
 - Wider ditches and more of them in a row as you win. Miss and you land in the water with a splash
   and try again.
 - **Tied to the island:** on a sick island the banks are mud and the ditches run high and wide; on a
@@ -148,6 +151,8 @@ ditch opens it.
 - **Opa Koos**: the weather diary, and the neighbour you look after in the heat.
 - Animals that come back: stork (floodplain), otter (side channel), godwit (wet meadow), spoonbill
   (marsh), dragonfly (wadi), sheep (dike). They arrive where the child made the place for them.
+  Added later: grey heron (polder ditch), lapwing (polder field), coot (islet pond), kingfisher
+  (canal willow), beaver (marsh willows), avocet (floodplain), at 20/40/58/72/78/92 % island health.
 - Oma's stall sells plants of wet land: reed, yellow iris, marsh marigold, snake's head fritillary,
   pollard willow. All drawn rooted in the ground.
 
@@ -156,7 +161,7 @@ ditch opens it.
 **Reusable:** `schaap`, `tree`, `house`, `school`, `paneel`, `wind`, the weather icons, `thermometer`.
 
 **To make:** punter and pole, life jacket, height pole, rain gauge, weather hut, heat goggles, paving
-tiles and a tile heap, crowbar, wheelbarrow, rain barrel, gutter pieces, sedum mat, wadi, dike watch
+tiles and a tile container, crowbar, wheelbarrow, rain barrel, gutter pieces, sedum mat, wadi, dike watch
 house, clay heap, the dike in cross-section, sand table, digger's spade, the mound, inlet gate, tide
 gate, tide gauge, marram grass, sand fence, shade sail, water bowl, weir, pumping mill, sandbag, bell,
 the vault pole, the five animals, the three people, the five shop plants, a map picture `map-water`,
@@ -222,7 +227,7 @@ must pass (the latter learns `kind: 'water'`). A new island needs no migration o
    `waterland.ts` (`src/world/water/<job>.ts`, with its map data, texts, screens, styles and
    pictures beside it; `water/index.ts` stacks them into `WaterEngine`, `water/Screens.tsx` shows
    the screens). What is there:
-   - **Job 3 (spons).** Lift the tiles with the crowbar, wheel them to the tile heap, put plants in
+   - **Job 3 (spons).** Lift the tiles with the crowbar, wheel them to the tile container, put plants in
      the open soil, dig the wadi with the spade; a test shower shows the puddles staying away. Screens:
      the pour test (three glass trays: tiles, grass, plants) and the garden planner (drag plants
      onto tiles, keep a way to the door and the shed).

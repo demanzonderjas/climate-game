@@ -1,5 +1,6 @@
 import type { Look } from '../draw';
 import type { WaterParts } from '../water/texts';
+import type { ReefDef, ReefText } from '../reef/types';
 import type { Geo, P } from '../geo';
 import type { Room } from '../rooms';
 import type { Place } from '../engine';
@@ -167,7 +168,7 @@ export type FarmJob = JobBase & { kind: 'farm'; task: FarmTask; need: number };
  *   measure  read every melt stake on the glacier, then put the readings on the board in the camp (stakes + 1)
  *   core   drill an ice core, get it into the freezer before it melts, and look at its air bubbles (cores)
  */
-export type IceTask = 'sled' | 'power' | 'measure' | 'core' | 'white' | 'glass' | 'report';
+export type IceTask = 'sled' | 'power' | 'measure' | 'core' | 'white' | 'glass' | 'skate' | 'report';
 export type IceJob = JobBase & { kind: 'ice'; task: IceTask; need: number };
 
 /**
@@ -180,10 +181,22 @@ export type IceJob = JobBase & { kind: 'ice'; task: IceTask; need: number };
  *   heat     a hot day: shade, water, the neighbours  drought  hold the water: weirs, the marsh, using less
  *   drill    the big storm drill: everything together
  */
-export type WaterTask = 'punt' | 'weather' | 'sponge' | 'rain' | 'dike' | 'river' | 'dune' | 'heat' | 'drought' | 'drill';
+export type WaterTask = 'punt' | 'weather' | 'sponge' | 'rain' | 'dike' | 'river' | 'dune' | 'heat' | 'drought' | 'jump' | 'drill';
 export type WaterJob = JobBase & { kind: 'water'; task: WaterTask; need: number };
 
-export type Job = SortJob | TendJob | CraftJob | SwitchJob | EscortJob | FarmJob | IceJob | WaterJob;
+/**
+ * A job on the Koraalzee that its own engine runs (src/world/reef). See docs/koraalzee-plan.md for each one.
+ *   snorkel  dive gear from Kai, the snorkel trail, the first count     nets     animals out of nets, nets towed and weighed
+ *   source   plastic back to where it comes from                       crumbs   the sieve, the food chain, the time line
+ *   water    the reed filter                                           warm     the buoys, the coral up close, the sour sea
+ *   nursery  the coral nursery                                         coast    mangroves and seagrass
+ *   turtle   the turtle beach                                          jelly    jellyfish or bag?
+ *   count    the last count, and the meeting of all islands
+ */
+export type ReefTask = 'snorkel' | 'nets' | 'source' | 'crumbs' | 'water' | 'warm' | 'nursery' | 'coast' | 'turtle' | 'jelly' | 'count';
+export type ReefJob = JobBase & { kind: 'reef'; task: ReefTask; need: number };
+
+export type Job = SortJob | TendJob | CraftJob | SwitchJob | EscortJob | FarmJob | IceJob | WaterJob | ReefJob;
 
 /** An area with a fence around it: `gate` is where the opening is, on the fence. */
 export type Pen = { x: number; y: number; w: number; h: number; gate?: P };
@@ -260,6 +273,12 @@ export type IceDef = {
   kennel: P;
   dogs: number;
   sled: P;
+  /**
+   * The sled trail, from where the sled waits at first (its first point, by the kennel) to the edge of the camp
+   * (its last point). It is drawn on the snow; riding it is the sled run (SledRun.tsx), after which the sled
+   * stands at its end.
+   */
+  trail: P[];
   /** Where the ship left the crates for the camp: wind turbines and solar panels. */
   cargo: P;
   /** Where the wind turbines go (on the ridge) and the solar panels (by the station). */
@@ -322,10 +341,14 @@ export type WaterDef = {
   stages: { x: number; y: number; tall?: boolean }[];
   /** Where branches drift into the waterways in a storm (on a waterway, clear of bridges and landing stages). */
   drift: P[];
-  /** Job 1: the rack with the life jackets, where the punt lies at first (x along the canal), where it has to go, and the height pole on the square. */
+  /**
+   * Job 1: the rack with the life jackets, where the punt lies at first (x along the canal), where it has to go
+   * (the jetty of the islet), the islet in its pool (dry land with water all round), and the height pole on it.
+   */
   rack: P;
   mooring: number;
   landing: number;
+  islet: { x: number; y: number; rx: number; ry: number };
   pole: P;
   /** Job 2: the rain gauge, the weather hut with its thermometer, and the table with opa Koos's weather diary. */
   rainGauge: P;
@@ -372,9 +395,12 @@ export type IsleDef = {
   npcs: Npc[];
   jobs: Job[];
   roads?: Roads;
+  /** Bikes that stand ready to ride from the start (no job to fix them first): where each one is parked. */
+  bikes?: P[];
   farm?: FarmDef;
   ice?: IceDef;
   water?: WaterDef;
+  reef?: ReefDef;
 };
 
 // ---------- puzzles ----------
@@ -478,6 +504,8 @@ export type IsleText = {
   ice?: IceText;
   /** On Waterland: the buttons and short messages of its own things (see waterland.ts). */
   water?: WaterText;
+  /** On the Koraalzee: see src/world/reef. */
+  reef?: ReefText;
 };
 
 export type WaterText = {
@@ -497,10 +525,16 @@ export type WaterText = {
     rain: { title: string; ask: string; right: string; empty: string; emptied: string; unit: string };
     temp: { title: string; ask: string; right: string; unit: string };
   };
+  /** Fishing a jam of branches out of the waterway from the punt (DriftJam.tsx). `{n}` branches left. */
+  jam: { title: string; back: string; ask: string; stuck: string; toBoat: string; out: string; clear: string; done: string };
   /** Opa Koos's weather diary (WeatherBook.tsx): two picture charts. */
   book: {
-    title: string; back: string; then: string; now: string; wrong: string; next: string; done: string; other: string;
-    charts: { name: string; intro: string; ask: string; right: string }[];
+    title: string; back: string; then: string; now: string; wrong: string; next: string; done: string;
+    /** Check the two rows you made; and when one is wrong ({row} is that summer). */
+    check: string; recount: string;
+    /** After "which summer": how many more? {a} then, {b} now. */
+    moreWrong: string;
+    charts: { name: string; intro: string; ask: string; more: string; right: string }[];
   };
 };
 
@@ -531,6 +565,10 @@ export type SnowmanText = {
   roll: string[];
   /** The ball cannot get any bigger. */
   big: string;
+  /** The ball is as big as it may get on this pile. */
+  full: string;
+  /** Let go on the pile while it is too small for the sizer. */
+  small: string;
   /** On the ring where the first ball goes; and what the ball is called (for a screen reader). */
   spot: string;
   ball: string;
@@ -634,6 +672,9 @@ export type AlbedoText = {
   /** Labels on the screen. */
   black: string;
   white: string;
+  /** The bubble over a heap the mouse is on: your guess, or (once the lamp is out) lifting it. */
+  pick: { black: string; white: string };
+  peek: string;
 };
 
 /** The ice-cube test (Glass.tsx): round 0 the two glasses, round 1 the little map. */
@@ -813,10 +854,44 @@ export type CoreText = {
   pull: string;
   got: string;
   take: string;
-  look: string;
+  /** At the start in the freezer, one per core: each core is its own game (CoreLab.tsx). */
+  intro: string[];
+  /** The 1000-year core: which end of the core was at the top, and which deep down. */
+  ends: string[];
+  /** The 1000-year core: a bubble on the wrong year, on a bar that already has one; pulling up today's bar; and how close you were ({g}: your guess, {n}: the truth). */
+  orderWrong: string;
+  orderTaken: string;
+  estimate: string;
+  estClose: string;
+  estLow: string;
+  estHigh: string;
+  /** The ice age: a thermometer on the wrong bar or a taken one, all done, the question about today, its answers (the last is right) and what follows. */
+  warmWrong: string;
+  warmTaken: string;
+  warmAll: string;
+  warmQ: string;
+  warmA: string[];
+  warmRight: string;
+  warmNot: string;
+  /** The hint button, and what it says in each part (order: {year} is where the blinking bubble goes). */
+  hintBtn: string;
+  hints: { measure: string; order: string; warm: string; today: string; estimate: string; guess: string; ask: string };
   /** The button from the last bubble's fact to how old this core's air is. */
   next: string;
-  count: string;
+  /** The air meter: what you guess about today's air, the three answers (the last is right), and what comes after. */
+  guess: string;
+  guesses: string[];
+  right: string;
+  wrong: string;
+  /** The bubble of today's air, and what the meter says about it ({n}: its CO₂). */
+  today: string;
+  now: string;
+  /** Under the bars on the meter's screen: today's bar, and the unit. */
+  nowShort: string;
+  unit: string;
+  /** When each core's five bubbles are from, oldest first, and what those numbers are (a year, or years ago). */
+  when: string[][];
+  axis: string[];
   /** How old the three layers of the glacier are, from the top down: each core comes from one layer deeper. */
   ages: string[];
   /** What each air bubble tells you, in turn: a list per core (the first is young, each next one older). */

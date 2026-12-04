@@ -6,6 +6,7 @@ import { isles as NL } from '../i18n/nl-isles';
 import { play } from '../lib/sound';
 import type { CaveSpec } from './ice';
 import { useDrag } from './sciDrag';
+import { HintButton, carryWord, move, spot, useDemo } from './useDemo';
 
 // Inside IJseiland's ice cave: label the picture.
 //
@@ -80,6 +81,19 @@ export function IceCave({ spec, onDone, debug }: Props) {
     return best;
   };
 
+  // The hand shows how: a word from the tray onto its spot (the one that blinks, else the first in the tray).
+  const demoFor = (w: string | undefined) => (w ? move(spot(`[data-word="${w}"]`), spot(`[data-spot="${w}"]`), carryWord(c.names[w])) : null);
+  const { show, ghost } = useDemo(all ? null : 'label', () => demoFor(hint ?? words.find((w) => !placed.includes(w))));
+  const hintNow = () => {
+    const w = hint ?? words.find((k) => !placed.includes(k));
+    if (!w) return;
+    play('chime');
+    setBad(false);
+    setHint(w);
+    setSay(fmt(c.hint, { word: c.names[w] }));
+    show(demoFor(w));
+  };
+
   const label = (word: string, spot: string) => {
     if (placed.includes(word)) return;
     if (word !== spot) {
@@ -92,6 +106,7 @@ export function IceCave({ spec, onDone, debug }: Props) {
       if (n >= HINT_AFTER) {
         setHint(word);
         setSay(fmt(c.hint, { word: c.names[word] }));
+        show(demoFor(word));
       } else setSay(c.wrong);
       return;
     }
@@ -122,9 +137,12 @@ export function IceCave({ spec, onDone, debug }: Props) {
     <div className="sci sci--cave">
       <header className="cp__head">
         <h2>{c.title}</h2>
-        <button className="icon-btn" onClick={() => onDone(all)} aria-label={c.back}>
-          ✕
-        </button>
+        <span className="ic__btns">
+          {!all && <HintButton onClick={hintNow} label={t.common.hint} />}
+          <button className="icon-btn" onClick={() => onDone(all)} aria-label={c.back}>
+            ✕
+          </button>
+        </span>
       </header>
       <p className={bad ? 'cp__say is-bad' : 'cp__say'} key={say}>
         {say}
@@ -143,6 +161,7 @@ export function IceCave({ spec, onDone, debug }: Props) {
               key={s.key}
               className={['cv__spot', on && 'is-on', !on && chosen && 'is-open', !on && hint === s.key && 'is-hint', s.x > 0.7 && 'is-end', s.x < 0.3 && 'is-start'].filter(Boolean).join(' ')}
               style={{ left: `${s.x * 100}%`, top: `${s.y * 100}%` }}
+              data-spot={s.key}
               onClick={() => {
                 if (on) return setSay(c.facts[s.key]);
                 if (chosen) {
@@ -166,6 +185,7 @@ export function IceCave({ spec, onDone, debug }: Props) {
                 className={['cv__word', drag?.item === w && drag.moved && 'is-lifted', chosen === w && 'is-chosen', miss === w && 'is-shake'].filter(Boolean).join(' ')}
                 onPointerDown={grab(w)}
                 style={{ touchAction: 'none' }}
+                data-word={w}
               >
                 {c.names[w]}
               </button>
@@ -210,6 +230,7 @@ export function IceCave({ spec, onDone, debug }: Props) {
           Debug: label all
         </button>
       )}
+      {!drag && ghost}
       {drag && drag.moved && (
         <div className="cv__word sci__ghost" style={{ left: drag.x, top: drag.y }}>
           {c.names[drag.item]}

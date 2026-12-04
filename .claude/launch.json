@@ -126,6 +126,19 @@
         "--bypass-lock"
       ],
       "port": 5319
+    },
+    {
+      "name": "web-reef",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "run",
+        "dev",
+        "--",
+        "--port",
+        "5320",
+        "--bypass-lock"
+      ],
+      "port": 5320
     }
   ]
 }

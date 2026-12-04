@@ -3,6 +3,8 @@ import { Art, artUrl } from '../components/Art';
 import { fmt, useT } from '../i18n';
 import { isles as NL } from '../i18n/nl-isles';
 import { hold, play } from '../lib/sound';
+import { mid } from './GhostHand';
+import { HintButton, carryPic, move, spot, useDemo } from './useDemo';
 
 // Inside the cheese dairy on Boereneiland. The vat is full of the milk you brought (four buckets, 40 litres),
 // and you make one cheese from it, step by step, with your hands. You always see what you do:
@@ -385,8 +387,15 @@ export function Kaas({ onDone, debug, round = 0 }: Props) {
         play('bad');
         setBounce(where);
         talk(shelfT.wrong, true);
+        // Twice wrong: the hand shows which one goes first.
+        shelfMisses.current += 1;
+        if (shelfMisses.current >= 2) {
+          shelfMisses.current = 0;
+          show();
+        }
         return;
       }
+      shelfMisses.current = 0;
       play('good');
       const now = slots.map((s, i) => (i === slot ? age : s));
       setSlots(now);
@@ -580,6 +589,41 @@ export function Kaas({ onDone, debug, round = 0 }: Props) {
     });
   };
 
+  // ---------- the hand that shows how ----------
+
+  /** A point on the vat picture (parts of its box). */
+  const onVat = (u: number, v: number) => {
+    const r = refs.current.vat?.getBoundingClientRect();
+    return r && r.width > 0 ? { x: r.left + u * r.width, y: r.top + v * r.height } : null;
+  };
+  const howTo = () => {
+    if (step === 'warm') return move(spot('.kz__hold'));
+    if (step === 'rennet') return move(spot('.kz__tray .kz__tool'), onVat(MILK.x, MILK.y), carryPic('stremsel'));
+    // Right across the milk, from one side to the other.
+    if (step === 'cut') return move(onVat(MILK.x - MILK.rx * 0.85, MILK.y), onVat(MILK.x + MILK.rx * 0.85, MILK.y), carryPic('kaasharp'));
+    if (step === 'scoop') return move(onVat(MILK.x, MILK.y), mid(refs.current.mould), <span className="kz__curd" style={{ width: 70 }} />);
+    if (step === 'press') {
+      const from = spot('.kz__plunger');
+      const h = refs.current.mould?.getBoundingClientRect().height ?? 100;
+      return move(from, from && { x: from.x, y: from.y + h * 0.45 });
+    }
+    if (step === 'brine') return move(spot('.kz__tray .kz__tool'), mid(refs.current.bath), carryPic('kaas-jong'));
+    if (step === 'shelf') {
+      // The youngest cheese that is not on the shelf yet, into its place.
+      const k = slots.findIndex((v) => v === null);
+      return k < 0 ? null : move(spot(`[data-demo="age${k}"]`), mid(refs.current[`slot${k}` as Target]), carryPic(shelf.items[k].art));
+    }
+    return null;
+  };
+  const showable = !busy && !onward && !leaving && ['warm', 'rennet', 'cut', 'scoop', 'press', 'brine', 'shelf'].includes(step);
+  const { show, ghost } = useDemo(showable ? step : null, howTo);
+  const shelfMisses = useRef(0);
+  const hint = () => {
+    play('chime');
+    talk(step === 'shelf' ? shelfT.ask : c.do[step] ?? '');
+    show();
+  };
+
   // ---------- what it looks like ----------
 
   const at = STEPS.indexOf(step);
@@ -590,7 +634,7 @@ export function Kaas({ onDone, debug, round = 0 }: Props) {
   const showMould = step === 'scoop' || step === 'press';
   const lifted = (what: string) => (drag?.moved && drag.what === what ? ' is-lifted' : '');
   const tool = (what: string, art: string, style?: React.CSSProperties) => (
-    <button key={what} className={`kz__tool${lifted(what)}`} onPointerDown={grab(what)} onClick={() => tapped(what)} style={{ touchAction: 'none' }} aria-label={art}>
+    <button key={what} className={`kz__tool${lifted(what)}`} onPointerDown={grab(what)} onClick={() => tapped(what)} style={{ touchAction: 'none' }} aria-label={art} data-demo={what}>
       <Art id={art} style={style} />
     </button>
   );
@@ -616,10 +660,13 @@ export function Kaas({ onDone, debug, round = 0 }: Props) {
     <div className="kz">
       <header className="kz__head">
         <h2>{c.title}</h2>
-        {/* Halfway a cheese the cross asks first: stopping throws the cheese away. */}
-        <button className="icon-btn" onClick={() => (at >= 1 && step !== 'done' ? setLeaving(true) : onDone(step === 'done'))} aria-label={c.back}>
-          ✕
-        </button>
+        <span className="ic__btns">
+          {showable && <HintButton onClick={hint} label={t.common.hint} />}
+          {/* Halfway a cheese the cross asks first: stopping throws the cheese away. */}
+          <button className="icon-btn" onClick={() => (at >= 1 && step !== 'done' ? setLeaving(true) : onDone(step === 'done'))} aria-label={c.back}>
+            ✕
+          </button>
+        </span>
       </header>
 
       <ol className="kz__steps" aria-hidden>
@@ -877,6 +924,7 @@ export function Kaas({ onDone, debug, round = 0 }: Props) {
         </button>
       )}
 
+      {!drag && ghost}
       {/* What you drag. The rennet bottle tips over above the vat while it pours; the harp stands upright in the milk. */}
       {drag && drag.moved && (
         <div

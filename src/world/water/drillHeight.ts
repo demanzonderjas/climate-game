@@ -29,7 +29,7 @@ import { inBox, smooth, watersOf } from '../waterGeo';
 export const DRILL_SEA = -2;
 export const DRILL_WET = -1;
 /** Where one band of the map ends and the next begins (metres): very low, low, middle, high, very high. */
-export const DRILL_BANDS = [-1.5, -0.3, 1.2, 3.5];
+export const DRILL_BANDS = [-1.25, -0.3, 1.2, 3.5];
 /** Which part of the island a place belongs to: what can flood it. */
 export const DRILL_ZONE = { none: 0, town: 1, field: 2, plain: 3, bank: 4, high: 5 } as const;
 

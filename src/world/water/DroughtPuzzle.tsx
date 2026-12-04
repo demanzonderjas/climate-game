@@ -30,7 +30,7 @@ export function DroughtWeirs({ engine, debug, onClose }: ScreenProps) {
   const [misses, setMisses] = useState(0);
   const [held, setHeld] = useState(-1);
   const scene = useRef<HTMLDivElement>(null);
-  const drag = useRef<{ weir: number; y: number; moved: boolean; from: number[] } | null>(null);
+  const drag = useRef<{ weir: number; y: number; moved: boolean; from: number[]; bottom: number; step: number } | null>(null);
   const now = useRef(crests);
   now.current = crests;
 
@@ -39,7 +39,9 @@ export function DroughtWeirs({ engine, debug, onClose }: ScreenProps) {
   // Water that lies over a field is drawn a little above its ground, so you see the field is under water;
   // and so is the rest of that same water, in the stretches beside it.
   const shown = levels.map((lv) => lv + (levels.some((other, j) => other === lv && states[j] === 'flood') ? 0.4 : 0));
-  const solved = states.every((st) => st === 'ok');
+  // While a wheel is held the screen keeps its layout: being solved shrinks the picture for the big button
+  // and changes the words above it, and a picture that moves under the finger moves the weir (and back).
+  const solved = held < 0 && states.every((st) => st === 'ok');
   const advice = solved ? null : weirAdvice(round, crests);
   const marks = !solved && misses >= 4 ? weirAnswer(round, crests) : null;
   const say = solved
@@ -54,14 +56,18 @@ export function DroughtWeirs({ engine, debug, onClose }: ScreenProps) {
 
   const good = (list: number[]) => weirStates(round, list).filter((st) => st === 'ok').length;
 
-  /** How high in the picture a place on the screen is, in steps. */
-  const heightAt = (clientY: number): number => {
+  /** Where the picture stands on the screen: the bottom of its water (above the ditch bed) and one step of height. */
+  const measure = (): { bottom: number; step: number } | null => {
     const el = scene.current;
-    if (!el) return WEIR_MIN;
+    if (!el) return null;
     const r = el.getBoundingClientRect();
     const floor = parseFloat(getComputedStyle(el).getPropertyValue('--floor')) || 0;
-    const step = (r.height - floor) / (WEIR_TOP + HEADROOM);
-    return (r.bottom - floor - clientY) / step;
+    return { bottom: r.bottom - floor, step: (r.height - floor) / (WEIR_TOP + HEADROOM) };
+  };
+  /** How high in the picture a place on the screen is, in steps: during a drag, in the picture as it was when it began. */
+  const heightAt = (clientY: number): number => {
+    const m = drag.current ?? measure();
+    return m ? (m.bottom - clientY) / m.step : WEIR_MIN;
   };
   const setWeir = (weir: number, to: number) => {
     const c = Math.max(WEIR_MIN, Math.min(WEIR_MAX, Math.round(to)));
@@ -89,7 +95,9 @@ export function DroughtWeirs({ engine, debug, onClose }: ScreenProps) {
   const press = (weir: number) => (e: ReactPointerEvent<HTMLDivElement>) => {
     e.preventDefault();
     e.currentTarget.setPointerCapture(e.pointerId);
-    drag.current = { weir, y: e.clientY, moved: false, from: [...now.current] };
+    const m = measure();
+    if (!m) return;
+    drag.current = { weir, y: e.clientY, moved: false, from: [...now.current], ...m };
     setHeld(weir);
   };
   const move = (e: ReactPointerEvent<HTMLDivElement>) => {
@@ -102,10 +110,10 @@ export function DroughtWeirs({ engine, debug, onClose }: ScreenProps) {
   const release = (e: ReactPointerEvent<HTMLDivElement>) => {
     const d = drag.current;
     if (!d) return;
-    drag.current = null;
-    setHeld(-1);
     // A tap: one step up when it was above the wheel, one step down when below.
     if (!d.moved) setWeir(d.weir, now.current[d.weir] + (heightAt(e.clientY) > now.current[d.weir] ? 1 : -1));
+    drag.current = null;
+    setHeld(-1);
     settle(d.from);
   };
 

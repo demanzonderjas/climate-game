@@ -426,7 +426,7 @@
   background: #c9f0b4;
 }
 .wdr-b__slot.is-wrong {
-  background: #ffd9c9;
+  background: var(--wrong-soft);
   animation: shake 0.4s;
 }
 .wdr-b__choices {
@@ -635,8 +635,8 @@
   background: rgba(255, 255, 255, 0.6);
 }
 .wdr-b__row.is-missing {
-  border-color: #f08a3c;
-  background: #fff1e0;
+  border-color: var(--wrong);
+  background: var(--wrong-soft);
 }
 .wdr-b__need {
   flex: 0 0 clamp(64px, 17vw, 190px);

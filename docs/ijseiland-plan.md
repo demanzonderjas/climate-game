@@ -86,7 +86,7 @@ places, and an `IceSave` in `st.ice`. `World.tsx` picks it the same way it picks
 
 | # | Task | What the child does | Count | What they learn |
 |---|---|---|---|---|
-| 1 | `sled` | Meet Olaf at the kennel. Drag a harness onto each dog, then drive the sled to the station | 4 dogs | How to get around the big map; no fuel needed |
+| 1 | `sled` | Meet Olaf at the kennel on the north-east coast. Drag a harness onto each dog, then ride the sled trail to the camp: the sled run (`SledRun.tsx`), a side-view game where you steer the team round trees, ice blocks and reindeer and jump rocks, stumps, foxes and meltwater (more meltwater the warmer the island), and grab fish to go faster. The trail is drawn on the snow; after the job the run can be ridden again from the kennel (best time, +1 point for a better one) | 4 dogs | How to get around the big map; no fuel needed |
 | 2 | `power` | The station runs on diesel (smoke, noise). Carry turbine parts and panels up the ridge and put them up by dragging, connect them (reuse the `cables` puzzle), then switch the generator off | 3 turbines + panels | Burning fuel warms the earth; wind and sun don't |
 | 3 | `measure` | Sled to 5 stakes on the glacier. At each one a small screen asks how many stripes stick out of the ice (counting). Take the numbers back and they appear on **the board** in the station: a bar for each year, getting shorter | 5 stakes | Scientists measure, and the ice gets thinner every year |
 | 4 | `core` | Drill an ice core (turn by dragging, like the mill). Carry it to the freezer before it melts; that only works if the power from job 2 is on. In the lab, look at the bubbles: air from long ago | 3 cores | The ice remembers what the air was like |
@@ -94,10 +94,10 @@ places, and an `IceSave` in `st.ice`. `World.tsx` picks it the same way it picks
 | 6 | `glass` | The ice-cube test in the hut, then a little map (glacier or floe?). Label the ice cave's wall, ending at the meltwater stream. Spot the six differences between then and now on the photo board | 4 (2 rounds, cave, photo board) | Land ice raises the sea, sea ice doesn't |
 | 7 | ~~`blanket`~~ | *Dropped (decided 2 December 2026).* It could teach "cover the ice and it's saved". Its lesson, white sends sunlight back, is job 5's | – | – |
 | 8 | `floes` | The sea ice is back. Catch the young animals in a game of tag (they run from you) and bring each to its mother, who walks about like every animal; then the pup trots behind her. Already built (sort job with `catch`, mothers as animals). The hunting bear goes out onto the floes again | 6 young | Animals need the ice |
-| 9 | ~~`race`~~ | *Not a job any more (decided 2 December 2026): the lake is open at all times.* The start post by the lake opens `LakeIce` the first time (drill a hole, lower the stick till its hook clicks under the ice, read the thickness, the 10 cm rule; +1 point). After that the lake is a rink and the post opens the skating race: a first win on a track earns 2 points, a better best time 1 | – | Natural ice needs real cold; that's getting rarer |
+| 9 | `skate` (`schaatsen`) | *A job again (decided 3 December 2026), and the lake stays open at all times.* The start post by the lake opens `LakeIce` the first time (drill a hole, lower the stick till its hook clicks under the ice, read the thickness, the 10 cm rule; +1 point). After that the lake is a rink and the post opens the skating race: a first win on a track earns 2 points, a better best time 1. The job counts the ice measured and a race won; done before the job comes up, it counts at once | 2 (measure, win a race) | Natural ice needs real cold; that's getting rarer |
 | 10 | `report` (`rapport`) | Fill in Noor's logbook at the measuring board (`Logbook`: fill in the blanks, one line per thing learned). Carry it to the new radio post by the station, then tune in to Stadseiland, Boereneiland and the Koraalzee (`Radio`): each islander answers with what their island does, and how that helps the ice too. Replaces the old `lab` job (a house-style pick puzzle) | 3 (logbook, radio, 3 islands) | What you did adds up; everything is connected |
 
-Eight jobs now that the blankets are gone and skating is open at all times; Boereneiland has ten. The current `sort`, `slide`, `pick` and `switch`
+Nine jobs now that the blankets are gone; Boereneiland has ten. The current `sort`, `slide`, `pick` and `switch`
 jobs are dropped. The animals from `sort` come back in job 8, and the lever is replaced by job 2.
 
 ## Doing things that help the climate
@@ -271,11 +271,12 @@ match the jobs (Olaf about the dogs and the sled, Noor about measuring and the s
 6. **The skating race.** *Done.* `raceLogic.ts`, `raceMap.ts` and `Race.tsx` (built in a session of its own),
    wired into `IceEngine`: the start post by the lake opens `LakeIce` first; once measured, the lake is drawn as
    a rink with flags and the post opens the race. Save version 6 adds `lakeOk`, `won` and `best`. At first a
-   job (`schaatsen`); since save version 8 it is open at all times and not on the checklist.
+   job (`schaatsen`); save version 8 took it off the checklist, and save version 9 put it back (3 December 2026),
+   before the report. The lake stays open at all times, also before and after the job.
 7. **Ending.** *Done.* Job 10 `rapport`: the logbook at the board, carried to the new radio post (`radio` spot,
    art `radiopost` and `logboek`), and the report sent to the three other islands. Finishing it finishes the
    island (the usual finish card). Save version 7 replaced the `lab` job with it; version 8 dropped the skating
-   job, so the report is the eighth job.
+   job and version 9 brought it back, so the report is the ninth job again.
 8. **Polish.** All texts in nl and en, balance the counts (there is no cap on play time: longer is welcome, decided 2 December 2026), screen sizes from phone to desktop, and a full play-through in the browser. Done for now (2 December 2026). Every screen was checked on a phone held upright (375×812) and on its side (812×375), on a tablet (768×1024) and on desktop. The fixes:
    - The ice-cave labels at the edge grow inwards.
    - Then/now leaves room for the button.

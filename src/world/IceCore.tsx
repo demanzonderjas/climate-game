@@ -1,18 +1,17 @@
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
-import { Art, artUrl } from '../components/Art';
-import { fmt, useT } from '../i18n';
+import { artUrl } from '../components/Art';
+import { useT } from '../i18n';
 import { isles as NL } from '../i18n/nl-isles';
 import { play } from '../lib/sound';
 import type { CoreSpec } from './ice';
+import { CoreLab } from './CoreLab';
 
 // Ice cores on IJseiland's glacier, in two parts:
 //
 //   drill  turn the handle of the ice drill round and round (drag in circles, or tap it): the drill goes
 //          down through the layers of old snow. Deep enough, drag the core up out of the hole (it stays
 //          where you let go, and a tap lifts it a bit too): halfway up is enough.
-//   look   in the freezer: the core lies before you, full of tiny air bubbles from long ago. Tap each
-//          bubble to hear what it tells. Each core you drill comes from deeper, so its air is older, and
-//          each has its own five facts. After a bubble the others wait a moment, so the fact can be read.
+//   look   in the freezer: measuring the air in the core's bubbles, a different game for each core (CoreLab.tsx).
 
 type Props = { spec: CoreSpec; onDone: (ok: boolean) => void; debug?: boolean };
 
@@ -23,8 +22,6 @@ const TAP = 0.25;
 /** A tap on the core lifts it this far (part of the way up), and from this far up it comes out when you let go. */
 const LIFT_TAP = 0.34;
 const LIFT_OUT = 0.5;
-/** Seconds the other bubbles wait after one was tapped. */
-const READ = 1.2;
 /** The picture of the glacier cut open: its size, where the snow surface is, the hole and the core in it. */
 const W = 375;
 const H = 500;
@@ -38,19 +35,18 @@ const HOLE_W = 58;
 const CORE_W = 42;
 const INK = '#1f3350';
 const ICE = ['#eef9ff', '#cfe9f8', '#a8d2ec'];
-/** The bubbles in the core: where they sit (parts of its width and height) and how big. */
-const BUBBLES: [number, number, number][] = [[0.4, 0.36, 1], [0.5, 0.64, 0.8], [0.61, 0.4, 1.15], [0.71, 0.66, 0.9], [0.81, 0.46, 1]];
-
 export function IceCore({ spec, onDone, debug }: Props) {
+  return spec.mode === 'look' ? <CoreLab core={spec.core} onDone={onDone} debug={debug} /> : <IceDrill spec={spec} onDone={onDone} debug={debug} />;
+}
+
+function IceDrill({ spec, onDone, debug }: Props) {
   const t = useT();
   const c = (t.isles.ijs.ice ?? NL.ijs.ice!).core;
-  const look = spec.mode === 'look';
-  const [step, setStep] = useState<'turn' | 'pull' | 'got' | 'look' | 'done'>(look ? 'look' : 'turn');
-  const [say, setSay] = useState(look ? c.look : c.turn);
+  const [step, setStep] = useState<'turn' | 'pull' | 'got'>('turn');
+  const [say, setSay] = useState(c.turn);
   const [turned, setTurned] = useState(0);
   const [angle, setAngle] = useState(0);
   const [lift, setLift] = useState(0);
-  const [popped, setPopped] = useState<boolean[]>(() => BUBBLES.map(() => false));
   const wheel = useRef<HTMLDivElement>(null);
   const hole = useRef<HTMLDivElement>(null);
   const spin = useRef<{ a: number; moved: number } | null>(null);
@@ -60,9 +56,6 @@ export function IceCore({ spec, onDone, debug }: Props) {
   const dragged = useRef(false);
   const pull = useRef<{ y0: number; h: number; from: number; moved: boolean } | null>(null);
   const liftRef = useRef(0);
-  /** A bubble was just tapped: the others wait until its fact has had a moment. */
-  const [wait, setWait] = useState(false);
-  const waitT = useRef(0);
   const depth = Math.min(1, turned / TURNS);
   /** This core's layer: the drill has to get down into it (the yellow line), and that is how long the core is. */
   const layer = Math.max(0, Math.min(LAYERS - 1, spec.core));
@@ -76,7 +69,6 @@ export function IceCore({ spec, onDone, debug }: Props) {
   useEffect(
     () => () => {
       window.clearTimeout(idle.current);
-      window.clearTimeout(waitT.current);
     },
     [],
   );
@@ -194,36 +186,13 @@ export function IceCore({ spec, onDone, debug }: Props) {
     setSay(c.got);
   };
 
-  // ---------- looking at the bubbles ----------
-
-  const n = popped.filter(Boolean).length;
-  /** This core's own facts: each core comes from deeper, so its air tells something else. */
-  const facts = c.bubbles[Math.max(0, Math.min(spec.core, c.bubbles.length - 1))];
-  const tapBubble = (i: number) => {
-    if (step !== 'look' || popped[i] || wait) return;
-    const next = popped.map((p, k) => p || k === i);
-    setPopped(next);
-    const m = next.filter(Boolean).length;
-    play('pop');
-    setSay(facts[(m - 1) % facts.length]);
-    if (m >= BUBBLES.length) return;
-    setWait(true);
-    window.clearTimeout(waitT.current);
-    waitT.current = window.setTimeout(() => setWait(false), READ * 1000);
-  };
-  /** Every bubble tapped and the last fact read: how old this core's air is. */
-  const sumUp = () => {
-    play('win');
-    setStep('done');
-    setSay(c.done[Math.min(spec.core, c.done.length - 1)]);
-  };
-  const finished = step === 'got' || step === 'done';
+  const finished = step === 'got';
 
   return (
-    <div className={look ? 'sci sci--freezer' : 'sci sci--glacier li'} style={look ? { backgroundImage: `url(${artUrl('vriezer-binnen')})` } : undefined}>
+    <div className="sci sci--glacier li">
       <header className="cp__head">
         <h2>{c.title}</h2>
-        <button className="icon-btn" onClick={() => onDone(look || step === 'got')} aria-label={c.back}>
+        <button className="icon-btn" onClick={() => onDone(step === 'got')} aria-label={c.back}>
           ✕
         </button>
       </header>
@@ -232,8 +201,7 @@ export function IceCore({ spec, onDone, debug }: Props) {
         {say}
       </p>
 
-      {!look && (
-        <div className="li__main">
+      <div className="li__main">
           {/* The glacier cut open: old snow in layers, each older than the one above, and the hole the drill makes. */}
           <div
             className="li__scene ic__scene"
@@ -372,43 +340,7 @@ export function IceCore({ spec, onDone, debug }: Props) {
             )}
           </div>
         </div>
-      )}
 
-      {look && (
-        <div className="ic__look">
-          <div className="ic__big">
-            <Art id="ijskern" />
-            {BUBBLES.map(([x, y, s], i) => (
-              <button
-                key={i}
-                className={popped[i] ? 'ic__bubble is-popped' : wait ? 'ic__bubble is-wait' : 'ic__bubble'}
-                style={{ left: `${x * 100}%`, top: `${y * 100}%`, ['--s' as string]: s }}
-                onPointerDown={() => tapBubble(i)}
-                aria-label={String(i + 1)}
-              >
-                {popped[i] && <b>✓</b>}
-              </button>
-            ))}
-          </div>
-          <div className="cp__meter">
-            <div className="cp__bar">
-              <i style={{ width: `${(n / BUBBLES.length) * 100}%` }} />
-            </div>
-            <span>{fmt(c.count, { n, of: BUBBLES.length })}</span>
-          </div>
-        </div>
-      )}
-
-      {step === 'look' && n >= BUBBLES.length && (
-        <button className="btn btn--big btn--green btn--pulse sci__go" onClick={sumUp}>
-          {c.next}
-        </button>
-      )}
-      {step === 'done' && (
-        <button className="btn btn--big btn--green btn--pulse sci__go" onClick={() => onDone(true)}>
-          {c.back}
-        </button>
-      )}
       {debug && step === 'turn' && (
         <button className="btn btn--ghost cp__debug" onClick={() => turn(TURNS)}>
           Debug: drill

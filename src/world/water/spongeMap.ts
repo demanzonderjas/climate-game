@@ -1,4 +1,5 @@
 import type { P } from '../geo';
+import { by, s, sp, W_SQUARE } from './spread';
 import { BARROW_VIEWS } from '../barrow';
 import type { WaterThing } from './kit';
 
@@ -11,11 +12,11 @@ export const SPONGE_NEED = 6;
 // ---------- for the other layers: where the gardens and the wadi are ----------
 
 /** The three gardens, each in front of (or beside) its house: huis-a, huis-c, huis-b. Their middles. */
-export const SPONGE_GARDENS: P[] = [[1215, 913], [1860, 912], [1478, 1102]];
+export const SPONGE_GARDENS: P[] = [by(sp(1210, 840), 5, 73), by(sp(1860, 830), 0, 82), by(sp(1610, 1105), -132, -3)];
 /** How big a garden is, as an oval around its middle. */
 export const SPONGE_GARDEN_R = { rx: 58, ry: 32 };
 /** The wadi: the low green dip between the square and the school yard. Its middle, and its size as an oval. */
-export const SPONGE_WADI: P = [1500, 858];
+export const SPONGE_WADI: P = sp(1500, 858);
 export const SPONGE_WADI_R = { rx: 58, ry: 27 };
 
 // ---------- the places where tiles come out ----------
@@ -27,7 +28,7 @@ export type SpongePlace = { at: P; beds: SpongeBed[] };
 
 const bed = (x: number, y: number, rx: number, ry: number): SpongeBed => ({ at: [x, y], rx, ry });
 /** The square: four beds, one in each corner between the paths that cross on it. */
-const SQUARE: SpongePlace = { at: [1400, 980], beds: [bed(1340, 931, 34, 20), bed(1470, 928, 38, 21), bed(1340, 1036, 36, 20), bed(1464, 1032, 38, 21)] };
+const SQUARE: SpongePlace = { at: [W_SQUARE.x, W_SQUARE.y], beds: [bed(s(1340), s(931), 34, 20), bed(s(1470), s(928), 38, 21), bed(s(1340), s(1036), 36, 20), bed(s(1464), s(1032), 38, 21)] };
 /** A garden: a bed on each side of the tile path to the door. */
 const garden = ([x, y]: P): SpongePlace => ({ at: [x, y], beds: [bed(x - 29, y, 23, 23), bed(x + 29, y, 23, 23)] });
 
@@ -41,16 +42,16 @@ export const SPONGE_WADI_PARTS: P[] = [-42, -14, 14, 42].map((dx): P => [SPONGE_
 // ---------- the things of the job ----------
 
 /** The pour test: a table with three trays (tiles, grass, plants) at the edge of the school yard. */
-export const SPONGE_TEST: P = [1740, 902];
-/** The tile heap: where the wheelbarrow is tipped. */
-export const SPONGE_HEAP: P = [1335, 832];
+export const SPONGE_TEST: P = sp(1740, 902);
+/** The container for the tiles: where the wheelbarrow is tipped. */
+export const SPONGE_HEAP: P = sp(1335, 832);
 /** The tools, and where each one stands until somebody takes it (and where it comes back when it got lost). */
 export type SpongeTool = 'crowbar' | 'barrow' | 'plants' | 'spade';
 export const SPONGE_TOOLS: Record<SpongeTool, { at: P; art: string; tall: number }> = {
-  crowbar: { at: [1308, 886], art: 'koevoet', tall: 46 },
-  barrow: { at: [1350, 884], art: 'kruiwagen', tall: 54 },
-  plants: { at: [1690, 916], art: 'plantenkrat', tall: 44 },
-  spade: { at: [1446, 822], art: 'shovel', tall: 50 },
+  crowbar: { at: sp(1308, 886), art: 'koevoet', tall: 46 },
+  barrow: { at: sp(1350, 884), art: 'kruiwagen', tall: 54 },
+  plants: { at: sp(1690, 916), art: 'plantenkrat', tall: 44 },
+  spade: { at: sp(1446, 822), art: 'shovel', tall: 50 },
 };
 /** How many stacks of tiles go in the wheelbarrow. */
 export const SPONGE_LOAD = 3;
@@ -60,7 +61,7 @@ export const SPONGE_PLANTS = ['g-iris', 'g-kingcup', 'g-daisy', 'g-fritillary', 
 
 /** The pictures this layer uses: the engine loads them, the check makes sure they exist. */
 export const SPONGE_ART: string[] = [
-  'koevoet', 'kruiwagen', 'kruiwagen-vol', ...BARROW_VIEWS, 'kruiwagen-vol-achter', 'kruiwagen-vol-voor', 'plantenkrat', 'shovel', 'tegelstapel', 'tegelhoop', 'gietproef', 'watering-can',
+  'koevoet', 'kruiwagen', 'kruiwagen-vol', ...BARROW_VIEWS, 'kruiwagen-vol-achter', 'kruiwagen-vol-voor', 'plantenkrat', 'shovel', 'tegelstapel', 'tegelcontainer', 'tegelcontainer-half', 'tegelcontainer-vol', 'gietproef', 'watering-can',
   'tuintegel', 'tuindeur', 'tuinschuurtje', 'tuinhek', 'wx-rain', 'tree',
   ...SPONGE_PLANTS,
 ];

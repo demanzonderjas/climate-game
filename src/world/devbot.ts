@@ -118,6 +118,7 @@ export function installBot(engine: () => Engine | null) {
   const waterScreens: Record<string, (g: any) => void> = {
     'sponge.pour': (g) => g.spongePourDone(true),
     'sponge.plan': (g) => g.spongePlanDone(true),
+    'sponge.flowers': (g) => g.spongeFlowersDone(true),
     'rain.gutter': (g) => g.rainGutterDone(true),
     'dike.build': (g) => g.dikeBuildDone(true),
     'river.table': (g) => g.riverTableDone(true),
@@ -159,6 +160,7 @@ export function installBot(engine: () => Engine | null) {
       pole: () => g.poleDone(true),
       meter: () => g.meterDone(true),
       diary: () => g.bookDone(2),
+      jam: () => g.jamDone(true),
       // The screens of Waterland's later jobs (src/world/water): the engine says which one is open.
       water: () => waterScreens[g.screenId()]?.(g),
     };

@@ -5,6 +5,8 @@ import { isles as NL } from '../i18n/nl-isles';
 import { play } from '../lib/sound';
 import type { GlassSpec } from './ice';
 import { over, useDrag, useRun } from './sciDrag';
+import { HintButton, carryPic, move, spot, useDemo } from './useDemo';
+import { mid } from './GhostHand';
 
 // The ice cube test in IJseiland's experiment hut: does melting ice make the sea rise?
 //
@@ -101,6 +103,8 @@ export function Glass({ spec, onDone, debug }: Props) {
     }
   };
 
+  /** The answer on the map under the mouse (never set by touch). */
+  const [hover, setHover] = useState<'glacier' | 'floe' | null>(null);
   const pickMap = (k: 'glacier' | 'floe') => {
     if (step !== 'map') return;
     if (k === 'floe') {
@@ -113,6 +117,7 @@ export function Glass({ spec, onDone, debug }: Props) {
     }
     play('win');
     setBad(false);
+    setHover(null);
     setStep('mapDone');
     setSay(`${g.mapRight} ${g.mapDone.join(' ')}`);
     setRounds(2);
@@ -132,14 +137,34 @@ export function Glass({ spec, onDone, debug }: Props) {
     );
   };
 
+  // The hand shows how: a cube into the glass that has none, then a tap on each glass to mark the water.
+  const markNext = (['sea', 'land'] as Glass[]).find((k) => !marks[k]);
+  const { show, ghost } = useDemo(step === 'place' || step === 'mark' ? step : null, () =>
+    step === 'place'
+      ? move(spot('.gl__tray button'), mid(els.current[cubes.sea ? 'land' : 'sea']), carryPic('ijsblok'))
+      : step === 'mark' && markNext
+        ? move(mid(els.current[markNext]))
+        : null,
+  );
+  const hint = () => {
+    play('chime');
+    setBad(false);
+    setSay(step === 'place' ? g.place : step === 'mark' ? g.mark : step === 'guess' ? g.guess : g.map);
+    show();
+  };
+  const hintable = step === 'place' || step === 'mark' || step === 'guess' || step === 'map';
+
   const glasses = step !== 'map' && step !== 'mapDone';
   return (
     <div className="sci sci--hut">
       <header className="cp__head">
         <h2>{g.title}</h2>
-        <button className="icon-btn" onClick={() => onDone(rounds)} aria-label={g.back}>
-          ✕
-        </button>
+        <span className="ic__btns">
+          {hintable && <HintButton onClick={hint} label={t.common.hint} />}
+          <button className="icon-btn" onClick={() => onDone(rounds)} aria-label={g.back}>
+            ✕
+          </button>
+        </span>
       </header>
       <p className={bad ? 'cp__say is-bad' : 'cp__say'} key={say}>
         {say}
@@ -200,23 +225,22 @@ export function Glass({ spec, onDone, debug }: Props) {
 
       {!glasses && (
         <div className="gl__map">
-          <svg viewBox="0 0 400 260" className="gl__mapsvg" aria-hidden>
-            <rect width="400" height="260" fill="#5fb3e4" />
-            <path d="M330 70 q10 -4 20 0 M300 120 q10 -4 20 0 M350 170 q10 -4 20 0" stroke="#bfe3f6" strokeWidth="3" fill="none" strokeLinecap="round" />
-            {/* The land, with mountains; the glacier flows from them down to the coast. */}
-            <path d="M0 0 H262 C252 50 284 100 246 150 C206 200 112 218 0 228 Z" fill="#f4fbff" stroke="#1f3350" strokeWidth="3" strokeLinejoin="round" />
-            <path d="M30 82 L82 26 L132 82 Z M112 92 L166 36 L214 96 Z" fill="#8f9cab" stroke="#1f3350" strokeWidth="3" strokeLinejoin="round" />
-            <path d="M66 44 L82 26 L98 44 L88 40 L82 48 L76 40 Z M150 54 L166 36 L182 56 L172 52 L166 60 L160 52 Z" fill="#fff" stroke="#1f3350" strokeWidth="2" strokeLinejoin="round" />
-            <path d="M104 84 C124 104 150 126 182 150 C198 162 214 170 228 172 L214 196 C186 192 150 172 120 142 C102 124 92 104 90 88 Z" fill="#bfe3f6" stroke="#1f3350" strokeWidth="3" strokeLinejoin="round" />
-            <path d="M112 104 C132 124 160 148 196 170 M104 116 C120 136 146 160 178 180" stroke="#7fb9dc" strokeWidth="2.5" fill="none" strokeLinecap="round" />
-          </svg>
-          <button className={['gl__pick gl__pick--glacier', shake === 'glacier' && 'is-shake'].filter(Boolean).join(' ')} onClick={() => pickMap('glacier')}>
-            <span>{g.glacier}</span>
-          </button>
-          <button className={['gl__pick gl__pick--floe', shake === 'floe' && 'is-shake'].filter(Boolean).join(' ')} onClick={() => pickMap('floe')}>
-            <Art id="ijsschots" />
-            <span>{g.floe}</span>
-          </button>
+          {/* One picture of a polar coast; the two answers are its glacier and its floe, each with a label. */}
+          <Art id="kaart-ijs" />
+          {(['glacier', 'floe'] as const).map((k) => (
+            <button
+              key={k}
+              className={['gl__spot', `gl__spot--${k}`, hover === k && 'is-hover', shake === k && 'is-shake'].filter(Boolean).join(' ')}
+              onClick={() => pickMap(k)}
+              onPointerEnter={(e) => e.pointerType !== 'touch' && step === 'map' && setHover(k)}
+              onPointerLeave={() => setHover((h) => (h === k ? null : h))}
+              aria-label={k === 'glacier' ? g.glacier : g.floe}
+            >
+              {/* The picture of the thing answers taps; the label too. */}
+              <i className="gl__area" />
+              <span className="gl__label">{k === 'glacier' ? g.glacier : g.floe}</span>
+            </button>
+          ))}
         </div>
       )}
 
@@ -262,6 +286,7 @@ export function Glass({ spec, onDone, debug }: Props) {
           Debug: set up
         </button>
       )}
+      {!drag && ghost}
       {drag && drag.moved && (
         <div className="gl__chip sci__ghost" style={{ left: drag.x, top: drag.y }}>
           <Art id="ijsblok" />

@@ -1,11 +1,14 @@
+import { fmt } from '../../i18n';
 import type { Look } from '../draw';
 import type { Circle, Inter, Offer } from '../engine';
+import type { IsleEngine } from '../isle';
 import { DrillEngine } from './drill';
 import { COURSES, DITCHES, ROW, ditchNo } from './jumpLogic';
 import { JUMP_ART, JUMP_BOARD, JUMP_POST, JUMP_POST_H, JUMP_REACH, JUMP_THINGS } from './jumpMap';
 import type { JumpText } from './jumpText';
 
-// Not a job: the pole-jump game (fierljeppen) over the ditches: open at all times, not a job. See docs/waterland-plan.md.
+// The pole-jump game (fierljeppen) over the ditches: open at all times, and also a job (jump the greppel, then the
+// sloot, where you climb yourself). See docs/waterland-plan.md.
 //
 // A layer of Waterland's engine: it extends the layer before it and overrides the hooks it needs, always
 // calling `super`. Everything it adds is named after its task (members `jump...`, ops 'jump.x', save
@@ -13,8 +16,7 @@ import type { JumpText } from './jumpText';
 //
 // In the world it is one thing: a rack of vault poles on the north bank of the polder's north ditch, with a
 // take-off board at the water (jumpMap.ts). It is there from
-// the first visit and it is never a step of a job, so it is not on the job card and the arrow never points at
-// it. The game itself is JumpGame.tsx (its rules are in jumpLogic.ts); this layer tells it how well the island
+// the first visit and never waits for the job: courses jumped before the job comes up count as soon as it does. The game itself is JumpGame.tsx (its rules are in jumpLogic.ts); this layer tells it how well the island
 // copes, and keeps what was won.
 
 /**
@@ -52,7 +54,7 @@ export class JumpEngine extends DrillEngine {
   protected override offers(offer: Offer) {
     super.offers(offer);
     const [x, y] = JUMP_POST;
-    this.offerIsle(offer, x, y, JUMP_REACH, 'jump.go', this.jumpText.labels.go ?? '', 'jump-paal', JUMP_POST_H);
+    this.offerIsle(offer, x, y, JUMP_REACH, 'jump.go', this.jumpText.labels.go ?? '', 'jump-paal', JUMP_POST_H, { pic: { art: 'jump-paal', h: JUMP_POST_H } });
   }
 
   protected override isleAct(a: Inter) {
@@ -107,6 +109,42 @@ export class JumpEngine extends DrillEngine {
     this.drawThing(add, 'jump-post', 'jump-paal', JUMP_POST, JUMP_POST_H);
   }
 
+  // ---------- the job ----------
+
+  /** How many steps of the job are done: the first course jumped, then the second (also from before it came up). */
+  private jumpHave(): number {
+    const won = this.jumpSv.won;
+    return won[0] ? (won[1] ? 2 : 1) : 0;
+  }
+
+  /** Counts what was jumped, while the job is the one at hand. */
+  private jumpJob() {
+    if (this.task() !== 'jump') return;
+    const j = this.active();
+    const [x, y] = JUMP_POST;
+    while (this.active() === j && this.st.jobs[j][0] < this.jumpHave()) if (!this.score('jump', x, y - JUMP_POST_H)) break;
+  }
+
+  protected override ambient(dt: number) {
+    super.ambient(dt);
+    // Jumped before the job came up: it counts as soon as it is the job at hand.
+    this.jumpJob();
+  }
+
+  protected override job(): ReturnType<IsleEngine['job']> {
+    const base = super.job();
+    if (this.task() !== 'jump' || this.s.carry?.kind === 'seed') return base;
+    const text = this.jt(this.def.jobs[this.active()]).steps;
+    const won = this.jumpSv.won;
+    return { ...base, steps: [{ text: fmt(text[0] ?? '', {}), done: won[0] }, { text: fmt(text[1] ?? '', {}), done: won[0] && won[1] }] };
+  }
+
+  protected override target(): { x: number; y: number; h: number; wide?: boolean } | null {
+    if (this.task() !== 'jump' || this.s.carry?.kind === 'seed') return super.target();
+    const [x, y] = JUMP_POST;
+    return { x, y, h: JUMP_POST_H };
+  }
+
   // ---------- the game ----------
 
   jumpSpec(): JumpSpec {
@@ -152,15 +190,17 @@ export class JumpEngine extends DrillEngine {
       } else if (longer) this.earn(1, x, y - JUMP_POST_H);
     }
     this.save();
+    this.jumpJob();
   }
 
   // ---------- testing ----------
 
-  /** Not a job, so the jumps between jobs leave it alone; only a start from the very first job forgets what was won. */
+  /** A start from the very first job forgets what was won; a jump past this job has its two courses won. */
   override debugJob(to: number | 'points') {
     super.debugJob(to);
-    if (to !== 0) return;
-    this.jumpSv = this.resetPart(this.jumpSv, FRESH());
+    if (to === 'points') return;
+    if (to === 0) this.jumpSv = this.resetPart(this.jumpSv, FRESH());
+    else if (to > this.jobOf('jump')) this.jumpSv.won[0] = this.jumpSv.won[1] = true;
     this.save();
   }
 }

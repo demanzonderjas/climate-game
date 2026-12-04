@@ -1,4 +1,5 @@
 import type { P } from '../geo';
+import { by, sp } from './spread';
 import type { WaterThing } from './kit';
 
 // Where everything of this layer stands, and what it needs: plain data, no engine (scripts/check-isles.ts reads it too).
@@ -8,38 +9,26 @@ import type { WaterThing } from './kit';
 export const RAIN_NEED = 5;
 
 /** The three houses whose roof water ran into the drain: huis-a, huis-c, huis-b (the order of the gardens too). */
-export const RAIN_HOUSES: P[] = [
-  [1210, 840],
-  [1860, 830],
-  [1610, 1105],
-];
+export const RAIN_HOUSES: P[] = [sp(1210, 840), sp(1860, 830), sp(1610, 1105)];
 
 /**
  * The rain barrel of each house (same order): at the far corner of its right-hand wall, under the low end of
  * the roof, clear of the garden. Until the gutter is laid the downpipe ends in a drain here.
  */
-export const RAIN_BARRELS: P[] = [
-  [1308, 788],
-  [1964, 802],
-  [1708, 1068],
-];
+export const RAIN_BARRELS: P[] = [by(RAIN_HOUSES[0], 98, -52), by(RAIN_HOUSES[1], 104, -28), by(RAIN_HOUSES[2], 98, -37)];
 /** Where the downpipe leaves the roof of each house: the low corner of the roof above the barrel. */
-export const RAIN_EAVES: P[] = [
-  [1285, 734],
-  [1945, 736],
-  [1692, 1036],
-];
+export const RAIN_EAVES: P[] = [by(RAIN_HOUSES[0], 75, -106), by(RAIN_HOUSES[1], 85, -94), by(RAIN_HOUSES[2], 82, -69)];
 /** How tall a barrel is drawn. */
 export const RAIN_BARREL_H = 54;
 
 /** The bike shed, north-west of the school: its roof gets the sedum mats. */
-export const RAIN_SHED: P = [1494, 770];
+export const RAIN_SHED: P = sp(1494, 770);
 /** How tall the shed is drawn, and how much room it takes. */
 export const RAIN_SHED_H = 118;
 export const RAIN_SHED_R = 40;
 
 /** The stack of sedum mats, along the path to the dunes. */
-export const RAIN_MATS: P = [1456, 612];
+export const RAIN_MATS: P = sp(1456, 612);
 /** How many mats the roof takes. */
 export const RAIN_MAT_COUNT = 3;
 export const RAIN_MAT_H = 34;

@@ -2,7 +2,7 @@ import { fmt } from '../../i18n';
 import { play } from '../../lib/sound';
 import { drawPerson } from '../doll';
 import { ellipse, INK, type Look } from '../draw';
-import type { Circle, Inter, Offer } from '../engine';
+import type { Circle, Inter, Offer, Poke } from '../engine';
 import type { P } from '../geo';
 import type { IsleEngine } from '../isle';
 import { clamp, mix, rnd } from '../waterland';
@@ -13,6 +13,7 @@ import {
   DUNE_GROWN, DUNE_PATCH, DUNE_PATCHES, DUNE_PATH, DUNE_SIGN_H, DUNE_SIGNS, DUNE_THINGS, DUNE_TRAY, DUNE_WHEEL, DUNE_WHEEL_H,
 } from './duneMap';
 import type { DuneText } from './duneText';
+import { s } from './spread';
 
 // Job 7: the coast: the fan test, marram grass, sand fences, the tide gate. See docs/waterland-plan.md.
 //
@@ -62,6 +63,8 @@ const GATE_T = 1.6;
 /** A walker on the dunes: on the way up a route, at the beach, on the way back, or away for a moment. */
 type Walker = { look: Look; route: P[]; len: number; at: number; dir: 1 | -1; wait: number; cut: number; seen: number };
 const WALK_V = 62;
+/** How `passerby` knows a walker in the dunes: this and its number. */
+const DUNE_WALKER = 'dune-walker:';
 const WALKERS: Look[] = [
   { skin: '#f3bd8c', hair: '#5a3a24', shirt: '#e8483f', pants: '#3b4f7a', shoes: '#2b1d14', cut: 'long', body: 'adult', bottom: 'shorts' },
   { skin: '#8a5a3c', hair: '#1f1611', shirt: '#ffd23f', pants: '#55698a', shoes: '#ffffff', cut: 'curls' },
@@ -214,14 +217,40 @@ export class DuneEngine extends RiverEngine {
     return this.punting ? list : [...list, ...this.solidsOf(DUNE_THINGS)];
   }
 
+  /** Marram grass that grows (planted or always there): a tap tells again what it is good for. */
+  protected override scenery(poke: (p: Poke, range?: number) => void) {
+    super.scenery(poke);
+    const grass = (key: string, x: number, y: number) =>
+      poke({ key, x, y: y + 8, tall: TUFT_H + 6, art: 'helmgras', verb: 'look', how: 'shake', say: 'helmgras', colour: '#a9c48f', wide: 56 });
+    DUNE_GROWN.forEach(([x, y], k) => grass(`helm:g${k}`, x, y));
+    DUNE_PATCHES.forEach(([x, y], i) => this.dune.planted[i] && grass(`helm:p${i}`, x, y));
+  }
+
+  /** The people walking to the beach: names and looks of their own. */
+  protected override passerby(who: string): { name: string; look: Look; kind: 'kid' | 'adult' | 'old'; walker?: number } | null {
+    if (!who.startsWith(DUNE_WALKER)) return super.passerby(who);
+    const i = Number(who.slice(DUNE_WALKER.length));
+    const w = this.duneWalkers[i];
+    if (!w) return null;
+    const kind = w.look.body === 'adult' ? 'adult' : 'kid';
+    const names = this.t.world.chatter.names[kind];
+    return { name: names[(i * 7 + 3) % names.length], look: w.look, kind };
+  }
+
   protected override offers(offer: Offer) {
     super.offers(offer);
+    // The walkers on their way to the beach (not while they are still out of sight at the foot of the dunes).
+    this.duneWalkers.forEach((w, i) => {
+      if ((w.wait > 0 && w.at <= 0) || w.at < 30) return;
+      const o = along(w.route, w.at);
+      this.offerChat(offer, `${DUNE_WALKER}${i}`, o.x, o.y, w.look);
+    });
     if (!this.reachedTask('dune')) return;
     const L = this.duneText.labels;
     const sv = this.dune;
     const hold = this.duneHold()?.what;
 
-    this.offerIsle(offer, DUNE_FAN[0], DUNE_FAN[1], 86, 'dune.fan', (sv.fan ? L.fanAgain : L.fan) ?? '', 'windproef', DUNE_FAN_H);
+    this.offerIsle(offer, DUNE_FAN[0], DUNE_FAN[1], 86, 'dune.fan', (sv.fan ? L.fanAgain : L.fan) ?? '', 'windproef', DUNE_FAN_H, { pic: { art: 'windproef', h: DUNE_FAN_H } });
 
     if (!this.duneSlopeDone()) {
       if (hold !== 'tray') this.offerIsle(offer, DUNE_CRATE[0], DUNE_CRATE[1], 84, 'dune.tray', L.tray ?? '', 'helmgras-bak', DUNE_CRATE_H);
@@ -253,6 +282,14 @@ export class DuneEngine extends RiverEngine {
     this.offerIsle(offer, wx, wy, 78, 'dune.wheel', (!sv.gate ? L.gate : sv.shut ? L.openIt : L.shutIt) ?? '', 'sluiswiel', DUNE_WHEEL_H);
     const [gx, gy] = DUNE_GAUGE;
     this.offerIsle(offer, gx, DUNE_GATE.north - 14, 52, 'dune.gauge', (!sv.gate ? L.gate : this.duneToLook() ? L.look : L.gateAgain) ?? '', 'peilpaal', 30, { hit: { x: gx, y: gy, tall: DUNE_GAUGE_H } });
+  }
+
+  /** A tray of marram grass, a fence or a sign from the cart gets a sum first now and then (see Engine.sumGate). */
+  protected override pickupArt(a: Inter): string | null {
+    const op = a.isle?.op;
+    if (op !== 'dune.tray' && op !== 'dune.fence' && op !== 'dune.sign') return super.pickupArt(a);
+    if (this.s.carry || !this.dune.fan) return null;
+    return DUNE_HELD[op === 'dune.tray' ? 'tray' : op === 'dune.fence' ? 'fence' : 'sign'];
   }
 
   protected override isleAct(a: Inter) {
@@ -508,7 +545,9 @@ export class DuneEngine extends RiverEngine {
    */
   private duneWalk(dt: number) {
     const sv = this.dune;
-    for (const w of this.duneWalkers) {
+    for (const [i, w] of this.duneWalkers.entries()) {
+      // Talking with you: they stand still for it.
+      if (this.chattingWith(`${DUNE_WALKER}${i}`)) continue;
       // A sign went up on the short cut this walker is on: turn round, and walk back to the foot.
       if (w.cut >= 0 && sv.cuts[w.cut] && w.at > 0 && (w.dir > 0 || w.wait > 0)) {
         w.dir = -1;
@@ -553,7 +592,7 @@ export class DuneEngine extends RiverEngine {
 
   /** On the dunes: the one path, the short cuts, the green of what is planted, the places that wait, and the sand in the wind. */
   private duneDrawSand(inView: (x: number, y: number, pad?: number) => boolean, pulse: number) {
-    if (!inView(1400, 280, 760)) return;
+    if (!inView(s(1400), s(280), s(760))) return;
     const ctx = this.ctx;
     const t = this.time;
     const sv = this.dune;
@@ -826,15 +865,19 @@ export class DuneEngine extends RiverEngine {
     this.drawThing(add, 'dune-cart', 'helmgras-kar', DUNE_CRATE, DUNE_CRATE_H, mine && this.duneSlopeDone());
 
     // The marram grass: what always grew on the outer dunes, and what you planted.
-    const tufts = (x: number, y: number, k: number, grow: number) => {
+    // (Tapped, a patch wobbles: see `scenery`.)
+    const tufts = (x: number, y: number, k: number, grow: number, key: string) => {
       TUFTS.forEach(([ox, oy], n) => {
         const tx = x + ox;
         const ty = y + oy;
-        add(tx, ty, () => this.sprite('helmgras', tx, ty, TUFT_H * (0.86 + 0.24 * rnd(k * 3 + n)), { rot: sway(k + n), scale: grow, flip: (k + n) % 2 === 1 }));
+        add(tx, ty, () => {
+          const w = this.wob(key);
+          this.sprite('helmgras', tx, ty, TUFT_H * (0.86 + 0.24 * rnd(k * 3 + n)), { rot: sway(k + n) + w.rot, lift: w.lift, scale: grow * w.scale, flip: (k + n) % 2 === 1 });
+        });
       });
     };
-    DUNE_GROWN.forEach(([x, y], k) => tufts(x, y, k + 40, 1));
-    DUNE_PATCHES.forEach(([x, y], i) => sv.planted[i] && tufts(x, y, i, this.pop(this.dunePlantedAt.get(i) ?? -9, 1.6)));
+    DUNE_GROWN.forEach(([x, y], k) => tufts(x, y, k + 40, 1, `helm:g${k}`));
+    DUNE_PATCHES.forEach(([x, y], i) => sv.planted[i] && tufts(x, y, i, this.pop(this.dunePlantedAt.get(i) ?? -9, 1.6), `helm:p${i}`));
 
     // The stacks: a pallet, with as many fences or signs on it as are still to be fetched.
     const pallet = (x: number, y: number) => {
@@ -932,7 +975,8 @@ export class DuneEngine extends RiverEngine {
       const [x, y] = DUNE_WHEEL;
       const w = this.wob('dune-wheel');
       this.sprite('sluiswiel', x, y, DUNE_WHEEL_H, { rot: w.rot + Math.sin(w.spin || 0) * 0.12, lift: w.lift, scale: w.scale });
-      if (mine && sv.gate) this.drawTick(x + 20, y - DUNE_WHEEL_H - 2, 0);
+      // (The tick only while this is the job: in a later job, the storm drill, the wheel may be something still to do.)
+      if (this.task() === 'dune' && sv.gate) this.drawTick(x + 20, y - DUNE_WHEEL_H - 2, 0);
     });
     const [px, py] = DUNE_GAUGE;
     add(px, py, () => this.duneDrawGauge(px, py));

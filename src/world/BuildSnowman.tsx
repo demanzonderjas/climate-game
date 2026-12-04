@@ -6,7 +6,7 @@ import { play } from '../lib/sound';
 import { keepsHalfway } from '../state/halfway';
 import type { SnowmanSpec } from './ice';
 import { useDrag } from './sciDrag';
-import { BALL, BALLS, KINDS, R_MAX, R_MIN, ROOM, TINTS, centres, kindOf, place, tinted, type Kind, type Part, type Snowman as Man, type Tint } from './snowmanKit';
+import { BALL, BALLS, KINDS, R_MAX, R_MIN, ROOM, TINTS, centres, kindOf, place, sizeFor, tinted, type Kind, type Part, type Snowman as Man, type Tint } from './snowmanKit';
 
 // Build your own snowman on IJseiland.
 //
@@ -90,7 +90,20 @@ export function BuildSnowman({ spec, onDone, debug }: Props) {
 
   // ---------- rolling ----------
 
+  /** How big the ball you are rolling may get, and how big it has to be to go on the pile. */
+  const size = sizeFor(balls);
+  const sizeRef = useRef(size);
+  sizeRef.current = size;
+  const fits = (r: number) => r >= size.lo - 0.001;
+  const full = () => (balls.length ? s.full : s.big);
+
   const stack = () => {
+    if (!fits(ballRef.current.r)) {
+      play('flip');
+      setNote(s.small);
+      if (ballRef.current.fy < FIELD) setBall({ ...ballRef.current, fy: FIELD });
+      return;
+    }
     const next = [...balls, ballRef.current.r];
     setBalls(next);
     setLanded(next.length - 1);
@@ -127,12 +140,14 @@ export function BuildSnowman({ spec, onDone, debug }: Props) {
       // Only rolling through the snow makes it grow, not lifting it through the air.
       const snow = fy >= FIELD && b.fy >= FIELD;
       const far = clamp(rect.width * 1.6, 600, 1500);
-      const r = snow ? Math.min(R_MAX, b.r + (d / far) * (R_MAX - R_MIN)) : b.r;
+      const { lo, hi } = sizeRef.current;
+      const r = snow ? Math.min(hi, b.r + (d / far) * (R_MAX - R_MIN)) : b.r;
       if (r - tick > 0.1) {
         tick = r;
         play('tap');
       }
-      if (r >= R_MAX && b.r < R_MAX) setNote(s.big);
+      if (r >= lo && b.r < lo) play('good');
+      if (r >= hi && b.r < hi) setNote(full());
       const foot = (q: Rolling) => q.fy + (q.r * px * 0.8) / rect.height;
       if (snow) setTracks((list) => [...list.slice(-500), { x1: b.fx, y1: foot(b), x2: fx, y2: foot({ ...b, fy, r }), r }]);
       setBall({ fx, fy, r, turn: b.turn + (((dx >= 0 ? 1 : -1) * d) / (b.r * px)) * (180 / Math.PI) });
@@ -145,9 +160,10 @@ export function BuildSnowman({ spec, onDone, debug }: Props) {
       const b = ballRef.current;
       if (!moved) {
         // A tap: it rolls on the spot and grows a little.
-        const r = Math.min(R_MAX, b.r + 0.12);
-        play('tap');
-        if (r >= R_MAX && b.r < R_MAX) setNote(s.big);
+        const { lo, hi } = sizeRef.current;
+        const r = Math.min(hi, b.r + 0.12);
+        play(r >= lo && b.r < lo ? 'good' : 'tap');
+        if (r >= hi && b.r < hi) setNote(full());
         return setBall({ ...b, r, turn: b.turn + 120 });
       }
       if (overPile(b)) return stack();
@@ -262,9 +278,16 @@ export function BuildSnowman({ spec, onDone, debug }: Props) {
               ...shown.filter((p) => p.neck === i).map((p) => <img key={`n${p.key}`} className={p.ghost ? 'sm__back is-land' : 'sm__back'} src={artUrl(p.art)} alt="" draggable={false} style={at(p.x, p.y, p.w)} />),
             ])}
             {/* Where the ball you are rolling lands, and how big it is there. A tap on it puts the ball on the pile. */}
+            {/* The sizer: the big circle is as big as this ball may get, the dotted one as small as it may be. */}
+            {!dressing && (
+              <>
+                <i className="sm__aim" style={{ ...at(0, centres([...balls, size.hi])[balls.length], size.hi * 2), height: size.hi * 2 * u }} />
+                <i className="sm__aim sm__aim--lo" style={{ ...at(0, centres([...balls, size.lo])[balls.length], size.lo * 2), height: size.lo * 2 * u }} />
+              </>
+            )}
             {!dressing && (
               <button
-                className={rolling && overPile(ball) ? 'sm__ring is-over' : 'sm__ring'}
+                className={['sm__ring', fits(ball.r) && 'is-fits', rolling && overPile(ball) && 'is-over'].filter(Boolean).join(' ')}
                 style={{ ...at(0, nextY, ball.r * 2), height: ball.r * 2 * u }}
                 onClick={() => !rolling && stack()}
                 aria-label={s.spot}

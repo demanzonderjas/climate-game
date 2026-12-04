@@ -69,6 +69,9 @@ export function watersOf(def: WaterDef): Waters {
   const crossing = (x: number, y: number) => def.crossings.some((c) => inBox(c, x, y));
   const wet = (x: number, y: number, pad = 0) => {
     if (crossing(x, y)) return false;
+    // The islet in its pool is dry (and so is its edge, `pad` or not).
+    const il = def.islet;
+    if (((x - il.x) / il.rx) ** 2 + ((y - il.y) / il.ry) ** 2 < 1) return false;
     if (within(riverBox, x, y) && toLine(river, x, y) < def.river.half + pad) return true;
     if (def.pools.some((o) => ((x - o.x) / (o.rx + pad)) ** 2 + ((y - o.y) / (o.ry + pad)) ** 2 < 1)) return true;
     return def.ditches.some((d, i) => within(ditchBoxes[i], x, y) && toLine(d, x, y) < halves[i] + pad);

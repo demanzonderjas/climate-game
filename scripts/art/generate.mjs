@@ -88,6 +88,20 @@ function recolour(data, hue) {
   }
 }
 
+/**
+ * A derived picture: a white or light thing made black (`black`, the lightest grey it may get, 0 to 1).
+ * The dark outline stays as it is; everything lighter becomes a neutral dark grey that keeps its shading.
+ */
+function blacken(data, top) {
+  for (let i = 0; i < data.length; i += 4) {
+    if (!data[i + 3]) continue;
+    const l = (0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2]) / 255;
+    if (l < 0.42) continue;
+    const v = Math.round(255 * (0.1 + ((l - 0.42) / 0.58) * (top - 0.1)));
+    data[i] = data[i + 1] = data[i + 2] = v;
+  }
+}
+
 /** The settings a derived picture takes over from the one it is made of (size, trim). */
 const source = (asset) => (asset.from ? assets.find((a) => a.id === asset.from) : undefined);
 
@@ -107,8 +121,17 @@ async function processAsset(asset) {
     recolour(data, asset.hue);
     cut = sharp(data, { raw: info });
   }
+  if (asset.black !== undefined) {
+    const { data, info } = await cut.ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+    blacken(data, asset.black);
+    cut = sharp(data, { raw: info });
+  }
   if (asset.dark) cut = sharp(await cut.png().toBuffer()).modulate({ brightness: asset.dark });
+  // Bleached: the colour drained out and a little lighter (`pale` 0 to 1), as coral that lost its colour.
+  if (asset.pale) cut = sharp(await cut.png().toBuffer()).modulate({ saturation: 1 - asset.pale, brightness: 1 + asset.pale * 0.22 });
   if (asset.turn) cut = sharp(await cut.png().toBuffer()).rotate(asset.turn);
+  // Mirrored left to right: the same thing facing the other way.
+  if (asset.mirror) cut = sharp(await cut.png().toBuffer()).flop();
   await sharp(await cut.png().toBuffer())
     // Trimmed: as big as its subject, nothing around it (parts that have to fit onto each other). Otherwise in a square.
     .resize(trim ? { width: size, height: size, fit: 'inside' } : { width: size, height: size, fit: 'contain', background: { r: 0, g: 0, b: 0, alpha: 0 } })

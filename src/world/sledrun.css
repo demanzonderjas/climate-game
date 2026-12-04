@@ -1,0 +1,343 @@
+/* ---------- IJseiland's sled trail (SledRun.tsx): the snowfield fills the screen, the buttons sit on top ---------- */
+.sledrun {
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  overflow: hidden;
+  background: #e6f5fd;
+  font-size: clamp(16px, 2.4vmin, 24px);
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: none;
+}
+.sledrun__field {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  cursor: ns-resize;
+}
+.sledrun__close {
+  position: absolute;
+  top: calc(env(safe-area-inset-top) + 12px);
+  right: 14px;
+  z-index: 3;
+  font-size: 20px;
+  font-weight: 900;
+}
+
+/* How far along the trail you are, and the fish you caught. */
+.sledrun__top {
+  position: absolute;
+  top: calc(env(safe-area-inset-top) + 14px);
+  left: 16px;
+  right: 80px;
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  pointer-events: none;
+}
+.sledrun__bar {
+  position: relative;
+  flex: 1;
+  max-width: 640px;
+  height: 3em;
+  margin: 0 2.4em 0 1.6em;
+}
+.sledrun__line {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 10px;
+  margin-top: -5px;
+  border-radius: 99px;
+  background: repeating-linear-gradient(90deg, #ffffff 0 14px, #cfe7f5 14px 24px);
+  box-shadow: 0 0 0 3px #1f3350, 0 4px 0 3px rgba(31, 51, 80, 0.25);
+}
+.sledrun__me {
+  position: absolute;
+  top: 50%;
+  width: 3.2em;
+  height: auto;
+  translate: -50% -62%;
+  transition: left 0.12s linear;
+}
+.sledrun__camp {
+  position: absolute;
+  top: 50%;
+  right: -2.6em;
+  width: 3em;
+  height: auto;
+  translate: 0 -60%;
+}
+.sledrun__count {
+  display: flex;
+  align-items: center;
+  gap: 0.3em;
+  background: #fff;
+  color: var(--ink);
+  border-radius: 999px;
+  padding: 0.2em 0.8em 0.2em 0.3em;
+  font-weight: 900;
+  font-size: 1.2em;
+  box-shadow: 0 4px 0 rgba(31, 51, 80, 0.18);
+}
+.sledrun__count .art {
+  width: 1.7em;
+  height: 1.7em;
+}
+
+/* Words that pop up for a moment: "Bump!", "Yum!". */
+.sledrun__pops {
+  position: absolute;
+  left: 50%;
+  top: 20%;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  pointer-events: none;
+  width: min(92vw, 640px);
+}
+.sledrun__pop {
+  display: flex;
+  align-items: center;
+  gap: 0.4em;
+  background: #fff;
+  color: var(--ink);
+  border-radius: 18px;
+  padding: 0.35em 0.9em;
+  font-weight: 900;
+  box-shadow: 0 5px 0 rgba(31, 51, 80, 0.2);
+  animation: race-pop 1.4s ease-out forwards;
+}
+.sledrun__pop .art {
+  width: 1.6em;
+  height: 1.6em;
+}
+.sledrun__pop.is-bad {
+  background: var(--wrong-soft);
+  color: var(--wrong-ink);
+  box-shadow: inset 0 0 0 3px var(--wrong), 0 5px 0 rgba(179, 38, 30, 0.25);
+}
+
+/* 3, 2, 1, Go! */
+.sledrun__go {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  font-family: var(--display);
+  font-weight: 700;
+  font-size: clamp(90px, 24vmin, 240px);
+  color: #ffd23f;
+  -webkit-text-stroke: 12px #1f3350;
+  paint-order: stroke fill;
+  text-shadow: 0 10px 0 rgba(31, 51, 80, 0.3);
+  animation: race-count 0.9s ease-out forwards;
+}
+
+/* The big jump button, bottom right, for the thumb. */
+.sledrun__jump {
+  position: absolute;
+  right: calc(env(safe-area-inset-right) + 18px);
+  bottom: calc(env(safe-area-inset-bottom) + 18px);
+  z-index: 2;
+  width: clamp(96px, 17vmin, 150px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 5px solid #1f3350;
+  background: radial-gradient(circle at 40% 30%, #ffe680, #ffc21a 70%);
+  box-shadow: 0 7px 0 #1f3350;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  font-weight: 900;
+  font-size: 1em;
+  color: #1f3350;
+  cursor: pointer;
+  touch-action: none;
+}
+.sledrun__jump:active {
+  translate: 0 5px;
+  box-shadow: 0 2px 0 #1f3350;
+}
+.sledrun__jump .art {
+  width: 62%;
+  height: auto;
+  margin-top: -8%;
+  rotate: -14deg;
+}
+
+/* The intro and the result. */
+.sledrun__panel {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  translate: -50% -50%;
+  width: min(94vw, 900px);
+  max-height: calc(100% - 90px);
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.7em;
+  padding: 1em 1.2em 1.3em;
+  border-radius: 28px;
+  background: linear-gradient(#ffffff, #e2f4fd);
+  border: 4px solid #9fd3ee;
+  box-shadow:
+    0 10px 0 rgba(31, 51, 80, 0.18),
+    0 22px 40px rgba(31, 51, 80, 0.25);
+  color: var(--ink);
+  animation: pop 0.3s ease-out;
+}
+.sledrun__panel h2 {
+  margin: 0;
+  font-family: var(--display);
+  font-weight: 600;
+  font-size: 1.6em;
+  text-align: center;
+}
+.sledrun__panel .btn-row {
+  max-width: 640px;
+}
+.sledrun__story {
+  display: flex;
+  align-items: center;
+  gap: 0.8em;
+  font-weight: 700;
+  line-height: 1.4;
+}
+.sledrun__story p {
+  margin: 0;
+}
+.sledrun__dog {
+  width: 4.5em;
+  height: auto;
+  flex: none;
+}
+.sledrun__groups {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.8em 1.2em;
+}
+.sledrun__group {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.3em;
+}
+.sledrun__group h3 {
+  margin: 0;
+  font-family: var(--display);
+  font-weight: 600;
+  font-size: 1.1em;
+}
+.sledrun__things {
+  display: flex;
+  justify-content: center;
+  gap: 0.5em;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.sledrun__things li {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.15em;
+  min-width: 5.2em;
+  padding: 0.35em 0.4em;
+  border-radius: 16px;
+  background: #fff;
+  border: 3px solid #3fbf63;
+  font-weight: 800;
+  font-size: 0.85em;
+  text-align: center;
+  white-space: nowrap;
+}
+/* Green: jump over it. Orange: steer round it. Blue: grab it. */
+.sledrun__group.is-steer li {
+  border-color: #f2a33a;
+}
+.sledrun__group.is-grab li {
+  border-color: #3a9ef2;
+}
+.sledrun__melt {
+  margin: 0;
+  font-weight: 800;
+  color: var(--wrong-ink);
+}
+.sledrun__things .art {
+  width: 3em;
+  height: 3em;
+  object-fit: contain;
+}
+.sledrun__stars {
+  display: flex;
+  gap: 0.2em;
+  font-size: 3em;
+  line-height: 1;
+  color: #d7e3ea;
+  -webkit-text-stroke: 3px #1f3350;
+  paint-order: stroke fill;
+}
+.sledrun__stars .is-on {
+  color: #ffd23f;
+  animation: pop 0.4s ease-out both;
+}
+.sledrun__stars .is-on:nth-child(2) {
+  animation-delay: 0.15s;
+}
+.sledrun__stars .is-on:nth-child(3) {
+  animation-delay: 0.3s;
+}
+.sledrun__time {
+  margin: 0;
+  font-weight: 900;
+  font-size: 1.3em;
+  text-align: center;
+}
+.sledrun__time small {
+  font-size: 0.7em;
+  color: #3a7d4f;
+}
+.sledrun__tally {
+  display: flex;
+  gap: 1.2em;
+  margin: 0;
+  font-weight: 800;
+  align-items: center;
+}
+.sledrun__tally span {
+  display: flex;
+  align-items: center;
+  gap: 0.3em;
+}
+.sledrun__tally .art {
+  width: 1.6em;
+  height: 1.6em;
+}
+.sledrun__olaf {
+  margin: 0;
+  max-width: 36em;
+  text-align: center;
+  font-weight: 700;
+  line-height: 1.4;
+  background: #fff;
+  border-radius: 18px;
+  padding: 0.6em 1em;
+}
+.sledrun__debug {
+  position: absolute;
+  left: 12px;
+  bottom: 12px;
+  z-index: 3;
+}

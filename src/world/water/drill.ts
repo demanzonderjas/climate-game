@@ -15,7 +15,9 @@ import {
   DRILL_ART, DRILL_BAGS_DOOR, DRILL_BELL, DRILL_DOORS, DRILL_GULLY, DRILL_H, DRILL_HEAP, DRILL_LOOKS, DRILL_NEIGHBOURS, DRILL_PANELS, DRILL_PIPE, DRILL_PUMP,
   DRILL_TABLE, DRILL_THINGS,
 } from './drillMap';
+import type { MapSprite } from './drillDraw';
 import type { DrillText } from './drillText';
+import { s } from './spread';
 
 // Job 10: the big storm drill: the storm plan on the map, then the storm itself. See docs/waterland-plan.md.
 //
@@ -46,9 +48,12 @@ const OVER = 3;
 type DrillSave = { stage: number; seen: string[]; ready: boolean };
 const FRESH: DrillSave = { stage: PLAN, seen: [], ready: false };
 
+/** The pictures of the island's own props that are drawn on the plan's map (the houses and the mill are things of the plan itself). */
+const MAP_SCENERY = ['tree', 'knotwilg', 'riet'];
+
 /** The part of the island the plan's map shows (everything north of the river's south bank), and how big one square of it is. */
-const MAP_BOX = { x: 60, y: 0, w: 2680, h: 1620 };
-const MAP_CELL = 4;
+const MAP_BOX = { x: s(60), y: 0, w: s(2680), h: s(1620) };
+const MAP_CELL = s(4);
 
 /** What the plan screen needs: the height map, the doors (and which lie lowest), and where everything of the plan is. */
 export type DrillPlanSpec = {
@@ -65,11 +70,17 @@ export type DrillPlanSpec = {
   mound: P;
   meadow: P;
   bridges: { x: number; y: number; w: number; h: number }[];
+  /** The island's trees, pollard willows and reeds, and marram grass on the dunes: drawn on the map where they stand. */
+  sprites: MapSprite[];
   names: Record<'sea' | 'dunes' | 'dike' | 'river' | 'mound' | 'polder', P>;
 };
 
 /** A place to look at while the storm is on: which measure it shows, where, and how tall the thing there is. */
-type Spot = { id: string; at: P; h: number; art: string; range: number };
+/** `pic`: the picture is drawn plainly standing at `at`, so only the picture itself is pointed at and lit up (no ring on the ground). */
+type Spot = { id: string; at: P; h: number; art: string; range: number; pic?: boolean };
+
+/** Where the `k`-th sandbag lies at a doorstep (drawn there, and pointed at there in the storm). */
+const drillBagAt = ([x, y]: P, k: number): P => [x - 14 + k * 28, y + 6 + (k % 2) * 3];
 
 /** How long the neighbours take to walk from their own door to where they help. */
 const NEIGHBOUR_SPEED = 150;
@@ -150,25 +161,34 @@ export class DrillEngine extends DroughtEngine {
 
   /** The places to look at while the storm is on: one for each measure of the plan that has a place here. */
   private drillSpots(): Spot[] {
-    const spots: Spot[] = this.drillLow.map((i) => ({ id: 'doors', at: DRILL_DOORS[i].stand, h: 36, art: 'zandzak', range: 74 }));
-    spots.push({ id: 'pump', at: DRILL_PUMP, h: DRILL_H.pump, art: 'gemaalpomp', range: 84 });
+    // The sandbags at the lowest doors: each sandbag itself is what you look at.
+    const spots: Spot[] = this.drillLow.flatMap((i) => Array.from({ length: DRILL_BAGS_DOOR }, (_, k): Spot => ({ id: 'doors', at: drillBagAt(DRILL_DOORS[i].door, k), h: DRILL_H.bag, art: 'zandzak', range: 80, pic: true })));
+    spots.push({ id: 'pump', at: DRILL_PUMP, h: DRILL_H.pump, art: 'gemaalpomp', range: 84, pic: true });
     spots.push({ id: 'sheep', at: RIVER_MOUND, h: 54, art: 'schaap', range: 124 });
     // The tide gate and the weirs: at their wheels on the bank.
-    spots.push({ id: 'gate', at: DUNE_WHEEL, h: DUNE_WHEEL_H, art: 'sluiswiel', range: 110 });
+    spots.push({ id: 'gate', at: DUNE_WHEEL, h: DUNE_WHEEL_H, art: 'sluiswiel', range: 110, pic: true });
     for (const w of DROUGHT_WEIRS) spots.push({ id: 'weirs', at: w.wheel, h: DROUGHT_WHEEL_H, art: 'handwiel', range: 96 });
     return spots;
   }
 
   protected override offers(offer: Offer) {
-    super.offers(offer);
+    // While the storm is on, the weir wheels and the gate wheel are only places to look at: their own jobs'
+    // actions (set the weirs, turn the gate) are not offered, or a tap would do those and not count as looking.
+    const storm = this.drill.stage === STORM;
+    super.offers(storm ? (kind, x, y, range, extra) => (extra?.isle?.op === 'drought.weir' || extra?.isle?.op === 'dune.wheel' ? undefined : offer(kind, x, y, range, extra)) : offer);
+    // The neighbours who came out to help in the storm: say hello once they stand by the sandbags.
+    if (storm) DRILL_NEIGHBOURS.forEach((_, k) => {
+      const n = this.drillNeighbour(k);
+      if (n && !n.moving) this.offerChat(offer, n.id, n.x, n.y, n.look, 1.18);
+    });
     if (!this.reachedTask('drill') || this.punting) return;
     const L = this.drillText.labels;
     const d = this.drill;
-    this.offerIsle(offer, DRILL_TABLE[0], DRILL_TABLE[1], 72, 'drill.table', d.stage === PLAN ? L.table : L.tableAgain, 'kaarttafel', DRILL_H.table);
+    this.offerIsle(offer, DRILL_TABLE[0], DRILL_TABLE[1], 72, 'drill.table', d.stage === PLAN ? L.table : L.tableAgain, 'kaarttafel', DRILL_H.table, { pic: { art: 'kaarttafel', h: DRILL_H.table } });
     this.offerIsle(offer, DRILL_BELL[0], DRILL_BELL[1], 66, 'drill.bell', L.bell, 'stormbel', DRILL_H.bell);
     if (d.stage !== STORM) return;
     this.drillSpots().forEach((s, i) => {
-      if (!d.seen.includes(s.id)) this.offerIsle(offer, s.at[0], s.at[1], s.range, 'drill.look', L.look, s.art, s.h, { id: s.id, i });
+      if (!d.seen.includes(s.id)) this.offerIsle(offer, s.at[0], s.at[1], s.range, 'drill.look', L.look, s.art, s.h, { id: s.id, i, ...(s.pic ? { pic: { art: s.art, h: s.h } } : {}) });
     });
   }
 
@@ -275,14 +295,25 @@ export class DrillEngine extends DroughtEngine {
       mill: mill ? [mill.x, mill.y] : [DRILL_PUMP[0] + 48, DRILL_PUMP[1] - 96],
       pump: DRILL_PUMP,
       // On the map the bell stands beside Jet's house, not in front of it: there the sandbags have to go.
-      bell: [DRILL_BELL[0] + 300, DRILL_BELL[1] - 120],
+      bell: [DRILL_BELL[0] + s(300), DRILL_BELL[1] - s(120)],
       mound,
       meadow,
       bridges: wd.crossings.map((c) => ({ x: c.x, y: c.y, w: c.w, h: c.h })),
+      sprites: [
+        ...this.def.props.filter((p) => MAP_SCENERY.includes(p.art)).map((p): MapSprite => ({ art: p.art, at: [p.x, p.y], h: p.h })),
+        // Marram grass on every dune: a ring of tufts and one on the top, always in the same places.
+        ...wd.dunes.flatMap((d) =>
+          [0, 1, 2, 3, 4, 5, 6].map((k): MapSprite => {
+            const a = k * 0.9 + d.x * 0.01;
+            const out = k === 6 ? 0 : 0.55 + 0.12 * Math.sin(k * 2.3);
+            return { art: 'helmgras', at: [d.x + Math.cos(a) * d.rx * out, d.y + Math.sin(a) * d.ry * out + d.ry * 0.15], h: 72 };
+          }),
+        ),
+      ],
       names: {
-        sea: [MAP_BOX.x + 250, MAP_BOX.y + 120],
+        sea: [MAP_BOX.x + s(250), MAP_BOX.y + s(120)],
         dunes: [dune.x, dune.y],
-        dike: [1640, wd.dike.line[Math.floor(wd.dike.line.length / 2)][1]],
+        dike: [s(1640), wd.dike.line[Math.floor(wd.dike.line.length / 2)][1]],
         river: [river[river.length - 3][0], river[river.length - 3][1]],
         mound: [mound[0], mound[1] + 66],
         polder: [field.x + field.w / 2, field.y + field.h / 2],
@@ -322,6 +353,11 @@ export class DrillEngine extends DroughtEngine {
       // The nearest place that was not looked at yet.
       const left = this.drillSpots().filter((s) => !d.seen.includes(s.id));
       const near = left.sort((a, b) => Math.hypot(a.at[0] - this.p.x, a.at[1] - this.p.y) - Math.hypot(b.at[0] - this.p.x, b.at[1] - this.p.y))[0];
+      // (At a door the arrow points at the middle of its two sandbags.)
+      if (near?.id === 'doors') {
+        const door = this.drillLow.map((i) => DRILL_DOORS[i].door).find((p) => Math.abs(drillBagAt(p, 0)[0] - near.at[0]) + Math.abs(drillBagAt(p, 0)[1] - near.at[1]) < 1 || Math.abs(drillBagAt(p, 1)[0] - near.at[0]) + Math.abs(drillBagAt(p, 1)[1] - near.at[1]) < 1);
+        if (door) return { x: door[0], y: door[1] + 4, h: 0 };
+      }
       if (near) return { x: near.at[0], y: near.at[1], h: near.h };
     }
     return jet ? { x: jet.x, y: jet.y, h: 96 } : null;
@@ -387,10 +423,19 @@ export class DrillEngine extends DroughtEngine {
 
   // ---------- drawing ----------
 
+  /** A line over the ground: where it goes over the dike it goes up and down with it. */
   private drillTrace(line: P[]) {
     const ctx = this.ctx;
     ctx.beginPath();
-    line.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+    line.forEach(([x, y], i) => {
+      if (!i) return ctx.moveTo(x, y - this.groundLift(x, y));
+      const [ax, ay] = line[i - 1];
+      const n = Math.max(1, Math.ceil(Math.hypot(x - ax, y - ay) / 6));
+      for (let k = 1; k <= n; k++) {
+        const [px, py] = [ax + ((x - ax) * k) / n, ay + ((y - ay) * k) / n];
+        ctx.lineTo(px, py - this.groundLift(px, py));
+      }
+    });
   }
 
   protected override drawFlat(inView: (x: number, y: number, pad?: number) => boolean, pulse: number) {
@@ -479,7 +524,7 @@ export class DrillEngine extends DroughtEngine {
   }
 
   /** A neighbour who came out to help: from their own door to a low door, then standing by the sandbags. */
-  private drillNeighbour(k: number): { x: number; y: number; look: Look; moving: boolean; flip: boolean; phase: number } | null {
+  private drillNeighbour(k: number): { id: string; x: number; y: number; look: Look; moving: boolean; flip: boolean; phase: number } | null {
     // The people of the houses that lie higher (and of one low house) come to the low doors.
     const from = [DRILL_DOORS.find((d) => d.id === 'a'), DRILL_DOORS.find((d) => d.id === 'b'), DRILL_DOORS.find((d) => d.id === 'c')][k];
     const prop = this.def.props.findIndex((p) => p.art === from?.art);
@@ -490,6 +535,8 @@ export class DrillEngine extends DroughtEngine {
     const far = Math.hypot(tx - fx, ty - fy);
     const q = clamp(((this.time - this.drillRang) * NEIGHBOUR_SPEED) / (far || 1));
     return {
+      // They are the people of that house: a chat with them is a chat at its door (see IsleEngine.passerby).
+      id: `home:${prop}`,
       x: fx + (tx - fx) * q,
       y: fy + (ty - fy) * q,
       look: { skin: who.look.skin, hair: who.look.hair, shirt: who.look.shirt, pants: who.look.pants, shoes: who.look.shoes, cut: who.look.cut, glasses: who.look.glasses, body: 'adult', top: 'raincoat', bottom: 'wellies' },
@@ -543,9 +590,12 @@ export class DrillEngine extends DroughtEngine {
     for (const i of this.drillLow) {
       const door = DRILL_DOORS[i];
       const [x, y] = door.door;
-      add(x, Math.max(y, door.at[1]) + 2, () => {
-        for (let k = 0; k < DRILL_BAGS_DOOR; k++) this.sprite('zandzak', x - 11 + k * 22, y + (k % 2) * 3, DRILL_H.bag, { flip: k % 2 === 1, shadow: k === 0 });
-        if (d.seen.includes('doors')) this.drawTick(x + 30, y - DRILL_H.bag - 10, 0);
+      add(x, Math.max(y + 10, door.at[1]) + 2, () => {
+        for (let k = 0; k < DRILL_BAGS_DOOR; k++) {
+          const [bx, by] = drillBagAt(door.door, k);
+          this.sprite('zandzak', bx, by, DRILL_H.bag, { shadow: true });
+        }
+        if (d.seen.includes('doors')) this.drawTick(x + 48, y - DRILL_H.bag, 0);
       });
     }
     // The neighbours.

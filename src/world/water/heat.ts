@@ -2,7 +2,7 @@ import { fmt } from '../../i18n';
 import { play } from '../../lib/sound';
 import { drawPerson } from '../doll';
 import { ellipse, INK, type Look } from '../draw';
-import type { Circle, Inter, Offer } from '../engine';
+import type { Circle, Inter, Offer, Poke } from '../engine';
 import type { P } from '../geo';
 import { randomLook } from '../walkers';
 import { poseOf, walkPose } from '../wander';
@@ -10,13 +10,14 @@ import { clamp } from '../waterland';
 import { fadeOf, type Wx } from '../weather';
 import { DuneEngine } from './dune';
 import {
-  HEAT_ART, HEAT_BANDS, HEAT_BOARD, HEAT_BOARD_H, HEAT_BOWL_H, HEAT_BOWLS, HEAT_CART, HEAT_CART_H, HEAT_CAT, HEAT_DARK_HOUSE, HEAT_KIDS,
+  HEAT_ART, HEAT_BANDS, HEAT_BOARD, HEAT_BOARD_H, HEAT_BOWL_H, HEAT_BOWLS, HEAT_CART, HEAT_CART_H, HEAT_DARK_HOUSE, HEAT_KIDS,
   HEAT_NEED, HEAT_OLD_TREE, HEAT_PLACE_IDS, HEAT_PLAYGROUND, HEAT_POST_H, HEAT_POSTS, HEAT_READS, HEAT_SLIDE, HEAT_SLIDE_H, HEAT_SPARROWS, HEAT_SPOTS, HEAT_STAND,
   HEAT_STAND_H, HEAT_THINGS, HEAT_TREE_H, HEAT_TREES, heatBand, heatRgb, type HeatPlaceId,
 } from './heatMap';
 import type { HeatText } from './heatText';
 import * as RAIN from './rainMap';
 import * as SPONGE from './spongeMap';
+import { s, sp, W_MARSH, W_SQUARE } from './spread';
 
 // Job 8: a hot day: the heat goggles and the heat map, shade trees, the shade sail, opa Koos's cool day. See docs/waterland-plan.md.
 //
@@ -69,7 +70,7 @@ export type HeatMapSpec = {
   field: { cols: number; rows: number; cell: number; deg: number[] };
 };
 /** The part of the island the heat map shows: the village, from the square to the marsh pool. */
-const MAP_BOX = { x: 1196, y: 436, w: 1180, h: 690 };
+const MAP_BOX = { x: s(1196), y: s(436), w: s(1180), h: s(690) };
 /** What opa Koos's day needs: whether it was planned before. */
 export type HeatDaySpec = { again: boolean };
 
@@ -102,8 +103,13 @@ const SHADE_FAR = 285;
 /** The school children stay nearer: without shade at school they stand in the sun. */
 const KID_FAR = 150;
 const BOWL_FAR = 420;
+/** Opa Koos's cat, one of the island's animals; on a hot day she makes for a water bowl, walking to one this near her. */
+const CAT = 'poes';
+const CAT_BOWL = 900;
 /** How small the school children are drawn next to you. */
 const KID_SCALE = 0.84;
+/** How `passerby` knows a school child: this and its number among the folk. */
+const HEAT_KID = 'heat-kid:';
 /** Which buildings have a dark roof, and which pictures are trees. */
 const DARK_ROOFS = new Set(['huis-a', 'huis-c']);
 const TREES = new Set(['tree', 'knotwilg']);
@@ -111,7 +117,7 @@ const TREES = new Set(['tree', 'knotwilg']);
 const FIXED = HEAT_THINGS.filter((t) => t.r > 0 && !t.n.includes('shade tree'));
 
 /** Somebody of this layer who looks for shade: a school child, opa Koos's cat, a sparrow. */
-type Folk = { kind: 'kid' | 'cat' | 'bird'; x: number; y: number; home: P; look?: Look; to: P | null; rest: number; flip: boolean; moving: boolean; cool: boolean; drinks: boolean; seed: number };
+type Folk = { kind: 'kid' | 'bird'; x: number; y: number; home: P; look?: Look; to: P | null; rest: number; flip: boolean; moving: boolean; cool: boolean; drinks: boolean; seed: number };
 type Shade = { x: number; y: number; rx: number; ry: number };
 
 const far = (ax: number, ay: number, bx: number, by: number) => Math.hypot(ax - bx, ay - by);
@@ -146,7 +152,6 @@ export class HeatEngine extends DuneEngine {
     this.heatSv = this.part('heat', heatFresh());
     this.dress();
     HEAT_KIDS.forEach(([x, y], i) => this.heatFolk.push({ kind: 'kid', x, y, home: [x, y], look: randomLook(311 + i * 17, 'kid'), to: null, rest: i, flip: false, moving: false, cool: false, drinks: false, seed: i }));
-    this.heatFolk.push({ kind: 'cat', x: HEAT_CAT[0], y: HEAT_CAT[1], home: HEAT_CAT, to: null, rest: 2, flip: false, moving: false, cool: false, drinks: false, seed: 7 });
     HEAT_SPARROWS.forEach(([x, y], i) => this.heatFolk.push({ kind: 'bird', x, y, home: [x, y], to: null, rest: 1 + i, flip: i % 2 === 0, moving: false, cool: false, drinks: false, seed: 11 + i }));
   }
 
@@ -174,7 +179,7 @@ export class HeatEngine extends DuneEngine {
   /** The bike shed of the rain layer: where it stands, how tall, how much room it takes. */
   private heatShed(): { at: P; h: number; r: number } {
     const m = RAIN as { RAIN_SHED?: P; RAIN_SHED_H?: number; RAIN_SHED_R?: number };
-    return { at: m.RAIN_SHED ?? [1494, 770], h: m.RAIN_SHED_H ?? 112, r: m.RAIN_SHED_R ?? 40 };
+    return { at: m.RAIN_SHED ?? sp(1494, 770), h: m.RAIN_SHED_H ?? 112, r: m.RAIN_SHED_R ?? 40 };
   }
 
   private heatRoofGreen(): boolean {
@@ -225,14 +230,14 @@ export class HeatEngine extends DuneEngine {
       if (inOval({ x: gardens[i][0], y: gardens[i][1], ...size })) return this.heatAsk<boolean>('spongeGardenDone', i) ? HOT.planted : HOT.tiles;
     }
     // Stone: the square, the school yard and the brick paths.
-    for (const patch of this.g.patches ?? []) if (patch.x === 1400 && patch.y === 980 && inOval(patch)) return HOT.square;
+    for (const patch of this.g.patches ?? []) if (patch.x === W_SQUARE.x && patch.y === W_SQUARE.y && inOval(patch)) return HOT.square;
     const yard = this.wd.basins.find((b) => b.id === 'schoolplein');
     if (yard && inOval(yard)) return HOT.yard;
     for (const [px, py] of this.heatPaths) if (Math.abs(px - x) < 26 && Math.abs(py - y) < 26 && far(x, y, px, py) < 24) return HOT.path;
     if (!this.probe.isPointInPath(this.grass, x, y)) return HOT.sand;
     if (this.wd.dunes.some(inOval)) return HOT.sand;
     if (this.inField(x, y)) return HOT.field;
-    if (inOval({ x: 2200, y: 560, rx: 270, ry: 150 })) return HOT.marsh;
+    if (inOval(W_MARSH)) return HOT.marsh;
     return HOT.grass;
   }
 
@@ -393,8 +398,14 @@ export class HeatEngine extends DuneEngine {
     return sv.trees.every(Boolean) && sv.sail && sv.bowls.every(Boolean);
   }
 
+  /** Helping opa Koos through his day is the step at hand. */
+  private heatKoosDue(): boolean {
+    const sv = this.heatSv;
+    return this.task() === 'heat' && sv.map && !sv.day && this.heatOutsideDone();
+  }
+
   private heatKoos(): { x: number; y: number } {
-    return this.def.npcs.find((n) => n.id === 'koos') ?? { x: 1300, y: 1098 };
+    return this.def.npcs.find((n) => n.id === 'koos') ?? { x: s(1300), y: s(1098) };
   }
 
   /** A message once the one on screen has had its time (so two never push each other away). */
@@ -435,6 +446,24 @@ export class HeatEngine extends DuneEngine {
 
   // ---------- what you can do ----------
 
+  /** The same for the old tree: while its shade still has to be measured, a tap there measures, it does not shake the tree. */
+  /** The school children: each has a name of its own. */
+  protected override passerby(who: string): { name: string; look: Look; kind: 'kid' | 'adult' | 'old'; walker?: number } | null {
+    if (!who.startsWith(HEAT_KID)) return super.passerby(who);
+    const i = Number(who.slice(HEAT_KID.length));
+    const f = this.heatFolk[i];
+    if (f?.kind !== 'kid') return null;
+    const names = this.t.world.chatter.names.kid;
+    return { name: names[(i * 3 + 5) % names.length], look: f.look!, kind: 'kid' };
+  }
+
+  protected override scenery(poke: (p: Poke, range?: number) => void) {
+    const sv = this.heatSv;
+    const treeFirst = this.task() === 'heat' && sv.goggles && !sv.read[HEAT_PLACE_IDS.indexOf('tree')];
+    const [tx, ty] = HEAT_OLD_TREE;
+    super.scenery(treeFirst ? (p, range) => (p.verb === 'shake' && p.x === tx && p.y === ty ? undefined : poke(p, range)) : poke);
+  }
+
   protected override offers(offer: Offer) {
     const sv = this.heatSv;
     // While the dark roof still has to be measured, the house under it is for measuring: knocking on its door
@@ -442,8 +471,17 @@ export class HeatEngine extends DuneEngine {
     const dark = HEAT_PLACE_IDS.indexOf('dark');
     const roofFirst = this.task() === 'heat' && sv.goggles && !sv.read[dark];
     const [hx, hy] = HEAT_SPOTS.dark.tag;
-    super.offers(roofFirst ? (kind, x, y, range, extra) => (extra?.isle?.op === 'knock' && x === hx && y === hy ? undefined : offer(kind, x, y, range, extra)) : offer);
+    // And once his day is the last thing left, a tap on opa Koos helps him: just talking would win
+    // (somebody you point at talks first), and the help would never come.
+    const koosFirst = this.heatKoosDue();
+    super.offers(roofFirst || koosFirst ? (kind, x, y, range, extra) => {
+      if (roofFirst && extra?.isle?.op === 'knock' && x === hx && y === hy) return;
+      if (koosFirst && extra?.isle?.op === 'talk' && extra.isle.id === 'koos') return;
+      offer(kind, x, y, range, extra);
+    } : offer);
     if (this.punting) return;
+    // The school children: say hello.
+    this.heatFolk.forEach((f, i) => f.kind === 'kid' && this.offerChat(offer, `${HEAT_KID}${i}`, f.x, f.y, f.look!, KID_SCALE));
     const L = this.heatText.labels;
     const reached = this.reachedTask('heat');
     const hold = this.heatHolding();
@@ -453,7 +491,7 @@ export class HeatEngine extends DuneEngine {
     if (!sv.goggles) this.offerIsle(offer, sx, sy, 70, 'heat.goggles', L.goggles, 'hittebril', HEAT_STAND_H);
     else {
       this.offerIsle(offer, sx, sy, 62, 'heat.hang', L.hang, 'hittebril', HEAT_STAND_H);
-      this.offerIsle(offer, this.p.x, this.p.y, 1, 'heat.wear', sv.on ? L.off : L.on, 'hittebril', 84);
+      this.offerIsle(offer, this.p.x, this.p.y, 1, 'heat.wear', sv.on ? L.off : L.on, 'hittebril', 84, { wide: 0 }); // you, not the wide goggles picture: a ring the size of the kid
     }
     if (!reached) return;
     // The six places.
@@ -462,7 +500,7 @@ export class HeatEngine extends DuneEngine {
         this.offerIsle(offer, pl.at[0], pl.at[1], pl.range, 'heat.measure', L.measure, 'thermometer', 40, { i, hit: { x: pl.tag[0], y: pl.tag[1], tall: pl.up + 40 } });
       });
       const [bx, by] = HEAT_BOARD;
-      this.offerIsle(offer, bx, by, 72, 'heat.map', sv.map ? L.mapAgain : L.map, 'hittekaartbord', HEAT_BOARD_H);
+      this.offerIsle(offer, bx, by, 72, 'heat.map', sv.map ? L.mapAgain : L.map, 'hittekaartbord', HEAT_BOARD_H, { pic: { art: 'hittekaartbord', h: HEAT_BOARD_H } });
     }
     // The cart, and where its things go.
     const [cx, cy] = HEAT_CART;
@@ -471,11 +509,19 @@ export class HeatEngine extends DuneEngine {
     if (hold === 'tree') HEAT_TREES.forEach(([x, y], i) => !sv.trees[i] && !this.landing(`heat-tree-${i}`) && this.offerIsle(offer, x, y, 72, 'heat.plant', L.plant, 'jonge-boom', 30, { i }));
     if (hold === 'sail' && !sv.sail) this.offerIsle(offer, HEAT_SLIDE[0], HEAT_SLIDE[1] + 14, 96, 'heat.sail', L.hangSail, 'schaduwdoek', HEAT_SLIDE_H, { wide: HEAT_PLAYGROUND.rx });
     if (hold === 'bowl') HEAT_BOWLS.forEach(([x, y], i) => !sv.bowls[i] && !this.landing(`heat-bowl-${i}`) && this.offerIsle(offer, x, y, 84, 'heat.bowl', L.putBowl, 'drinkbak', 24, { i }));
-    // Opa Koos: a little more reach than talking to him, so helping goes first.
-    if (sv.map) {
+    // Opa Koos: only while his day is the step at hand (then in place of talking to him, see above).
+    if (this.heatKoosDue()) {
       const k = this.heatKoos();
-      this.offerIsle(offer, k.x, k.y, 66, 'heat.day', L.day, 'dag-glas', 104);
+      // Pointed at like a person: on his picture, not the grass around him.
+      this.offerIsle(offer, k.x, k.y, 66, 'heat.day', L.day, 'dag-glas', 104, { person: true });
     }
+  }
+
+  /** A sail or a bowl from the cart gets a sum first now and then (see Engine.sumGate). */
+  protected override pickupArt(a: Inter): string | null {
+    if (a.isle?.op !== 'heat.cart') return super.pickupArt(a);
+    const next = this.s.carry || !this.heatSv.map ? null : this.heatCartNext();
+    return next ? ITEM_ART[next] : null;
   }
 
   protected override isleAct(a: Inter) {
@@ -652,7 +698,7 @@ export class HeatEngine extends DuneEngine {
     const yard = this.wd.basins.find((b) => b.id === 'schoolplein');
     const ovals: HeatMapOval[] = [
       ...this.g.ponds.filter((o) => inBox(o.x, o.y)).map((o) => ({ kind: 'pond' as const, x: o.x, y: o.y, rx: o.rx, ry: o.ry })),
-      { kind: 'square', x: 1400, y: 980, rx: 190, ry: 96 },
+      { kind: 'square', ...W_SQUARE },
       ...(yard ? [{ kind: 'yard' as const, x: yard.x, y: yard.y, rx: yard.rx, ry: yard.ry }] : []),
       { kind: 'playground', ...HEAT_PLAYGROUND },
     ];
@@ -675,7 +721,7 @@ export class HeatEngine extends DuneEngine {
     const wd = this.wd;
     const pond = this.g.ponds[0];
     const at: Record<HeatPlaceId, P> = {
-      square: [1400, 980], tree: HEAT_OLD_TREE, pond: pond ? [pond.x, pond.y] : HEAT_SPOTS.pond.tag, dark: HEAT_DARK_HOUSE, green: shed.at, slide: HEAT_SLIDE,
+      square: [W_SQUARE.x, W_SQUARE.y], tree: HEAT_OLD_TREE, pond: pond ? [pond.x, pond.y] : HEAT_SPOTS.pond.tag, dark: HEAT_DARK_HOUSE, green: shed.at, slide: HEAT_SLIDE,
     };
     return {
       places: HEAT_PLACE_IDS.map((id, i) => ({ id, deg: sv.read[i] || this.heatRead(id), at: at[id] })),
@@ -857,7 +903,14 @@ export class HeatEngine extends DuneEngine {
       return best;
     };
     let solids: Circle[] | null = null;
-    for (const f of this.heatFolk) {
+    for (const [i, f] of this.heatFolk.entries()) {
+      // Talking with you: stand still, facing you.
+      if (f.kind === 'kid' && this.chattingWith(`${HEAT_KID}${i}`)) {
+        f.to = null;
+        f.moving = false;
+        walkPose(f, 0, 0, dt);
+        continue;
+      }
       // Where they want to be now, and how far around it they stroll.
       let want = { x: f.home[0], y: f.home[1], r: f.kind === 'bird' ? 46 : 26 };
       f.drinks = false;
@@ -890,7 +943,7 @@ export class HeatEngine extends DuneEngine {
       const dy = f.to[1] - f.y;
       const left = Math.hypot(dx, dy);
       const hurry = left > 60;
-      const speed = f.kind === 'bird' ? (hurry ? 190 : 46) : f.kind === 'cat' ? (hurry ? 70 : 24) : hurry ? 62 : 22;
+      const speed = f.kind === 'bird' ? (hurry ? 190 : 46) : hurry ? 62 : 22;
       const step = speed * dt;
       if (left <= step) {
         f.x = f.to[0];
@@ -919,6 +972,30 @@ export class HeatEngine extends DuneEngine {
   /** On a hot day the island's own animals look for shade too, when there is some near them. */
   protected override roamNext(...args: Parameters<DuneEngine['roamNext']>): ReturnType<DuneEngine['roamNext']> {
     const [a, r, solids] = args;
+    // Opa Koos's cat would rather have a drink: to a water bowl near her, and she stays by it.
+    if (a.id === CAT && this.heatIsHot() && !r.then) {
+      const { tx: x, ty: y } = r;
+      const bowls = HEAT_BOWLS.filter((_, i) => this.heatSv.bowls[i]).sort((p, q) => far(x, y, p[0], p[1]) - far(x, y, q[0], q[1]));
+      // Beside a bowl she can walk to in a straight line, the nearest first.
+      for (const [bx, by] of bowls) {
+        if (far(x, y, bx, by) > CAT_BOWL) break;
+        for (const side of Math.random() < 0.5 ? [18, -18] : [-18, 18]) {
+          if (this.animalWay(x, y, bx + side, by + 5, solids)) return { x: bx + side, y: by + 5 };
+        }
+      }
+      // Something in the way: a step that brings her nearer to the nearest bowl, round it.
+      const near = bowls[0];
+      if (near && far(x, y, near[0], near[1]) > 30) {
+        const now = far(x, y, near[0], near[1]);
+        for (let k = 0; k < 16; k++) {
+          const ang = Math.random() * Math.PI * 2;
+          const len = 50 + Math.random() * 110;
+          const nx = x + Math.cos(ang) * len;
+          const ny = y + Math.sin(ang) * len * 0.75;
+          if (far(nx, ny, near[0], near[1]) < now - 25 && this.animalWay(x, y, nx, ny, solids)) return { x: nx, y: ny };
+        }
+      }
+    }
     if (!this.heatIsHot() || a.fly || r.then || Math.random() < 0.3) return super.roamNext(...args);
     const { tx: x, ty: y } = r;
     let best: Shade | null = null;
@@ -1140,8 +1217,16 @@ export class HeatEngine extends DuneEngine {
       });
     }
 
-    // The school children, the cat and the sparrows.
+    // Opa Koos's cat is one of the island's animals (the engine draws her): too hot, away from water or shade, she sweats.
     const hot = this.heatIsHot();
+    const catAt = this.g.animals.findIndex((a) => a.id === CAT);
+    if (hot && catAt >= 0 && this.visible(CAT, 0)) {
+      const cat = this.animalAt(this.g.animals[catAt], catAt);
+      const cool = [...HEAT_BOWLS.filter((_, i) => sv.bowls[i]).map(([x, y]) => ({ x, y })), ...this.heatShades()].some((o) => far(cat.x, cat.y, o.x, o.y) < 60);
+      if (!cool) add(cat.x, cat.y + 0.5, () => this.heatSweat(cat.x, cat.y - cat.lift - 40, 7));
+    }
+
+    // The school children and the sparrows.
     for (const f of this.heatFolk) {
       add(f.x, f.y, () => {
         if (f.kind === 'kid') {
@@ -1152,12 +1237,6 @@ export class HeatEngine extends DuneEngine {
           ctx.restore();
           // Too hot, and no shade: drops of sweat.
           if (hot && !f.cool) this.heatSweat(f.x, f.y - 70 * KID_SCALE, f.seed);
-          return;
-        }
-        if (f.kind === 'cat') {
-          const sip = f.drinks && !f.moving ? Math.max(0, Math.sin(t * 5 + f.seed)) * 0.16 : 0;
-          this.sprite('kat', f.x, f.y, 36, { flip: f.flip, lift: f.moving ? Math.abs(Math.sin(t * 11)) * 3 : 0, rot: (f.flip ? -1 : 1) * sip });
-          if (hot && !f.cool) this.heatSweat(f.x, f.y - 34, f.seed);
           return;
         }
         // A sparrow: it hops about, and flies when it has far to go.
@@ -1319,7 +1398,7 @@ export class HeatEngine extends DuneEngine {
     const hop = (t - this.hopAt) / 0.28;
     const lift = (hop >= 0 && hop < 1 ? Math.sin(Math.PI * hop) * 7 : 0) + this.playerLift();
     const bob = p.moving ? Math.abs(Math.cos(p.phase)) * 2.5 : Math.sin(t * 2.2) * 0.6;
-    const y = p.y - lift - bob - GOGGLES_Y;
+    const y = p.y - lift - bob - (p.facing === 'side' ? GOGGLES_Y_SIDE : GOGGLES_Y);
     ctx.save();
     ctx.translate(p.x, y);
     if (p.flip) ctx.scale(-1, 1);
@@ -1375,8 +1454,12 @@ export class HeatEngine extends DuneEngine {
 const SAIL_FRONT = Math.max(HEAT_POSTS[2][1], HEAT_POSTS[3][1]);
 /** How high a reading on the ground stands on its stick. */
 const STICK = 92;
-/** How high above the feet the goggles sit on the painted kid. */
-const GOGGLES_Y = 50;
+/**
+ * How high above the feet the goggles sit on the painted kid: on its eyes (the eye spots in ../face.ts,
+ * 293.5 and 284.5 picture pixels, on a kid 485 pixels and 80 units tall with its feet at 626.5).
+ */
+const GOGGLES_Y = 55;
+const GOGGLES_Y_SIDE = 56.5;
 /** Two short messages as one. */
 const H_JOIN = (a: string, b: string) => `${a} ${b}`;
 

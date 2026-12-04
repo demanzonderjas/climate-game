@@ -73,7 +73,7 @@ const JOB_ART: Record<string, string> = {
   'stad:lab': 'klimaatlab', 'stad:stoplicht': 'stoplicht',
   'boer:ploegen': 'tractor', 'boer:zaaien': 'zaad-wortel', 'boer:compost': 'composthoop', 'boer:beestjes': 'lieveheersbeestjes',
   'boer:oogst': 'carrot', 'boer:koeien': 'koe', 'boer:kaas': 'kaas', 'boer:slager': 'slagerij', 'boer:bord': 'boerderij', 'boer:markt': 'marktkraam-kisten',
-  'ijs:slee': 'hondenslee', 'ijs:stroom': 'turbine-kist', 'ijs:meten': 'smeltpaal', 'ijs:boorkern': 'ijskern', 'ijs:wit': 'walstroom', 'ijs:glas': 'ijsblok', 'ijs:jongen': 'zeehond', 'ijs:rapport': 'radiopost',
+  'ijs:slee': 'hondenslee', 'ijs:stroom': 'turbine-kist', 'ijs:meten': 'smeltpaal', 'ijs:boorkern': 'ijskern', 'ijs:wit': 'walstroom', 'ijs:glas': 'ijsblok', 'ijs:jongen': 'zeehond', 'ijs:schaatsen': 'schaatsbeker', 'ijs:rapport': 'radiopost',
   'koraal:bevrijd': 'net', 'koraal:plastic': 'bin-pmd', 'koraal:duik': 'koraalstekje', 'koraal:zeeschool': 'strandhut', 'koraal:pijp': 'afvoerpijp',
 };
 
@@ -91,6 +91,7 @@ const PLACES: Record<string, { place: string; art: string; job?: string }[]> = {
   // The things on IJseiland that are always there to play or look at (the science screens belong to the jobs).
   ijs: [
     { place: 'race', art: 'schaatsbeker' },
+    { place: 'sledrun', art: 'hondenslee' },
     { place: 'snowman', art: 'snowman' },
     { place: 'lake', art: 'ijsboor' },
     { place: 'thermo', art: 'thermometer' },

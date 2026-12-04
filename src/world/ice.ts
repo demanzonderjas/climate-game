@@ -38,6 +38,7 @@ import { SNOWMAN_ART, drawSnowman, validSnowman, type Snowman } from './snowmanK
  *   6  the skating job after the young animals (the lab after it starts afresh)
  *   7  the report replaces the lab: the last job starts afresh
  *   8  skating is no longer a job (the lake is open at all times): the report moves up into its place
+ *   9  skating is a job again, before the report (the lake stays open at all times): the report starts afresh
  * `dogs`: how many dogs are in harness. `sled`: where it stands, and which way it faces. `built`: per site
  * (the turbines, then the panels), whether it stands. `genOff`: the diesel is off. `read`: which melt stakes
  * you read, `posted`: the notes hang on the board, `cores`: how many ice cores are in the freezer.
@@ -46,6 +47,7 @@ import { SNOWMAN_ART, drawSnowman, validSnowman, type Snowman } from './snowmanK
  * of the ice-cube test are done (the glasses, then the map), `cave` everything in the ice cave has its label,
  * `photo` every difference on the photo wall is found. Skating: `lakeOk` the lake ice was measured and is
  * thick enough, `won` per track whether you won it, `best` per track your best time (seconds) or null.
+ * The sled run (SledRun.tsx): `runs` how often you rode the trail to the end, `runBest` your best time (seconds) or null.
  * The report: `logbook` Noor's logbook is filled in, `radio` it lies at the radio post, `calls` per island
  * (RADIO_ISLES) whether the report reached it. `snowman`: the snowman you built (snowmanKit.ts), or null.
  */
@@ -55,8 +57,9 @@ type IceSave = {
   lakeOk: boolean; won: boolean[]; best: (number | null)[];
   logbook: boolean; radio: boolean; calls: boolean[];
   snowman: Snowman | null;
+  runs: number; runBest: number | null;
 };
-const ICE_V = 8;
+const ICE_V = 9;
 /** The islands the radio reaches, in order along the dial. */
 export const RADIO_ISLES = ['stad', 'boer', 'water', 'koraal'] as const;
 
@@ -78,6 +81,8 @@ export type RadioSpec = { calls: boolean[]; again: boolean };
 export type RaceSpec = { race: number; best: (number | null)[]; health: number };
 /** Building a snowman: the one that stands there already (to change it), and whether it thaws today. */
 export type SnowmanSpec = { man: Snowman | null; thaw: boolean };
+/** The sled run: how healthy the island is (less healthy, more meltwater on the trail), your best time, and whether Olaf tells his story first. */
+export type RunSpec = { health: number; best: number | null; story: boolean };
 
 /** The smallest and largest a floe gets, as a part of its full size. */
 const FLOE_MIN = 0.35;
@@ -110,7 +115,7 @@ const DRILL_H = 116;
 const FREEZER_H = 78;
 const BOARD_H = 124;
 const HUT_H = 150;
-const CAVE_H = 170;
+const CAVE_H = 132;
 const PHOTO_H = 104;
 /** The snowman you built: how many pixels its biggest ball's radius is, and how long it takes to sag or stand up again (seconds). */
 const SNOWMAN_U = 21;
@@ -125,10 +130,14 @@ const SWEEPS = 2;
 const SLED_H = 82;
 /** What you really point at for each thing to do: its picture and how tall that is drawn (for how wide it is). */
 const THING: Record<string, [string, number]> = {
-  drive: ['hondenslee', SLED_H], harness: ['hondenslee', SLED_H], hut: ['proefhut', HUT_H], cave: ['ijsgrot', CAVE_H],
+  drive: ['hondenslee', SLED_H], trail: ['hondenslee', SLED_H], rerun: ['racevlag', 70], harness: ['hondenslee', SLED_H], hut: ['proefhut', HUT_H], cave: ['ijsgrot', CAVE_H],
   photo: ['fotobord', PHOTO_H], board: ['meetbord', BOARD_H], logbook: ['meetbord', BOARD_H], deliver: ['radiopost', RADIO_H],
-  radio: ['radiopost', RADIO_H], snowman: ['snowman', SNOWMAN_H], genoff: ['generator', 90], notyet: ['generator', 90], drill: ['ijsboor', DRILL_H], freeze: ['vriezer', FREEZER_H],
+  radio: ['radiopost', RADIO_H], snowman: ['snowman', SNOWMAN_H], genoff: ['generator', 90], notyet: ['generator', 90], drill: ['ijsboor', DRILL_H], freeze: ['vriezer', FREEZER_H], nocore: ['vriezer', FREEZER_H],
 };
+/** Things drawn plainly from their picture right where you use them: pointing counts only on the picture. */
+const PLAIN = new Set(['rerun', 'hut', 'cave', 'photo', 'board', 'logbook', 'deliver', 'radio', 'drill', 'freeze', 'nocore']);
+/** Of those, the open frames (thin legs with air between): too thin to ask for a point deep inside them. */
+const OPEN = new Set(['drill']);
 const DOG_H = 46;
 const DOG_WALK = 42;
 const DOG_RUN = 150;
@@ -297,18 +306,19 @@ export class IceEngine extends IsleEngine {
       const young = def.jobs.findIndex((job) => job.id === 'jongen');
       const had = this.st.jobs[from];
       this.st.jobs = def.jobs.map((job, i) => (i < from ? this.st.jobs[i] : i === young && had?.length === 1 ? had : freshJob(job)));
-    } else if (v < 8) {
-      // The report took the lab's place, then skating stopped being a job: what was saved where the report is
-      // now belonged to another job.
-      const from = this.jobOf('report');
+    } else if (v < 9) {
+      // The report took the lab's place, skating stopped being a job and came back before the report: what was
+      // saved from skating on belonged to another job.
+      const from = this.jobOf('skate');
       this.st.jobs = def.jobs.map((job, i) => (i < from ? this.st.jobs[i] : freshJob(job)));
     }
     const sites = this.ice.turbines.length + this.ice.panels.length;
-    const fresh: IceSave = { v: ICE_V, dogs: 0, sled: [...this.ice.sled], flip: false, built: Array(sites).fill(false), genOff: false, read: [], posted: false, cores: 0,
+    const fresh: IceSave = { v: ICE_V, dogs: 0, sled: [...this.ice.sled], flip: this.trailFlip(0), built: Array(sites).fill(false), genOff: false, read: [], posted: false, cores: 0,
       albedo: false, matched: false, shore: false, soot: this.ice.soot.map(() => 0), glass: 0, cave: false, photo: false,
       lakeOk: false, won: Array(RACES).fill(false), best: Array(RACES).fill(null),
       logbook: false, radio: false, calls: RADIO_ISLES.map(() => false),
       snowman: null,
+      runs: 0, runBest: null,
     };
     this.sv = { ...fresh, ...(v >= 2 ? saved : {}), v: ICE_V };
     if (this.sv.soot.length !== this.ice.soot.length) this.sv.soot = fresh.soot;
@@ -316,7 +326,7 @@ export class IceEngine extends IsleEngine {
     if (this.sv.best.length !== RACES) this.sv.best = fresh.best;
     if (this.sv.calls.length !== RADIO_ISLES.length) this.sv.calls = fresh.calls;
     if (v < 3) Object.assign(this.sv, { read: [], posted: false, cores: 0 });
-    if (v < 8) Object.assign(this.sv, { logbook: false, radio: false, calls: fresh.calls });
+    if (v < 9) Object.assign(this.sv, { logbook: false, radio: false, calls: fresh.calls });
     if (this.sv.built.length !== sites) this.sv.built = fresh.built;
     this.sv.snowman = validSnowman(this.sv.snowman);
     this.st.ice = this.sv;
@@ -650,16 +660,20 @@ export class IceEngine extends IsleEngine {
     const sv = this.sv;
     const hold = this.holding();
     const busy = this.s.carry !== null;
+    /** The buildings that have something to do right now: the others still answer when you tap them (below). */
+    const used = new Set<string>();
     const isle = (x: number, y: number, range: number, op: string, label: string, art: string, tall: number, extra: { i?: number; hit?: IsleAct['hit']; zone?: IsleAct['zone'] } = {}) => {
       // The picture of the thing itself says how wide it is, so its corners can be tapped too.
       const pic = THING[op];
-      offer('isle', x, y, range, { isle: { op, job: this.active(), label, art, tall, wide: pic && this.artWide(pic[0], pic[1]), ...extra } });
+      used.add(pic?.[0] ?? art);
+      offer('isle', x, y, range, { isle: { op, job: this.active(), label, art, tall, wide: pic && this.artWide(pic[0], pic[1]), pic: pic && PLAIN.has(op) ? { art: pic[0], h: pic[1], open: OPEN.has(op) } : undefined, ...extra } });
     };
     /** Something you need free hands for: with full hands it still answers, and says what to do first. */
     const free = (x: number, y: number, range: number, op: string, label: string, art: string, tall: number, extra: { i?: number; hit?: IsleAct['hit']; zone?: IsleAct['zone'] } = {}) => {
       if (!busy) return isle(x, y, range, op, label, art, tall, extra);
       const pic = THING[op];
-      offer('isle', x, y, range * 0.6, { isle: { op: 'full', job: this.active(), label, art, tall, wide: pic && this.artWide(pic[0], pic[1]), ...extra } });
+      used.add(pic?.[0] ?? art);
+      offer('isle', x, y, range * 0.6, { isle: { op: 'full', job: this.active(), label, art, tall, wide: pic && this.artWide(pic[0], pic[1]), pic: pic && PLAIN.has(op) ? { art: pic[0], h: pic[1], open: OPEN.has(op) } : undefined, ...extra } });
     };
 
     // The animals in the bay: a seal on its floe, and the bear while it is not swimming.
@@ -673,14 +687,42 @@ export class IceEngine extends IsleEngine {
     // The power meter: tap it to see where the camp's power comes from.
     const [mx, my] = this.ice.meter;
     offer('poke', mx, my, 100, { poke: { key: 'meter', x: mx, y: my, tall: 110, art: 'batterij', verb: 'look', how: 'bounce', colour: '#ffd23f', open: 'power' } });
+    // A wind turbine that stands: give its blades a push, as on Kanjereiland.
+    sv.built.forEach((built, i) => {
+      if (!built || !this.isTurbine(i)) return;
+      const since = this.risen.get(i);
+      if (since !== undefined && this.time - since < RISE) return;
+      const [x, y] = this.site(i);
+      offer('poke', x, y, 60, { poke: { key: `mill:${i}`, x, y, tall: 150, art: 'tool-lever', verb: 'push', how: 'spin', say: 'mill', colour: '#ffffff' } });
+    });
+    // Solar panels, standing or still lying by the cargo: a tap makes one bounce and tells a fact about sun on the ice.
+    sv.built.forEach((built, i) => {
+      if (!built || this.isTurbine(i)) return;
+      const [x, y] = this.site(i);
+      offer('poke', x, y, 60, { poke: { key: `panel:${i}`, x, y, tall: PANEL_H, art: 'paneel', verb: 'look', how: 'bounce', say: 'paneel-ijs', wide: this.artWide('paneel', PANEL_H) } });
+    });
+    if (!this.reachedTask('power') || hold === 'panel') {
+      const [cx, cy] = this.ice.cargo;
+      for (let k = 0; k < this.waiting(false); k++) {
+        const x = cx + 50 + k * 16;
+        const y = cy + k * 10;
+        offer('poke', x, y, 50, { poke: { key: `loose-panel:${k}`, x, y, tall: 52, art: 'paneel', verb: 'look', how: 'bounce', say: 'paneel-ijs', wide: this.artWide('paneel', 52) } });
+      }
+    }
 
     // The sled: harnesses lie on it until every dog has one; then you can drive it. Off again anywhere.
     if (this.driving) {
       if (!this.p.moving) isle(this.p.x, this.p.y, 1, 'park', L.park, 'hondenslee', 80);
     } else if (this.reachedTask('sled')) {
       const [x, y] = sv.sled;
-      if (sv.dogs >= this.ice.dogs) isle(x, y, 80, 'drive', L.drive, 'hondenslee', 70);
+      // At the start of the trail getting on is the sled run to the camp; anywhere else you drive yourself.
+      if (sv.dogs >= this.ice.dogs) isle(x, y, 80, this.atTrailStart() ? 'trail' : 'drive', this.atTrailStart() ? L.trail : L.drive, 'hondenslee', 70);
       else if (hold !== 'tuig') free(x, y, 80, 'harness', L.harness, 'tuig', 60);
+    }
+    // The start flag at the head of the trail: once the team is in harness, a ride whenever you like, wherever the sled is.
+    if (!this.driving && sv.dogs >= this.ice.dogs) {
+      const [fx, fy] = this.trailFlag();
+      free(fx, fy, 90, 'rerun', L.rerun, 'racevlag', 70);
     }
     if (hold === 'tuig') this.dogs.forEach((d, i) => !d.hitched && isle(d.x, d.y, 64, 'hitch', L.hitch, 'sledehond', DOG_H, { i }));
 
@@ -716,6 +758,8 @@ export class IceEngine extends IsleEngine {
       if (hold !== 'core' && sv.cores < this.coresNeeded()) free(dx, dy, 80, 'drill', L.drill, 'ijsboor', DRILL_H);
       const [fx, fy] = this.ice.freezer;
       if (hold === 'core') isle(fx, fy, 80, 'freeze', L.freeze, 'vriezer', FREEZER_H);
+      // Without a core it still answers: it says where the core comes from.
+      else if (sv.cores < this.coresNeeded()) isle(fx, fy, 80, 'nocore', L.freeze, 'vriezer', FREEZER_H);
     }
     // Light and dark: the experiment hut, and the harbour with its ship, the shore-power post and the soot.
     if (this.reachedTask('white')) {
@@ -742,7 +786,7 @@ export class IceEngine extends IsleEngine {
       free(fx, fy, 80, 'photo', L.photo, 'fotobord', PHOTO_H);
     }
     // Skating: measure the lake ice first; once it is thick enough, the race starts at the post.
-    // The skating lake is open at all times: the first time you measure its ice, after that you race.
+    // The skating lake is open at all times (it is also a job, see skateJob): the first time you measure its ice, after that you race.
     {
       const lake = this.lake();
       const { x, y } = rinkPost(lake);
@@ -763,6 +807,17 @@ export class IceEngine extends IsleEngine {
       const [rx, ry] = this.ice.radio;
       if (hold === 'logbook') isle(rx, ry, 90, 'deliver', L.deliver, 'radiopost', RADIO_H);
       else if (sv.radio) free(rx, ry, 90, 'radio', L.radio, 'radiopost', RADIO_H);
+    }
+    // A research building whose job is not on yet (or is over) is not just scenery: pointing at it is
+    // pointing at it, and a tap makes it bounce and says what it is for.
+    const buildings: [string, string, P, number][] = [
+      ['hut', 'proefhut', this.ice.hut, HUT_H], ['cave', 'ijsgrot', this.ice.cave, CAVE_H], ['photo', 'fotobord', this.ice.photo, PHOTO_H],
+      ['board', 'meetbord', this.ice.board, BOARD_H], ['radio', 'radiopost', this.ice.radio, RADIO_H],
+      ['drill', 'ijsboor', this.ice.drill, DRILL_H], ['freezer', 'vriezer', this.ice.freezer, FREEZER_H],
+    ];
+    for (const [key, art, [x, y], tall] of buildings) {
+      if (used.has(art)) continue;
+      offer('poke', x, y, 100, { poke: { key, x, y, tall, art, verb: 'look', how: 'bounce', say: art, wide: this.artWide(art, tall) } });
     }
   }
 
@@ -1076,7 +1131,124 @@ export class IceEngine extends IsleEngine {
     this.earn(1, x, y - 80);
     this.burst(this.lake().x, this.lake().y, 16, '#ffffff');
     this.note(this.it.hints.rink ?? '');
+    this.skateJob();
     this.save();
+  }
+
+  /** The skating job counts what was done at the lake: the ice measured, a race won (also from before it came up). */
+  private skateJob() {
+    const j = this.jobOf('skate');
+    if (j < 0 || this.active() !== j) return;
+    const { x, y } = rinkPost(this.lake());
+    const have = (this.sv.lakeOk ? 1 : 0) + (this.sv.won.some(Boolean) ? 1 : 0);
+    while (this.active() === j && this.st.jobs[j][0] < have) this.count('skate', x, y - 80);
+  }
+
+  // ---------- the sled trail ----------
+
+  /** Which way the sled faces on the trail's segment k: true when that part runs to the left (west). */
+  private trailFlip(k: number): boolean {
+    const t = this.ice.trail;
+    const a = t[Math.min(k, t.length - 2)];
+    const b = t[Math.min(k + 1, t.length - 1)];
+    return b[0] < a[0];
+  }
+
+  /** The start flag of the sled ride: beside the head of the trail, on its far side. */
+  private trailFlag(): P {
+    const [x, y] = this.ice.trail[0];
+    return [x - 40, y - 58];
+  }
+
+  /** The sled stands at the start of the trail, by the kennel. */
+  private atTrailStart(): boolean {
+    const [x, y] = this.ice.trail[0];
+    return dist(this.sv.sled[0], this.sv.sled[1], x, y) < 140;
+  }
+
+  runSpec(): RunSpec {
+    return { health: this.health(), best: this.sv.runBest, story: this.sv.runs === 0 };
+  }
+
+  /**
+   * Back from the sled run. Ridden to the end: the sled, its team and you stand at the end of the trail by the
+   * camp, which is the last step of the sled job; a better time than before earns a point. Stopped halfway:
+   * everything stays at the kennel.
+   */
+  runDone(r: { finished: boolean; time: number }) {
+    if (!r.finished) return;
+    const sv = this.sv;
+    const t = this.ice.trail;
+    const [ex, ey] = t[t.length - 1];
+    const before = sv.runBest;
+    sv.runs += 1;
+    if (before === null || r.time < before) sv.runBest = Math.round(r.time * 10) / 10;
+    sv.sled = [ex, ey];
+    sv.flip = this.trailFlip(t.length - 2);
+    // You step off beside the sled, on the side facing you; the team stands in front of it.
+    this.p.x = this.st.x = ex + (sv.flip ? 24 : -24);
+    this.p.y = this.st.y = ey + 42;
+    if (!this.walkable(this.p.x, this.p.y)) [this.p.x, this.p.y] = [ex, ey + 30];
+    this.dogs.filter((d) => d.hitched).forEach((d, k) => {
+      [d.x, d.y] = this.slot(k);
+      [d.tx, d.ty] = [d.x, d.y];
+      d.moving = false;
+      d.flip = sv.flip;
+    });
+    this.hopAt = this.time;
+    if (this.task() === 'sled' && sv.dogs >= this.ice.dogs) {
+      if (this.count('sled', ex, ey - 90)) return;
+    } else if (before !== null && r.time < before) this.earn(1, ex, ey - 90);
+    this.save();
+  }
+
+  /**
+   * The sled trail on the snow: a band of packed snow with the two grooves of the runners in it and paw
+   * prints between them, from the kennel to the camp.
+   */
+  private drawTrail() {
+    const ctx = this.ctx;
+    const t = this.ice.trail;
+    const line = (off: number) => {
+      ctx.beginPath();
+      // A soft curve through the points rather than straight bits.
+      ctx.moveTo(t[0][0], t[0][1] + off);
+      for (let k = 1; k < t.length - 1; k++) {
+        const mx = (t[k][0] + t[k + 1][0]) / 2, my = (t[k][1] + t[k + 1][1]) / 2;
+        ctx.quadraticCurveTo(t[k][0], t[k][1] + off, mx, my + off);
+      }
+      const last = t[t.length - 1];
+      ctx.lineTo(last[0], last[1] + off);
+    };
+    ctx.save();
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    line(0);
+    ctx.strokeStyle = 'rgba(170, 196, 214, 0.45)';
+    ctx.lineWidth = 46;
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.55)';
+    ctx.lineWidth = 34;
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(120, 150, 175, 0.55)';
+    ctx.lineWidth = 2.5;
+    line(-8);
+    ctx.stroke();
+    line(8);
+    ctx.stroke();
+    // Paw prints down the middle, a little apart.
+    ctx.fillStyle = 'rgba(120, 150, 175, 0.35)';
+    for (let k = 0; k < t.length - 1; k++) {
+      const [ax, ay] = t[k], [bx, by] = t[k + 1];
+      const len = Math.hypot(bx - ax, by - ay);
+      for (let d = 14; d < len; d += 26) {
+        const q = d / len, side = Math.round(d / 26) % 2 ? 3 : -3;
+        ctx.beginPath();
+        ctx.ellipse(ax + (bx - ax) * q, ay + (by - ay) * q + side, 3, 2, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    ctx.restore();
   }
 
   raceSpec(): RaceSpec {
@@ -1100,14 +1272,28 @@ export class IceEngine extends IsleEngine {
       sv.won[r.race] = true;
       this.earn(2, x, y - 80);
     }
+    this.skateJob();
     this.save();
   }
 
   /** The frozen lake, once measured, is painted as a skating track: under everything that stands. */
   protected override drawFlat(inView: (x: number, y: number, pad?: number) => boolean, pulse: number) {
     super.drawFlat(inView, pulse);
+    this.drawTrail();
     const lake = this.lake();
     if (this.sv.lakeOk && inView(lake.x, lake.y, Math.max(lake.rx, lake.ry))) drawRink(this.ctx, lake, true, false);
+  }
+
+  /** A turbine crate or a panel from the cargo, or the shore-power cable, gets a sum first now and then (see Engine.sumGate). */
+  protected override pickupArt(a: Inter): string | null {
+    const art = ({ crate: 'turbine-kist', panel: 'paneel', cable: 'stekker' } as Record<string, string>)[a.isle?.op ?? ''];
+    if (!art) return super.pickupArt(a);
+    return this.s.carry ? null : art;
+  }
+
+  /** What else a sum may count on IJseiland: the things you carry from the cargo and the post. */
+  protected override sumThings(): string[] {
+    return [...new Set([...super.sumThings(), 'turbine-kist', 'paneel', 'stekker', 'ijskern'])];
   }
 
   protected override isleAct(a: Inter) {
@@ -1166,6 +1352,32 @@ export class IceEngine extends IsleEngine {
         if (this.task() === 'sled') this.note(H.toCamp ?? '');
         return;
       }
+      case 'rerun': {
+        // The team is fetched to the start of the trail, and off you go.
+        const sv = this.sv;
+        const [sx, sy] = this.ice.trail[0];
+        sv.sled = [sx, sy];
+        sv.flip = this.trailFlip(0);
+        this.dogs.filter((d) => d.hitched).forEach((d, k) => {
+          [d.x, d.y] = this.slot(k);
+          [d.tx, d.ty] = [d.x, d.y];
+          d.moving = false;
+          d.flip = sv.flip;
+        });
+        this.face(sx, sy);
+        play('jump');
+        play('bark', { vol: 0.6, at: 0.15 });
+        return this.onPlace('sledrun');
+      }
+      case 'trail': {
+        if (this.s.carry && this.holding() === null && this.carried()?.kind !== 'sort') return this.hint(this.handsFull());
+        const [x, y] = sv.sled;
+        this.face(x, y);
+        play('jump');
+        play('bark', { vol: 0.6, at: 0.15 });
+        play('bark', { vol: 0.45, rate: 1.15, at: 0.5 });
+        return this.onPlace('sledrun');
+      }
       case 'park':
         return this.park();
       case 'crate': {
@@ -1197,6 +1409,8 @@ export class IceEngine extends IsleEngine {
         });
         return;
       }
+      case 'nocore':
+        return this.hint(H.noCore ?? '');
       case 'notyet':
         return this.hint(fmt(H.notYet ?? '', { n: sv.built.filter((b) => !b).length }));
       case 'genoff': {
@@ -1419,6 +1633,9 @@ export class IceEngine extends IsleEngine {
       const nc = sv.calls.filter(Boolean).length;
       return { ...base, steps: [step(0, sv.logbook), step(1, sv.radio), step(2, nc >= sv.calls.length, { n: nc, of: sv.calls.length })] };
     }
+    if (task === 'skate') {
+      return { ...base, steps: [step(0, sv.lakeOk), step(1, sv.won.some(Boolean))] };
+    }
     if (task === 'glass') {
       return { ...base, steps: [step(0, sv.glass >= 1), step(1, sv.glass >= 2), step(2, sv.cave), step(3, sv.photo)] };
     }
@@ -1475,6 +1692,10 @@ export class IceEngine extends IsleEngine {
       if (!sv.logbook) return { x: this.ice.board[0], y: this.ice.board[1], h: BOARD_H };
       return { x: this.ice.radio[0], y: this.ice.radio[1], h: RADIO_H };
     }
+    if (task === 'skate') {
+      const { x, y } = rinkPost(this.lake());
+      return { x, y, h: 70 };
+    }
     if (task === 'glass') {
       if (sv.glass < 2) return { x: this.ice.hut[0], y: this.ice.hut[1], h: HUT_H };
       if (!sv.cave) return { x: this.ice.cave[0], y: this.ice.cave[1], h: CAVE_H };
@@ -1499,8 +1720,9 @@ export class IceEngine extends IsleEngine {
     if (to === 'points') return;
     const past = (task: IceTask) => to > this.jobOf(task);
     this.sv.dogs = past('sled') ? this.ice.dogs : 0;
-    this.sv.sled = past('sled') ? [this.ice.camp[0] - 90, this.ice.camp[1] + 150] : [...this.ice.sled];
-    this.sv.flip = false;
+    const end = this.ice.trail.length - 1;
+    this.sv.sled = past('sled') ? [...this.ice.trail[end]] : [...this.ice.sled];
+    this.sv.flip = this.trailFlip(past('sled') ? end - 1 : 0);
     this.sv.built = this.sv.built.map(() => past('power'));
     this.sv.genOff = past('power');
     this.sv.read = past('measure') ? this.ice.stakes.map((_, i) => i) : [];
@@ -1510,6 +1732,8 @@ export class IceEngine extends IsleEngine {
     this.sv.soot = this.ice.soot.map(() => (past('white') ? SWEEPS : 0));
     this.sv.glass = past('glass') ? 2 : 0;
     this.sv.cave = this.sv.photo = past('glass');
+    this.sv.lakeOk = past('skate');
+    this.sv.won = this.sv.won.map((w, i) => (i === 0 ? past('skate') : w && past('skate')));
     this.sv.logbook = this.sv.radio = past('report');
     this.sv.calls = this.sv.calls.map(() => past('report'));
     this.risen.clear();
@@ -2219,6 +2443,8 @@ export class IceEngine extends IsleEngine {
       const [cx, cy] = this.ice.camp;
       if (this.task() === 'sled' && sv.dogs >= this.ice.dogs && dist(this.p.x, this.p.y, cx, cy) < 230) this.count('sled', this.p.x, this.p.y - 90);
     }
+    // Skated before the job came up: it counts as soon as it is the job at hand.
+    if (this.task() === 'skate') this.skateJob();
     // The old diesel rattles, louder the nearer you come, until it is switched off: then the camp is quiet.
     if (!sv.genOff) holdSound('diesel', this.hears(this.ice.generator[0], this.ice.generator[1], 900));
     // The old diesel puffs dark smoke until it is switched off.
@@ -2407,7 +2633,8 @@ export class IceEngine extends IsleEngine {
     for (let k = 0; k < this.waiting(false); k++) {
       const x = cx + 50 + k * 16;
       const y = cy + k * 10;
-      add(x, y, () => this.sprite('paneel', x, y, 52));
+      const w = this.wob(`loose-panel:${k}`);
+      add(x, y, () => this.sprite('paneel', x, y, 52, { scale: w.scale }));
     }
 
     // The sites: built ones stand; while you carry the right thing the free ones light up.
@@ -2430,9 +2657,10 @@ export class IceEngine extends IsleEngine {
         const since = this.risen.get(i);
         const going = since === undefined ? 1 : (t - since) / RISE;
         const stage = going < 0 ? 0 : Math.min(3, 1 + Math.floor(going * 3));
-        add(x, y, () => drawMill(ctx, x, y, stage, t * (this.wx === 'wind' || this.wx === 'storm' ? 1.8 : 1) + i * 0.7, going >= 1));
+        add(x, y, () => drawMill(ctx, x, y, stage, t * (this.wx === 'wind' || this.wx === 'storm' ? 1.8 : 1) + i * 0.7 + this.wob(`mill:${i}`).spin, going >= 1));
       } else {
-        add(x, y, () => this.sprite('paneel', x, y, PANEL_H));
+        const w = this.wob(`panel:${i}`);
+        add(x, y, () => this.sprite('paneel', x, y, PANEL_H, { scale: w.scale }));
       }
     });
 
@@ -2456,6 +2684,8 @@ export class IceEngine extends IsleEngine {
     this.drawHarbour(add);
     // The flags round the skating track, standing up among the other things.
     if (this.sv.lakeOk) for (const f of rinkFlags(this.lake())) add(f.x, f.y, () => this.sprite('racevlag', f.x, f.y, 34, { shadow: false }));
+    const [fx, fy] = this.trailFlag();
+    add(fx, fy, () => this.sprite('racevlag', fx, fy, 70));
     const { x: px, y: py } = rinkPost(this.lake());
     add(px, py, () => this.sprite(this.sv.lakeOk ? 'racevlag' : 'smeltpaal', px, py, this.sv.lakeOk ? 70 : 60));
   }

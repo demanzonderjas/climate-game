@@ -220,7 +220,8 @@ export type Lane = { s0: number; s1: number; off: number; half: number };
 /** Thin ice: 0 thin, 1 cracked, 2 broken open (refreezes after a while). */
 export type Thin = { x: number; y: number; s: number; off: number; r: number; stage: 0 | 1 | 2; t: number };
 /** A snowball: `target` is who it is rolling towards right now (-1 for nobody). */
-export type Ball = { x: number; y: number; s: number; off: number; i: number; owner: number; life: number; target: number };
+/** A snowball; `back` when it was thrown backwards, at whoever skates behind the thrower. */
+export type Ball = { x: number; y: number; s: number; off: number; i: number; owner: number; life: number; target: number; back: boolean };
 export type Fish = { x: number; y: number; life: number; owner: number };
 
 export type Event =
@@ -264,6 +265,8 @@ export type Input = {
   steer: number | null;
   /** Use the item this step. */
   use: boolean;
+  /** Throw a snowball backwards this step (other items are used as usual). */
+  back?: boolean;
 };
 
 /** How each race is set up: who is the rival, how fast the animals skate, how strong the catch-up is. */
@@ -406,7 +409,7 @@ function rollItem(st: Race, place: number): Item {
   return 'flake';
 }
 
-function useItem(st: Race, who: number) {
+function useItem(st: Race, who: number, back = false) {
   const r = st.racers[who];
   const it = r.item;
   if (!it) return;
@@ -415,8 +418,9 @@ function useItem(st: Race, who: number) {
   if (it === 'flake') r.boost = Math.max(r.boost, 1.3);
   else if (it === 'wind') r.wind = 3.5;
   else if (it === 'ball') {
-    const p = pointAt(st.track, r.s + 50, r.off);
-    st.balls.push({ x: p.x, y: p.y, s: r.s + 50, off: r.off, i: r.i, owner: who, life: 4, target: -1 });
+    const s = r.s + (back ? -50 : 50);
+    const p = pointAt(st.track, s, r.off);
+    st.balls.push({ x: p.x, y: p.y, s, off: r.off, i: r.i, owner: who, life: 4, target: -1, back });
   } else if (it === 'fish') {
     st.fish.push({ x: r.x - Math.cos(r.dir) * 70, y: r.y - Math.sin(r.dir) * 70, life: 18, owner: who });
   }
@@ -640,7 +644,7 @@ export function step(st: Race, input: Input, dt: number) {
     }
   });
 
-  if (input.use && kid.done === null && kid.spin <= 0 && kid.sink <= 0) useItem(st, 0);
+  if ((input.use || input.back) && kid.done === null && kid.spin <= 0 && kid.sink <= 0) useItem(st, 0, !!input.back);
 
   // ---- bumping into each other: the bear shoves ----
   for (let a = 0; a < st.racers.length; a++) {
@@ -665,15 +669,16 @@ export function step(st: Race, input: Input, dt: number) {
     }
   }
 
-  // ---- snowballs roll along the track and steer towards whoever is ahead ----
+  // ---- snowballs roll along the track and steer towards whoever is ahead (or behind, thrown backwards) ----
   for (const ball of st.balls) {
+    const way = ball.back ? -1 : 1;
     ball.life -= dt;
-    ball.s += 560 * dt;
+    ball.s += way * 560 * dt;
     let target: Racer | null = null, best = 1200;
     ball.target = -1;
     st.racers.forEach((o, k) => {
       if (k === ball.owner || o.done !== null) return;
-      const ds = wrap(o.s - ball.s, L);
+      const ds = wrap(way * (o.s - ball.s), L);
       if (ds < best) {
         best = ds;
         target = o;

@@ -1,70 +1,125 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Art, artUrl } from '../components/Art';
 import { fmt, useT } from '../i18n';
 import { isles as NL } from '../i18n/nl-isles';
 import { play } from '../lib/sound';
-import { over, useDrag } from './sciDrag';
 import { BOOK_PAGES, type BookSpec } from './waterland';
 
 // Opa Koos's weather diary on Waterland. Two pages, each a picture chart you make yourself. On a page are two
 // summers: one from when opa was little and this one, with a drawing on every day that counts (a sun on a hot
-// day, a dark cloud on a day with a heavy shower). Drag each drawing to the chart below (or tap it): it lands
-// in the row of its own summer. When all are in the chart, the two rows show it at a glance, and you say which
-// summer had more. That is the difference between weather (one day) and climate (many years).
+// day, a dark cloud on a day with a heavy shower). You count the drawings of each summer (tap one to tick it
+// off while you count) and make that summer's row in the chart as long: tap the place where the row ends.
+// When both rows are right, you say which summer had more, and how many more. That is the difference between
+// weather (one day) and climate (many years).
 
 type Props = { spec: BookSpec; onDone: (pages: number) => void; debug?: boolean };
 
-/** The days of a summer on a page, and for each page which of them carry a drawing, then and now. */
+/** The days of a summer on a page, and for each page how many of them carry a drawing, then and now. The days
+ *  and the numbers are new every time, so the sum (how many more now?) is never one you know by heart. */
 const COLS = 5;
 const DAYS = 20;
-const PAGES: { art: string; then: number[]; now: number[] }[] = [
-  { art: 'sun', then: [2, 9, 13], now: [0, 3, 4, 8, 11, 14, 16] },
-  { art: 'wx-rain', then: [7], now: [1, 6, 10, 15] },
+const PAGES: { art: string; then: [number, number]; more: [number, number] }[] = [
+  { art: 'sun', then: [3, 6], more: [4, 8] },
+  { art: 'wx-rain', then: [1, 3], more: [3, 5] },
 ];
+const between = ([lo, hi]: [number, number]) => lo + Math.floor(Math.random() * (hi - lo + 1));
+const shuffle = <T,>(xs: T[]) => {
+  const a = [...xs];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+};
+const days = (n: number) => shuffle(Array.from({ length: DAYS }, (_, d) => d)).slice(0, n).sort((x, y) => x - y);
+/** One page's summers: which days have a drawing, and four answers to "how many more?". The wrong ones are the
+ *  near misses and the two easy mistakes: adding up, or giving the bigger number. */
+const deal = (page: number) => {
+  const p = PAGES[page];
+  const a = between(p.then);
+  const b = a + between(p.more);
+  const c = b - a;
+  const wrong = shuffle([c - 1, c + 1, c + 2, a + b, b].filter((n, i, all) => n > 0 && n !== c && all.indexOf(n) === i)).slice(0, 3);
+  return { art: p.art, then: days(a), now: days(b), choices: [c, ...wrong].sort((x, y) => x - y) };
+};
+/** How many places a row of the chart has on a page: room for the most there can be. */
+const slots = (page: number) => PAGES[page].then[1] + PAGES[page].more[1];
 type Side = 'then' | 'now';
+const SIDES = ['then', 'now'] as const;
 const keyOf = (side: Side, day: number) => `${side}:${day}`;
 
 export function WeatherBook({ spec, onDone, debug }: Props) {
   const t = useT();
   const s = (t.isles.water.water ?? NL.water.water!).book;
   const [page, setPage] = useState(spec.from);
+  const [data, setData] = useState(() => deal(spec.from));
   /** Pages finished in this sitting. */
   const [made, setMade] = useState(0);
-  /** The drawings that are in the chart already. */
-  const [moved, setMoved] = useState<string[]>([]);
-  const [step, setStep] = useState<'move' | 'ask' | 'right'>('move');
+  /** How long you made each row of the chart. */
+  const [rows, setRows] = useState<Record<Side, number>>({ then: 0, now: 0 });
+  /** The rows that were checked and are right: those stay as they are. */
+  const [ok, setOk] = useState<Side[]>([]);
+  /** The drawings in the book you ticked off while counting. */
+  const [ticks, setTicks] = useState<string[]>([]);
+  const [step, setStep] = useState<'count' | 'ask' | 'more' | 'right'>('count');
   const [say, setSay] = useState(s.charts[spec.from].intro);
   const [bad, setBad] = useState(false);
-  const [shake, setShake] = useState<Side | null>(null);
-  const chart = useRef<HTMLDivElement>(null);
-  const data = PAGES[page];
+  const [shake, setShake] = useState<Side | number | null>(null);
   const text = s.charts[page];
-  const total = data.then.length + data.now.length;
-  const vars = { a: data.then.length, b: data.now.length };
+  const vars = { a: data.then.length, b: data.now.length, c: data.now.length - data.then.length };
   const pagesNow = spec.again ? BOOK_PAGES : spec.from + made;
 
-  const move = (key: string) => {
-    if (step !== 'move' || moved.includes(key)) return;
+  const tick = (key: string) => {
+    if (step !== 'count') return;
     play('tok');
-    const next = [...moved, key];
-    setMoved(next);
-    if (next.length >= total) {
-      setSay(text.ask);
-      setStep('ask');
-    }
+    setTicks((ts) => (ts.includes(key) ? ts.filter((k) => k !== key) : [...ts, key]));
   };
-  const { drag, grab, chosen, setChosen } = useDrag<string>((key, x, y) => {
-    if (over(chart.current, x, y, 30)) return move(key);
-    // Let go somewhere else: say where they go.
+  /** Make a row so long. Tap a place in a row and the row ends there (tap its last one again: one shorter), or
+   *  slide along it and the row follows your finger. */
+  const setRow = (side: Side, n: number) => {
+    if (step !== 'count' || ok.includes(side)) return;
+    const to = Math.max(0, Math.min(slots(page), n));
+    if (to === rows[side]) return;
+    play('tok');
+    setRows((r) => ({ ...r, [side]: to }));
+  };
+  /** Which place of a row is under the finger: the last one that starts left of it. */
+  const placeAt = (bar: HTMLElement, x: number) => {
+    const places = [...bar.children] as HTMLElement[];
+    let i = 0;
+    places.forEach((el, k) => {
+      if (el.getBoundingClientRect().left <= x) i = k;
+    });
+    return i;
+  };
+  const press = (side: Side) => (e: React.PointerEvent<HTMLDivElement>) => {
+    if (step !== 'count' || ok.includes(side)) return;
+    const bar = e.currentTarget;
+    bar.setPointerCapture(e.pointerId);
+    const i = placeAt(bar, e.clientX);
+    setRow(side, rows[side] === i + 1 ? i : i + 1);
+  };
+  const slide = (side: Side) => (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!e.currentTarget.hasPointerCapture(e.pointerId)) return;
+    setRow(side, placeAt(e.currentTarget, e.clientX) + 1);
+  };
+  const check = () => {
+    if (step !== 'count') return;
+    const right = SIDES.filter((side) => rows[side] === data[side].length);
+    setOk(right);
+    const wrong = SIDES.find((side) => !right.includes(side));
+    if (wrong) {
+      play('bad');
+      setShake(wrong);
+      setBad(true);
+      setSay(fmt(s.recount, { row: s[wrong] }));
+      return;
+    }
+    play('good');
     setBad(false);
-    setSay(s.other);
-  });
-  // A tap is as good as a drag: the drawing goes to the chart by itself.
-  useEffect(() => {
-    if (chosen === null) return;
-    move(chosen);
-    setChosen(null);
-  });
+    setSay(text.ask);
+    setStep('ask');
+  };
 
   const answer = (side: Side) => {
     if (step !== 'ask') return;
@@ -75,10 +130,24 @@ export function WeatherBook({ spec, onDone, debug }: Props) {
       setSay(s.wrong);
       return;
     }
+    play('good');
+    setBad(false);
+    setSay(text.more);
+    setStep('more');
+  };
+  const count = (n: number) => {
+    if (step !== 'more') return;
+    if (n !== vars.c) {
+      play('bad');
+      setShake(n);
+      setBad(true);
+      setSay(s.moreWrong);
+      return;
+    }
     play('win');
     setBad(false);
     setSay(fmt(text.right, vars));
-    setMade((n) => n + 1);
+    setMade((k) => k + 1);
     setStep('right');
   };
   useEffect(() => {
@@ -90,9 +159,12 @@ export function WeatherBook({ spec, onDone, debug }: Props) {
     const to = page + 1;
     play('page');
     setPage(to);
-    setMoved([]);
+    setData(deal(to));
+    setRows({ then: 0, now: 0 });
+    setOk([]);
+    setTicks([]);
     setSay(s.charts[to].intro);
-    setStep('move');
+    setStep('count');
   };
 
   const calendar = (side: Side) => (
@@ -102,12 +174,12 @@ export function WeatherBook({ spec, onDone, debug }: Props) {
         {Array.from({ length: DAYS }, (_, day) => {
           const key = keyOf(side, day);
           const has = data[side].includes(day);
-          const gone = moved.includes(key);
+          const ticked = ticks.includes(key);
           return (
-            <div key={day} className={['wb__day', has && 'has-art', gone && 'is-gone'].filter(Boolean).join(' ')}>
+            <div key={day} className={['wb__day', has && 'has-art', ticked && 'is-ticked'].filter(Boolean).join(' ')}>
               <small>{day + 1}</small>
-              {has && !gone && drag?.item !== key && (
-                <button className="wb__art" onPointerDown={grab(key)} aria-label={`${text.name} ${day + 1}`}>
+              {has && (
+                <button className="wb__art" onClick={() => tick(key)} aria-label={`${text.name} ${day + 1}`} aria-pressed={ticked}>
                   <Art id={data.art} />
                 </button>
               )}
@@ -118,13 +190,31 @@ export function WeatherBook({ spec, onDone, debug }: Props) {
     </div>
   );
   const row = (side: Side) => {
-    const n = moved.filter((k) => k.startsWith(side)).length;
+    const n = rows[side];
+    const done = ok.includes(side) || step !== 'count';
     return (
-      <div className="wb__row">
+      <div className={['wb__row', done && 'is-ok', shake === side && step === 'count' && 'is-shake'].filter(Boolean).join(' ')}>
         <span className="wb__label">{s[side]}</span>
-        <div className="wb__bar">
-          {Array.from({ length: n }, (_, i) => (
-            <Art key={i} id={data.art} className="wb__in" />
+        <div
+          className={done ? 'wb__bar' : 'wb__bar is-open'}
+          role="slider"
+          tabIndex={done ? -1 : 0}
+          aria-label={`${text.name}: ${s[side]}`}
+          aria-valuemin={0}
+          aria-valuemax={slots(page)}
+          aria-valuenow={n}
+          aria-readonly={done}
+          onPointerDown={press(side)}
+          onPointerMove={slide(side)}
+          onKeyDown={(e) => {
+            if (e.key === 'ArrowRight' || e.key === 'ArrowUp') setRow(side, n + 1);
+            if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') setRow(side, n - 1);
+          }}
+        >
+          {Array.from({ length: done ? n : slots(page) }, (_, i) => (
+            <span key={i} className={i < n ? 'wb__in is-on' : 'wb__in'}>
+              <Art id={data.art} />
+            </span>
           ))}
         </div>
         <b className="wb__n" key={n}>
@@ -148,57 +238,59 @@ export function WeatherBook({ spec, onDone, debug }: Props) {
       </p>
 
       <div className="wb__main">
-        <div className="wb__book" key={page}>
-          {calendar('then')}
-          {calendar('now')}
+        <div className="wb__desk">
+          <div className="wb__book" key={page}>
+            {calendar('then')}
+            {calendar('now')}
+          </div>
         </div>
 
         <div className="wb__side">
-          <div className={drag ? 'wb__chart is-ready' : 'wb__chart'} ref={chart}>
+          <div className="wb__chart">
             <h3>{text.name}</h3>
             {row('then')}
             {row('now')}
           </div>
 
           {/* Under the chart, never on top of it: the rows are what you look at to answer. */}
-          {step !== 'move' && (
-            <div className="wb__foot">
-              {step === 'ask' &&
-                (['then', 'now'] as const).map((side) => (
-                  <button key={side} className={shake === side ? 'btn btn--blue is-shake' : 'btn btn--blue'} onClick={() => answer(side)}>
-                    {s[side]}
-                  </button>
-                ))}
-              {step === 'right' && page + 1 < BOOK_PAGES && (
-                <button className="btn btn--green btn--pulse" onClick={turn}>
-                  {s.next}
+          <div className="wb__foot">
+            {step === 'count' && rows.then > 0 && rows.now > 0 && (
+              <button className="btn btn--green" onClick={check}>
+                {s.check}
+              </button>
+            )}
+            {step === 'ask' &&
+              SIDES.map((side) => (
+                <button key={side} className={shake === side ? 'btn btn--blue is-shake' : 'btn btn--blue'} onClick={() => answer(side)}>
+                  {s[side]}
                 </button>
-              )}
-              {step === 'right' && page + 1 >= BOOK_PAGES && (
-                <button className="btn btn--green btn--pulse" onClick={() => onDone(pagesNow)}>
-                  {s.done}
+              ))}
+            {step === 'more' &&
+              data.choices.map((n) => (
+                <button key={n} className={shake === n ? 'btn btn--blue wb__num is-shake' : 'btn btn--blue wb__num'} onClick={() => count(n)}>
+                  {n}
                 </button>
-              )}
-            </div>
-          )}
+              ))}
+            {step === 'right' && page + 1 < BOOK_PAGES && (
+              <button className="btn btn--green btn--pulse" onClick={turn}>
+                {s.next}
+              </button>
+            )}
+            {step === 'right' && page + 1 >= BOOK_PAGES && (
+              <button className="btn btn--green btn--pulse" onClick={() => onDone(pagesNow)}>
+                {s.done}
+              </button>
+            )}
+          </div>
         </div>
       </div>
 
-      {drag && (
-        <div className="cp__ghost wb__ghost" style={{ left: drag.x, top: drag.y }}>
-          <Art id={data.art} />
-        </div>
-      )}
-      {debug && step === 'move' && (
+      {debug && step === 'count' && (
         <button
           className="btn btn--ghost cp__debug"
-          onClick={() => {
-            setMoved([...data.then.map((d) => keyOf('then', d)), ...data.now.map((d) => keyOf('now', d))]);
-            setSay(text.ask);
-            setStep('ask');
-          }}
+          onClick={() => setRows({ then: data.then.length, now: data.now.length })}
         >
-          Debug: all
+          Debug: count
         </button>
       )}
     </div>

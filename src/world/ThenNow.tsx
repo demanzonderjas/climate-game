@@ -279,7 +279,7 @@ export function ThenNow({ spec, onDone, debug }: Props) {
           ✕
         </button>
       </header>
-      <p className="cp__say" key={say}>
+      <p className={say === c.miss ? "cp__say is-bad" : "cp__say"} key={say}>
         {say}
       </p>
       <div className="tn__wall">

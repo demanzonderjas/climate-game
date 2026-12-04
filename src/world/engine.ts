@@ -14,7 +14,8 @@ import { ISLE_HEALTH, ISLE_JOBS } from './isles';
 import { CLOTHES_ISLE, dressFor, lookOf, partOf, PRICES, type Style } from './looks';
 import { drawPerson, drawPoof, faceOf, lightPerson, loadDoll, lookEmote, onPerson, poofIn, speaks } from './doll';
 import { poseOf, roam } from './wander';
-import { drawRelief, drawSnowTufts } from './relief';
+import { drawRelief, drawSnowTufts, glacierLift, hillRises } from './relief';
+import { drawRise, groundUnder, liftAt, ridgeLift, type Ridge, type Rise } from './rise';
 import * as M from './map';
 import { roomText, type Room, type RoomSpot } from './rooms';
 import { animalH, KID, plantH, SIZE } from './sizes';
@@ -117,9 +118,11 @@ const FLY_FRAMES: Record<string, string[]> = {
   duif: ['duif-fly1'],
   sneeuwuil: ['sneeuwuil-fly1', 'sneeuwuil-fly2'],
   papegaaiduiker: ['papegaaiduiker-fly1', 'papegaaiduiker-fly2'],
+  kievit: ['kievit-fly1', 'kievit-fly2'],
+  ijsvogel: ['ijsvogel-fly1', 'ijsvogel-fly2'],
 };
 /** Animal pictures that look to the left (the rest look right). */
-export const FACES_LEFT = new Set(['mus', 'papegaaiduiker', 'g-duck']);
+export const FACES_LEFT = new Set(['mus', 'papegaaiduiker', 'g-duck', 'kievit', 'meerkoet', 'ijsvogel', 'bever']);
 /**
  * Animals whose picture sits still (a portrait, also used in puzzles and the book) and that have a second one on
  * the move: an animal living on the island, walking about or running from you, is drawn with that one.
@@ -141,6 +144,15 @@ const wingFrame = (art: string, beat: number, glide: boolean): { id: string; squ
  * next for sure (the other side of a zebra crossing).
  */
 type Pos = { x: number; y: number; lift: number; flip: boolean; rot?: number; wings?: { beat: number; glide: boolean } };
+/**
+ * A leaper's round: it glides along under the surface, then leaps out of the water LEAPS times in a row and
+ * goes back the other way. Seconds and pixels.
+ */
+const LEAP = { under: 3.6, hop: 1.2, gap: 0.5, leaps: 3, underRun: 170, hopRun: 165, gapRun: 30, height: 50 };
+const LEAP_ROUND = LEAP.under + LEAP.leaps * LEAP.hop + (LEAP.leaps - 1) * LEAP.gap;
+const LEAP_RUN = LEAP.underRun + LEAP.leaps * LEAP.hopRun + (LEAP.leaps - 1) * LEAP.gapRun;
+/** Where a leaper is: `hop` is how far it is through a leap (null: under water), `out`/`in` how far its splashes are. */
+type LeapPos = { x: number; y: number; dir: number; hop: number | null; under: number; out: number | null; in: { q: number; x: number } | null };
 type Roam = { x: number; y: number; tx: number; ty: number; t0: number; dur: number; until: number; flip: boolean; flight?: boolean; then?: [number, number] };
 /** Fallen fruit draws an animal from this far away; it sets off this long after the fruit lands, and eats this long. */
 const FETCH_FAR = 650;
@@ -205,7 +217,7 @@ const TOOL_SOUND: Record<string, SoundName> = { schaar: 'snip', scissors: 'snip'
 /** A patch of ground that counts as the thing itself when you point at it: a lake, a rink, a field. */
 export type Zone = { x: number; y: number; rx: number; ry: number };
 /** Places that open a screen of their own; 'name' is the screen where an animal gets a name. */
-export type Place = 'boat' | 'shop' | 'workshop' | 'name' | 'puzzle' | 'house' | 'market' | 'compost' | 'hotel' | 'truck' | 'kaas' | 'melken' | 'slagerij' | 'slakken' | 'sum' | 'stake' | 'board' | 'core' | 'albedo' | 'glass' | 'cave' | 'match' | 'thennow' | 'lake' | 'race' | 'logbook' | 'radio' | 'thermo' | 'power' | 'snowman' | 'pole' | 'meter' | 'diary' | 'water';
+export type Place = 'boat' | 'shop' | 'workshop' | 'name' | 'puzzle' | 'house' | 'market' | 'compost' | 'hotel' | 'truck' | 'kaas' | 'melken' | 'slagerij' | 'slakken' | 'sum' | 'stake' | 'board' | 'core' | 'albedo' | 'glass' | 'cave' | 'match' | 'thennow' | 'lake' | 'race' | 'sledrun' | 'logbook' | 'radio' | 'thermo' | 'power' | 'snowman' | 'pole' | 'meter' | 'diary' | 'jam' | 'water' | 'reef';
 /**
  * Something to do on one of the later islands. The island fills in what the button says;
  * `op` and the numbers tell the island what was pressed.
@@ -223,6 +235,8 @@ export type IsleAct = {
   hit?: { x: number; y: number; tall: number; wide?: number };
   /** Half its width, when it is wider than most things of its height (a building, a ship, a stall). */
   wide?: number;
+  /** Its picture, drawn plainly standing on (x, y) at this height: then only the picture itself counts when pointing. */
+  pic?: { art: string; h: number; open?: boolean };
   /** Ground that belongs to it: tapping anywhere on it is tapping the thing (the whole skating rink, not just its flag). */
   zone?: Zone;
 };
@@ -233,7 +247,7 @@ export const PET_NAME_MAX = 12;
 export const PORTRAITS: Record<string, string> = { bo: 'bo-happy' };
 
 /** What lies over the game on the screen (see World.tsx): Bo's tip keeps clear of these. */
-const HUD_PARTS = '.w-top > *, .w-right, .w-quest, .w-steps, .w-onward, .w-holding, .w-drop, .w-reward, .w-toast, .w-debug, .w-action';
+const HUD_PARTS = '.w-top > *, .w-menu__panel, .w-right, .w-quest, .w-steps, .w-onward, .w-holding, .w-drop, .w-reward, .w-toast, .w-debug, .w-action';
 /** The picture of someone who talks: Bo's illustration, or a face drawn from how a person looks. */
 export function portrait(who: string): string {
   const look = LOOKS[who as keyof typeof LOOKS];
@@ -446,6 +460,8 @@ export type IsleState = {
   ice?: unknown;
   /** On Waterland: see waterland.ts. */
   water?: unknown;
+  /** On the Koraalzee: see reef/base.ts. */
+  reef?: unknown;
 };
 
 /** From this far away the name of an animal you know starts to show. */
@@ -543,7 +559,7 @@ function blob(points: [number, number][]): Path2D {
  * with this cut off, so they stand on the ground instead of floating above it.
  */
 /** The picture beside the walking cursor while riding something (on foot: the shoes). */
-const RIDE_ICON: Record<string, string> = { bike: 'bike', tractor: 'tractor', sled: 'hondenslee', punt: 'punter' };
+const RIDE_ICON: Record<string, string> = { bike: 'bike', tractor: 'tractor', sled: 'hondenslee', punt: 'punter', canoe: 'kano', swim: 'wear-flippers' };
 
 /** A picture's shape, small: which of its pixels are solid. For pointing at the thing itself, not the air around it. */
 type Shape = { w: number; h: number; solid: Uint8Array };
@@ -559,10 +575,58 @@ function shapeOf(img: HTMLImageElement): Shape | null {
     const data = ctx.getImageData(0, 0, w, h).data;
     const solid = new Uint8Array(w * h);
     for (let i = 0; i < w * h; i++) solid[i] = data[i * 4 + 3] > 90 ? 1 : 0;
-    return { w, h, solid };
+    return { w, h, solid: closeGaps(solid, w, h, 5) };
   } catch {
     return null;
   }
+}
+
+/** For every pixel, how far it is from the nearest pixel where `from` is set (two-sweep chamfer). */
+function distTo(from: (i: number) => boolean, w: number, h: number): Float32Array {
+  const d = new Float32Array(w * h);
+  for (let i = 0; i < d.length; i++) d[i] = from(i) ? 0 : 1e6;
+  const at = (x: number, y: number) => (x < 0 || y < 0 || x >= w || y >= h ? 1e6 : d[y * w + x]);
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++) {
+      const i = y * w + x;
+      if (d[i]) d[i] = Math.min(d[i], at(x - 1, y) + 1, at(x, y - 1) + 1, at(x - 1, y - 1) + 1.41, at(x + 1, y - 1) + 1.41);
+    }
+  for (let y = h - 1; y >= 0; y--)
+    for (let x = w - 1; x >= 0; x--) {
+      const i = y * w + x;
+      if (d[i]) d[i] = Math.min(d[i], at(x + 1, y) + 1, at(x, y + 1) + 1, at(x + 1, y + 1) + 1.41, at(x - 1, y + 1) + 1.41);
+    }
+  return d;
+}
+
+/**
+ * The gaps inside a picture count as the thing too: the space under a table, between a stool's legs,
+ * behind a fence. A ball of radius `r` pixels rolls in from the edge of the image; whatever it cannot
+ * reach (gaps narrower than the ball, or closed in all round) becomes solid.
+ */
+function closeGaps(solid: Uint8Array, w: number, h: number, r: number): Uint8Array {
+  const near = distTo((i) => solid[i] === 1, w, h);
+  // Where the ball's middle can be, and from the edge of the image which of those it can get to.
+  const seen = new Uint8Array(w * h);
+  const queue: number[] = [];
+  for (let x = 0; x < w; x++) for (const y of [0, h - 1]) queue.push(y * w + x);
+  for (let y = 0; y < h; y++) for (const x of [0, w - 1]) queue.push(y * w + x);
+  while (queue.length) {
+    const i = queue.pop()!;
+    if (seen[i] || near[i] <= r) continue;
+    seen[i] = 1;
+    const x = i % w;
+    const y = (i - x) / w;
+    if (x > 0) queue.push(i - 1);
+    if (x < w - 1) queue.push(i + 1);
+    if (y > 0) queue.push(i - w);
+    if (y < h - 1) queue.push(i + w);
+  }
+  // Everything the ball covers on its way is outside; the rest is the thing.
+  const out = distTo((i) => seen[i] === 1, w, h);
+  const filled = new Uint8Array(w * h);
+  for (let i = 0; i < filled.length; i++) filled[i] = solid[i] || out[i] > r ? 1 : 0;
+  return filled;
 }
 
 /** The picture drawn in yellow, for the glow around the thing the pointer is on. */
@@ -809,7 +873,7 @@ export class Engine {
     ]);
 
     // Points along the middle of every path (the same curves as they are drawn with).
-    for (const path of geo.paths) {
+    for (const path of [...geo.paths, ...(geo.lanes ?? [])]) {
       let from = path[0];
       for (let i = 1; i < path.length; i++) {
         const last = i === path.length - 1;
@@ -1128,7 +1192,7 @@ export class Engine {
 
   /** Tring tring! The bell of the bike, just for fun. */
   ring() {
-    if (!this.riding() || this.time < this.rangAt + 0.5) return;
+    if (!this.riding() || this.riding() === 'swim' || this.time < this.rangAt + 0.5) return;
     this.rangAt = this.time;
     play('bell');
     this.deed('bell');
@@ -1772,7 +1836,10 @@ export class Engine {
           this.poked.set(`animal:${pal.id}`, { t0: this.time, how: 'shake' });
           play('hmm');
           const other = this.eaters(food).sort((x, y) => dist(this.p.x, this.p.y, x.x, x.y) - dist(this.p.x, this.p.y, y.x, y.y))[0];
-          return this.note(other ? fmt(t.tryOther, { ...vars, other: this.petName(other.id) }) : fmt(t.no, vars));
+          // Wrong food: a red message (hint() would play the 'hmm' a second time).
+          const text = other ? fmt(t.tryOther, { ...vars, other: this.petName(other.id) }) : fmt(t.no, vars);
+          this.toast = { text, until: this.time + this.readTime(text), good: false };
+          return;
         }
         const item = s.carry!;
         s.carry = null;
@@ -2518,7 +2585,12 @@ export class Engine {
 
   /** The things lying around on this island. */
   protected droppedHere(): Dropped[] {
-    return (this.s.dropped ?? []).filter((d) => d.isle === this.isleIndex);
+    return (this.s.dropped ?? []).filter((d) => d.isle === this.isleIndex && !this.canNotYet(d));
+  }
+
+  /** Kanjereiland's watering can only shows up at the pond once all the litter is sorted. */
+  protected canNotYet(d: Dropped): boolean {
+    return d.isle === 0 && d.carry.kind === 'can' && this.s.sorted.length < M.LITTER.length;
   }
 
   /** With free hands, the arrow first points at the nearest thing you put down (not at fruit): you will need it. */
@@ -2736,6 +2808,11 @@ export class Engine {
 
   /** Where an animal is at this moment. */
   protected animalAt(a: Animal, index: number): Pos {
+    if (a.leap) {
+      const l = this.leapAt(a, index);
+      const q = l.hop ?? 0;
+      return { x: l.x, y: l.y, lift: l.hop === null ? 0 : LEAP.height * 4 * q * (1 - q), flip: l.dir < 0 };
+    }
     const home = a.swim ? this.wander(a, index) : this.roamAt(a, index);
     const e = this.errands.get(a.id);
     if (!e || this.time < e.t0) return home;
@@ -2760,6 +2837,123 @@ export class Engine {
     const flip = e.tx < e.from.x;
     if (isBird(a)) return { ...at, lift: 0, flip, rot: Math.max(0, Math.sin(this.time * 9)) * 0.45 * (flip ? -1 : 1) };
     return { ...at, lift: a.fly ? 8 : Math.abs(Math.sin(this.time * 9)) * 2, flip };
+  }
+
+  /** Where a leaper is now: back and forth past its home, under water and in leaps. */
+  protected leapAt(a: Animal, index: number): LeapPos {
+    const t = this.time + index * 3.7;
+    const round = Math.floor(t / LEAP_ROUND);
+    const u = t - round * LEAP_ROUND;
+    const dir = round % 2 === 0 ? 1 : -1;
+    const start = a.x - (dir * LEAP_RUN) / 2;
+    // Its line wanders a little up and down the water over the rounds.
+    const y = a.y + Math.sin(round * 1.7 + index) * 22;
+    const at = (run: number) => start + dir * run;
+    if (u < LEAP.under) {
+      const q = u / LEAP.under;
+      // Speeding up towards the first leap; the splash of the last one still fading.
+      const lastIn = u < 0.9 ? { q: u / 0.9, x: at(0) } : null;
+      return { x: at(LEAP.underRun * q * q), y, dir, hop: null, under: q, out: null, in: lastIn };
+    }
+    let v = u - LEAP.under;
+    let run = LEAP.underRun;
+    for (let j = 0; j < LEAP.leaps; j++) {
+      if (v < LEAP.hop) {
+        const q = v / LEAP.hop;
+        return { x: at(run + LEAP.hopRun * q), y, dir, hop: q, under: 0, out: v < 0.8 ? v / 0.8 : null, in: null };
+      }
+      v -= LEAP.hop;
+      run += LEAP.hopRun;
+      if (j < LEAP.leaps - 1 && v < LEAP.gap) {
+        const q = v / LEAP.gap;
+        return { x: at(run + LEAP.gapRun * q), y, dir, hop: null, under: 1, out: null, in: { q: Math.min(1, v / 0.9), x: at(run) } };
+      }
+      v -= LEAP.gap;
+      run += LEAP.gapRun;
+    }
+    return { x: at(LEAP_RUN), y, dir, hop: null, under: 1, out: null, in: null };
+  }
+
+  /**
+   * A leaper: under water a faint shape with a little wake on the surface; in a leap the whole animal, tilted
+   * along its arc, half in the water as it comes out and dives back in, with a splash each time.
+   */
+  protected drawLeaper(a: Animal, index: number, health: number, scale: number) {
+    const ctx = this.ctx;
+    const img = this.imgs.get(a.art);
+    if (!img?.naturalWidth) return;
+    const l = this.leapAt(a, index);
+    const h = animalH(a) * 2.3 * scale; // the picture has room around the dolphin
+    const w = (h * img.naturalWidth) / img.naturalHeight;
+    const t = this.time;
+    if (l.in) this.drawSplash(l.in.x, l.y, l.in.q, health, 1.15);
+    const body = (cx: number, cy: number, rot: number, alpha: number) => {
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(rot * l.dir);
+      ctx.scale(l.dir, 1);
+      ctx.globalAlpha = alpha;
+      ctx.drawImage(img, -w / 2, -h / 2, w, h);
+      ctx.restore();
+    };
+    // The water line wobbles, so it is never cut off with a ruler.
+    const water = (above: boolean) => {
+      ctx.beginPath();
+      const left = l.x - w;
+      const right = l.x + w;
+      ctx.moveTo(left, l.y);
+      for (let k = 0; k <= 12; k++) ctx.lineTo(left + ((right - left) * k) / 12, l.y + Math.sin(t * 4 + k * 1.3) * 1.5);
+      ctx.lineTo(right, above ? l.y - h * 4 : l.y + h * 2);
+      ctx.lineTo(left, above ? l.y - h * 4 : l.y + h * 2);
+      ctx.closePath();
+    };
+    /** Faint under the surface, all of it above. */
+    const dunked = (cy: number, rot: number, fade = 1) => {
+      ctx.save();
+      water(false);
+      ctx.clip();
+      body(l.x, cy, rot, 0.22 * fade);
+      ctx.restore();
+      ctx.save();
+      water(true);
+      ctx.clip();
+      body(l.x, cy, rot, fade);
+      ctx.restore();
+    };
+    if (l.hop === null) {
+      // Gliding along just under the surface: the body a faint shape, only the fin cutting through the water,
+      // with a ripple around it. Deeper right after a dive, coming up towards the next leap.
+      const fade = Math.min(1, 0.3 + l.under * 4);
+      const sink = h * (0.2 - 0.05 * Math.min(1, l.under * 2));
+      dunked(l.y + sink, Math.sin(t * 7) * 0.04, fade);
+      const fx = l.x - l.dir * w * 0.04;
+      ctx.strokeStyle = `rgba(255,255,255,${0.6 * fade})`;
+      ctx.lineWidth = 2.5;
+      ctx.lineCap = 'round';
+      ellipse(ctx, fx, l.y + 2, w * 0.09, w * 0.025);
+      ctx.stroke();
+      // Two little waves trailing behind the fin.
+      ctx.strokeStyle = `rgba(255,255,255,${0.35 * fade})`;
+      for (const side of [-1, 1]) {
+        ctx.beginPath();
+        ctx.moveTo(fx - l.dir * w * 0.08, l.y + 2 + side * 3);
+        ctx.lineTo(fx - l.dir * w * 0.28, l.y + 2 + side * 9);
+        ctx.stroke();
+      }
+      return;
+    }
+    const q = l.hop;
+    // Up out of the water and back in: its middle starts and ends below the surface.
+    const deep = h * 0.14;
+    const lift = (LEAP.height + deep) * 4 * q * (1 - q) - deep;
+    // Tilted along its arc, but never steeper than a real dolphin comes out and dives in.
+    const rot = Math.max(-0.7, Math.min(0.7, -Math.atan2((LEAP.height + deep) * 4 * (1 - 2 * q), LEAP.hopRun)));
+    // Its shadow on the water, smaller the higher it is.
+    ctx.fillStyle = `rgba(20,50,80,${0.14 * Math.max(0, 1 - lift / LEAP.height / 1.4)})`;
+    ellipse(ctx, l.x, l.y + 6, w * 0.3, h * 0.07);
+    ctx.fill();
+    dunked(l.y - lift - h * 0.04, rot);
+    if (l.out !== null) this.drawSplash(l.x - l.dir * LEAP.hopRun * q * 0.9, l.y, l.out, health, 1.15);
   }
 
   /** Where a swimmer is while it paddles about near its home. */
@@ -2995,7 +3189,7 @@ export class Engine {
    * pointing at the picture itself, not at the grass or the sky around it. Only for things drawn
    * plainly from their picture (not animals, which move and hop, nor stand-in icons).
    */
-  protected pointPic(a: Inter): { art: string; x: number; y: number; h: number } | null {
+  protected pointPic(a: Inter): { art: string; x: number; y: number; h: number; open?: boolean } | null {
     if (a.kind === 'house') {
       const r = this.roomSpots().find((spot) => spot.key === a.id);
       return r ? { art: r.art, x: r.x, y: r.y, h: r.h } : null;
@@ -3007,9 +3201,49 @@ export class Engine {
       const b = boatBox(this.g.boat.x, this.g.boat.y, img);
       return { art: 'boat-world', x: b.left + b.w / 2, y: b.top + b.h * (1 - (this.foot.get('boat-world') ?? 0)), h: b.h };
     }
+    // Pointed at somewhere else than where it is used: the picture drawn there, if it is the same one.
+    const hit = a.isle?.hit;
+    if (hit) {
+      const d = this.drawnNear(a.isle!.art, hit.x, hit.y, hit.tall);
+      return d && { art: a.isle!.art, ...d };
+    }
+    const ip = a.isle?.pic;
+    if (ip) return { ...this.drawnAt(ip.art, a.x, a.y, ip.h), art: ip.art, open: ip.open };
+    // A thing of an island drawn from the same picture as its button, right there: that picture counts.
+    if (a.isle && !a.isle.person && !a.isle.zone) {
+      const d = this.drawnNear(a.isle.art, a.x, a.y, a.isle.tall);
+      if (d) return { art: a.isle.art, ...d };
+    }
     const p = a.poke;
-    if (p && !p.animal && !['tool-lever', 'loep', 'g-rainbow'].includes(p.art)) return { art: p.art, x: p.x, y: p.y, h: p.tall };
+    if (p && !p.animal && !['tool-lever', 'loep', 'g-rainbow'].includes(p.art)) return { ...this.drawnAt(p.art, p.x, p.y, p.tall), art: p.art };
     return null;
+  }
+
+  /**
+   * Where each picture was really drawn in the last frame (and is being drawn in this one): things bob on
+   * the water, sit lower in it, sway, jump when used. The glow and the place to point at follow the drawing,
+   * not the spot the thing was offered at, so a layer never has to repeat its drawing offsets.
+   */
+  private drawnLast = new Map<string, { x: number; y: number; h: number }[]>();
+  private drawnNow = new Map<string, { x: number; y: number; h: number }[]>();
+
+  /** The drawing of `art` nearest to (x, y), if there is one close enough to be that thing. */
+  protected drawnNear(art: string, x: number, y: number, h: number): { x: number; y: number; h: number } | null {
+    let best: { x: number; y: number; h: number } | null = null;
+    let bestD = Math.max(36, h * 0.6);
+    for (const d of this.drawnLast.get(art) ?? []) {
+      const dd = Math.hypot(d.x - x, d.y - y);
+      if (dd < bestD && d.h > h * 0.5 && d.h < h * 2) {
+        best = d;
+        bestD = dd;
+      }
+    }
+    return best;
+  }
+
+  /** Where the picture of a thing offered at (x, y), `h` tall, really is: its drawing nearby, else (x, y) itself. */
+  protected drawnAt(art: string, x: number, y: number, h: number): { x: number; y: number; h: number } {
+    return this.drawnNear(art, x, y, h) ?? { x, y, h };
   }
 
   /** Where a picture lands in the world when drawn by `sprite` (without lift, turn or scale). */
@@ -3059,6 +3293,42 @@ export class Engine {
     return false;
   }
 
+  private picDepths = new Map<string, number>();
+
+  /**
+   * How far the thickest part of a picture lies from its edge, in world units at this size: a deep
+   * inset would leave nothing to point at on a thin thing (a drill, a pole), however tall it is.
+   */
+  protected picDepth(pic: { art: string; x: number; y: number; h: number }): number | undefined {
+    const box = this.picBox(pic);
+    if (!box) return undefined;
+    if (!this.picShapes.has(pic.art)) this.picShapes.set(pic.art, shapeOf(box.img));
+    const shape = this.picShapes.get(pic.art);
+    if (!shape) return undefined;
+    let deep = this.picDepths.get(pic.art);
+    if (deep === undefined) {
+      // Distance to the nearest empty pixel, in two sweeps (a chamfer distance transform).
+      const { w, h, solid } = shape;
+      const d = new Float32Array(w * h);
+      for (let i = 0; i < d.length; i++) d[i] = solid[i] ? 1e6 : 0;
+      const at = (x: number, y: number) => (x < 0 || y < 0 || x >= w || y >= h ? 0 : d[y * w + x]);
+      for (let y = 0; y < h; y++)
+        for (let x = 0; x < w; x++) {
+          const i = y * w + x;
+          if (d[i]) d[i] = Math.min(d[i], at(x - 1, y) + 1, at(x, y - 1) + 1, at(x - 1, y - 1) + 1.41, at(x + 1, y - 1) + 1.41);
+        }
+      deep = 0;
+      for (let y = h - 1; y >= 0; y--)
+        for (let x = w - 1; x >= 0; x--) {
+          const i = y * w + x;
+          if (d[i]) d[i] = Math.min(d[i], at(x + 1, y) + 1, at(x, y + 1) + 1, at(x + 1, y + 1) + 1.41, at(x - 1, y + 1) + 1.41);
+          deep = Math.max(deep, d[i]);
+        }
+      this.picDepths.set(pic.art, deep);
+    }
+    return deep * (box.w / shape.w);
+  }
+
   /** A soft yellow edge around a picture, drawn under it: this is the thing you point at. */
   protected drawGlow(pic: { art: string; x: number; y: number; h: number }, pulse: number): boolean {
     const box = this.picBox(pic);
@@ -3068,6 +3338,7 @@ export class Engine {
     const ctx = this.ctx;
     const e = 4 + pulse * 1.5;
     ctx.save();
+    ctx.translate(0, -this.groundLift(pic.x, pic.y));
     ctx.globalAlpha = 0.9;
     for (let i = 0; i < 12; i++) {
       const ang = (i / 12) * Math.PI * 2;
@@ -3097,33 +3368,47 @@ export class Engine {
     return a.kind === 'talk' || !!a.isle?.person;
   }
 
-  protected findHover(wx: number, wy: number, room = 1): Inter | null {
+  protected findHover(wx: number, seenY: number, room = 1): Inter | null {
     let best: Inter | null = null;
     // Whatever the pointer is most inside of wins; inside nothing, the nearest. Poking things is
     // for fun, so a real job at about the same place goes first.
     const offer: Offer = (kind, ix, iy, _range, extra = {}) => {
       const a: Inter = { kind, x: ix, y: iy, d: 0, ...extra };
+      // On raised ground a thing is drawn higher: measure the pointer as if both stood on the plain grass.
+      const up = this.groundLift(ix, iy);
+      const wy = seenY + up;
       const tall = this.tallOf(a);
       const half = this.wideOf(a, tall);
       // A finger's extra room is for small things; a building is big enough as it is.
       const wide = half * (half > 70 ? 1 + (room - 1) / 2 : room);
       const reach = Math.min(wide, 44 * room);
-      a.d = this.boxScore(wx, wy, ix, iy, tall, wide, reach);
+      // Used from one place but pointed at on another (a ship in the water, used from the quay):
+      // only the thing pointed at counts, not the spot where you stand to use it.
+      const hit = a.isle?.hit;
+      if (hit) {
+        const hw = (hit.wide ?? Math.min(90, Math.max(28, hit.tall * 0.4))) * room;
+        a.d = this.boxScore(wx, wy, hit.x, hit.y, hit.tall, hw, hw);
+      } else a.d = this.boxScore(wx, wy, ix, iy, tall, wide, reach);
       // Something with a picture counts where its picture is: a finger gets a little room around a
       // small thing, but the grass next to a house or the sky above a tree is just somewhere to walk.
       // Somebody standing there: only their body counts, not the grass beside them or the air above.
       if (this.isPerson(a)) {
         // Roughly there first (cheap), then on their picture: a little inside its edge with the
         // mouse, a little room around it for a finger.
-        const d = this.boxScore(wx, wy, ix, iy - 6, tall, tall * 0.4 + (room - 1) * 10, 1);
+        // The box reaches a little below the feet: shoes and the ground they stand on still count.
+        const d = this.boxScore(wx, wy, ix, iy + 6, tall + 12, tall * 0.4 + (room - 1) * 10, 1);
         if (d >= 0) return;
         const canvas = this.ctx.canvas;
         const dpr = canvas.width / (canvas.clientWidth || canvas.width);
         const dev = (x: number, y: number) => [(x - this.cam.x) * this.zoom * dpr, (y - this.cam.y) * this.zoom * dpr];
-        const [fx, fy] = dev(ix, iy);
-        const [px, py] = dev(wx, wy);
+        const [fx, fy] = dev(ix, iy - up);
+        const [px, py] = dev(wx, seenY);
         const unit = this.zoom * dpr;
-        const on = onPerson(canvas, fx, fy, px, py, room > 1 ? (room - 1) * 8 * unit : -3 * unit);
+        // Legs and shoes are thin: there (the lower part of the body) the mouse gets room around the
+        // picture too, instead of having to be inside its edge.
+        const low = iy - wy < tall * 0.4;
+        const pad = room > 1 ? (room - 1) * 8 + (low ? 6 : 0) : low ? 7 : -3;
+        const on = onPerson(canvas, fx, fy, px, py, pad * unit);
         if (on === false) return;
         // Not drawn lately (off screen, still loading): only the middle of the body counts.
         if (on === undefined && Math.abs(wx - ix) > tall * 0.12) return;
@@ -3134,20 +3419,19 @@ export class Engine {
       const pic = this.pointPic(a);
       // A big thing (a house, a tree) only counts well inside its edge: the hand cursor is big, and
       // its fingertip near the edge (or a tap that just grazes it) still means walking there.
-      const big = half > 58 || tall >= 100;
-      const inset = Math.min(32, Math.max(20, tall * 0.16));
+      // An open frame (a tripod, a rack) is all thin lines: there the picture itself counts, with a little room.
+      const big = (half > 58 || tall >= 100) && !pic?.open;
+      // On a thin or middle-sized thing the inset is at most a third of its thickest part, so it still has a body to point at.
+      const depth = pic ? this.picDepth(pic) : undefined;
+      const inset = Math.min(32, Math.max(20, tall * 0.16), depth !== undefined ? Math.max(3, depth * 0.33) : Infinity);
       const on = pic && this.onPic(pic, wx, wy, big ? -inset : 6 + (room - 1) * 12);
       if (on === true) a.d = Math.min(a.d, -0.05);
-      else if (on === false) a.d = big ? 1 : Math.max(a.d, 0.5);
+      // Off the picture (and its little room) is not on the thing: the grass beside it or the air above it is somewhere to walk.
+      else if (on === false) a.d = 1;
       // Big things without a picture to go by: only on them, not around them.
       else if (half > 58 && a.d > 0) a.d = Math.max(a.d, a.d * 4);
       // The pond is one big thing to point at: the whole pond fills the can, not just its circle.
       if (kind === 'fill' && this.inPond(wx, wy, 6)) a.d = Math.min(a.d, -0.1);
-      const hit = a.isle?.hit;
-      if (hit) {
-        const hw = (hit.wide ?? Math.min(90, Math.max(28, hit.tall * 0.4))) * room;
-        a.d = Math.min(a.d, this.boxScore(wx, wy, hit.x, hit.y, hit.tall, hw, hw));
-      }
       // Its own ground: anywhere on it will do, but something standing on it still goes first.
       const zone = a.isle?.zone;
       if (zone && ((wx - zone.x) / zone.rx) ** 2 + ((wy - zone.y) / zone.ry) ** 2 < 1) a.d = Math.min(a.d, 0.5);
@@ -3156,7 +3440,7 @@ export class Engine {
       if (kind === 'poke') a.d += 0.25;
       if (!best || a.d < best.d) best = a;
     };
-    this.everything(offer, { x: wx, y: wy });
+    this.everything(offer, { x: wx, y: seenY });
     return best;
   }
 
@@ -3186,7 +3470,7 @@ export class Engine {
     // the button is there too: it tells you to put down what you hold first.
     {
       (s.dropped ?? []).forEach((d, i) => {
-        if (d.isle !== this.isleIndex || this.landing(dropKey(d))) return;
+        if (d.isle !== this.isleIndex || this.canNotYet(d) || this.landing(dropKey(d))) return;
         if (this.time - (this.appeared.get(dropKey(d)) ?? -9) < 1) return;
         offer('grab', d.x, d.y, LIFT_NEAR, { i });
       });
@@ -3591,6 +3875,43 @@ export class Engine {
     }
   }
 
+  /** Whether this island shows the see-through hand (World.tsx, GhostHand): Kanjereiland, and islands that say so. */
+  protected showsHow(): boolean {
+    return this.isleIndex === 0 && this.constructor === Engine;
+  }
+
+  /**
+   * The see-through hand that shows the next move, in screen points of the canvas: with something in your
+   * hands it carries that from you to where it goes (litter: to its own bin); with empty hands it taps the
+   * thing the arrow points at (a tap walks there and uses it). Only while you stand still and nothing else
+   * is going on. `key`: the job, its step and what is held, so each kind of move is shown once (World.tsx).
+   */
+  demo(): { key: string; from: { x: number; y: number }; to: { x: number; y: number }; art?: string } | null {
+    const s = this.s;
+    if (!this.showsHow() || !s.started || this.paused || this.dialog || this.p.moving || this.goal || this.joy) return null;
+    const t = this.target();
+    if (!t) return null;
+    const carry = s.carry;
+    let goal = { x: t.x, y: t.y - Math.min(t.h, 120) / 2 };
+    if (carry?.kind === 'litter') {
+      const bin = M.BINS.find((b) => b.id === BIN_OF[litterItem(carry)]);
+      if (!bin) return null;
+      goal = { x: bin.x, y: bin.y - SIZE.bin / 2 };
+    } else if (t.wide) return null;
+    const r = this.canvas.getBoundingClientRect();
+    const screen = (p: { x: number; y: number }) => ({ x: r.left + (p.x - this.cam.x) * this.zoom, y: r.top + (p.y - this.cam.y) * this.zoom });
+    const to = screen(goal);
+    if (to.x < r.left + 20 || to.x > r.right - 20 || to.y < r.top + 20 || to.y > r.bottom - 20) return null;
+    const art = carry ? this.heldArt(carry) : undefined;
+    // Nothing to carry over when the thing in your hands is used right where you stand.
+    const from = carry ? screen({ x: this.p.x, y: this.p.y - 60 }) : to;
+    if (carry && Math.hypot(to.x - from.x, to.y - from.y) < 40) return null;
+    // Once for every step of the job (a job of several steps shows each of them once).
+    const job = this.job();
+    const step = job.steps.filter((st) => st.done).length;
+    return { key: `${job.jobKey}|${step}|${!carry ? 'tap' : carry.kind === 'litter' ? 'litter' : art}`, from, to, art };
+  }
+
   /**
    * Island: what Bo has to say about the job at hand, as a tip that floats above the place the arrow
    * points at while the player simply plays on: nothing stops, nothing to tap away. A job is explained
@@ -3707,6 +4028,49 @@ export class Engine {
   /** Just before the big button does something: an island can get the player off a bike first. */
   protected beforeAction(_a: Inter) {}
 
+  private riseList?: (Rise & { colour: [string, string]; shade?: [string, string] })[];
+
+  /** The raised ground of this island: patches with a `rise` (terps, mounds) and the snow hills. See rise.ts. */
+  protected rises(): (Rise & { colour: [string, string]; shade?: [string, string] })[] {
+    return (this.riseList ??= [
+      ...(this.g.patches.filter((p) => p.rise) as (Rise & { colour: [string, string] })[]),
+      ...(this.g.relief ? hillRises(this.g.relief) : []),
+    ]);
+  }
+
+  /** Long raised ground (a dike): the island draws it itself, with drawRidge. See rise.ts. */
+  protected ridges(): Ridge[] {
+    return [];
+  }
+
+  /** How much higher than the plain grass the ground stands at (x, y): what stands there is drawn this much higher. */
+  protected groundLift(x: number, y: number): number {
+    const rises = this.rises();
+    let up = rises.length ? liftAt(rises, x, y) : 0;
+    for (const r of this.ridges()) up = Math.max(up, ridgeLift(r, x, y));
+    const gl = this.g.relief?.glacier;
+    if (gl?.high) up = Math.max(up, glacierLift(gl, x, y));
+    return up;
+  }
+
+  /** Where on the ground a point lies that is seen at (x, y): on raised ground that is further down the map. */
+  protected groundSeen(x: number, y: number): number {
+    const most = Math.max(0, this.g.relief?.glacier?.high ?? 0, ...this.rises().map((r) => r.rise), ...this.ridges().map((r) => r.most));
+    return groundUnder((gx, gy) => this.groundLift(gx, gy), most, x, y);
+  }
+
+  /** A drawing of something whose feet are at (x, y), raised to the height of the ground there. */
+  protected lifted(x: number, y: number, draw: () => void): () => void {
+    const up = this.groundLift(x, y);
+    if (!up) return draw;
+    return () => {
+      this.ctx.save();
+      this.ctx.translate(0, -up);
+      draw();
+      this.ctx.restore();
+    };
+  }
+
   /** How high the player is off the ground beyond the usual little hops: jumping from one ice floe to the next. */
   protected playerLift(): number {
     return 0;
@@ -3743,64 +4107,73 @@ export class Engine {
     if (free(tx, ty, -1) && clear(p.x, p.y, tx, ty)) return [];
 
     const mid = (k: number): [number, number] => [(k % W) * C + C / 2, Math.floor(k / W) * C + C / 2];
-    const state = new Uint8Array(W * H); // per square: 0 not looked at yet, 1 free to stand on, 2 not
-    const open = (i: number, j: number) => {
-      if (i < 0 || j < 0 || i >= W || j >= H) return false;
-      const k = j * W + i;
-      if (!state[k]) state[k] = free(...mid(k), 3) ? 1 : 2;
-      return state[k] === 1;
-    };
     const far = (k: number) => dist(...mid(k), tx, ty);
     const start = Math.min(H - 1, Math.max(0, Math.floor(p.y / C))) * W + Math.min(W - 1, Math.max(0, Math.floor(p.x / C)));
-    state[start] = 1;
+    // A square counts when there is ground all round its middle too (`M`): otherwise a way over a narrow bridge
+    // runs along its very edge, one step slips off into the water, and the player is stuck at the end of the
+    // bridge. Only when that finds no way at all (standing in a nook by the water) do edge squares count.
+    const search = (M: number) => {
+      const state = new Uint8Array(W * H); // per square: 0 not looked at yet, 1 free to stand on, 2 not
+      const ground = (x: number, y: number) => this.walkable(x - M, y) && this.walkable(x + M, y) && this.walkable(x, y - M) && this.walkable(x, y + M);
+      const open = (i: number, j: number) => {
+        if (i < 0 || j < 0 || i >= W || j >= H) return false;
+        const k = j * W + i;
+        if (!state[k]) state[k] = free(...mid(k), 3) && (!M || ground(...mid(k))) ? 1 : 2;
+        return state[k] === 1;
+      };
+      state[start] = 1;
 
-    // A thing stands on its own place: getting to the nearest free square beside it is as good as it gets.
-    const ti = Math.floor(tx / C);
-    const tj = Math.floor(ty / C);
-    let enough = C * 0.75;
-    if (!open(ti, tj)) {
-      let beside = Infinity;
-      for (let j = tj - 5; j <= tj + 5; j++) for (let i = ti - 5; i <= ti + 5; i++) if (open(i, j)) beside = Math.min(beside, far(j * W + i));
-      // No free square anywhere near (far out at sea): then the nearest one the search can find will do.
-      enough = beside === Infinity ? 0 : beside + 1;
-    }
+      // A thing stands on its own place: getting to the nearest free square beside it is as good as it gets.
+      const ti = Math.floor(tx / C);
+      const tj = Math.floor(ty / C);
+      let enough = C * 0.75;
+      if (!open(ti, tj)) {
+        let beside = Infinity;
+        for (let j = tj - 5; j <= tj + 5; j++) for (let i = ti - 5; i <= ti + 5; i++) if (open(i, j)) beside = Math.min(beside, far(j * W + i));
+        // No free square anywhere near (far out at sea): then the nearest one the search can find will do.
+        enough = beside === Infinity ? 0 : beside + 1;
+      }
 
-    // The shortest way over the free squares (A*), from where the player stands.
-    const cost = new Float32Array(W * H).fill(Infinity);
-    const score = new Float32Array(W * H);
-    const from = new Int32Array(W * H).fill(-1);
-    const done = new Uint8Array(W * H);
-    const queue = [start];
-    cost[start] = 0;
-    score[start] = far(start);
-    let end = start;
-    while (queue.length) {
-      let q = 0;
-      for (let n = 1; n < queue.length; n++) if (score[queue[n]] < score[queue[q]]) q = n;
-      const k = queue[q];
-      queue[q] = queue[queue.length - 1];
-      queue.pop();
-      if (done[k]) continue;
-      done[k] = 1;
-      if (far(k) < far(end)) end = k;
-      if (far(k) <= enough) break;
-      const i = k % W;
-      const j = (k - i) / W;
-      for (let dj = -1; dj <= 1; dj++) {
-        for (let di = -1; di <= 1; di++) {
-          if ((!di && !dj) || !open(i + di, j + dj)) continue;
-          // Not diagonally past a corner.
-          if (di && dj && (!open(i + di, j) || !open(i, j + dj))) continue;
-          const next = (j + dj) * W + i + di;
-          const c = cost[k] + (di && dj ? 1.414 : 1) * C * (1 + this.stepCost(...mid(next)));
-          if (c >= cost[next]) continue;
-          cost[next] = c;
-          score[next] = c + far(next);
-          from[next] = k;
-          queue.push(next);
+      // The shortest way over the free squares (A*), from where the player stands.
+      const cost = new Float32Array(W * H).fill(Infinity);
+      const score = new Float32Array(W * H);
+      const from = new Int32Array(W * H).fill(-1);
+      const done = new Uint8Array(W * H);
+      const queue = [start];
+      cost[start] = 0;
+      score[start] = far(start);
+      let end = start;
+      while (queue.length) {
+        let q = 0;
+        for (let n = 1; n < queue.length; n++) if (score[queue[n]] < score[queue[q]]) q = n;
+        const k = queue[q];
+        queue[q] = queue[queue.length - 1];
+        queue.pop();
+        if (done[k]) continue;
+        done[k] = 1;
+        if (far(k) < far(end)) end = k;
+        if (far(k) <= enough) break;
+        const i = k % W;
+        const j = (k - i) / W;
+        for (let dj = -1; dj <= 1; dj++) {
+          for (let di = -1; di <= 1; di++) {
+            if ((!di && !dj) || !open(i + di, j + dj)) continue;
+            // Not diagonally past a corner.
+            if (di && dj && (!open(i + di, j) || !open(i, j + dj))) continue;
+            const next = (j + dj) * W + i + di;
+            const c = cost[k] + (di && dj ? 1.414 : 1) * C * (1 + this.stepCost(...mid(next)));
+            if (c >= cost[next]) continue;
+            cost[next] = c;
+            score[next] = c + far(next);
+            from[next] = k;
+            queue.push(next);
+          }
         }
       }
-    }
+      return { end, from };
+    };
+    let { end, from } = search(8);
+    if (end === start) ({ end, from } = search(0));
 
     const squares: [number, number][] = [];
     for (let k = end; k !== start && k >= 0; k = from[k]) squares.unshift(mid(k));
@@ -3830,41 +4203,63 @@ export class Engine {
    * tap would, toward a place a little further along that direction. Returns the direction to walk in.
    */
   protected steer(ux: number, uy: number): [number, number] {
+    /** How far the way round may go back against the stick, at most. */
+    const BACK = 90;
     const p = this.p;
     const solids = this.solids();
     const open = (d: number) => {
       for (let s = 8; s <= d; s += 8) if (!this.standable(p.x + ux * s, p.y + uy * s, -1, solids)) return false;
       return true;
     };
-    if (open(36)) {
-      this.joyWay = null;
-      return [ux, uy];
-    }
     const ang = Math.atan2(uy, ux);
     let w = this.joyWay;
     if (w) {
       while (w.path.length && dist(p.x, p.y, w.path[0][0], w.path[0][1]) < 8) w.path.shift();
       const turned = Math.abs(Math.atan2(Math.sin(ang - w.ang), Math.cos(ang - w.ang)));
-      // A new look when the stick turns, the way is walked, or now and then (in case it got stuck).
-      if (turned > 0.45 || !w.path.length || this.time - w.at > (w.path.length ? 1.2 : 0.5)) w = null;
+      // A new look when the stick turns, the way is walked, the player stands still against something, or
+      // now and then (in case it got stuck).
+      const blocked = this.restFor > 0.25 && this.time - w.at > 0.3;
+      if (turned > 0.45 || !w.path.length || blocked || this.time - w.at > (w.path.length ? 1.2 : 0.5)) w = null;
+    }
+    // Nothing in the way for a good stretch, and no way round being walked: straight on. (A way round is
+    // walked to its end: halfway round a post the way ahead may look clear, but it leads back into the water.)
+    if (!w && open(100)) {
+      this.joyWay = null;
+      return [ux, uy];
     }
     if (!w) {
       w = { ang, at: this.time, path: [] };
-      for (const far of [200, 140, 100]) {
-        const tx = p.x + ux * far;
-        const ty = p.y + uy * far;
-        if (!this.standable(tx, ty, 0, solids)) continue;
-        const path: [number, number][] = [...this.route(tx, ty), [tx, ty]];
-        let len = 0;
-        let at: [number, number] = [p.x, p.y];
-        for (const q of path) {
-          len += dist(at[0], at[1], q[0], q[1]);
-          at = q;
+      // Places ahead to walk to: straight on first, then a little to either side, then further to the side.
+      // A place in the water or in a thing does not count, so the one beside it (over the bridge, round the
+      // fence) gets its turn. The best is the one that gets the player furthest along the stick for the way walked.
+      let best = 0;
+      for (const turn of [0, 0.35, -0.35, 0.7, -0.7]) {
+        const cx = Math.cos(ang + turn);
+        const cy = Math.sin(ang + turn);
+        for (const far of [220, 150, 90]) {
+          const tx = p.x + cx * far;
+          const ty = p.y + cy * far;
+          if (!this.standable(tx, ty, 0, solids)) continue;
+          const path: [number, number][] = [...this.route(tx, ty), [tx, ty]];
+          let len = 0;
+          let at: [number, number] = [p.x, p.y];
+          for (const q of path) {
+            len += dist(at[0], at[1], q[0], q[1]);
+            at = q;
+          }
+          // A long way back round is not what the player means (a bridge a little to the side is fine), and nor
+          // is one that first goes far back against the stick (a step back round a post is fine).
+          if (len > far * 2.5 + 150) continue;
+          if (path.some(([qx, qy]) => (qx - p.x) * ux + (qy - p.y) * uy < -BACK)) continue;
+          const gain = ((tx - p.x) * ux + (ty - p.y) * uy) / (len || 1);
+          if (gain > best) {
+            best = gain;
+            w.path = path;
+          }
+          break;
         }
-        // A long way back round is not what the player means: then just push on.
-        if (len > far * 2.5) continue;
-        w.path = path;
-        break;
+        // Straight on and easy (hardly longer than a straight line): no need to look to the sides.
+        if (best > 0.8) break;
       }
       this.joyWay = w;
     }
@@ -3873,8 +4268,9 @@ export class Engine {
     const d = dist(p.x, p.y, next[0], next[1]) || 1;
     const vx = (next[0] - p.x) / d;
     const vy = (next[1] - p.y) / d;
-    // Never turn the player right round against the stick.
-    return vx * ux + vy * uy < -0.3 ? [ux, uy] : [vx, vy];
+    // The way never goes more than BACK against the stick (see above), so it may be followed even where it
+    // turns right round for a moment.
+    return [vx, vy];
   }
 
   /** From a place on the canvas to a place in the world. */
@@ -3931,7 +4327,10 @@ export class Engine {
       const at = this.toWorld(j.ox, j.oy);
       // A click or tap on a thing itself: walk up to it and use it.
       const thing = this.findHover(at.x, at.y, e.pointerType === 'touch' ? 1.3 : 1);
-      const to = thing ? { x: thing.x, y: thing.y } : at;
+      const stand = thing && this.standFor(thing);
+      // A tap on raised ground means the place on it that is drawn there, which lies further down the map.
+      const ground = { x: at.x, y: this.groundSeen(at.x, at.y) };
+      const to = stand ? { x: stand[0], y: stand[1] } : thing ? { x: thing.x, y: thing.y } : ground;
       const path = this.route(to.x, to.y);
       // A place nobody can stand on (the sea, the pond): go as near as the way leads and stop there.
       const last = thing || this.standable(to.x, to.y, -1) ? undefined : path.pop();
@@ -3940,12 +4339,24 @@ export class Engine {
       const half = thing && tall !== undefined ? this.wideOf(thing, tall) : 0;
       this.goal = { ...to, stuck: 0, path, tries: 0, tall, wide: half > 58 ? half : undefined, zone: thing?.isle?.zone, pic: (thing && this.pointPic(thing)) || undefined, person: thing && this.isPerson(thing) ? { x: thing.x, y: thing.y } : undefined };
       this.want = thing ? keyOf(thing) : null;
+      if (!thing) this.tapGround(ground.x, ground.y);
     } else if (!j.moved) {
       // Held down without moving: that means stop.
       this.goal = null;
       this.want = null;
     }
   };
+
+  /**
+   * Where to stand to use a thing that was clicked, when that is not the thing itself (something you can
+   * only reach from one side, like a cart you take things from at the front). Null: walk to the thing.
+   */
+  protected standFor(_a: Inter): [number, number] | null {
+    return null;
+  }
+
+  /** A tap on the ground, not on a thing: an island can answer it (hard earth, deep water, ...). */
+  protected tapGround(_x: number, _y: number): void {}
 
   protected onKeyDown = (e: KeyboardEvent) => {
     // Typing your name must not walk the character around.
@@ -4504,7 +4915,30 @@ export class Engine {
     if (!this.walkable(nx, ny)) {
       if (this.walkable(nx, p.y)) ny = p.y;
       else if (this.walkable(p.x, ny)) nx = p.x;
-      else return;
+      else {
+        // Against an edge that runs at a slant (a river bank, a round pond): slide along it, turning the step
+        // a little and then more, to either side. Never back.
+        const sx = nx - p.x;
+        const sy = ny - p.y;
+        let slid = false;
+        for (const turn of [0.5, 0.9, 1.3]) {
+          // Turned, the step is shorter: only the part of it that still goes the way you were going.
+          const c = Math.cos(turn);
+          for (const side of [1, -1]) {
+            const s = Math.sin(turn) * side;
+            const tx = p.x + (sx * c - sy * s) * c;
+            const ty = p.y + (sx * s + sy * c) * c;
+            if (this.walkable(tx, ty)) {
+              nx = tx;
+              ny = ty;
+              slid = true;
+              break;
+            }
+          }
+          if (slid) break;
+        }
+        if (!slid) return;
+      }
     }
     p.x = nx;
     p.y = ny;
@@ -4708,7 +5142,8 @@ export class Engine {
       zoom: this.zoomRoom(),
       points: s.points,
       owned: [...s.owned],
-      bell: this.riding() !== null,
+      // Swimming is not riding anything: no bell.
+      bell: this.riding() !== null && this.riding() !== 'swim',
       drop: this.canDrop() && s.carry ? { art: this.heldArt(s.carry), nudge: this.time < this.dropNudge } : null,
       reward: this.rewards[0]?.until ? { art: this.rewards[0].art, text: this.rewards[0].text } : null,
       cursor: this.cursorNow(),
@@ -4852,6 +5287,12 @@ export class Engine {
       -w / 2, sink - h * (1 - crop), w, h * (1 - crop),
     );
     ctx.restore();
+    // Remembered for pointing at it (drawnNear): whole, upright, plainly drawn pictures only.
+    if (!crop && !o.squash && (o.alpha ?? 1) > 0.3) {
+      let list = this.drawnNow.get(id);
+      if (!list) this.drawnNow.set(id, (list = []));
+      list.push({ x, y: y - (o.lift ?? 0), h: h * s });
+    }
   }
 
   /** A thing in the hands or in the air, drawn with its middle at (x, y). */
@@ -4911,6 +5352,9 @@ export class Engine {
   }
 
   protected draw() {
+    // The drawings of the frame before are where things are now (drawnNear); this frame starts a new list.
+    [this.drawnLast, this.drawnNow] = [this.drawnNow, this.drawnLast];
+    this.drawnNow.clear();
     const ctx = this.ctx;
     const dpr = this.canvas.width / this.vw;
     const z = this.zoom;
@@ -4958,14 +5402,18 @@ export class Engine {
     ctx.stroke(this.grass);
 
     for (const patch of this.g.patches) {
+      if (patch.rise) continue;
       ctx.fillStyle = tone(patch.colour);
       ellipse(ctx, patch.x, patch.y, patch.rx, patch.ry);
       ctx.fill();
     }
+    // Raised ground (a terp, a mound, a snow hill): over the flat patches, so it can stand on one.
+    for (const r of this.rises()) if (inView(r.x, r.y, r.rx + 20)) drawRise(ctx, r, tone(r.colour), r.shade && tone(r.shade));
 
-    if (this.g.relief) drawRelief(ctx, this.g.relief, h, t, inView);
+    const lift = (x: number, y: number) => this.groundLift(x, y);
+    if (this.g.relief) drawRelief(ctx, this.g.relief, h, t, inView, lift);
 
-    if (th.snow) drawSnowTufts(ctx, this.tufts, tone(th.tuft), h, t, inView);
+    if (th.snow) drawSnowTufts(ctx, this.tufts, tone(th.tuft), h, t, inView, lift);
     else {
       ctx.strokeStyle = tone(th.tuft);
       ctx.lineWidth = 2.4;
@@ -4973,18 +5421,20 @@ export class Engine {
       ctx.beginPath();
       for (const [x, y] of this.tufts) {
         if (!inView(x, y, 20)) continue;
-        ctx.moveTo(x - 5, y - 6);
-        ctx.lineTo(x, y);
-        ctx.lineTo(x + 5, y - 7);
+        const up = this.groundLift(x, y);
+        ctx.moveTo(x - 5, y - 6 - up);
+        ctx.lineTo(x, y - up);
+        ctx.lineTo(x + 5, y - 7 - up);
       }
       ctx.stroke();
     }
 
-    // Paths
+    // Paths, and the narrow lanes to the doors: all the edges first, so where a lane meets a path they run into each other.
+    const roads = [...this.g.paths.map((path) => ({ path, w: 0 })), ...(this.g.lanes ?? []).map((path) => ({ path, w: 14 }))];
     for (const [width, colour] of [[50, tone(th.pathEdge)], [40, tone(th.path)]] as const) {
       ctx.strokeStyle = colour;
-      ctx.lineWidth = width;
-      for (const path of this.g.paths) {
+      for (const { path, w } of roads) {
+        ctx.lineWidth = width - w;
         ctx.beginPath();
         ctx.moveTo(path[0][0], path[0][1]);
         for (let i = 1; i < path.length - 1; i++) {
@@ -5061,7 +5511,8 @@ export class Engine {
 
     // Everything that stands up, sorted from back to front.
     const things: { y: number; draw: () => void }[] = [];
-    const add = (x: number, y: number, draw: () => void) => inView(x, y) && things.push({ y, draw });
+    // What stands on raised ground is drawn as high as the ground is there.
+    const add = (x: number, y: number, draw: () => void) => inView(x, y) && things.push({ y, draw: this.lifted(x, y, draw) });
 
     // Tall things turn see-through while the player walks behind them.
     const seeThrough = (x: number, y: number, size: number) => {
@@ -5148,7 +5599,9 @@ export class Engine {
         const o = { scale: this.pop(this.appeared.get(a.id)!), lift: pos.lift + this.wob(`animal:${a.id}`).lift, shadow: !a.swim, rot: pos.rot };
         const wing = pos.wings && wingFrame(a.art, pos.wings.beat, pos.wings.glide);
         const img = wing && this.imgs.get(wing.id);
-        if (wing && img?.naturalWidth) {
+        if (a.leap) {
+          this.drawLeaper(a, i, h, o.scale);
+        } else if (wing && img?.naturalWidth) {
           // In the air: as long as the bird is standing up, wings and all.
           const h = (animalH(a) * 1.5 * img.naturalHeight) / img.naturalWidth;
           this.sprite(wing.id, pos.x, pos.y, h, { ...o, flip: pos.flip, squash: wing.squash });
@@ -5173,7 +5626,7 @@ export class Engine {
     const vanished = this.voyage?.kind === 'out' && !!this.voyage.poof && this.time - this.voyage.t0 >= 0.12;
     if (!boat.riding && !vanished) things.push({
       y: this.p.y,
-      draw: () => {
+      draw: this.lifted(this.p.x, this.p.y, () => {
         // A little jump when picking something up or putting it down.
         const hop = (t - this.hopAt) / 0.28;
         const lift = (hop >= 0 && hop < 1 ? Math.sin(Math.PI * hop) * 7 : 0) + this.playerLift();
@@ -5226,13 +5679,13 @@ export class Engine {
         else drawPerson(ctx, p.x, p.y - lift, this.look, p, holding);
         if (onBack && p.facing === 'up') backShovel();
         if (t < this.rangAt + 1.3) this.bubble(this.t.world.isle.bell, p.x, p.y - 120 - lift);
-      },
+      }),
     });
     // Water from the can, over the player when it goes forward or down, behind when it goes up.
-    if (this.stream) things.push({ y: this.p.y + (this.p.facing === 'up' ? -1 : 1), draw: () => this.drawStream() });
+    if (this.stream) things.push({ y: this.p.y + (this.p.facing === 'up' ? -1 : 1), draw: this.lifted(this.p.x, this.p.y, () => this.drawStream()) });
     // The can filling itself in the pond.
     const dipping = this.anim?.kind === 'dip' && this.anim.at ? this.anim : null;
-    if (dipping) things.push({ y: dipping.at!.y, draw: () => this.drawDip(dipping) });
+    if (dipping) things.push({ y: dipping.at!.y, draw: this.lifted(dipping.at!.x, dipping.at!.y, () => this.drawDip(dipping)) });
     things.sort((a, b) => a.y - b.y).forEach((thing) => thing.draw());
     // Puffs where somebody vanished.
     this.poofs = this.poofs.filter((f) => t - f.t0 < 1);
@@ -5605,7 +6058,7 @@ export class Engine {
       ctx.strokeStyle = 'rgba(31,51,80,.3)';
       ctx.lineWidth = 8;
       // A wide thing gets a flatter ring, so it stays at its feet instead of climbing up its front.
-      ellipse(ctx, x, y - 2, wide, flat !== undefined ? flat + pulse * 2 : Math.min(wide * 0.4, 30));
+      ellipse(ctx, x, y - 2 - this.groundLift(x, y), wide, flat !== undefined ? flat + pulse * 2 : Math.min(wide * 0.4, 30));
       ctx.stroke();
       ctx.strokeStyle = '#ffd23f';
       ctx.lineWidth = 4.5;
@@ -5627,7 +6080,7 @@ export class Engine {
         const q = (this.time * 1.5 + shift) % 1;
         ctx.strokeStyle = `rgba(255,255,255,${0.15 + q * 0.7})`;
         ctx.lineWidth = 3;
-        ellipse(ctx, g.x, g.y, 26 - q * 18, 11 - q * 7.5);
+        ellipse(ctx, g.x, g.y - this.groundLift(g.x, g.y), 26 - q * 18, 11 - q * 7.5);
         ctx.stroke();
       }
     }
@@ -5640,8 +6093,9 @@ export class Engine {
       if (this.isPerson(a)) {
         // Lit up when drawn (lightPerson).
       } else if (zone) ring(zone.x, zone.y, 0, zone.rx, zone.ry + 8);
-      else if (hit) ring(hit.x, hit.y, hit.tall, hit.wide);
-      else if (a.kind === 'boat' && pic) {
+      else if (hit) {
+        if (!(pic && this.drawGlow(pic, pulse))) ring(hit.x, hit.y, hit.tall, hit.wide);
+      } else if (a.kind === 'boat' && pic) {
         // Its glow is drawn with the boat, under it.
       } else if (!(pic && this.drawGlow(pic, pulse))) ring(a.x, a.y, tall, half > 58 ? half : undefined);
     } else if (this.hoverWalk && m && !g) {

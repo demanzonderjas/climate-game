@@ -12,6 +12,8 @@ import {
   SPONGE_WADI, SPONGE_WADI_PARTS, SPONGE_WADI_R, type SpongeBed, type SpongeTool,
 } from './spongeMap';
 import { PLAN_LEVELS } from './spongeGarden';
+import { flowerLevel } from './spongeSudoku';
+import { grade } from '../../state/age';
 import type { SpongeText } from './spongeText';
 
 // Job 3: the sponge town: the pour test, tiles out and plants in (the garden planner), the wadi. See docs/waterland-plan.md.
@@ -38,9 +40,10 @@ import type { SpongeText } from './spongeText';
  * What is saved. `beds`: for every bed where its tiles are (0 in the ground, 1 lying loose, 2 in the
  * wheelbarrow, 3 on the heap). `green`: the bed is planted. `plans`: for each garden 0, or the garden plan it
  * got (1-3: they get harder in the order you make them). `scored`: the place was counted. `wadi`: its parts
- * that are dug. `shower`: the test shower after the job has been.
+ * that are dug. `shower`: the test shower after the job has been. `rounds`: for each place, the plant crate
+ * was filled for it (the flower sudoku was solved).
  */
-type SpongeSave = { test: boolean; plans: number[]; beds: number[]; green: boolean[]; scored: boolean[]; wadi: boolean[]; shower: boolean };
+type SpongeSave = { test: boolean; plans: number[]; beds: number[]; green: boolean[]; scored: boolean[]; wadi: boolean[]; shower: boolean; rounds: boolean[] };
 const fresh = (done = false): SpongeSave => ({
   test: done,
   plans: SPONGE_GARDENS.map((_, g) => (done ? g + 1 : 0)),
@@ -49,12 +52,15 @@ const fresh = (done = false): SpongeSave => ({
   scored: SPONGE_PLACES.map(() => done),
   wadi: SPONGE_WADI_PARTS.map(() => done),
   shower: done,
+  rounds: SPONGE_PLACES.map(() => done),
 });
 const PAVED = 0;
 const LOOSE = 1;
 const LOADED = 2;
 const HEAPED = 3;
 
+/** What the flower sudoku needs: which place the plants are for (0 the square, 1-3 a garden), and which level of FLOWER_LEVELS (spongeSudoku.ts). */
+export type SpongeFlowersSpec = { place: number; level: number };
 /** What the pour test screen needs: was it done before? */
 export type SpongePourSpec = { again: boolean };
 /** What the garden planner needs: which garden (0-2), which plan (a level of PLAN_LEVELS), was it made before, and the player as a picture. */
@@ -74,8 +80,12 @@ const OP_NEED: Record<BedOp, string> = { lift: 'needCrowbar', load: 'needBarrow'
 
 /** How tall the things are drawn. */
 const TEST_H = 78;
-const HEAP_H = 70;
+const HEAP_H = 84;
 const STACK_H = 32;
+/** The trays of plants: they wait two by two at the crate's place, one for each bed still to plant where you work. Each tray plants one bed and is gone. */
+const TRAY_H = 32;
+const TRAY_AT = SPONGE_TOOLS.plants.at;
+const TRAY_SLOTS: P[] = [[-21, -9], [21, -9], [-21, 7], [21, 7]].map(([dx, dy]): P => [TRAY_AT[0] + dx, TRAY_AT[1] + dy]);
 /** The colour of paving, on a sick and on a healthy island (the square's own colours in isles/water.ts). */
 const STONE: [string, string] = ['#a9a69d', '#d8d2c2'];
 const SOIL: [string, string] = ['#74593f', '#8a6238'];
@@ -94,6 +104,8 @@ export class SpongeEngine extends WaterBase {
   private spongeSv: SpongeSave;
   /** The garden the planner is open for. */
   private spongeGarden = 0;
+  /** The place the plant crate is being filled for, and the bed that was asked for (planted once it is full). */
+  private spongeRound = { place: 0, bed: -1 };
   /** The place the child worked on last (the checklist is about that one), or -1. */
   private spongeAt = -1;
   /** How full the wadi is, and how much water stands on each garden's paving (0-1). */
@@ -101,6 +113,8 @@ export class SpongeEngine extends WaterBase {
   private spongeWet = SPONGE_GARDENS.map(() => 0);
   /** When each bed was planted and each part of the wadi dug: they pop up. */
   private spongeGrew = new Map<string, number>();
+  /** The spots of the tray row that were taken from. */
+  private spongeTrayGone: number[] = [];
 
   constructor(...args: ConstructorParameters<typeof WaterBase>) {
     super(...args);
@@ -112,6 +126,8 @@ export class SpongeEngine extends WaterBase {
     if (sp.beds.length !== SPONGE_BEDS || sp.green.length !== SPONGE_BEDS || sp.scored.length !== SPONGE_PLACES.length || sp.wadi.length !== SPONGE_WADI_PARTS.length || sp.plans.length !== SPONGE_GARDENS.length) {
       this.resetPart(sp, fresh(this.guard('sponge') >= 1));
     }
+    // A save from before the flower sudoku: a place that has plants already had its round.
+    if (sp.rounds?.length !== SPONGE_PLACES.length) sp.rounds = SPONGE_PLACES.map((_, k) => sp.scored[k] || BEDS.some((b, n) => b.place === k && sp.green[n]));
   }
 
   // ---------- for the other layers ----------
@@ -148,6 +164,31 @@ export class SpongeEngine extends WaterBase {
     return lies ? { at: [lies.x, lies.y], home: false, held: false } : { at: SPONGE_TOOLS[tool].at, home: true, held: false };
   }
 
+  /** How many trays of plants are out: in your hands or put down somewhere. */
+  private spongeTraysOut(): number {
+    return (this.spongeHolds() === 'plants' ? 1 : 0) + this.droppedHere().filter((d) => toolOf(d.carry) === 'plants').length;
+  }
+
+  /** How many trays wait at their place: one for each bed still to plant at the place you work on, less the ones that are out. */
+  private spongeTraysHome(): number {
+    const place = this.spongePlace();
+    if (place < 0) return 0;
+    const bare = BEDS.filter((b, n) => b.place === place && !this.spongeSv.green[n]).length;
+    return Math.min(TRAY_SLOTS.length, Math.max(0, bare - this.spongeTraysOut()));
+  }
+
+  /** Where the waiting trays stand: a tray you take leaves its own spot empty, the others stay where they are. */
+  private spongeTraySpots(): { at: P; slot: number }[] {
+    const home = this.spongeTraysHome();
+    let free = TRAY_SLOTS.map((_, k) => k).filter((k) => !this.spongeTrayGone.includes(k));
+    // More trays than spots left: a new place's row (or a reload), all spots are free again.
+    if (free.length < home) {
+      this.spongeTrayGone = [];
+      free = TRAY_SLOTS.map((_, k) => k);
+    }
+    return free.slice(0, home).map((slot) => ({ at: TRAY_SLOTS[slot], slot }));
+  }
+
   /** Takes a tool: with one of the job's tools in your hands, that one is put down beside you first. */
   private spongeTake(tool: SpongeTool, from: P, lies?: object) {
     const s = this.s;
@@ -168,6 +209,11 @@ export class SpongeEngine extends WaterBase {
   private spongeBarrowArt() {
     const c = this.s.carry;
     if (toolOf(c) === 'barrow' && c?.kind === 'thing') this.s.carry = { ...c, art: this.spongeToolArt('barrow') };
+  }
+
+  /** The job's tools, put down, are no goal of their own: the job's arrow says which one you need next. */
+  protected override isTool(item: Carry): boolean {
+    return toolOf(item) !== null || super.isTool(item);
   }
 
   protected override heldSize(item: Held): number {
@@ -202,7 +248,7 @@ export class SpongeEngine extends WaterBase {
     const isle = (at: P, range: number, op: string, label: string, art: string, tall: number, extra: Partial<IsleAct> = {}) => this.offerIsle(offer, at[0], at[1], range, `sponge.${op}`, label, art, tall, extra);
 
     // The pour test: open at all times once the job is there.
-    isle(SPONGE_TEST, 74, 'test', L.test, 'gietproef', TEST_H);
+    isle(SPONGE_TEST, 74, 'test', L.test, 'gietproef', TEST_H, { pic: { art: 'gietproef', h: TEST_H } });
     // A garden plan: before the work in that garden, and again whenever you like once the garden is green.
     SPONGE_GARDENS.forEach((at, g) => {
       const zone = { x: at[0], y: at[1], rx: SPONGE_GARDEN_R.rx, ry: SPONGE_GARDEN_R.ry };
@@ -213,9 +259,18 @@ export class SpongeEngine extends WaterBase {
 
     // The tools: at their own place, or (with another tool in your hands) where you put them down.
     for (const tool of TOOLS) {
+      if (tool === 'plants') continue;
       const where = this.spongeToolAt(tool);
       if (where.held || (!where.home && !hold)) continue;
-      isle(where.at, 60, 'take', hold ? L.swap : L.take, this.spongeToolArt(tool), SPONGE_TOOLS[tool].tall, { id: tool });
+      isle(where.at, 60, 'take', hold ? L.swap : L.take, this.spongeToolArt(tool), SPONGE_TOOLS[tool].tall, { id: tool, ...(where.home && { pic: { art: this.spongeToolArt(tool), h: SPONGE_TOOLS[tool].tall } }) });
+    }
+    // The trays of plants: the ones waiting at their place, and (with another tool in your hands) the ones you put down. One at a time.
+    if (hold !== 'plants') {
+      // Each waiting tray on its own: you tap the tray you see.
+      for (const { at, slot } of this.spongeTraySpots()) isle(at, 60, 'take', hold ? L.swap : L.take, 'plantenkrat', TRAY_H, { id: `plants#${slot}`, pic: { art: 'plantenkrat', h: TRAY_H } });
+      if (hold) this.droppedHere().forEach((d, k) => {
+        if (toolOf(d.carry) === 'plants') isle([d.x, d.y], 60, 'take', L.swap, 'plantenkrat', SPONGE_TOOLS.plants.tall, { id: `plants@${k}` });
+      });
     }
     // The beds: lift, load, plant. With the right tool in your hands a bed reaches further than with another one.
     BEDS.forEach(({ bed }, n) => {
@@ -225,7 +280,7 @@ export class SpongeEngine extends WaterBase {
       isle(bed.at, range, op, L[op], OP_ART[op], op === 'load' ? STACK_H : 20, { i: n, zone: { x: bed.at[0], y: bed.at[1], rx: bed.rx, ry: bed.ry } });
     });
     // The tile heap: tip the wheelbarrow.
-    if (hold === 'barrow' && this.spongeLoad() > 0) isle(SPONGE_HEAP, 96, 'tip', L.tip, 'tegelhoop', HEAP_H, { done: 0, of: 1 });
+    if (hold === 'barrow' && this.spongeLoad() > 0) isle(SPONGE_HEAP, 96, 'tip', L.tip, this.spongeSkipArt(), HEAP_H, { done: 0, of: 1 });
     // The wadi: the part nearest to you that is not dug yet.
     const parts = SPONGE_WADI_PARTS.map(([x, y], i) => ({ x, y, i })).filter((part) => !sp.wadi[part.i]);
     const part = this.nearest(parts);
@@ -256,8 +311,22 @@ export class SpongeEngine extends WaterBase {
         return this.openScreen('sponge.plan');
       }
       case 'sponge.take': {
-        const tool = act.id as SpongeTool;
         if (!sp.test) return this.hint(H.testFirst);
+        // A tray of plants: one of the row at its place, or one you put down.
+        if (act.id?.startsWith('plants')) {
+          if (hold === 'plants') return;
+          const k = act.id.split('@')[1];
+          if (k === undefined) {
+            const spot = this.spongeTraySpots().find((t) => `plants#${t.slot}` === act.id);
+            if (!spot) return;
+            this.spongeTrayGone.push(spot.slot);
+            return this.spongeTake('plants', spot.at);
+          }
+          const lies = this.droppedHere()[Number(k)];
+          if (!lies || toolOf(lies.carry) !== 'plants') return;
+          return this.spongeTake('plants', [lies.x, lies.y], lies);
+        }
+        const tool = act.id as SpongeTool;
         const where = this.spongeToolAt(tool);
         if (where.held) return;
         const lies = where.home ? undefined : this.droppedHere().find((d) => toolOf(d.carry) === tool);
@@ -277,6 +346,11 @@ export class SpongeEngine extends WaterBase {
         this.spongeAt = b.place;
         if (op === 'lift') return this.spongeLift(n);
         if (op === 'load') return this.spongeLoadUp(n);
+        // A new round of plants: first the crate is filled, with the flower sudoku.
+        if (!sp.rounds[b.place]) {
+          this.spongeRound = { place: b.place, bed: n };
+          return this.openScreen('sponge.flowers');
+        }
         return this.spongePlant(n);
       }
       case 'sponge.tip':
@@ -324,7 +398,13 @@ export class SpongeEngine extends WaterBase {
     this.save();
   }
 
-  /** The wheelbarrow is tipped on the tile heap. */
+  /** The container for the tiles: empty, half full, or full once (nearly) all tiles are in it. */
+  private spongeSkipArt() {
+    const heaped = this.spongeSv.beds.filter((b) => b === HEAPED).length / SPONGE_BEDS;
+    return heaped <= 0 ? 'tegelcontainer' : heaped < 0.7 ? 'tegelcontainer-half' : 'tegelcontainer-vol';
+  }
+
+  /** The wheelbarrow is tipped into the container. */
   private spongeTip() {
     const sp = this.spongeSv;
     const [hx, hy] = SPONGE_HEAP;
@@ -336,7 +416,7 @@ export class SpongeEngine extends WaterBase {
       if (b !== LOADED) return;
       sp.beds[n] = HEAPED;
       places.add(BEDS[n].place);
-      this.flights.push({ t0: this.time + k * 0.12, dur: 0.4, from: this.hands(), to: () => ({ x: hx + (k % 2 ? 10 : -10), y: hy - HEAP_H * 0.5 }), item: { kind: 'thing', art: 'tegelstapel', tag: '' }, scale: 0.8 });
+      this.flights.push({ t0: this.time + k * 0.12, dur: 0.4, from: this.hands(), to: () => ({ x: hx + (k % 2 ? 10 : -10), y: hy - HEAP_H * 0.6 }), item: { kind: 'thing', art: 'tegelstapel', tag: '' }, scale: 0.8 });
       k += 1;
     });
     if (!k) return;
@@ -356,6 +436,8 @@ export class SpongeEngine extends WaterBase {
     const { bed, place } = BEDS[n];
     const [x, y] = bed.at;
     sp.green[n] = true;
+    // The tray is used up: it is gone, your hands are free for the next one.
+    if (this.spongeHolds() === 'plants') this.s.carry = null;
     this.spongeGrew.set(`bed${n}`, this.time + 0.3);
     this.hopAt = this.time;
     this.spongePlantsOf(n).forEach((plant, k) => {
@@ -413,6 +495,25 @@ export class SpongeEngine extends WaterBase {
     sp.test = true;
     this.note(this.spongeText.hints.toSquare);
     if (!this.score('sponge', x, y - TEST_H)) this.save();
+  }
+
+  spongeFlowersSpec(): SpongeFlowersSpec {
+    // The puzzles get harder in the order you fill the crate, whichever place comes first.
+    // And they fit the player's age.
+    const level = flowerLevel(grade(), this.spongeSv.rounds.filter(Boolean).length);
+    return { place: this.spongeRound.place, level };
+  }
+
+  /** The flower sudoku closed: `ok` when it was solved. The crate is full, and the bed you asked for is planted. */
+  spongeFlowersDone(ok: boolean) {
+    const sp = this.spongeSv;
+    const { place, bed } = this.spongeRound;
+    if (!ok || sp.rounds[place]) return;
+    sp.rounds[place] = true;
+    play('good');
+    if (bed >= 0 && this.spongeBedOp(bed) === 'plant' && this.spongeHolds() === 'plants') return this.spongePlant(bed);
+    this.note(this.spongeText.hints.crateFull);
+    this.save();
   }
 
   spongePlanSpec(): SpongePlanSpec {
@@ -474,6 +575,12 @@ export class SpongeEngine extends WaterBase {
     if (!sp.test) return { x: SPONGE_TEST[0], y: SPONGE_TEST[1], h: TEST_H };
     const hold = this.spongeHolds();
     // To a tool: where it stands or lies. (In your hands: nothing to point at.)
+    const toTray = () => {
+      const lies = this.nearest(this.droppedHere().filter((d) => toolOf(d.carry) === 'plants'));
+      if (lies) return { x: lies.x, y: lies.y, h: SPONGE_TOOLS.plants.tall + 8 };
+      const home = this.nearest(this.spongeTraySpots().map(({ at }) => ({ x: at[0], y: at[1] })));
+      return home && { x: home.x, y: home.y, h: TRAY_H + 12 };
+    };
     const toTool = (tool: SpongeTool) => {
       const where = this.spongeToolAt(tool);
       return where.held ? null : { x: where.at[0], y: where.at[1], h: SPONGE_TOOLS[tool].tall + 8 };
@@ -505,7 +612,7 @@ export class SpongeEngine extends WaterBase {
     // Else the next tool: tiles out, tiles away, plants in.
     if (paved.length) return toTool('crowbar');
     if (loose.length || beds.some((b) => sp.beds[b.n] === LOADED)) return hold === 'barrow' ? heap : toTool('barrow');
-    return toTool('plants');
+    return hold === 'plants' ? null : toTray();
   }
 
   // ---------- the world ----------
@@ -786,15 +893,15 @@ export class SpongeEngine extends WaterBase {
     const t = this.time;
     const reached = this.reachedTask('sponge');
     this.drawThing(add, 'sponge-test', 'gietproef', SPONGE_TEST, TEST_H, reached && sp.test);
-    // The tile heap grows with every wheelbarrow.
-    const heaped = sp.beds.filter((b) => b === HEAPED).length / SPONGE_BEDS;
+    // The container fills up with every wheelbarrow.
     const [hx, hy] = SPONGE_HEAP;
     add(hx, hy, () => {
       const w = this.wob('sponge-heap');
-      this.sprite('tegelhoop', hx, hy, HEAP_H * (0.55 + 0.45 * heaped), { rot: w.rot, lift: w.lift, scale: w.scale });
+      this.sprite(this.spongeSkipArt(), hx, hy, HEAP_H, { rot: w.rot, lift: w.lift, scale: w.scale });
     });
     // The tools that stand at their own place.
     for (const tool of TOOLS) {
+      if (tool === 'plants') continue;
       const where = this.spongeToolAt(tool);
       if (!where.home) continue;
       const [x, y] = where.at;
@@ -803,6 +910,8 @@ export class SpongeEngine extends WaterBase {
         this.sprite(this.spongeToolArt(tool), x, y, SPONGE_TOOLS[tool].tall, { rot: w.rot, lift: w.lift, scale: w.scale });
       });
     }
+    // The trays of plants that wait in their row.
+    this.spongeTraySpots().forEach(({ at: [x, y] }) => add(x, y, () => this.sprite('plantenkrat', x, y, TRAY_H)));
     BEDS.forEach(({ bed }, n) => {
       const [x, y] = bed.at;
       // Loose tiles lie on their bed until the wheelbarrow comes.

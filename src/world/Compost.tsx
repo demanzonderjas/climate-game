@@ -3,6 +3,8 @@ import { Art } from '../components/Art';
 import { fmt, useT } from '../i18n';
 import { isles as NL } from '../i18n/nl-isles';
 import { play } from '../lib/sound';
+import { mid } from './GhostHand';
+import { HintButton, carryPic, move, spot, useDemo } from './useDemo';
 
 // Inside the compost heap on Boereneiland. You dive into the heap from the farm and do two things:
 //
@@ -21,6 +23,8 @@ const NEVER = ['can', 'bottle', 'bag', 'batterij'];
 const SORT = { yes: 6, no: 3 };
 /** Bites to give before the compost is ready. */
 const BITES = 12;
+/** After this many wrong tries in a row the hand shows where it goes. */
+const HINT_AFTER = 2;
 /** The holes in the heap, as parts of the heap's box (2 wide, 1 tall; see `.cp__heap`). On a phone held upright the heap is wider than the screen, so they stay away from its ends. */
 const HOLES: [number, number][] = [[0.5, 0.36], [0.3, 0.6], [0.7, 0.56], [0.23, 0.8], [0.42, 0.8], [0.62, 0.84], [0.78, 0.78]];
 
@@ -72,24 +76,39 @@ export function Compost({ onDone, debug }: Props) {
     setSayBad(bad);
   };
 
+  // ---------- the hand that shows how ----------
+
+  // Sorting: the thing from the kitchen onto the heap or into the crate, where it belongs.
+  const sortDemo = () => (item ? move(spot('.cp__item'), mid(ROTS.includes(item) ? heapRef.current : crateRef.current), carryPic(item)) : null);
+  const { show, ghost } = useDemo(step === 'sort' ? 'sort' : null, sortDemo);
+  const misses = useRef(0);
+  const hint = () => {
+    play('chime');
+    misses.current = 0;
+    if (step === 'sort') {
+      talk(c.feed);
+      show();
+    } else talk(c.worms);
+  };
+
   // ---------- sorting ----------
 
   const drop = (where: 'heap' | 'crate') => {
     if (!item) return;
     const rots = ROTS.includes(item);
     const fact = c.facts[item] ?? '';
-    if (where === 'heap' && !rots) {
+    if ((where === 'heap' && !rots) || (where === 'crate' && rots)) {
       play('bad');
-      setBounce('heap');
-      talk(`${fact} ${c.notIn}`, true);
+      setBounce(where);
+      talk(where === 'heap' ? `${fact} ${c.notIn}` : c.keep, true);
+      misses.current += 1;
+      if (misses.current >= HINT_AFTER) {
+        misses.current = 0;
+        show();
+      }
       return;
     }
-    if (where === 'crate' && rots) {
-      play('bad');
-      setBounce('crate');
-      talk(c.keep, true);
-      return;
-    }
+    misses.current = 0;
     // Onto the soft heap, or into the crate; then that it was right.
     play(where === 'heap' ? 'squish' : 'thud', { vol: where === 'heap' ? 1 : 0.6 });
     play('good', { at: 0.15 });
@@ -213,9 +232,12 @@ export function Compost({ onDone, debug }: Props) {
     <div className="cp">
       <header className="cp__head">
         <h2>{c.title}</h2>
-        <button className="icon-btn" onClick={() => onDone(step === 'done')} aria-label={c.back}>
-          ✕
-        </button>
+        <span className="ic__btns">
+          {step !== 'done' && <HintButton onClick={hint} label={t.common.hint} />}
+          <button className="icon-btn" onClick={() => onDone(step === 'done')} aria-label={c.back}>
+            ✕
+          </button>
+        </span>
       </header>
 
       <p className={sayBad ? 'cp__say is-bad' : 'cp__say'} key={say}>
@@ -321,6 +343,7 @@ export function Compost({ onDone, debug }: Props) {
         </button>
       )}
 
+      {!drag && ghost}
       {drag && drag.moved && item && (
         <div className="cp__ghost" style={{ left: drag.x, top: drag.y }}>
           <Art id={item} />

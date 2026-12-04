@@ -277,6 +277,12 @@ export class RainEngine extends SpongeEngine {
     }
   }
 
+  /** A sedum mat from the pile gets a sum first now and then (see Engine.sumGate). */
+  protected override pickupArt(a: Inter): string | null {
+    if (a.isle?.op !== 'rain.mat') return super.pickupArt(a);
+    return this.s.carry ? null : 'sedummat';
+  }
+
   protected override isleAct(a: Inter) {
     const act = a.isle!;
     if (!act.op.startsWith('rain.')) return super.isleAct(a);

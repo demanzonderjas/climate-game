@@ -11,6 +11,15 @@ import { DRILL_BANDS, DRILL_ZONE } from './drillHeight';
 export type DrillPlan = { gate: boolean; weirs: boolean; pump: boolean; sheep: boolean; bell: boolean; bags: number[] };
 /** Something that is not right yet. `bagsHigh`: sandbags lie at a door that the water does not reach; `bagsLeft`: a low door has too few. */
 export type DrillFault = 'gate' | 'weirs' | 'pump' | 'sheep' | 'bagsHigh' | 'bagsLeft' | 'bell';
+/** The steps of the first plan, in the order they are done (the plan screen guides the child through them one by one). */
+export const DRILL_STEPS = ['gate', 'weirs', 'pump', 'sheep', 'bags', 'bell'] as const;
+export type DrillStep = (typeof DRILL_STEPS)[number];
+/** Whether a step of the plan has been done: for the sandbags, every low door has enough. */
+export const drillStepDone = (plan: DrillPlan, step: DrillStep, low: number[]): boolean =>
+  step === 'bags' ? low.every((i) => plan.bags[i] >= DRILL_BAGS_DOOR) : plan[step];
+/** The first step of the plan that is not done yet, or null when all are. */
+export const drillNextStep = (plan: DrillPlan, low: number[]): DrillStep | null => DRILL_STEPS.find((k) => !drillStepDone(plan, k, low)) ?? null;
+
 /** The switches of the plan: each is one tap. */
 export type DrillSwitch = 'gate' | 'weirs' | 'pump' | 'bell';
 

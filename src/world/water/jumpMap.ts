@@ -1,4 +1,5 @@
 import type { WaterThing } from './kit';
+import { s } from './spread';
 
 // Where everything of this layer stands, and what it needs: plain data, no engine (scripts/check-isles.ts reads it too).
 // docs/waterland-plan.md: the pole-jump game (fierljeppen) over the ditches: open at all times, not a job.
@@ -9,12 +10,12 @@ import type { WaterThing } from './kit';
  * the weather station's landing stage. You pass it on the way to Sami's weather station.
  * (Not on the west bank of the ditch at x=620: there the sails of the pumping mill hang over it.)
  */
-export const JUMP_POST: [number, number] = [900, 598];
+export const JUMP_POST: [number, number] = [s(900), s(640) - 42];
 export const JUMP_POST_H = 110;
 /** From how far the post offers the game. */
 export const JUMP_REACH = 84;
 /** The take-off board on the edge of the ditch, in front of the rack: flat on the ground (drawn by the layer). */
-export const JUMP_BOARD = { x: 886, y: 604, w: 28, h: 20 };
+export const JUMP_BOARD = { x: JUMP_POST[0] - 14, y: JUMP_POST[1] + 6, w: 28, h: 20 };
 
 /** The pictures this layer uses: the engine loads them, the check makes sure they exist. */
 export const JUMP_ART: string[] = [

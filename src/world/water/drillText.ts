@@ -1,3 +1,4 @@
+import type { DrillStep } from './drillRules';
 import type { JobPartText } from './kit';
 
 /** The texts of the big storm drill: the storm plan on the map, then the storm itself (src/i18n/water/nl-drill.ts and en-drill.ts). */
@@ -40,5 +41,23 @@ export type DrillText = JobPartText & {
     hints: { gate: string; weirs: string; pump: string; sheep: string; bagsHigh: string; bagsLeft: string; bell: string };
     works: string;
     done: string;
+    /**
+     * The first plan, step by step: a short checklist beside the map, and a bubble with an arrow on the map.
+     * `notYet`: something else was tapped (`{do}`: the step to do now, from the list); `bagHigh`: a sandbag to a door that lies
+     * high; `bagHint`: after two of those the low doors blink; `ready`: everything is set, test it.
+     */
+    guide: {
+      intro: string;
+      title: string;
+      /** The checklist beside the map: each step in a few words. */
+      list: Record<DrillStep, string>;
+      /** The bubble with the arrow above the thing to use now (very short), and above the mound for the sheep. */
+      point: Record<DrillStep, string>;
+      here: string;
+      notYet: string;
+      bagHigh: string;
+      bagHint: string;
+      ready: string;
+    };
   };
 };

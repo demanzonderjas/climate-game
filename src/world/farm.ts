@@ -126,9 +126,11 @@ const POO_SECS = 22;
 const PAIL = 3;
 /** The market stall, and its eight crates (two rows of four; see marktkraam-kisten), in the picture's 520 pixels. */
 const STALL_H = 210;
+/** A crate of the stall holds this many of its kind; when it is full, sell some before you bring more. */
+const CRATE_MAX = 9;
 /** What you really point at for each thing to do: its picture and how tall that is drawn (for how wide it is). */
 const THING: Record<string, [string, number]> = {
-  drive: ['trekker', 92], crate: ['marktkraam-kisten', STALL_H], nosale: ['marktkraam-kisten', STALL_H],
+  drive: ['trekker', 92], crate: ['marktkraam-kisten', STALL_H], stallfull: ['marktkraam-kisten', STALL_H], nosale: ['marktkraam-kisten', STALL_H],
   mill: ['molen', 270], flour: ['meel', 46], vat: ['kaasmakerij', 210], cheese: ['kaasmakerij', 210],
   heap: ['composthoop', 100], turn: ['composthoop', 100], scoop: ['composthoop', 100], slagerij: ['slagerij', BUTCHER_H],
   hok: ['eendenhok', HOK_H], hunt: ['eendenhok', HOK_H],
@@ -362,8 +364,11 @@ const fresh = (def: FarmDef): FarmSave => ({
 const inPen = (pen: Pen, x: number, y: number, pad = 0) => x > pen.x + pad && x < pen.x + pen.w - pad && y > pen.y + pad && y < pen.y + pen.h - pad;
 const somewhere = (pen: Pen, pad = 30): [number, number] => [pen.x + pad + Math.random() * (pen.w - pad * 2), pen.y + pad + Math.random() * (pen.h - pad * 2)];
 const tagOf = (what: string) => `farm:-1:${what}`;
-/** Ops you can do from the tractor seat; anything else and you climb off first. */
-const SEATED = new Set(['park', 'putback', 'plough', 'sow', 'water', 'fill', 'pick', 'crate', 'packet', 'mill', 'flour', 'spread', 'scoop', 'free', 'egg', 'shoo', 'bread', 'bake', 'heap', 'scrap', 'turn', 'ladybugs']);
+/**
+ * Ops you can do from the tractor seat; anything else and you climb off first. The ones that only say
+ * why something can't be done yet (full hands, hard earth, no can, ...) keep you on the seat too.
+ */
+const SEATED = new Set(['full', 'hard', 'nosale', 'stallfull', 'needbucket', 'needcan', 'park', 'putback', 'plough', 'sow', 'water', 'fill', 'pick', 'crate', 'packet', 'mill', 'flour', 'spread', 'scoop', 'free', 'egg', 'shoo', 'bread', 'bake', 'heap', 'scrap', 'turn', 'ladybugs']);
 
 export class FarmEngine extends IsleEngine {
   private fd: FarmDef;
@@ -391,7 +396,6 @@ export class FarmEngine extends IsleEngine {
   private nextBird = 25;
   /** Seconds until an animal near you calls again (see barnyard). */
   private nextCall = 8;
-  private hardTold = -99;
   private nextPuff = 0;
   private sails = 0;
   private grinding = -9;
@@ -629,7 +633,8 @@ export class FarmEngine extends IsleEngine {
 
   protected override isTool(item: Carry): boolean {
     // The compost bucket, empty or full: the compost job's own arrow fetches it when it is needed.
-    return this.isBucket(item) || this.isPail(item) || (item.kind === 'thing' && item.tag === tagOf('barrow')) || super.isTool(item);
+    // A bag of seeds you put down is the same: no arrow to it unless a job wants seeds.
+    return this.isBucket(item) || this.isPail(item) || this.idOf(item).startsWith('packet-') || (item.kind === 'thing' && item.tag === tagOf('barrow')) || super.isTool(item);
   }
 
   // ---------- the wheelbarrow ----------
@@ -682,6 +687,34 @@ export class FarmEngine extends IsleEngine {
     this.barrowLoad().push(item);
     this.flights.push({ t0: this.time, dur: 0.45, from, to: () => { const b = this.barrowAt() ?? from; return { x: b.x, y: b.y - 40 }; }, item: item as Held, scale: 0.6 });
     play('thud', { vol: 0.5, at: 0.4 });
+    this.save();
+  }
+
+  /** The wheelbarrow is tipped out: what is in it lands on the ground in front of it, side by side, to pick up again. */
+  private tipOut() {
+    const load = this.barrowLoad();
+    const b = this.barrowAt();
+    if (!load.length || !b) return;
+    // In a row beside the wheelbarrow, going away from you (ahead of it when you face sideways), never on you.
+    const facing = this.p.facing === 'side' ? (this.p.flip ? -1 : 1) : 0;
+    const row = (dir: number, dy = 0) => {
+      const x0 = dir === facing ? b.x + dir * 52 : this.p.x + dir * 70;
+      return [0, 1, 2].map((k) => ({ x: x0 + dir * k * 36, y: b.y + 14 + dy + (k % 2) * 8 }));
+    };
+    const rows = (facing ? [facing, -facing] : [1, -1]).flatMap((dir) => [row(dir), row(dir, 50), row(dir, -40)]);
+    // Not in a wall, and not behind a building or a tree, where you could not see it.
+    const solids = this.solids();
+    const covers = this.covers(solids);
+    const before = (q: { x: number; y: number }) => solids.some((o) => o.y > q.y - 4 && o.y - q.y < 110 && Math.abs(o.x - q.x) < 60);
+    const free = (q: { x: number; y: number }) => this.walkable(q.x, q.y) && !this.covered(q.x, q.y, covers) && !before(q);
+    const spots = rows.find((r) => r.slice(0, load.length).every(free)) ?? rows[0];
+    load.splice(0).forEach((item, k) => {
+      const { x, y } = spots[k] ?? spots[0];
+      const at = this.layDown(item, x, y);
+      this.flights.push({ t0: this.time, dur: 0.42, from: { x: b.x, y: b.y - 40 }, to: () => ({ x: at.x, y: at.y - 10 }), item: item as Held, scale: 0.8 });
+    });
+    this.hopAt = this.time;
+    play('thud', { vol: 0.6, at: 0.35 });
     this.save();
   }
 
@@ -796,6 +829,19 @@ export class FarmEngine extends IsleEngine {
     const per = kinds.length > CRATE_ORDER.length ? 2 : 3;
     kinds.forEach(([art, n], k) => crates[CRATE_ORDER[k % CRATE_ORDER.length]].push(...Array(Math.min(per, n)).fill(art)));
     return crates;
+  }
+
+  /** The crate for this kind of food is full: no more of it fits in the stall until some is sold. */
+  private crateFull(art: string): boolean {
+    return (this.f.stock[art === 'ei-los' ? 'ei' : art] ?? 0) >= CRATE_MAX;
+  }
+
+  /** Say that there is no more room in the stall for this kind of food, by name. */
+  private stallFull(art: string) {
+    const name = this.ft.market.names[art === 'ei-los' ? 'ei' : art]?.[1];
+    this.poked.set('stall', { t0: this.time, how: 'shake' });
+    play('thud', { vol: 0.4 });
+    this.hint(name ? fmt(this.ft.hints.stallFull ?? '', { thing: name }) : this.ft.hints.stallFullAny ?? '');
   }
 
   /** The kinds of food in the stall, in the order they get their crates: only what you brought. */
@@ -971,11 +1017,6 @@ export class FarmEngine extends IsleEngine {
         Object.assign(b, { soil: 0, water: 0, bare: 0 });
         const [bx, by] = fd.beds[i];
         this.burst(bx, by - 6, 8, '#c2a77a');
-        // Say it once in a while, so a hard bed is not a surprise later.
-        if (t - this.hardTold > 60) {
-          this.hardTold = t;
-          this.note(this.ft.hints.wentHard ?? '');
-        }
         this.save();
       });
     }
@@ -2165,6 +2206,33 @@ export class FarmEngine extends IsleEngine {
     return super.idleTool();
   }
 
+  /** How often hard earth was tapped since its line last showed: the line comes back every few taps. */
+  private hardTaps = 0;
+
+  /** A bag of seeds you click: walk round to the front of the cart, under that bag, not into the cart. */
+  protected override standFor(a: Inter): [number, number] | null {
+    if (a.isle?.op !== 'packet' || !a.isle.id) return null;
+    const [cx, cy] = this.fd.seeds;
+    const [bx] = this.packetAt(this.fd.crops.indexOf(a.isle.id));
+    return [Math.max(cx - 80, Math.min(cx + 60, bx)), cy + 36];
+  }
+
+  /**
+   * A tap on a hard, unploughed bed: the earth answers with a dull thud and a puff of dust every time,
+   * and says why (and what to do) on the first tap and then at least once in every few.
+   */
+  protected override tapGround(x: number, y: number) {
+    if (this.driving) return;
+    const i = this.fd.beds.findIndex(([bx, by]) => Math.abs(x - bx) < BED.w / 2 && Math.abs(y - by) < BED.h / 2);
+    const b = this.f.beds[i];
+    if (!b || b.soil !== 0 || b.crop) return;
+    play('thud', { vol: 0.5 });
+    this.burst(x, y, 5, '#c2a77a');
+    if (this.hardTaps++ % 3) return;
+    const H = this.ft.hints;
+    this.hint((this.task() === 'plough' && !this.f.key ? H.hardNoKey : H.hardGround) ?? '');
+  }
+
   // ---------- what can be done ----------
 
   protected override offers(offer: Offer, at: { x: number; y: number } = this.p) {
@@ -2246,16 +2314,23 @@ export class FarmEngine extends IsleEngine {
       // The bags on the cart: take one straight off it (with another bag in your hands, you swap).
       // You take a bag from the front of the cart: standing behind it or beside it, no bag button stays up.
       // (The mouse can still point at any bag from anywhere.)
-      const behind = at === this.p && (at.y < fd.seeds[1] - 10 || Math.abs(at.x - fd.seeds[0]) > CART_H * 0.55);
+      // A bag you clicked is handed to you wherever you end up by the cart, also beside or behind it.
+      const asked = this.want?.includes('|packet|') ?? false;
+      // With a bag in your hands, just standing by the cart offers no other bag: you swap only by
+      // pointing at (or clicking) the bag you want, so walking past with your seeds lights nothing up.
+      const behind = at === this.p && !asked && (!!hold?.startsWith('packet-') || at.y < fd.seeds[1] - 10 || Math.abs(at.x - fd.seeds[0]) > CART_H * 0.55);
       fd.crops.forEach((crop, k) => {
         if (hold === `packet-${crop}` || behind) return;
         const [x, y] = this.packetAt(k);
-        (busy && !hold?.startsWith('packet-') ? hands : isle)(x, y, 150, 'packet', fmt(L.packet, { crop: this.ft.crops[crop] }), `zaad-${crop}`, BAG_H, { id: crop });
+        // A bag on a higher shelf is higher up, not further away: it is in reach as far from the cart as the front ones.
+        const reach = 150 + Math.max(0, this.packetAt(0)[1] - y);
+        (busy && !hold?.startsWith('packet-') ? hands : isle)(x, y, reach, 'packet', fmt(L.packet, { crop: this.ft.crops[crop] }), `zaad-${crop}`, BAG_H, { id: crop });
       });
       if (hold?.startsWith('packet-')) {
         f.beds.forEach((b, i) => b.soil > 0 && !b.crop && isle(...bed(i), 'sow', L.sow, `zaad-${hold.slice(7)}`, 30, { i, done: SEEDS - this.seedLeftNow(), of: SEEDS }));
-        // A bed gone hard again: you only find out when you try to sow in it.
-        f.beds.forEach((b, i) => b.soil === 0 && !b.crop && this.reachedTask('harvest') && isle(...bed(i), 'hard', L.sow, `zaad-${hold.slice(7)}`, 30, { i }));
+        // A bed gone hard again: you only find out when you try to sow in it. (On the tractor you just
+        // drive over it: that ploughs it, and you stay on.)
+        if (!this.driving) f.beds.forEach((b, i) => b.soil === 0 && !b.crop && this.reachedTask('harvest') && isle(...bed(i), 'hard', L.sow, `zaad-${hold.slice(7)}`, 30, { i }));
       }
       const can = hold?.startsWith('can-') ? Number(hold.split('-')[1]) : 0;
       // The barrel fills the can you bring; without the can, it tells you to fetch it.
@@ -2330,13 +2405,18 @@ export class FarmEngine extends IsleEngine {
     // Something in your hands and the wheelbarrow standing about with room in it: drop it in.
     const lyingBarrow = this.barrowLying();
     if (lyingBarrow && this.barrowFits(this.s.carry) && this.s.carry?.kind === 'thing') isle(lyingBarrow.x, lyingBarrow.y, 60, 'tobarrow', L.tobarrow ?? '', this.s.carry.art, 50);
+    // Standing still with a loaded wheelbarrow: tip it out on the ground (when nothing else is right here to do).
+    const tip = this.barrowLoad()[0];
+    if (hold === 'barrow' && tip?.kind === 'thing' && !this.p.moving) offer('isle', this.p.x, this.p.y, 1, { isle: { op: 'tipout', job: this.active(), label: L.tipout ?? '', art: tip.art, tall: 40 } });
     // The wheelbarrow at the stall: everything in it that is for sale goes into the crates at once.
     const forSale = this.barrowLoad().filter((c) => this.sellableId(this.idOf(c)));
     if (hold === 'barrow' && forSale.length && forSale[0].kind === 'thing') isle(fd.stall[0], fd.stall[1], 110, 'unload', L.unload ?? '', forSale[0].art, STALL_H);
     const sellable = hold === 'egg' || hold === 'bread' || hold === 'cheese' || (hold === 'meat' && this.extraMeat()) || hold?.startsWith('fruit-') || (hold?.startsWith('crop-') && hold !== 'crop-schoof');
     if (sellable) {
       const art = this.s.carry?.kind === 'thing' ? this.s.carry.art : 'kist';
-      isle(fd.stall[0], fd.stall[1], 110, 'crate', L.crate, art, STALL_H);
+      // Its crate full already: you only find out there, and it stays in your hands.
+      const full = hold !== 'meat' && this.crateFull(art);
+      isle(fd.stall[0], fd.stall[1], 110, full ? 'stallfull' : 'crate', L.crate, art, STALL_H, full ? { id: art } : {});
     }
 
     // Something that is not for sale, brought to the stall: it says where it should go instead.
@@ -2377,7 +2457,7 @@ export class FarmEngine extends IsleEngine {
     this.duckOffers(isle);
 
     // The slaughterhouse and the butcher's.
-    this.butcherOffers(isle, hands);
+    this.butcherOffers(isle, hands, offer);
 
     // The market stall.
     if (this.reachedTask('market')) {
@@ -2508,9 +2588,8 @@ export class FarmEngine extends IsleEngine {
         this.face(x, y);
         // The earth is as hard as stone.
         play('thud', { vol: 0.6 });
-        play('hmm', { at: 0.15 });
         this.burst(x, y - 6, 6, '#c2a77a');
-        this.note(this.ft.hints.hardAgain ?? '');
+        this.hint(this.ft.hints.hardAgain ?? '');
         return;
       }
       case 'sow': {
@@ -2548,11 +2627,25 @@ export class FarmEngine extends IsleEngine {
         });
         return;
       }
+      case 'tipout':
+        return this.tipOut();
       case 'unload': {
         // Everything for sale into the crate of its kind, one after another; each counts as if carried there.
+        // What has no room in its crate stays in the wheelbarrow.
         this.face(fd.stall[0], fd.stall[1]);
         const load = this.barrowLoad();
-        const sold = load.filter((c) => this.sellableId(this.idOf(c)));
+        const forSale = load.filter((c) => this.sellableId(this.idOf(c)));
+        const added: Record<string, number> = {};
+        const sold = forSale.filter((c) => {
+          if (c.kind !== 'thing') return true;
+          const art = c.art === 'ei-los' ? 'ei' : c.art;
+          if ((f.stock[art] ?? 0) + (added[art] ?? 0) >= CRATE_MAX) return false;
+          added[art] = (added[art] ?? 0) + (c.n ?? 1);
+          return true;
+        });
+        const kept = forSale.find((c) => !sold.includes(c));
+        if (kept?.kind === 'thing') this.stallFull(kept.art);
+        if (!sold.length) return;
         f.barrow = load.filter((c) => !sold.includes(c));
         const from = this.barrowAt() ?? { x: this.p.x, y: this.p.y };
         let counted = false;
@@ -2837,6 +2930,10 @@ export class FarmEngine extends IsleEngine {
         this.take('bread', 'brood', x - 16, y - 34);
         return;
       }
+      case 'stallfull': {
+        this.face(fd.stall[0], fd.stall[1]);
+        return this.stallFull(act.id ?? '');
+      }
       case 'crate': {
         // A crate of meat from the slaughterhouse: every piece goes into the stall.
         if (this.holding() === 'meat' && f.meat) {
@@ -2941,6 +3038,11 @@ export class FarmEngine extends IsleEngine {
   }
 
   // ---------- where to go ----------
+
+  /** The farm jobs get the see-through hand too (engine.ts demo()). */
+  protected override showsHow(): boolean {
+    return true;
+  }
 
   protected override target(): { x: number; y: number; h: number; wide?: boolean } | null {
     const task = this.task();
@@ -4182,11 +4284,6 @@ export class FarmEngine extends IsleEngine {
     return b === 'pig' ? this.pigs : b === 'hen' ? this.hens : this.grazing;
   }
 
-  private penGate(b: Beast): [number, number] {
-    const pen = this.beastPen(b);
-    return pen.gate ?? [pen.x + pen.w / 2, pen.y + pen.h];
-  }
-
   private slaughterDoor(): [number, number] {
     const [x, y] = this.fd.slaughter ?? [0, 0];
     return [x + DOOR[0] * SLAUGHTER_H, y - DOOR[1] * SLAUGHTER_H];
@@ -4745,7 +4842,7 @@ export class FarmEngine extends IsleEngine {
     }
   }
 
-  private butcherOffers(isle: Spot, hands: Spot) {
+  private butcherOffers(isle: Spot, hands: Spot, offer: Offer) {
     const fd = this.fd;
     if (!fd.slaughter || !fd.butcher || this.inside) return;
     const L = this.ft.labels;
@@ -4783,8 +4880,9 @@ export class FarmEngine extends IsleEngine {
     if (led) {
       const [dx, dy] = this.slaughterDoor();
       isle(dx, dy + 40, 120, 'slaughter', L.slaughter ?? '', BEAST_ART[led.beast], BEAST_H[led.beast]);
-      const [gx, gy] = this.penGate(led.beast);
-      isle(gx, gy, 70, 'unlead', L.unlead ?? '', BEAST_ART[led.beast], BEAST_H[led.beast]);
+      // Not for the slaughterhouse after all? Put it back, wherever you are (like getting off the
+      // tractor): it goes back into its pen. Near the slaughterhouse door that door goes first.
+      if (!this.p.moving) offer('isle', this.p.x, this.p.y, 1, { isle: { op: 'unlead', job: this.active(), label: L.putBack, art: BEAST_ART[led.beast], tall: BEAST_H[led.beast] } });
       return;
     }
     // Press the animal itself (you go into its pen through the gate): this one comes along.

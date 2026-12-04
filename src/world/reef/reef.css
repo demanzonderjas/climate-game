@@ -1,0 +1,467 @@
+/* ---------- The Koraalzee's dive view (ReefDive.tsx): the sea fills the screen, the air and the slate sit on top ---------- */
+.dive {
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  overflow: hidden;
+  background: #2a9fc4;
+  font-size: clamp(16px, 2.4vmin, 24px);
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: none;
+}
+.dive__sea {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  cursor: crosshair;
+}
+.dive__top {
+  position: absolute;
+  top: calc(env(safe-area-inset-top) + 12px);
+  left: 16px;
+  right: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  pointer-events: none;
+}
+.dive__top > * {
+  pointer-events: auto;
+}
+/* The air: a bar of bubbles that empties. Red and pulsing when it runs low. */
+.dive__air {
+  position: relative;
+  width: min(340px, 50vw);
+  height: 1.6em;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.35);
+  box-shadow: 0 0 0 3px #1f3350;
+  overflow: hidden;
+}
+.dive__air > span {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  padding-left: 0.7em;
+  font-family: var(--display);
+  font-weight: 700;
+  font-size: 0.8em;
+  color: #1f3350;
+}
+.dive__air > i {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: radial-gradient(circle at 30% 40%, rgba(255, 255, 255, 0.7) 0 3px, transparent 4px) 0 0 / 18px 18px, #7fe0ff;
+  transition: width 0.2s linear;
+}
+.dive__air.is-low > i {
+  background-color: #ff8a6b;
+  animation: dive-low 0.8s ease-in-out infinite alternate;
+}
+@keyframes dive-low {
+  to {
+    opacity: 0.55;
+  }
+}
+.dive__say {
+  position: absolute;
+  top: calc(env(safe-area-inset-top) + 64px);
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(720px, calc(100% - 32px));
+  margin: 0;
+  pointer-events: none;
+  text-align: center;
+}
+/* Lani's slate: one row per kind of animal, a tally mark for each one counted (every fifth crosses the four). */
+.dive__slate {
+  position: absolute;
+  left: 16px;
+  bottom: calc(env(safe-area-inset-bottom) + 16px);
+  width: clamp(220px, 30vmin, 320px);
+  padding: 0.6em 0.8em 0.7em;
+  border-radius: 18px;
+  background: #fbfdff;
+  box-shadow: 0 0 0 4px #1f3350, 0 8px 0 4px rgba(31, 51, 80, 0.25);
+  color: #1f3350;
+  pointer-events: none;
+}
+.dive__slate h3 {
+  margin: 0 0 0.3em;
+  font-family: var(--display);
+  font-size: 1em;
+}
+.dive__row {
+  display: flex;
+  align-items: center;
+  gap: 0.5em;
+  height: 2.2em;
+}
+.dive__row img {
+  width: 2.4em;
+  height: 2em;
+  object-fit: contain;
+}
+.dive__row b {
+  margin-left: auto;
+  font-family: var(--display);
+  font-size: 1.2em;
+}
+.dive__tally {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.22em;
+  height: 1.5em;
+}
+.dive__tally i {
+  display: block;
+  width: 3px;
+  height: 1.4em;
+  border-radius: 2px;
+  background: #1f3350;
+}
+/* The fifth mark crosses the four before it, and leaves a gap after the group. */
+.dive__tally i.is-five {
+  width: 3px;
+  margin-left: -2.1em;
+  margin-right: 0.7em;
+  height: 1.9em;
+  transform: rotate(62deg);
+}
+/* The card of an animal found on the trail. */
+.dive__card {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  z-index: 4;
+  transform: translate(-50%, -50%);
+  width: min(460px, calc(100% - 40px));
+  padding: 1em 1.2em 1.2em;
+  border-radius: 26px;
+  background: #fffaf0;
+  box-shadow: 0 0 0 5px #1f3350, 0 12px 0 5px rgba(31, 51, 80, 0.3);
+  color: #1f3350;
+  text-align: center;
+  animation: dive-card 0.4s cubic-bezier(0.3, 1.5, 0.6, 1);
+}
+@keyframes dive-card {
+  from {
+    transform: translate(-50%, -50%) scale(0.6);
+    opacity: 0;
+  }
+}
+.dive__card img {
+  width: 60%;
+  max-height: 32vh;
+  object-fit: contain;
+}
+.dive__card h2 {
+  margin: 0.2em 0;
+  font-family: var(--display);
+}
+.dive__card p {
+  margin: 0 0 0.9em;
+  line-height: 1.35;
+}
+.dive__debug {
+  position: absolute;
+  right: 16px;
+  bottom: 16px;
+}
+
+/* ---------- Cutting an animal out of a net (CutFree.tsx) ---------- */
+.cut {
+  background:
+    radial-gradient(circle at 20% 80%, rgba(255, 255, 255, 0.35) 0 3px, transparent 4px) 0 0 / 46px 46px,
+    linear-gradient(#bfe7f6 0 30%, #f6e6be 30%, #ead19b);
+}
+.cut--under {
+  z-index: 40;
+  background: linear-gradient(#56c3df, #2a8fb8);
+}
+.cut__frame {
+  position: relative;
+  flex: 0 0 auto;
+  /* Square, always: the strands and the scissors are laid out in its own units, the same both ways. */
+  width: min(92vw, 100vh - 210px, 720px);
+  aspect-ratio: 1;
+}
+.cut__animal {
+  position: absolute;
+  inset: 16%;
+  width: 68%;
+  height: 68%;
+  object-fit: contain;
+  pointer-events: none;
+}
+.cut__frame.is-free .cut__animal {
+  animation: cut-free 1.4s ease-in 0.3s forwards;
+}
+@keyframes cut-free {
+  20% {
+    transform: rotate(-6deg) scale(1.05);
+  }
+  40% {
+    transform: rotate(6deg) scale(1.05);
+  }
+  to {
+    transform: translate(60%, 10%) scale(0.6);
+    opacity: 0;
+  }
+}
+.cut__net {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.cut__frame {
+  touch-action: none;
+}
+.cut__edge {
+  stroke: #1f3350;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+  stroke-width: 12px;
+  transition: stroke-width 0.12s;
+}
+.cut__rope {
+  stroke: #3aa36b;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+  stroke-width: 7px;
+  stroke-dasharray: 9 3;
+  transition: stroke 0.12s, stroke-width 0.12s;
+}
+/* The strands the blades would cut now. */
+.cut__strand.is-aim .cut__rope {
+  stroke: #ffd23f;
+  stroke-width: 9px;
+}
+.cut__strand.is-aim .cut__edge {
+  stroke-width: 14px;
+}
+.cut__aim {
+  fill: rgba(255, 255, 255, 0.35);
+  stroke: #fff;
+  stroke-width: 2px;
+  vector-effect: non-scaling-stroke;
+}
+.cut__aim.is-on {
+  fill: rgba(255, 210, 63, 0.5);
+}
+/* A cut end springs back toward where it is tied, swings and fades. */
+.cut__end {
+  transform-box: view-box;
+  animation: cut-end 1.1s cubic-bezier(0.3, 1.6, 0.5, 1) forwards;
+}
+.cut__end--b {
+  animation-name: cut-end-b;
+}
+@keyframes cut-end {
+  30% {
+    transform: rotate(14deg) scale(0.9);
+    opacity: 1;
+  }
+  to {
+    transform: rotate(9deg) scale(0.78);
+    opacity: 0;
+  }
+}
+@keyframes cut-end-b {
+  30% {
+    transform: rotate(-14deg) scale(0.9);
+    opacity: 1;
+  }
+  to {
+    transform: rotate(-9deg) scale(0.78);
+    opacity: 0;
+  }
+}
+/* The animal tugs at the net with every snip. */
+.cut__animal.is-tug {
+  animation: cut-tug 0.45s ease-out;
+}
+@keyframes cut-tug {
+  30% {
+    transform: rotate(-4deg) scale(1.03);
+  }
+  65% {
+    transform: rotate(3deg);
+  }
+}
+/* Bits of rope fly off where the blades meet. */
+.cut__bits {
+  position: absolute;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+.cut__bits i {
+  position: absolute;
+  left: -5px;
+  top: -2px;
+  width: 10px;
+  height: 4px;
+  border-radius: 2px;
+  background: #3aa36b;
+  box-shadow: 0 0 0 1.5px #1f3350;
+  animation: cut-bit 0.55s ease-out forwards;
+}
+@keyframes cut-bit {
+  from {
+    transform: rotate(var(--a)) translateX(4px);
+    opacity: 1;
+  }
+  to {
+    transform: rotate(var(--a)) translateX(46px) rotate(90deg);
+    opacity: 0;
+  }
+}
+/* The scissors: two halves turning round the screw. */
+.cut__shears {
+  position: absolute;
+  cursor: grab;
+  touch-action: none;
+  transition: transform 0.12s ease-out;
+  filter: drop-shadow(0 6px 4px rgba(31, 51, 80, 0.25));
+  animation: cut-nudge 0.5s ease-out;
+}
+.cut__shears.is-held {
+  cursor: grabbing;
+  filter: drop-shadow(0 16px 10px rgba(31, 51, 80, 0.3));
+  animation: none;
+  z-index: 2;
+}
+.cut__shears.is-rest {
+  animation: cut-bob 1.6s ease-in-out infinite;
+}
+.cut__shears.is-blunt {
+  filter: grayscale(0.8) drop-shadow(0 6px 4px rgba(31, 51, 80, 0.25));
+  opacity: 0.7;
+  cursor: default;
+}
+@keyframes cut-bob {
+  50% {
+    translate: 0 -6%;
+  }
+}
+@keyframes cut-nudge {
+  25% {
+    translate: -2% 0;
+  }
+  50% {
+    translate: 2% 0;
+  }
+  75% {
+    translate: -1% 0;
+  }
+}
+.cut__blade {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  transform-origin: var(--pivot);
+  /* Opening is slow, shutting is a snap. */
+  transition: transform 0.06s ease-in;
+}
+.cut__shears.is-held .cut__blade {
+  transition: transform 0.18s cubic-bezier(0.3, 1.5, 0.5, 1);
+}
+.cut__blade--top {
+  transform: rotate(calc(-1 * var(--open)));
+  z-index: 1;
+}
+.cut__blade--bottom {
+  transform: rotate(var(--open)) scaleY(-1);
+}
+/* How many snips the scissors have left. */
+.cut__snips {
+  display: flex;
+  gap: 6px;
+  min-height: 28px;
+}
+.cut__snip {
+  width: 52px;
+  transition: opacity 0.3s, filter 0.3s;
+}
+.cut__snip.is-used {
+  opacity: 0.3;
+  filter: grayscale(1);
+}
+
+/* ---------- The harbour scales (NetScale.tsx) ---------- */
+.ns__frame {
+  position: relative;
+  flex: 0 1 auto;
+  height: min(56vh, 90vw);
+  aspect-ratio: 1;
+  margin-bottom: 9vh;
+}
+.ns__scale,
+.ns__dial {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.ns__face {
+  fill: #ffffff;
+}
+.ns__mark {
+  stroke: #1f3350;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+.ns__mark.is-big {
+  stroke-width: 4;
+}
+.ns__num {
+  fill: #1f3350;
+  font-family: var(--display);
+  font-size: 20px;
+  font-weight: 700;
+  text-anchor: middle;
+}
+.ns__unit {
+  fill: #6b7a90;
+  font-family: var(--display);
+  font-size: 15px;
+  text-anchor: middle;
+}
+.ns__needle {
+  stroke: #e0453a;
+  stroke-width: 5;
+  stroke-linecap: round;
+}
+.ns__pin {
+  fill: #1f3350;
+}
+/* The net hangs from the hook, swaying a little. */
+.ns__net {
+  position: absolute;
+  width: 34%;
+  transform: translate(-50%, -12%);
+  transform-origin: 50% 0;
+  animation: ns-sway 2.4s ease-in-out infinite alternate;
+}
+.ns__net img {
+  width: 100%;
+}
+@keyframes ns-sway {
+  from {
+    transform: translate(-50%, -12%) rotate(-4deg);
+  }
+  to {
+    transform: translate(-50%, -12%) rotate(4deg);
+  }
+}

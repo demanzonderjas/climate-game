@@ -19,7 +19,7 @@ import './race.css';
 //           the story of the Elfstedentocht.
 //   race    seen from above, the camera following you. Drag (or hold a finger) where you want to go;
 //           the kid pushes off by itself. Things picked up go in the round slot bottom left: tap it
-//           (or the space bar) to use them.
+//           (or the space bar) to use them; a snowball can also go backwards (the small button, or B).
 //   result  the order on the podium, your time, the cup when you win, and Olaf cheering you on.
 
 /** One race finished during this visit. */
@@ -210,7 +210,7 @@ export function Race({ race: startRace, health, look: lookProp, best, story, onD
   const wrapRef = useRef<HTMLDivElement>(null);
   const phaseRef = useRef<Phase>('intro');
   phaseRef.current = phase;
-  const input = useRef({ use: false });
+  const input = useRef({ use: false, back: false });
   const steer = useRef<{ id: number; x: number; y: number } | null>(null);
   const keys = useRef(new Set<string>());
   const cam = useRef({ x: 0, y: 0, z: 1, ready: false });
@@ -284,8 +284,9 @@ export function Race({ race: startRace, health, look: lookProp, best, story, onD
         acc += dt;
         let n = 0;
         while (acc >= DT && n < 6) {
-          step(st, { steer: steerAngle(), use: input.current.use }, DT);
+          step(st, { steer: steerAngle(), use: input.current.use, back: input.current.back }, DT);
           input.current.use = false;
+          input.current.back = false;
           acc -= DT;
           n++;
         }
@@ -647,7 +648,7 @@ export function Race({ race: startRace, health, look: lookProp, best, story, onD
       const colour = COLOUR[st.racers[ball.owner].kind];
       // A trail of snow puffs in the thrower's colour, back towards whoever threw it.
       for (let d = 30; d <= 180; d += 30) {
-        const p = pointAt(tr, ball.s - d, ball.off);
+        const p = pointAt(tr, ball.s + (ball.back ? d : -d), ball.off);
         ctx.globalAlpha = 0.55 * (1 - d / 200);
         ctx.fillStyle = colour;
         ctx.beginPath();
@@ -880,6 +881,10 @@ export function Race({ race: startRace, health, look: lookProp, best, story, onD
       if (key === ' ' || key === 'Enter' || key === 'x' || key === 'Shift') {
         if (!e.repeat) input.current.use = true;
         e.preventDefault();
+      } else if (key === 'b' || key === 'z') {
+        // A snowball backwards, at whoever is behind you.
+        if (!e.repeat) input.current.back = true;
+        e.preventDefault();
       } else if (key.startsWith('Arrow') || 'wasd'.includes(key)) {
         keys.current.add(key);
         e.preventDefault();
@@ -973,6 +978,23 @@ export function Race({ race: startRace, health, look: lookProp, best, story, onD
           >
             {hud.item && <Art id={ITEM_ART[hud.item]} label={tx.items[hud.item]} />}
           </button>
+          {/* With a snowball: a second, smaller button throws it backwards, at whoever is behind you. */}
+          {hud.item === 'ball' && (
+            <button
+              className="race__back"
+              onPointerDown={(e) => {
+                e.stopPropagation();
+                input.current.back = true;
+              }}
+              aria-label={tx.throwBack}
+            >
+              <Art id="sneeuwbal" />
+              <svg viewBox="0 0 40 40" aria-hidden="true">
+                <path d="M30 8 C 38 18, 30 32, 16 30" />
+                <path d="M21 23 L 14 30 L 22 36" />
+              </svg>
+            </button>
+          )}
         </>
       )}
 
@@ -1019,21 +1041,19 @@ export function Race({ race: startRace, health, look: lookProp, best, story, onD
                 <Art id={ART[rival]} />
                 <p>{tx.rivals[cur]}</p>
               </div>
-              <ul className="race__how">
-                <li>{tx.how.steer}</li>
-                <li>{tx.how.auto}</li>
-                <li>{tx.how.items}</li>
-                <li className={lots ? 'is-bad' : ''}>{lots ? tx.thin.many : tx.thin.few}</li>
-              </ul>
-              {/* What can be in an ice block, a line each. */}
-              <ul className="race__things">
-                {(Object.keys(ITEM_ART) as Item[]).map((it) => (
-                  <li key={it}>
-                    <Art id={ITEM_ART[it]} />
-                    <span>{tx.items[it]}</span>
-                  </li>
-                ))}
-              </ul>
+              {/* What can be in an ice block: its picture, and what it does. */}
+              <div className="race__block">
+                <h3>{tx.inBlock}</h3>
+                <ul className="race__things">
+                  {(Object.keys(ITEM_ART) as Item[]).map((it) => (
+                    <li key={it}>
+                      <Art id={ITEM_ART[it]} />
+                      <span>{tx.items[it]}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+              {lots && <p className="race__thin">{tx.thin}</p>}
               <button className="btn btn--big btn--green btn--pulse" onClick={go}>
                 {tx.start}
               </button>

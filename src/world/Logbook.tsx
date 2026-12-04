@@ -6,6 +6,8 @@ import { isles as NL } from '../i18n/nl-isles';
 import { play } from '../lib/sound';
 import type { AgainSpec } from './ice';
 import { over, useDrag } from './sciDrag';
+import { mid } from './GhostHand';
+import { HintButton, carryWord, move, spot, useDemo } from './useDemo';
 
 // Noor's logbook, for the report at the end of IJseiland: fill in the blanks.
 //
@@ -56,6 +58,19 @@ export function Logbook({ spec, onDone, debug }: Props) {
     return a;
   }, [b.words, b.extra]);
 
+  // The hand shows how: a word from the scraps into its line (the gap that is asked about, else the first open one).
+  const demoFor = (k: number) => (k < 0 ? null : move(spot(`[data-word="${k}"]`), mid(rows.current[k]?.querySelector('.lb__gap')), carryWord(b.words[k])));
+  const { show, ghost } = useDemo(all ? null : 'fill', () => demoFor(hint ?? filled.findIndex((v) => !v)));
+  const hintNow = () => {
+    const k = hint ?? filled.findIndex((v) => !v);
+    if (k < 0) return;
+    play('chime');
+    setBad(false);
+    setHint(k);
+    setSay(b.hint);
+    show(demoFor(k));
+  };
+
   const put = (word: number, line: number) => {
     if (filled[line]) return;
     if (word !== line) {
@@ -69,6 +84,7 @@ export function Logbook({ spec, onDone, debug }: Props) {
       if (m.gap[line] >= HINT_AFTER) {
         setHint(line);
         setSay(b.hint);
+        show(demoFor(line));
       } else if (m.all >= FEWER_AFTER && !fewer) {
         setFewer(true);
         setSay(b.fewer);
@@ -100,9 +116,12 @@ export function Logbook({ spec, onDone, debug }: Props) {
     <div className="sci sci--camp">
       <header className="cp__head">
         <h2>{b.title}</h2>
-        <button className="icon-btn" onClick={() => onDone(all)} aria-label={b.back}>
-          ✕
-        </button>
+        <span className="ic__btns">
+          {!all && <HintButton onClick={hintNow} label={t.common.hint} />}
+          <button className="icon-btn" onClick={() => onDone(all)} aria-label={b.back}>
+            ✕
+          </button>
+        </span>
       </header>
       <p className={bad ? 'cp__say is-bad' : 'cp__say'} key={say}>
         {say}
@@ -155,6 +174,7 @@ export function Logbook({ spec, onDone, debug }: Props) {
                 className={['lb__word', drag?.item === i && drag.moved && 'is-lifted', chosen === i && 'is-chosen', hint === i && 'is-hint'].filter(Boolean).join(' ')}
                 onPointerDown={grab(i)}
                 style={{ touchAction: 'none' }}
+                data-word={i}
               >
                 {w}
               </button>
@@ -178,6 +198,7 @@ export function Logbook({ spec, onDone, debug }: Props) {
           Debug: fill in
         </button>
       )}
+      {!drag && ghost}
       {drag && drag.moved && (
         <div className="lb__word sci__ghost" style={{ left: drag.x, top: drag.y }}>
           {scraps.find((s) => s.i === drag.item)?.w}

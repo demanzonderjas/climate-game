@@ -51,7 +51,8 @@ export const LITTER: { id: string; item: ItemId; bin: BinId; x: number; y: numbe
   { id: 'l9', item: 'envelope', bin: 'paper', x: 430, y: 570 },
   { id: 'l10', item: 'mug', bin: 'rest', x: 850, y: 300 },
   { id: 'l11', item: 'eggshell', bin: 'gft', x: 1600, y: 700 },
-  { id: 'l12', item: 'toothbrush', bin: 'rest', x: 1180, y: 990 },
+  // Nearest to where you start, and within sight of its bin: the first thing you sort.
+  { id: 'l12', item: 'toothbrush', bin: 'rest', x: 945, y: 990 },
 ];
 
 /**

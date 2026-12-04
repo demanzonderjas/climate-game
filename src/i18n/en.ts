@@ -25,6 +25,10 @@ export const en: Strings = {
     soundOff: 'Sound off',
     zoomIn: 'Zoom in',
     zoomOut: 'Zoom out',
+    /** On a phone: the button that holds the map, sound, zoom and the rest. */
+    menu: 'Menu',
+    /** The yellow ? on a game: says what to do and shows how. */
+    hint: 'Show me how',
     info: 'Info',
     stop: 'Stop',
     correct: 'Well done!',
@@ -157,6 +161,14 @@ export const en: Strings = {
       animal: ['{animal} is happy to see you!', '{animal} likes it here.', 'You and {animal} are friends!', '{animal} looks at you happily.', '{animal} wants another pat!', 'How sweet! {animal} trusts you.'],
       things: {
         done: ['You are already done here. Well done!', 'Everything is finished here. Great job, {name}!'],
+        proefhut: ['This is the experiment hut. Here you do tests with ice and snow.', 'In the experiment hut you find out how ice melts.'],
+        ijsgrot: ['A cave made of ice! The ice is blue in here.', 'Can you hear it drip? The ice is melting.'],
+        fotobord: ['Photos of the ice go on this board.', 'Photos from long ago and now. Can you see the difference?'],
+        meetbord: ['The ice measurements hang on this board.', 'Here you can see how much ice has melted.'],
+        radiopost: ['With the radio you talk to the other islands.', 'Hello, hello! Can anyone hear me?'],
+        'paneel-ijs': ['In summer the sun never sets here. This panel makes power day and night!', 'In winter it stays dark for months. Then the wind turbines do the work.', 'Snow reflects sunlight, so the panel catches even more light.', 'Solar panels love the cold. They work better in the cold than in the heat!'],
+        ijsboor: ['With this drill you get ice out of the glacier.', 'An ice drill drills very deep.'],
+        vriezer: ['The freezer keeps the ice cores cold.', 'Brrr, the freezer is ice cold!'],
         rainbow: ['This island is all clean! Well done, {name}!', 'You made this island healthy. That is why there is a rainbow!'],
         tree: ['Rustle rustle! Some leaves fall down.', 'A tree makes the air clean.', 'Birds live in trees.'],
         'g-pine': ['A pine tree stays green in winter.', 'Mmm, that smells like pine needles!'],
@@ -231,6 +243,7 @@ export const en: Strings = {
         poldermolen: ['This mill pumps the water out of the low land.', 'Without the mill the land would fill up.'],
         knotwilg: ['A pollard willow. It likes standing with its feet in the water.', 'Willows drink a lot of water. Handy along the ditch!'],
         riet: ['Reeds grow where it’s wet.', 'Birds hide in the reeds.'],
+        helmgras: ['Marram grass! Its long roots hold the sand in place.', 'Where marram grass grows, the dune does not blow away.', 'A dune with marram grass keeps the sea out in a storm.'],
         'peil-laag': ['The water is low. It has been dry for a long time.'],
         'peil-gewoon': ['The water is normal. Nothing the matter.'],
         'peil-hoog': ['The water is high! It has rained a lot.'],
@@ -437,12 +450,12 @@ export const en: Strings = {
       intro: [
         'Look, you got a climate point! You get one for every good deed.',
         'With points you can buy fun things from Grandma Tine. Her shop is by the pond.',
-        'Flowers for the island. Or a new cap!',
+        'Plants for the island. Or a new cap!',
       ],
       have: 'You have',
       earn: 'Every good deed gives points. Pick up litter or plant a tree!',
       /** The shop's menu: what the newest island brought, then a shelf per kind of thing. */
-      tabs: { fresh: 'New', flowers: 'Flowers', clothes: 'Clothes', colours: 'Colours' },
+      tabs: { fresh: 'New', flowers: 'Plants', clothes: 'Clothes', colours: 'Colours' },
       buy: 'Buy',
       poor: 'You do not have enough points yet. Do a job!',
       poorOne: 'Save up 1 more point! Do a job.',
@@ -461,6 +474,8 @@ export const en: Strings = {
       after: 'After: {job}',
       /** Said when a finished job brings new seeds to the shop. */
       unlocked: 'New at Grandma Tine\'s: {what}!',
+      /** On the screen that says an island is healthy: the next island's things are in the shop now. */
+      newIsle: 'Grandma Tine has new things from {isle}!',
       /** The surprise package: you only see what is inside after buying it. */
       surprise: {
         name: 'Surprise box',
@@ -670,6 +685,7 @@ export const en: Strings = {
         market: { name: 'Market day', how: 'Sell your vegetables to the customers at the market.' },
         truck: { name: 'The harbour', how: 'Tap the containers in the harbour. How far has our food travelled?' },
         race: { name: 'Skating race', how: 'Go to the frozen lake and race the animals.' },
+        sledrun: { name: 'Sled trail', how: 'Get on the sled by the kennel and ride the trail to the camp.' },
         snowman: { name: 'Build a snowman', how: 'Roll three snowballs by the pier and dress your snowman.' },
         lake: { name: 'Measure the ice', how: 'Drill a hole in the ice on the lake. Is it thick enough to skate on?' },
         thermo: { name: 'The thermometer', how: 'Tap the thermometer in the camp. How cold is it here?' },

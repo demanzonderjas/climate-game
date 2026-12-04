@@ -190,6 +190,9 @@ export function SeaMap({ hud, look, names, trip, onSail, onArrived, onClose, hin
               : w.locked
         }`;
 
+  // A locked island: what is still missing is said in red.
+  const locked = !trip && focus !== null && !hud.isles[focus].open;
+
   return (
     <div className="sea" onPointerDown={(e) => (finger.current = e.pointerType === 'touch')}>
       <header className="sea__head">
@@ -200,7 +203,7 @@ export function SeaMap({ hud, look, names, trip, onSail, onArrived, onClose, hin
           </button>
         )}
       </header>
-      <p className="sea__say">{say}</p>
+      <p className={locked ? 'sea__say is-bad' : 'sea__say'}>{say}</p>
       <div
         className={trip ? 'sea__map sea__map--trip' : 'sea__map'}
         style={{ width, height: map.h * u, '--u': `${u}px` } as CSSProperties}

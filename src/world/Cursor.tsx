@@ -7,14 +7,21 @@ export function Pic({ id }: { id: string }) {
   return <Art id={id} />;
 }
 
-/** What the mouse is over: the game itself, something to press, a place to type, or nothing special. */
-type Over = 'world' | 'press' | 'type' | 'plain';
+/** What the mouse is over: the game itself, something to press, a place to type, nothing special, or a screen that draws its own pointer. */
+type Over = 'world' | 'press' | 'type' | 'plain' | 'own' | 'swim';
+
+/** The cursor of a swimmer: the flippers. */
+const SWIM_ICON = 'wear-flippers';
 
 const PRESS = 'button:not(:disabled), a[href], label, select, [role="button"]';
 
 function overOf(target: EventTarget | null): Over {
   if (!(target instanceof Element)) return 'plain';
   if (target.closest('input, textarea')) return 'type';
+  // A screen that shows its own pointer (the boat hook over the branch jam).
+  if (target.closest('[data-own-cursor]')) return 'own';
+  // Under water (the Koraalzee's dive): a pair of flippers where you will swim to.
+  if (target.closest('[data-swim-cursor]')) return 'swim';
   if (target.closest(PRESS)) return 'press';
   return target.classList.contains('world__canvas') ? 'world' : 'plain';
 }
@@ -85,10 +92,10 @@ export function Cursor({ hint, scale }: { hint: Hud['cursor']; scale: number }) 
   const act = over === 'world' && hint?.mode === 'act' ? hint : null;
   const hand = over === 'press' || act !== null;
   // Over ground a click walks to: no arrow, just a pair of shoes (or what you ride) standing in the circle on the ground.
-  const walk = !hand && over === 'world' && hint?.mode === 'walk' ? hint : null;
+  const walk = !hand && over === 'world' && hint?.mode === 'walk' ? hint : over === 'swim' ? { art: SWIM_ICON } : null;
   const cls = [
     'cursor',
-    shown && over !== 'type' && 'cursor--on',
+    shown && over !== 'type' && over !== 'own' && 'cursor--on',
     down && 'cursor--down',
     flip.x && 'cursor--left',
     flip.y && 'cursor--up',

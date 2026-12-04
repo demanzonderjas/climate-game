@@ -11,6 +11,7 @@ import {
   RIVER_SPADE, RIVER_SPADE_H, RIVER_STRETCHES, RIVER_TABLE, RIVER_TABLE_H, RIVER_THINGS,
 } from './riverMap';
 import type { RiverText } from './riverText';
+import { s, W_RIVER } from './spread';
 
 // Job 6: room for the river: the sand table, the side channel, the sheep to the mound, the inlet. See docs/waterland-plan.md.
 //
@@ -53,7 +54,7 @@ const RIVER_AMBLE = 82;
 const RIVER_ROW = 36;
 const RIVER_HEEL = 48;
 /** The flock stays in the floodplain west of the path: this far it follows you. */
-const RIVER_FIELD = { x0: 505, x1: 1348, y0: 1284, y1: 1426 };
+const RIVER_FIELD = { x0: s(505), x1: s(1348), y0: s(1284), y1: W_RIVER - 69 };
 /** How long the inlet gate takes to open. */
 const RIVER_GATE_T = 0.9;
 
@@ -382,7 +383,7 @@ export class RiverEngine extends DikeEngine {
     const sv = this.riverSv;
     const busy = this.task() === 'river';
     const [tx, ty] = RIVER_TABLE;
-    this.offerIsle(offer, tx, ty, 96, 'river.table', L.table, 'zandtafel', RIVER_TABLE_H);
+    this.offerIsle(offer, tx, ty, 96, 'river.table', L.table, 'zandtafel', RIVER_TABLE_H, { pic: { art: 'zandtafel', h: RIVER_TABLE_H } });
     // The spade: to take, and to put back when the digging is done.
     const [sx, sy] = RIVER_SPADE;
     if (this.riverSpadeHome() && !this.riverChannelDug()) this.offerIsle(offer, sx, sy, 62, 'river.spade', L.spade, 'graafschep', RIVER_SPADE_H);
@@ -595,26 +596,7 @@ export class RiverEngine extends DikeEngine {
 
   protected override drawFlat(inView: (x: number, y: number, pad?: number) => boolean, pulse: number) {
     super.drawFlat(inView, pulse);
-    if (inView(RIVER_MOUND[0], RIVER_MOUND[1], 160)) this.riverDrawMound();
-    if (inView(1060, 1380, 420)) this.riverDrawChannel(pulse);
-  }
-
-  /** The mound is higher than the grass around it: a shaded foot on the near side, light on top. */
-  private riverDrawMound() {
-    const ctx = this.ctx;
-    const [x, y] = RIVER_MOUND;
-    ctx.save();
-    ctx.setLineDash([]);
-    ctx.lineCap = 'round';
-    ctx.strokeStyle = 'rgba(52,70,36,.3)';
-    ctx.lineWidth = 9;
-    ctx.beginPath();
-    ctx.ellipse(x, y + 2, 112, 50, 0, Math.PI * 0.08, Math.PI * 0.92);
-    ctx.stroke();
-    ctx.fillStyle = 'rgba(255,255,255,.2)';
-    ellipse(ctx, x - 14, y - 12, 70, 24);
-    ctx.fill();
-    ctx.restore();
+    if (inView(s(1060), s(1380), s(420))) this.riverDrawChannel(pulse);
   }
 
   private riverDrawChannel(pulse: number) {

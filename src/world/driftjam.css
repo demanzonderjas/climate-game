@@ -1,0 +1,258 @@
+/* ---------- Waterland: fishing a jam of branches out of the waterway (DriftJam.tsx) ---------- */
+.dj {
+  background: #8fd14f;
+}
+/* The waterway seen from above, as big as the screen lets it be (16:9, the picture). */
+.dj__stage {
+  position: relative;
+  flex: none;
+  width: min(100%, calc((100dvh - 190px - env(safe-area-inset-top) - env(safe-area-inset-bottom)) * 16 / 9));
+  aspect-ratio: 16 / 9;
+  background: center / cover no-repeat;
+  border: 4px solid var(--ink);
+  border-radius: 22px;
+  box-shadow: 0 7px 0 rgba(31, 51, 80, 0.3);
+  overflow: hidden;
+  touch-action: none;
+}
+/* The water standing up behind the branches, out over the grass. */
+.dj__flood {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  transition: opacity 0.8s;
+}
+.dj__flood path {
+  fill: rgba(78, 150, 214, 0.78);
+  stroke: var(--ink);
+  stroke-width: 0.35;
+  vector-effect: non-scaling-stroke;
+  transition: d 0.9s ease-out;
+}
+/* The current: light streaks drifting downstream, left to right. */
+.dj__streaks {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  transition: opacity 0.8s;
+}
+.dj__streaks.is-up {
+  right: 58%;
+}
+.dj__streaks.is-down {
+  left: 58%;
+}
+.dj__streaks i {
+  position: absolute;
+  left: 0;
+  width: 18%;
+  height: 0.5%;
+  min-height: 3px;
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.7);
+  animation: dj-flow var(--flow) linear infinite;
+}
+.dj__streaks.is-down i {
+  width: 28%;
+}
+@keyframes dj-flow {
+  from {
+    transform: translateX(-120%);
+    opacity: 0;
+  }
+  20%,
+  80% {
+    opacity: 1;
+  }
+  to {
+    transform: translateX(560%);
+    opacity: 0;
+  }
+}
+.dj__punt {
+  position: absolute;
+  transform: translate(-50%, -50%) rotate(90deg);
+  pointer-events: none;
+  filter: drop-shadow(0 4px 0 rgba(20, 40, 60, 0.25));
+  animation: dj-bob 2.6s ease-in-out infinite;
+}
+@keyframes dj-bob {
+  50% {
+    transform: translate(-50%, -46%) rotate(91deg);
+  }
+}
+/* A branch. Its picture is what you touch (the rest of its box lets the touch through). */
+.dj__stick {
+  position: absolute;
+  pointer-events: none;
+  transition-property: left, top, transform;
+  transition-timing-function: cubic-bezier(0.3, 0.7, 0.4, 1);
+}
+.dj__stick img {
+  display: block;
+  width: 100%;
+  height: auto;
+  pointer-events: auto;
+  cursor: grab;
+  filter: drop-shadow(0 2px 0 rgba(20, 60, 100, 0.35));
+  animation: dj-float 3.2s ease-in-out infinite;
+}
+.dj__stick:nth-child(odd) img {
+  animation-delay: -1.4s;
+}
+@keyframes dj-float {
+  50% {
+    translate: 0 3px;
+  }
+}
+/* Out of the water: higher, so its shadow falls further, and it sways on the hook. */
+.dj__stick.is-lift img,
+.dj__stick.is-held img {
+  cursor: grabbing;
+  filter: drop-shadow(0 14px 4px rgba(20, 40, 60, 0.3));
+  animation: dj-sway 0.9s ease-in-out infinite;
+}
+@keyframes dj-sway {
+  0%,
+  100% {
+    rotate: -3deg;
+  }
+  50% {
+    rotate: 3deg;
+  }
+}
+.dj__stick.is-swing,
+.dj__stick.is-boat {
+  pointer-events: none;
+}
+.dj__stick.is-swing img,
+.dj__stick.is-boat img {
+  pointer-events: none;
+  animation: none;
+  filter: brightness(1.25) drop-shadow(0 0 1.5px #f6e7c1) drop-shadow(0 3px 1px rgba(20, 20, 30, 0.45));
+}
+.dj__stick.is-swing {
+  transition-timing-function: cubic-bezier(0.5, -0.4, 0.5, 1);
+}
+.dj__stick.is-back img {
+  animation: dj-sink 0.5s ease-out;
+}
+@keyframes dj-sink {
+  40% {
+    scale: 0.94;
+    opacity: 0.7;
+  }
+}
+.dj__stick.is-shake img {
+  animation: dj-shake 0.45s ease-in-out;
+}
+@keyframes dj-shake {
+  20%,
+  60% {
+    translate: -5px 0;
+  }
+  40%,
+  80% {
+    translate: 5px 0;
+  }
+}
+/* What lies on top of the branch you tried: it lights up. */
+.dj__stick.is-glow img {
+  filter: drop-shadow(0 0 3px #fff) drop-shadow(0 0 7px #ffd23f) drop-shadow(0 0 2px #ffd23f);
+}
+/* Water dripping off a branch on the hook. */
+.dj__drips {
+  position: absolute;
+  left: 20%;
+  right: 20%;
+  top: 55%;
+  height: 0;
+  pointer-events: none;
+}
+.dj__drips i {
+  position: absolute;
+  top: 0;
+  width: 7px;
+  height: 10px;
+  border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%;
+  background: #7cc4f2;
+  border: 2px solid var(--ink);
+  animation: dj-drip 0.7s ease-in infinite;
+}
+.dj__drips i:nth-child(1) {
+  left: 10%;
+}
+.dj__drips i:nth-child(2) {
+  left: 48%;
+  animation-delay: -0.25s;
+}
+.dj__drips i:nth-child(3) {
+  left: 85%;
+  animation-delay: -0.5s;
+}
+@keyframes dj-drip {
+  from {
+    transform: translateY(0) scale(0.6);
+    opacity: 1;
+  }
+  to {
+    transform: translateY(46px) scale(1);
+    opacity: 0;
+  }
+}
+/* The boat hook: its hook is where your finger is. */
+.dj__hook {
+  position: absolute;
+  height: 34%;
+  width: auto;
+  transform: translate(-62%, -92%) rotate(14deg);
+  transform-origin: 62% 92%;
+  pointer-events: none;
+  z-index: 60;
+  filter: drop-shadow(0 6px 3px rgba(20, 40, 60, 0.3));
+  animation: dj-hook-in 0.25s ease-out;
+}
+/* Just the mouse: the hook hangs ready, a little lighter; over a branch that comes loose it dips, ready to pull. */
+.dj__hook.is-aim {
+  opacity: 0.85;
+  transition: rotate 0.15s, translate 0.15s;
+}
+.dj__hook.is-loose {
+  opacity: 1;
+  rotate: -10deg;
+  translate: 0 4%;
+}
+.dj__hook.is-swing {
+  transition: left 0.56s cubic-bezier(0.5, -0.4, 0.5, 1), top 0.56s cubic-bezier(0.5, -0.4, 0.5, 1);
+}
+@keyframes dj-hook-in {
+  from {
+    opacity: 0;
+    translate: 0 -30%;
+  }
+}
+/* A ring on the water where a branch came out or fell back in. */
+.dj__ring {
+  position: absolute;
+  width: 8%;
+  aspect-ratio: 2.2;
+  border: 3px solid rgba(255, 255, 255, 0.85);
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  z-index: 5;
+  animation: dj-ring 1.1s ease-out forwards;
+}
+@keyframes dj-ring {
+  from {
+    scale: 0.3;
+    opacity: 1;
+  }
+  to {
+    scale: 2.4;
+    opacity: 0;
+  }
+}

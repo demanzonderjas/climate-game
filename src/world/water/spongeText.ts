@@ -31,6 +31,29 @@ export type SpongeText = JobPartText & {
     help2: string;
     right2: string;
   };
+  /** The flower sudoku: the plant crate is filled for a place. */
+  flowers: {
+    title: string;
+    back: string;
+    done: string;
+    /** One line per level (six, see FLOWER_LEVELS): what to do, and the rule. */
+    intro: string[];
+    /** The flowers' names, by picture. */
+    names: { 'g-poppy': string; 'g-cornflower': string; 'g-daisy': string; 'g-iris': string };
+    /** An empty spot; tap a flower first; dropped beside the grid. */
+    empty: string;
+    pick: string;
+    miss: string;
+    /** It does not fit: one like it ({flower}) is in this row, column or block already; or it is just not the right one. */
+    row: string;
+    col: string;
+    block: string;
+    notHere: string;
+    notHereBlock: string;
+    /** Praise after a good one (one after another). All {n} are in: the crate is full. */
+    good: string[];
+    full: string;
+  };
   /** The garden planner. */
   plan: {
     title: string;

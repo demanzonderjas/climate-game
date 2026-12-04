@@ -200,7 +200,12 @@
   border-radius: 40%;
   border: max(0.2cqw, 1.5px) dashed rgba(255, 255, 255, 0.85);
   background: rgba(31, 51, 80, 0.2);
-  opacity: 0.55;
+  opacity: 0;
+  transition: opacity 0.25s;
+}
+/* The empty doorsteps only show while sandbags are being laid. */
+.wdrill-map.is-bags .wdrill-slot {
+  opacity: 0.7;
 }
 .wdrill-map.is-placing .wdrill-slot {
   opacity: 1;
@@ -576,5 +581,273 @@
     min-height: 0;
     padding: 6px 12px;
     font-size: 1.05rem;
+  }
+}
+
+/* ---------- the first plan, step by step ---------- */
+/* The thing of the step to do now glows; the things whose step is still to come are faded and cannot be used yet. */
+.wdrill-spot.is-now,
+.wdrill-sheep.is-now {
+  z-index: 3;
+  animation: wdrill-now 1.1s ease-in-out infinite;
+}
+.wdrill-spot.is-now {
+  border-color: #f2a30f;
+}
+@keyframes wdrill-now {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(255, 210, 63, 0.95), 0 max(0.4cqw, 2px) 0 rgba(31, 51, 80, 0.3);
+  }
+  50% {
+    box-shadow: 0 0 0 max(1.2cqw, 8px) rgba(255, 210, 63, 0), 0 max(0.4cqw, 2px) 0 rgba(31, 51, 80, 0.3);
+  }
+}
+.wdrill-sheep.is-now {
+  background: rgba(255, 248, 214, 0.75);
+}
+.wdrill-spot.is-later,
+.wdrill-sheep.is-later {
+  opacity: 0.45;
+  filter: grayscale(0.6);
+}
+.wdrill-heap.is-later {
+  opacity: 0.5;
+  filter: grayscale(0.5);
+}
+.wdrill-heap.is-now {
+  animation: wdrill-heap-now 1.1s ease-in-out infinite;
+}
+@keyframes wdrill-heap-now {
+  50% {
+    box-shadow: 0 4px 0 rgba(31, 51, 80, 0.22), inset 0 0 0 3px #8a5a34, 0 0 0 6px #ffd23f;
+  }
+}
+/* The mound, when the sheep have to go there: a dashed ring where they can stand. */
+.wdrill-mound.is-target {
+  border: max(0.3cqw, 2.5px) dashed #fff;
+  background: rgba(255, 210, 63, 0.35);
+  animation: wdrill-mound 1.1s ease-in-out infinite;
+}
+@keyframes wdrill-mound {
+  50% {
+    background: rgba(255, 210, 63, 0.7);
+  }
+}
+/* The key, when the colours matter (the sandbags): the lowest colour is pointed out. */
+.wdrill-key.is-now {
+  box-shadow: 0 0 0 4px #ffd23f;
+}
+.wdrill-key.is-now .wdrill-key__bands i:first-child {
+  animation: wdrill-mound 1.1s ease-in-out infinite;
+  box-shadow: inset 0 0 0 3px #ffd23f;
+}
+
+/* The checklist beside the map: a box, a picture and a few words for every step. */
+.wdrill-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0.5em;
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: 0 4px 0 rgba(31, 51, 80, 0.18);
+  display: flex;
+  flex-direction: column;
+  gap: 0.2em;
+}
+.wdrill-steps li {
+  display: flex;
+  align-items: center;
+  gap: 0.5em;
+  padding: 0.3em 0.5em;
+  border-radius: 10px;
+  color: rgba(31, 51, 80, 0.55);
+  font-weight: 800;
+  line-height: 1.15;
+}
+.wdrill-steps__box {
+  flex: none;
+  position: relative;
+  width: 1.15em;
+  height: 1.15em;
+  border-radius: 5px;
+  border: 2.5px solid currentColor;
+  background: #fff;
+}
+.wdrill-steps__pic {
+  flex: none;
+  width: 1.8em;
+  height: 1.8em;
+  display: grid;
+  place-items: center;
+}
+.wdrill-steps__pic .art,
+.wdrill-steps__pic svg {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.wdrill-steps li:not(.is-now):not(.is-done) .wdrill-steps__pic {
+  opacity: 0.45;
+  filter: grayscale(0.8);
+}
+.wdrill-steps li.is-now {
+  background: #fff6cf;
+  color: var(--ink);
+  box-shadow: inset 0 0 0 3px #ffd23f;
+}
+.wdrill-steps li.is-done {
+  color: #2f7d42;
+}
+.wdrill-steps li.is-done .wdrill-steps__box {
+  border-color: #3fbf63;
+  background: #3fbf63;
+  animation: pop 0.3s ease-out;
+}
+.wdrill-steps li.is-done .wdrill-steps__box::after {
+  content: '';
+  position: absolute;
+  left: 30%;
+  top: 4%;
+  width: 28%;
+  height: 58%;
+  border: solid #fff;
+  border-width: 0 3px 3px 0;
+  transform: rotate(42deg);
+}
+/* Phone upright: the checklist in two columns. */
+@media (max-aspect-ratio: 1/1) {
+  .wdrill-steps {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    font-size: 0.9em;
+  }
+  .wdrill-side.is-guided .wdrill-key {
+    grid-column: 1 / -1;
+  }
+}
+@media (orientation: landscape) and (max-height: 500px) {
+  .wdrill-steps li {
+    padding: 0.1em 0.4em;
+  }
+  .wdrill-steps__pic {
+    width: 1.4em;
+    height: 1.4em;
+  }
+}
+
+/* ---------- the bubble with the arrow (guided plan) ---------- */
+/* It stands above the thing to use now: the arrow points straight down at it, the bubble shifts to stay inside the map. */
+.wdrill-callout {
+  --lift: max(2.8cqw, 18px);
+  position: absolute;
+  z-index: 6;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+.wdrill-callout > span {
+  position: absolute;
+  bottom: calc(var(--lift) + max(4.6cqw, 34px));
+  left: 0;
+  transform: translateX(calc(var(--px, 0.5) * -100%));
+  width: max-content;
+  max-width: max(28cqw, 170px);
+  padding: 0.45em 0.8em 0.5em;
+  border-radius: 14px;
+  background: #fff;
+  color: var(--ink);
+  font-family: var(--display);
+  font-weight: 600;
+  font-size: max(2cqw, 15px);
+  line-height: 1.15;
+  text-align: center;
+  box-shadow: 0 0 0 max(0.3cqw, 3px) #ffd23f, 0 5px 0 max(0.3cqw, 3px) rgba(31, 51, 80, 0.25);
+  animation: pop 0.3s ease-out;
+}
+.wdrill-callout__arrow {
+  position: absolute;
+  left: 0;
+  bottom: var(--lift);
+  width: max(4.4cqw, 32px);
+  height: auto;
+  transform: translateX(-50%);
+  filter: drop-shadow(0 3px 0 rgba(31, 51, 80, 0.25));
+  animation: wdrill-point 0.8s ease-in-out infinite;
+}
+@keyframes wdrill-point {
+  50% {
+    translate: 0 max(0.9cqw, 6px);
+  }
+}
+.wdrill-callout--sheep {
+  --lift: max(2.4cqw, 16px);
+}
+.wdrill-callout--here {
+  --lift: max(1.6cqw, 12px);
+}
+.wdrill-callout--weirs {
+  --lift: max(2.2cqw, 15px);
+}
+/* On the heap of sandbags beside the map: the words and the arrow sit inside the heap, above the bags. */
+.wdrill-callout--heap {
+  position: static;
+  width: auto;
+  height: auto;
+  display: flex;
+  align-items: center;
+  gap: 0.4em;
+  margin: 0.15em 0 0.2em;
+  padding: 0.3em 0.5em;
+  border-radius: 10px;
+  background: #fff;
+  box-shadow: inset 0 0 0 3px #ffd23f;
+}
+.wdrill-callout--heap > span {
+  position: static;
+  transform: none;
+  width: auto;
+  min-width: 0;
+  max-width: none;
+  padding: 0;
+  box-shadow: none;
+  background: none;
+  font-size: 0.95em;
+  text-align: left;
+  flex: 1;
+}
+.wdrill-callout--heap .wdrill-callout__arrow {
+  position: static;
+  flex: none;
+  width: 1.6em;
+  transform: none;
+}
+
+/* The arrow above the next sandbag on the heap (room is made for it above the bags). */
+.wdrill-heap__bags.is-pointed {
+  margin-top: 1.9em;
+}
+.wdrill-heap .wdrill-bag {
+  position: relative;
+}
+.wdrill-heap__point {
+  position: absolute;
+  left: 50%;
+  bottom: 78%;
+  width: 1.9em;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+.wdrill-heap__point .wdrill-callout__arrow {
+  position: static;
+  display: block;
+  width: 100%;
+  transform: none;
+  animation: wdrill-point-heap 0.7s ease-in-out infinite;
+}
+@keyframes wdrill-point-heap {
+  50% {
+    translate: 0 0.5em;
   }
 }

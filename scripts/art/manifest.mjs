@@ -3,6 +3,7 @@
 
 import { creature, OBJECT, plant, PLANTED, thing } from './kit.mjs';
 import waterAssets from './water/index.mjs';
+import reefAssets from './reef/index.mjs';
 
 export const STYLE = [
   "Children's mobile game sticker illustration.",
@@ -534,6 +535,8 @@ export const assets = [
   creature('papegaaiduiker', 'A cute puffin with a colourful orange beak, standing.'),
   creature('rendier', 'A cute reindeer with antlers, standing.'),
   thing('deken', 'A neatly folded thick white blanket.'),
+  // The black blanket of the blanket test (Albedo.tsx): the white one, darkened.
+  { id: 'deken-zwart', from: 'deken', black: 0.3 },
   thing('deken-plat', 'A white blanket spread flat over a low mound of ice, held down with four small wooden pegs, seen slightly from above.'),
   thing('smeltplek', 'A melting patch of ice: cracked light blue ice pieces around a puddle of blue water, seen slightly from above.'),
   thing('hamer', 'A hammer with a wooden handle and a grey metal head, standing upright.'),
@@ -551,6 +554,8 @@ export const assets = [
   creature('krab', 'A cute red crab with raised claws.'),
   creature('zeester', 'A cute orange starfish with a smile.'),
   creature('dolfijn', 'A cute blue dolphin jumping.'),
+  // The dolphin in the sea around the island: it leaps in an arc, so it is drawn level, side-on, without water.
+  creature('dolfijn-zij', 'A cute bottlenose dolphin, grey-blue with a pale belly, seen exactly from the side, a flat side view, its body straight and level, swimming to the right: its beak points to the right edge of the picture. Dorsal fin on top, tail flukes at the left. Mouth closed with a soft smile. No water, no splash, no drops, no waves.', { size: 400 }),
   creature('clownvis', 'A cute orange and white striped clownfish.'),
   creature('zeepaardje', 'A cute yellow seahorse.'),
   creature('pelikaan', 'A cute white pelican with a big orange beak, standing.'),
@@ -575,6 +580,13 @@ export const assets = [
   creature('otter', 'A cute brown otter standing up on its hind legs, with a cream belly, small round ears, long whiskers and a thick tail.'),
   creature('grutto', 'A cute black-tailed godwit, a meadow wading bird, standing, seen from the side: rusty orange head and chest, brown speckled back, white belly, long thin dark legs and a very long straight beak that is orange with a dark tip.'),
   creature('lepelaar', 'A cute white spoonbill bird standing, seen from the side: all white, with a shaggy white crest at the back of its head, long black legs and a long black beak that ends in a flat round spoon shape with a yellow tip.'),
+  // More delta animals that come back as Waterland gets ready for the weather.
+  creature('reiger', 'A cute grey heron standing, seen from the side: pale grey back and wings, white neck and face, a black stripe over the eye ending in a thin black plume at the back of its head, long yellowish legs and a long sharp yellow-orange beak. Its neck is folded in an S.'),
+  creature('kievit', 'A cute northern lapwing standing, seen from the side: glossy dark green back with a purple shine, black chest band, white belly and white cheeks, round head with a long thin black crest curling up and back, short pink legs and a short black beak.'),
+  creature('meerkoet', 'A cute black coot swimming, seen from the side: round sooty black body sitting on the water line (only the top half shown, flat bottom), a bright white beak with a white patch on its forehead, a red eye. No water drawn.'),
+  creature('ijsvogel', 'A cute kingfisher bird perched, seen from the side: shining bright blue back and head with lighter blue speckles, bright orange chest and belly, a white patch on the throat and neck, small red feet and a long straight sharp black beak. Small and round.'),
+  creature('bever', 'A cute brown beaver sitting on all fours, seen from the side: thick glossy brown fur, small round ears, two big orange front teeth, short whiskers, and a big flat dark grey scaly paddle tail lying behind it.'),
+  creature('kluut', 'A cute pied avocet standing, seen from the side: white body with bold black patches on the head, back of the neck and wings, long thin pale blue-grey legs and a long thin black beak that curves UP at the end.'),
   // Job 1: the punt, the life jackets and the height pole. Job 2: the rain gauge and the weather diary.
   thing('punter', 'A Dutch punt: a long, low, flat-bottomed open wooden boat of dark brown tarred planks with a light wooden rim, both ends rising a little, completely empty. Seen exactly from the side, long and horizontal, its pointed bow to the right. Only the boat: no water, no people, no pole, no oars, no rope.'),
   // The punt on a waterway that runs north-south: lengthways in the picture, and we look down into it.
@@ -681,10 +693,11 @@ export const mapAssets = [
 ];
 assets.push(...mapAssets);
 assets.push(...waterAssets);
+assets.push(...reefAssets);
 assets.push(thing('map', 'A cheerful open folded paper sea map, seen slightly from above: light blue sea with three small green islands, a dotted route line between them and a tiny red sailboat. Cream paper with a few folds.'));
 
 // Every bird also flies: two frames (wings up, wings down) drawn from its standing picture, all facing right.
-export const FLYING_BIRDS = ['g-bird', 'mus', 'duif', 'sneeuwuil', 'papegaaiduiker'];
+export const FLYING_BIRDS = ['g-bird', 'mus', 'duif', 'sneeuwuil', 'papegaaiduiker', 'kievit', 'ijsvogel'];
 for (const id of FLYING_BIRDS) {
   assets.push(creature(`${id}-fly1`,
     'The very same bird as in the reference image (identical colours, markings, face, eyes, beak and thick dark-navy outline), ' +
@@ -765,6 +778,18 @@ assets.push(
   thing('ijsgrot', 'The entrance of an ice cave in the front of a glacier: a big arched opening in a wall of thick glossy blue-white glacier ice, glowing deep turquoise blue inside, with a few icicles hanging from the top of the arch and snow on top of the ice wall. Seen from the front, slightly from above.', { size: 480 }),
   thing('doek-zwart', 'A square piece of black cloth lying flat and smooth, seen from above at an angle, with a soft fold at one corner. Nothing else.', { size: 260 }),
   thing('doek-wit', 'A square piece of bright white cloth lying flat and smooth, seen from above at an angle, with a soft fold at one corner and light grey shading. Nothing else.', { size: 260 }),
+  // The little map of the ice-cube test, round 1 (Glass.tsx): the two answers are labels laid over it.
+  {
+    id: 'kaart-ijs',
+    kind: 'scene',
+    aspect: '3:2',
+    prompt:
+      "Illustration for a children's game, landscape format: a polar coast seen from high above at a three-quarter angle, like a friendly picture map. " +
+      'The left half and the top-left is snowy land: a row of three grey rocky mountains with snowy tops along the top left, and from between them one big glacier, a wide river of glossy light-blue ice with cracks and stripes, flows down a valley towards the bottom middle, where it ends at the coast in a tall white-blue ice cliff standing in the sea. ' +
+      'The right half and the bottom are calm deep-blue sea with a few small white wave lines. In the sea in the lower right, well away from the coast, floats one single round flat white ice floe with a little snow on top and a light-blue edge, about as big as a hand in the picture, nothing on it. ' +
+      'Keep a clear empty strip of snow above the middle of the glacier and a clear empty strip of sea just above the ice floe. ' +
+      'Modern flat cartoon style: bold rounded shapes, a clean thick dark-navy outline around everything, soft simple shading, bright cheerful colours, low detail. No animals, no people, no boats, no buildings, no text, no letters, no labels, no frame.',
+  },
   thing('warmtelamp', 'A lab heat lamp on a tall thin metal stand with a round foot, its big round lamp head tilted down, with a glowing orange-yellow bulb. Show the light only as a few short solid yellow lines under the lamp head: no glow, no halo, no transparency.', { size: 360 }),
   {
     id: 'grot-binnen',
@@ -847,6 +872,20 @@ assets.push(
       'No animals, no people, no boats, no buildings, no text.',
   },
   // The ice core screens (src/world/IceCore.tsx): the top of the glacier for drilling (the ice itself is drawn in the screen), the cold room for looking.
+  // The sled run (src/world/SledRun.tsx): the backdrop, drawn mirrored copy after copy as it scrolls by.
+  // Its top part (sky and mountains) scrolls slowly, its snowfield fast.
+  {
+    id: 'sleetocht',
+    kind: 'scene',
+    aspect: '21:9',
+    prompt:
+      "Illustration for a children's game, very wide panorama format, seen from the side: a wide open snowy plain on a polar island on a bright cold day. " +
+      'The top 40% is a pale blue sky with two soft white clouds and, low on the horizon across the whole width, a row of rounded white-and-light-blue snowy mountains. ' +
+      'The bottom 60%, edge to edge, is a gently rolling white snowfield seen slightly from above, with soft light-blue shadows of little snow drifts and wind ripples, getting a little brighter towards the bottom edge. ' +
+      'Left and right edges look alike (the same height of mountains and snow), so copies can be put side by side. ' +
+      'Nothing standing on the snow: no trees, no rocks, no buildings, no tents, no sleds, no flags. ' +
+      'Modern flat cartoon style, bold rounded shapes with a clean dark-navy outline, cool blues and whites, soft cel shading. No people, no animals, no text.',
+  },
   {
     id: 'gletsjer-lucht',
     kind: 'scene',
@@ -867,6 +906,10 @@ assets.push(
       'The whole middle of the picture is an empty plain wall. Across the whole bottom third runs the top of a clean brushed-steel work table, seen slightly from above, completely empty. ' +
       'Modern flat cartoon style, bold rounded shapes with a clean dark-navy outline, cool blues, whites and steel greys, soft cel shading. No people, no animals, no text, no letters, no numbers.',
   },
+  // The freezer's air meter (IceCore.tsx): a bubble goes in the glass bell, its CO₂ shows as bars on the wide screen.
+  thing('luchtmeter', 'A friendly science-lab machine that measures air, seen exactly straight from the front: a wide, low, chunky rounded box in light steel grey with a teal-green trim, much wider than tall. On top at the left sits a clear round glass bell jar (empty) joined to the box by a short silver pipe. Almost the whole front of the box is one big wide flat screen, completely blank and plain very dark navy blue: nothing on it at all. Below the screen a thin strip with three small round buttons (red, yellow, green). Short stubby feet. Nothing else.', { aspect: '4:3', size: 640 }),
+  // The ice-age core (IceCore.tsx): the game fills the tube itself, to how warm it was.
+  thing('thermometer-leeg', 'The same thermometer as in the reference image (identical shape, outline, scale marks and art style), but the glass tube above the round red bulb is completely EMPTY: plain white-cream inside the whole tube, no red in the tube at all. Only the round bulb at the bottom is red.', { ref: 'thermometer' }),
   thing('handwiel', 'A round hand wheel for turning a machine, seen exactly straight from the front so that it is a perfect circle: a thick bright red round rim, four straight grey steel spokes that meet in a round dark-grey hub in the exact centre, and one round red ball handle fixed on the rim at the very top. Nothing else.', { size: 420 }),
   // The radio post (src/world/Radio.tsx): the hut the radio set stands in.
   {

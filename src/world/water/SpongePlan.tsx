@@ -26,6 +26,7 @@ const WALL = 1.2;
 const STREET = 0.9;
 const SHED = 1.15;
 const plantOf = ([c, r]: Cell) => SPONGE_PLANTS[(c * 3 + r * 5) % SPONGE_PLANTS.length];
+const fromKey = (key: string): Cell => key.split(',').map(Number) as Cell;
 
 export function SpongePlan({ spec, onDone, debug }: Props) {
   const t = useT();
@@ -34,6 +35,8 @@ export function SpongePlan({ spec, onDone, debug }: Props) {
   const cells = useMemo(() => planCells(level), [level]);
   /** The cells that are planted (their keys). */
   const [green, setGreen] = useState<string[]>([]);
+  /** Which plants grow in a bed that got them by a move (else the bed's own kind). */
+  const [look, setLook] = useState<Record<string, string>>({});
   const [step, setStep] = useState<'plan' | 'rain' | 'done'>('plan');
   const [say, setSay] = useState(s.intro[spec.level] ?? s.intro[0]);
   const [bad, setBad] = useState(false);
@@ -64,21 +67,14 @@ export function SpongePlan({ spec, onDone, debug }: Props) {
   const now = planState(level, new Set(green));
   const ready = now.door && now.shed && now.full;
 
-  const put = (cell: Cell, to: Item) => {
-    if (step !== 'plan') return;
-    if (isTree(level, cell)) {
-      setBad(false);
-      return setSay(s.tree);
-    }
-    const key = cellKey(cell);
-    if ((to === 'plant') === green.includes(key)) return;
-    const next = to === 'plant' ? [...green, key] : green.filter((k) => k !== key);
+  /** Lay the garden out as `next` (the planted cells), and say what that does to the path and the meter. */
+  const commit = (next: string[], sound: 'rustle' | 'tok') => {
     const after = planState(level, new Set(next));
     setGreen(next);
-    play(to === 'plant' ? 'rustle' : 'tok');
+    play(sound);
     if (!after.door || !after.shed) {
-      // The path is broken. It counts as a miss when this plant broke it.
-      if (to === 'plant' && ((now.door && !after.door) || (now.shed && !after.shed))) {
+      // The path is broken. It counts as a miss when this change broke it.
+      if ((now.door && !after.door) || (now.shed && !after.shed)) {
         play('bad');
         misses.current += 1;
         if (misses.current >= 2) setHelp(true);
@@ -96,6 +92,42 @@ export function SpongePlan({ spec, onDone, debug }: Props) {
     setSay(fmt(s.more, { n: level.need - after.plants }));
   };
 
+  const put = (cell: Cell, to: Item) => {
+    if (step !== 'plan') return;
+    if (isTree(level, cell)) {
+      setBad(false);
+      return setSay(s.tree);
+    }
+    const key = cellKey(cell);
+    if ((to === 'plant') === green.includes(key)) return;
+    commit(to === 'plant' ? [...green, key] : green.filter((k) => k !== key), to === 'plant' ? 'rustle' : 'tok');
+  };
+
+  /**
+   * Something dragged out of its own square in the garden. Plants onto a tile: the plants and the tile swap
+   * places. A tile onto a bed: the same swap. Plants dropped outside the garden: a tile goes back in their place.
+   */
+  const shift = (from: string, x: number, y: number) => {
+    if (step !== 'plan') return;
+    const to = cellAt(x, y);
+    const fromBed = green.includes(from);
+    if (!to) {
+      if (fromBed) return commit(green.filter((k) => k !== from), 'tok');
+      setBad(false);
+      return setSay(s.miss);
+    }
+    if (isTree(level, to)) {
+      setBad(false);
+      return setSay(s.tree);
+    }
+    const key = cellKey(to);
+    if (key === from || green.includes(key) === fromBed) return;
+    const [bed, tile] = fromBed ? [from, key] : [key, from];
+    // The plants keep their own kind when they move.
+    setLook((l) => ({ ...l, [tile]: l[bed] ?? plantOf(fromKey(bed)) }));
+    commit([...green.filter((k) => k !== bed), tile], 'rustle');
+  };
+
   /** The cell under a point of the screen, if any. */
   const cellAt = (x: number, y: number): Cell | null => {
     const box = plot.current?.getBoundingClientRect();
@@ -110,6 +142,9 @@ export function SpongePlan({ spec, onDone, debug }: Props) {
     setBad(false);
     setSay(s.miss);
   });
+  // Dragging out of the garden's own squares. A tap there is not a pick-up: the cell's own click handles it.
+  const { drag: moving, grab: lift } = useDrag<string>(shift, { tap: false });
+  const lookOf = (key: string) => look[key] ?? plantOf(fromKey(key));
   /** A tap on a cell: with something picked up it goes there; without, a tile becomes a bed and a bed a tile again. */
   const tap = (cell: Cell) => put(cell, chosen ?? (green.includes(cellKey(cell)) ? 'tile' : 'plant'));
 
@@ -204,12 +239,13 @@ export function SpongePlan({ spec, onDone, debug }: Props) {
               return (
                 <button
                   key={key}
-                  className={['wsponge-plan__cell', planted ? 'is-bed' : 'is-tile', keep && 'is-hint', (c === shed[0] && r === shed[1]) || (c === level.door && r === 0) || (c === level.gate && r === level.rows - 1) ? 'is-end' : ''].filter(Boolean).join(' ')}
+                  className={['wsponge-plan__cell', planted ? 'is-bed' : 'is-tile', keep && 'is-hint', moving?.moved && moving.item === key && 'is-lifted', (c === shed[0] && r === shed[1]) || (c === level.door && r === 0) || (c === level.gate && r === level.rows - 1) ? 'is-end' : ''].filter(Boolean).join(' ')}
                   style={{ left: `calc(var(--cell) * ${c})`, top: `calc(var(--cell) * ${r})`, ['--n' as string]: (c * 7 + r * 3) % 5 }}
                   onClick={() => tap(cell)}
+                  onPointerDown={step === 'plan' ? lift(key) : undefined}
                   aria-label={planted ? s.plants : s.tile}
                 >
-                  {planted ? <Art id={plantOf(cell)} className="wsponge-plan__plant" /> : <Art id="tuintegel" className="wsponge-plan__tile" />}
+                  {planted ? <Art id={lookOf(key)} className="wsponge-plan__plant" /> : <Art id="tuintegel" className="wsponge-plan__tile" />}
                 </button>
               );
             })}
@@ -257,6 +293,9 @@ export function SpongePlan({ spec, onDone, debug }: Props) {
         </div>
       </div>
       {drag && <Art id={drag.item === 'plant' ? 'g-daisy' : 'tuintegel'} className="sci__ghost wsponge-plan__ghost" style={{ left: drag.x, top: drag.y }} />}
+      {moving?.moved && (
+        <Art id={green.includes(moving.item) ? lookOf(moving.item) : 'tuintegel'} className="sci__ghost wsponge-plan__ghost" style={{ left: moving.x, top: moving.y }} />
+      )}
 
       {debug && step === 'plan' && (
         <button

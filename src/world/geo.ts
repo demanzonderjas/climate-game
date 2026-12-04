@@ -42,6 +42,8 @@ export type Animal = {
   fly?: boolean;
   /** Swims: it wanders further and has no shadow. */
   swim?: boolean;
+  /** A swimmer that dives along under the surface and leaps out of the water in arcs, like a dolphin. */
+  leap?: boolean;
 };
 
 export type Geo = {
@@ -53,9 +55,17 @@ export type Geo = {
   grass: P[];
   /** Water you cannot walk through. */
   ponds: { x: number; y: number; rx: number; ry: number }[];
-  /** Patches of another green (a hill, a wood) drawn on the grass. */
-  patches: { x: number; y: number; rx: number; ry: number; colour: Two }[];
+  /**
+   * Patches of another green (a hill, a wood) drawn on the grass. With a `rise` the patch is raised
+   * ground (a terp, a mound) that many units high: drawn with a slope, and what stands on it stands higher (rise.ts).
+   */
+  patches: { x: number; y: number; rx: number; ry: number; colour: Two; rise?: number }[];
   paths: P[][];
+  /**
+   * Narrow garden paths from a door to the nearest path, drawn like the paths but thinner. They may run right up to
+   * a building (the paths may not: scripts/check-isles.ts), so a house stands on its street and not loose in the grass.
+   */
+  lanes?: P[][];
   pier: { x: number; y: number; w: number; h: number };
   boat: { x: number; y: number };
   /** Oma Tine's shop. */

@@ -6,9 +6,10 @@ import { play } from '../../lib/sound';
 import type { P } from '../geo';
 import { over, useDrag, useRun } from '../sciDrag';
 import type { DrillPlanSpec } from './drill';
-import { DRILL_SEA, DRILL_WET, drillBand } from './drillHeight';
+import { BAND, drawDrillMap } from './drillDraw';
+import { DRILL_SEA, DRILL_WET } from './drillHeight';
 import { DRILL_BAGS, DRILL_BAGS_DOOR } from './drillMap';
-import { drillBagsLeft, drillFaults, drillFlood, drillFresh, drillRight, drillWetDoors, type DrillFault, type DrillPlan as Plan, type DrillSwitch } from './drillRules';
+import { DRILL_STEPS, drillBagsLeft, drillFaults, drillFlood, drillFresh, drillNextStep, drillRight, drillStepDone, drillWetDoors, type DrillFault, type DrillPlan as Plan, type DrillStep, type DrillSwitch } from './drillRules';
 import type { ScreenProps } from './kit';
 
 // The storm plan of Waterland's last job: a height map of the island on Jet's table. The colours show how high
@@ -18,11 +19,12 @@ import type { ScreenProps } from './kit';
 // come over the map: the water rises from the lowest land upwards, and whatever is wrong in the plan gets wet.
 // You change the plan and test again; after a second miss the thing to change is pointed out. Only a plan
 // that works can be finished. Nothing moves on by a timer.
+//
+// The first plan is made step by step: beside the map stands the list of steps, the step to do now says what
+// is coming (from Sami's forecast) and what to do about it, and only its thing on the map can be used (it
+// glows). A sandbag for a door that lies high is sent back at once, with why. When the plan is made again
+// later, it is all free: set it yourself and test it.
 
-/** The colours of the five bands of height, from very low to very high; water on the island, and the sea. */
-const BAND: [number, number, number][] = [[47, 143, 98], [134, 207, 106], [244, 230, 138], [240, 176, 92], [196, 110, 62]];
-const WATER: [number, number, number] = [74, 168, 232];
-const SEA: [number, number, number] = [150, 214, 247];
 /** What the storm leaves: a thin layer, and water that stands. */
 const FILM: [number, number, number, number] = [150, 220, 255, 0.62];
 const DEEP: [number, number, number, number] = [38, 118, 222, 0.86];
@@ -40,9 +42,14 @@ export function DrillPlan({ engine, debug, onClose }: ScreenProps) {
   const spec = useMemo<DrillPlanSpec>(() => engine.drillPlanSpec(), [engine]);
   const grid = spec.grid;
   const low = useMemo(() => spec.doors.map((d, i) => (d.low ? i : -1)).filter((i) => i >= 0), [spec]);
+  const g = s.guide;
+  /** The first plan is guided step by step. */
+  const guided = !spec.again;
   const [plan, setPlan] = useState<Plan>(() => drillFresh(spec.doors.length));
   const [step, setStep] = useState<Step>('set');
-  const [say, setSay] = useState(s.intro);
+  const [say, setSay] = useState(guided ? g.intro : s.intro);
+  /** Sandbags taken to a door that lies high, in the guided plan. */
+  const highMiss = useRef(0);
   const [bad, setBad] = useState(false);
   /** The plan as it was tested, what was wrong with it, and (after a second miss) the fault that is pointed out. */
   const [tested, setTested] = useState<Plan | null>(null);
@@ -59,70 +66,15 @@ export function DrillPlan({ engine, debug, onClose }: ScreenProps) {
   /** A place of the island on the map, as a part of its width and height. */
   const at = ([x, y]: P): CSSProperties => ({ left: `${((x - grid.x) / grid.w) * 100}%`, top: `${((y - grid.y) / grid.h) * 100}%` });
 
-  // The height map: every little square in the colour of its band, a darker line where one band meets the
-  // next (and around the coast), the water in blue.
+  // The map: the island drawn from above, every place in the colour of its band of height (see drillDraw.ts).
   useEffect(() => {
     const canvas = land.current;
-    const ctx = canvas?.getContext('2d');
-    if (!canvas || !ctx) return;
-    const { cols, rows, high } = grid;
-    canvas.width = cols;
-    canvas.height = rows;
-    const img = ctx.createImageData(cols, rows);
-    const kind = (i: number) => (high[i] === DRILL_SEA ? -2 : high[i] === DRILL_WET ? -1 : drillBand(high[i]));
-    for (let r = 0; r < rows; r++) {
-      for (let c = 0; c < cols; c++) {
-        const i = r * cols + c;
-        const k = kind(i);
-        let [red, green, blue] = k === -2 ? SEA : k === -1 ? WATER : BAND[k];
-        if (k === -2) {
-          // Little waves on the sea.
-          const wave = Math.sin(c * 0.16 + Math.sin(r * 0.21) * 2) * Math.sin(r * 0.55);
-          if (wave > 0.86) [red, green, blue] = [205, 236, 252];
-        }
-        const right = c + 1 < cols ? kind(i + 1) : k;
-        const below = r + 1 < rows ? kind(i + cols) : k;
-        if (right !== k || below !== k) {
-          // The coast and the banks get a dark line, a step in height a soft one.
-          const edge = k < 0 || right < 0 || below < 0 ? 0.55 : 0.8;
-          red *= edge;
-          green *= edge;
-          blue *= edge;
-        }
-        img.data[i * 4] = red;
-        img.data[i * 4 + 1] = green;
-        img.data[i * 4 + 2] = blue;
-        img.data[i * 4 + 3] = 255;
-      }
-    }
-    ctx.putImageData(img, 0, 0);
-    // The side channel of the river, if it has been dug: more room for the water.
-    if (spec.channel) {
-      ctx.lineJoin = 'round';
-      ctx.lineCap = 'round';
-      ctx.beginPath();
-      spec.channel.line.forEach(([x, y], i) => {
-        const [cx, cy] = [((x - grid.x) / grid.w) * cols, ((y - grid.y) / grid.h) * rows];
-        if (i) ctx.lineTo(cx, cy);
-        else ctx.moveTo(cx, cy);
-      });
-      const wide = ((spec.channel.half * 2) / grid.w) * cols;
-      ctx.strokeStyle = `rgb(${WATER.map((v) => Math.round(v * 0.55)).join(',')})`;
-      ctx.lineWidth = wide + 2;
-      ctx.stroke();
-      ctx.strokeStyle = `rgb(${WATER.join(',')})`;
-      ctx.lineWidth = wide;
-      ctx.stroke();
-    }
-    // The bridges and planks over the water.
-    ctx.fillStyle = '#b98352';
-    ctx.strokeStyle = '#5b3a1e';
-    ctx.lineWidth = 1;
-    for (const b of spec.bridges) {
-      const [x, y, w, h] = [(b.x - grid.x) / grid.w * cols, (b.y - grid.y) / grid.h * rows, (b.w / grid.w) * cols, (b.h / grid.h) * rows];
-      ctx.fillRect(x, y, w, h);
-      ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
-    }
+    if (!canvas) return;
+    let alive = true;
+    void drawDrillMap(canvas, grid, { channel: spec.channel, bridges: spec.bridges, sprites: spec.sprites }, () => alive);
+    return () => {
+      alive = false;
+    };
   }, [grid, spec]);
 
   // The storm over the map: in every part of the island the water rises from its lowest land to where this
@@ -171,14 +123,25 @@ export function DrillPlan({ engine, debug, onClose }: ScreenProps) {
   const change = (next: Plan, line: string, vars: Record<string, string | number> = {}) => {
     setPlan(next);
     setBad(false);
-    setSay(fmt(line, vars));
+    const ready = guided && !drillNextStep(next, low);
+    setSay(ready ? `${fmt(line, vars)} ${g.ready}` : fmt(line, vars));
     setHint(null);
     if (step === 'bad') setStep('set');
   };
   const editing = step === 'set' || step === 'bad';
+  /** The step of the guided plan to do now (null: free, or all done). */
+  const now: DrillStep | null = guided ? drillNextStep(plan, low) : null;
+  /** In the guided plan: may this be used now? If not, say what to do first. */
+  const allowed = (k: DrillStep) => {
+    if (!guided || !now || k === now) return true;
+    play('hmm');
+    setBad(false);
+    setSay(fmt(g.notYet, { do: g.list[now].toLowerCase() }));
+    return false;
+  };
 
   const flip = (k: DrillSwitch) => {
-    if (!editing) return;
+    if (!editing || !allowed(k)) return;
     const on = !plan[k];
     if (k === 'bell') play(on ? 'bell' : 'click');
     else if (k === 'pump') play(on ? 'power-up' : 'power-down');
@@ -217,6 +180,17 @@ export function DrillPlan({ engine, debug, onClose }: ScreenProps) {
       return change({ ...plan, bags }, s.set.bagBack);
     }
     if (to === from) return;
+    if (guided && !low.includes(to)) {
+      // A door that lies high: the sandbag goes back, and (after two of these) the low doors blink.
+      play('hmm');
+      highMiss.current += 1;
+      setBad(true);
+      if (highMiss.current >= 2) {
+        setHint('bagsLeft');
+        return void setSay(`${g.bagHigh} ${g.bagHint}`);
+      }
+      return void setSay(g.bagHigh);
+    }
     if (bags[to] >= DRILL_BAGS_DOOR) {
       play('hmm');
       return void (setBad(false), setSay(s.set.bagFull));
@@ -245,6 +219,7 @@ export function DrillPlan({ engine, debug, onClose }: ScreenProps) {
   /** Something is let go (or, after a tap picked it up, a place is tapped) at a place on the screen. */
   const put = (item: Item, x: number, y: number) => {
     if (!editing) return;
+    if (!allowed(item === 'sheep' ? 'sheep' : 'bags')) return;
     const from = bagFrom(item);
     if (from === null) return moveSheep(x, y);
     moveBag(from, over(heap.current, x, y, 10) ? -1 : doorAt(x, y));
@@ -259,14 +234,14 @@ export function DrillPlan({ engine, debug, onClose }: ScreenProps) {
       return setChosen(null);
     }
     const i = doorAt(e.clientX, e.clientY);
-    if (i < 0) return;
+    if (i < 0 || !allowed('bags')) return;
     if (plan.bags[i] < DRILL_BAGS_DOOR && drillBagsLeft(plan) > 0) moveBag(-1, i);
     else if (plan.bags[i] > 0) moveBag(i, -1);
     else moveBag(-1, i);
   };
 
   const test = () => {
-    if (!editing) return;
+    if (!editing || now) return;
     setChosen(null);
     setTested(plan);
     setBad(false);
@@ -301,7 +276,9 @@ export function DrillPlan({ engine, debug, onClose }: ScreenProps) {
   const wetDoors = shown && step !== 'run' ? drillWetDoors(shown, low) : [];
   const left = drillBagsLeft(plan);
   const hinted = (...faults: DrillFault[]) => (hint && faults.includes(hint) ? ' is-hint' : '');
-  const bagsHint = hinted('bagsHigh', 'bagsLeft');
+  /** How a thing of the plan looks in the guided plan: glowing when it is its step, faded while its step is still to come. */
+  const lit = (k: DrillStep) => (!guided || !editing ? '' : k === now ? ' is-now' : drillStepDone(plan, k, low) ? '' : ' is-later');
+  const bagsHint = hinted('bagsHigh', 'bagsLeft') || (guided && now === 'bags' && highMiss.current >= 2 ? ' is-hint' : '');
   const state = (k: DrillSwitch) => s.states[k][plan[k] ? 1 : 0];
 
   const gateSign = (
@@ -338,6 +315,33 @@ export function DrillPlan({ engine, debug, onClose }: ScreenProps) {
     </button>
   );
 
+  /** Where the bubble of the guided plan points: the thing of the step to do now, on the map (the sandbags have theirs on the heap). */
+  const pointAt: P | null = !editing || !now ? null : now === 'gate' ? spec.gate : now === 'weirs' ? spec.weirs[0] : now === 'pump' ? spec.pump : now === 'sheep' ? spec.meadow : now === 'bell' ? spec.bell : null;
+  const arrow = (
+    <svg className="wdrill-callout__arrow" viewBox="0 0 40 44" aria-hidden>
+      <path d="M13 3h14v19h9L20 41 4 22h9z" fill="#ffd23f" stroke="#1f3350" strokeWidth="3.5" strokeLinejoin="round" />
+    </svg>
+  );
+  /** A bubble with an arrow pointing down at a place on the map; it stays inside the map at the edges. */
+  const callout = (p: P, text: string, kind: string) => {
+    const x = (p[0] - grid.x) / grid.w;
+    return (
+      <div key={`${kind}:${text}`} className={`wdrill-callout wdrill-callout--${kind}`} style={{ ...at(p), ['--px' as string]: Math.min(0.88, Math.max(0.12, x)) }}>
+        <span>{text}</span>
+        {arrow}
+      </div>
+    );
+  };
+
+  const stepPic: Record<DrillStep, ReactNode> = {
+    gate: gateSign,
+    weirs: weirSign,
+    pump: <Art id="gemaalpomp" />,
+    sheep: <Art id="schaap" />,
+    bags: <Art id="zandzak" />,
+    bell: <Art id="stormbel" />,
+  };
+
   return (
     <div className={`sci sci--town wdrill is-${step}`}>
       <header className="cp__head">
@@ -360,7 +364,7 @@ export function DrillPlan({ engine, debug, onClose }: ScreenProps) {
 
       <div className="wdrill-main">
         <div className="wdrill-board">
-          <div className={`wdrill-map${chosen !== null || drag ? ' is-placing' : ''}`} ref={map} onClick={tapMap} style={{ aspectRatio: `${grid.w} / ${grid.h}`, ['--ratio' as string]: grid.w / grid.h }}>
+          <div className={`wdrill-map${chosen !== null || drag ? ' is-placing' : ''}${now === 'bags' ? ' is-bags' : ''}`} ref={map} onClick={tapMap} style={{ aspectRatio: `${grid.w} / ${grid.h}`, ['--ratio' as string]: grid.w / grid.h }}>
             <canvas className="wdrill-land" ref={land} />
             <canvas className="wdrill-flood" ref={flood} />
 
@@ -371,19 +375,19 @@ export function DrillPlan({ engine, debug, onClose }: ScreenProps) {
             ))}
 
             {/* The mound: where the sheep are dry. Only the colours say that it is high. */}
-            <div className={`wdrill-mound${hinted('sheep')}`} ref={mound} style={at(spec.mound)} />
+            <div className={`wdrill-mound${hinted('sheep')}${guided && now === 'sheep' && editing ? ' is-target' : ''}`} ref={mound} style={at(spec.mound)} />
 
             {/* The switches, where they are on the island. */}
-            <button className={`wdrill-spot wdrill-spot--gate${plan.gate ? ' is-on' : ''}${pulse === 'gate' ? ' is-pulse' : ''}${hinted('gate')}`} style={at(spec.gate)} onClick={(e) => (e.stopPropagation(), flip('gate'))} aria-label={`${s.things.gate}: ${state('gate')}`}>
+            <button className={`wdrill-spot wdrill-spot--gate${lit('gate')}${plan.gate ? ' is-on' : ''}${pulse === 'gate' ? ' is-pulse' : ''}${hinted('gate')}`} style={at(spec.gate)} onClick={(e) => (e.stopPropagation(), flip('gate'))} aria-label={`${s.things.gate}: ${state('gate')}`}>
               {gateSign}
             </button>
             {spec.weirs.map((w, i) => (
-              <button key={i} className={`wdrill-spot wdrill-spot--weir${plan.weirs ? ' is-on' : ''}${pulse === 'weirs' ? ' is-pulse' : ''}${hinted('weirs')}`} style={at(w)} onClick={(e) => (e.stopPropagation(), flip('weirs'))} aria-label={`${s.things.weirs}: ${state('weirs')}`}>
+              <button key={i} className={`wdrill-spot wdrill-spot--weir${lit('weirs')}${plan.weirs ? ' is-on' : ''}${pulse === 'weirs' ? ' is-pulse' : ''}${hinted('weirs')}`} style={at(w)} onClick={(e) => (e.stopPropagation(), flip('weirs'))} aria-label={`${s.things.weirs}: ${state('weirs')}`}>
                 {weirSign}
               </button>
             ))}
             <Art id="poldermolen" className="wdrill-mill" style={at(spec.mill)} />
-            <button className={`wdrill-spot wdrill-spot--pump${plan.pump ? ' is-on' : ''}${pulse === 'pump' ? ' is-pulse' : ''}${hinted('pump')}`} style={at(spec.pump)} onClick={(e) => (e.stopPropagation(), flip('pump'))} aria-label={`${s.things.pump}: ${state('pump')}`}>
+            <button className={`wdrill-spot wdrill-spot--pump${lit('pump')}${plan.pump ? ' is-on' : ''}${pulse === 'pump' ? ' is-pulse' : ''}${hinted('pump')}`} style={at(spec.pump)} onClick={(e) => (e.stopPropagation(), flip('pump'))} aria-label={`${s.things.pump}: ${state('pump')}`}>
               <Art id="gemaalpomp" />
             </button>
 
@@ -410,17 +414,17 @@ export function DrillPlan({ engine, debug, onClose }: ScreenProps) {
                 </div>
               );
             })}
-            <button className={`wdrill-spot wdrill-spot--bell${plan.bell ? ' is-on' : ''}${pulse === 'bell' ? ' is-pulse' : ''}${hinted('bell')}`} style={at(spec.bell)} onClick={(e) => (e.stopPropagation(), flip('bell'))} aria-label={`${s.things.bell}: ${state('bell')}`}>
+            <button className={`wdrill-spot wdrill-spot--bell${lit('bell')}${plan.bell ? ' is-on' : ''}${pulse === 'bell' ? ' is-pulse' : ''}${hinted('bell')}`} style={at(spec.bell)} onClick={(e) => (e.stopPropagation(), flip('bell'))} aria-label={`${s.things.bell}: ${state('bell')}`}>
               <Art id="stormbel" />
             </button>
 
             {/* The sheep: in the low grass by the river, or where you dragged them. */}
             {drag?.item !== 'sheep' && (
               <button
-                className={`wdrill-sheep${chosen === 'sheep' ? ' is-chosen' : ''}${plan.sheep ? ' is-safe' : ''}${shown && step !== 'run' && !shown.sheep ? ' is-wet' : ''}${hinted('sheep')}`}
+                className={`wdrill-sheep${lit('sheep')}${chosen === 'sheep' ? ' is-chosen' : ''}${plan.sheep ? ' is-safe' : ''}${shown && step !== 'run' && !shown.sheep ? ' is-wet' : ''}${hinted('sheep')}`}
                 style={at(plan.sheep ? spec.mound : spec.meadow)}
-                onPointerDown={editing ? grab('sheep') : undefined}
-                onClick={(e) => e.stopPropagation()}
+                onPointerDown={editing && (!guided || now === 'sheep') ? grab('sheep') : undefined}
+                onClick={(e) => (e.stopPropagation(), editing && allowed('sheep'))}
                 aria-label={s.things.sheep}
               >
                 <Art id="schaap" />
@@ -429,12 +433,31 @@ export function DrillPlan({ engine, debug, onClose }: ScreenProps) {
                 {shown && step !== 'run' && !shown.sheep && <i className="wdrill-mark" />}
               </button>
             )}
+
+            {/* The guided plan: a bubble with an arrow above the thing to use now (and, for the sheep, above where they go). */}
+            {pointAt && !drag && callout(pointAt, g.point[now!], now!)}
+            {now === 'sheep' && editing && !drag && callout(spec.mound, g.here, 'here')}
           </div>
         </div>
 
-        <div className="wdrill-side">
+        <div className={`wdrill-side${guided ? ' is-guided' : ''}`}>
+          {guided && (
+            /* The checklist of the first plan: picture, a few words, and a tick once it is done. The step to do now is lit. */
+            <ol className="wdrill-steps">
+              {DRILL_STEPS.map((k) => {
+                const done = drillStepDone(plan, k, low);
+                return (
+                  <li key={k} className={done ? 'is-done' : k === now ? 'is-now' : ''}>
+                    <i className="wdrill-steps__box" />
+                    <span className="wdrill-steps__pic">{stepPic[k]}</span>
+                    <span className="wdrill-steps__name">{g.list[k]}</span>
+                  </li>
+                );
+              })}
+            </ol>
+          )}
           {/* Sami's forecast, on a note. */}
-          <div className="wdrill-note">
+          {!guided && <div className="wdrill-note">
             <b>{s.forecast.title}</b>
             <span>
               <Art id="wx-storm" />
@@ -448,10 +471,10 @@ export function DrillPlan({ engine, debug, onClose }: ScreenProps) {
               {riseSign('#8fd3f7')}
               {s.forecast.sea}
             </span>
-          </div>
+          </div>}
 
           {/* The key of the map. */}
-          <div className="wdrill-key">
+          <div className={`wdrill-key${now === 'bags' ? ' is-now' : ''}`}>
             <span>{s.key.low}</span>
             <i className="wdrill-key__bands">
               {BAND.map((c, k) => (
@@ -463,29 +486,40 @@ export function DrillPlan({ engine, debug, onClose }: ScreenProps) {
             <span>{s.key.water}</span>
           </div>
 
-          <div className="wdrill-tray">
-            {toggle('gate', gateSign)}
-            {toggle('weirs', weirSign)}
-            {toggle('pump', <Art id="gemaalpomp" />)}
-            {toggle('bell', <Art id="stormbel" />)}
-          </div>
+          {!guided && (
+            <div className="wdrill-tray">
+              {toggle('gate', gateSign)}
+              {toggle('weirs', weirSign)}
+              {toggle('pump', <Art id="gemaalpomp" />)}
+              {toggle('bell', <Art id="stormbel" />)}
+            </div>
+          )}
 
           {/* The heap of sandbags: drag them to the doors one by one. */}
-          <div className={`wdrill-heap${bagsHint}`} ref={heap}>
+          {/* (In the guided plan the heap goes once the sandbags are all laid.) */}
+          {!(guided && drillStepDone(plan, 'bags', low)) && <div className={`wdrill-heap${bagsHint}${lit('bags')}`} ref={heap}>
             <b>
               {s.things.bags} <span key={left}>{left}</span>
             </b>
-            <div className="wdrill-heap__bags">
+            {/* (It stays while a sandbag is dragged, so the bags do not jump.) */}
+            {now === 'bags' && editing && (
+              <div className="wdrill-callout wdrill-callout--heap">
+                <span>{g.point.bags}</span>
+              </div>
+            )}
+            <div className={`wdrill-heap__bags${now === 'bags' && editing ? ' is-pointed' : ''}`}>
               {Array.from({ length: DRILL_BAGS }, (_, k) => {
                 const gone = k >= left || (drag?.item === 'bag:-1' && k === left - 1);
                 return (
-                  <span key={k} className={`wdrill-bag${gone ? ' is-gone' : ''}${chosen === 'bag:-1' && k === left - 1 ? ' is-chosen' : ''}`} onPointerDown={editing && !gone ? grab('bag:-1') : undefined}>
+                  <span key={k} className={`wdrill-bag${gone ? ' is-gone' : ''}${chosen === 'bag:-1' && k === left - 1 ? ' is-chosen' : ''}`} onPointerDown={editing && !gone && (!guided || now === 'bags') ? grab('bag:-1') : undefined} onClick={() => editing && allowed('bags')}>
                     <Art id="zandzak" />
+                    {/* The arrow points at the next sandbag to take, and moves along as the heap gets smaller. */}
+                    {now === 'bags' && editing && !drag && k === left - 1 && <span className="wdrill-heap__point">{arrow}</span>}
                   </span>
                 );
               })}
             </div>
-          </div>
+          </div>}
 
           {step === 'good' ? (
             <button
@@ -498,7 +532,7 @@ export function DrillPlan({ engine, debug, onClose }: ScreenProps) {
               {s.done}
             </button>
           ) : (
-            <button className="btn btn--big btn--green wdrill-go" onClick={test} disabled={!editing}>
+            <button className={`btn btn--big btn--green wdrill-go${guided && !now && editing ? ' btn--pulse' : ''}`} onClick={test} disabled={!editing || !!now}>
               {s.test}
             </button>
           )}

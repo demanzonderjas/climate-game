@@ -3,8 +3,10 @@
 // Five courses, each harder than the one before: one narrow ditch, a wider one, two in a row, and twice three
 // in a row. At every ditch you do the same four things:
 //
-//   run      you run up by yourself. Press when you are on the take-off board: the nearer to the edge, the
-//            higher you jump onto the pole. Too early and you stumble; no press at all and you run into the ditch.
+//   run      every tap of the run button is a step: the faster you tap, the faster you run, and the faster you
+//            run, the higher you jump onto the pole. Press the pole button when you are on the take-off board: the
+//            nearer to the edge, the higher. Too early and the pole sticks in the grass: you run into the ditch.
+//            No press at all and you run into the ditch too.
 //   climb    the pole swings over the ditch with you on it. Every press of the climb button is one grip higher
 //            (holding it climbs slowly). The higher you are, the further the pole carries you.
 //   let go   once the pole is past upright you let go: too early and you drop into the ditch, later and you fly
@@ -38,6 +40,10 @@ const HANDS = 1.3;
 const REACH = 0.45;
 const JUMP = 0.6;
 const SPEED = 4.2;
+/** How much one tap of the run button adds to your pace, how fast it ebbs away (per second), and how slow you can get. */
+const PACE_TAP = 0.2;
+const PACE_EBB = 0.35;
+const PACE_MIN = 0.15;
 const GRAV = 9;
 /** The swing: how fast the pole goes over the top, and how much it speeds up as it falls (an upside-down pendulum). */
 const TOP = 0.5;
@@ -116,11 +122,12 @@ export function ditchOf(course: number, k: number, tune: Tune): Ditch {
 }
 
 export type Phase = 'walk' | 'ready' | 'run' | 'swing' | 'fly' | 'fall' | 'slide' | 'landed' | 'wet';
-/** Why you got wet: ran off the edge, let go too early, not high enough on the pole, or slid back off the mud. */
-export type Why = 'edge' | 'early' | 'low' | 'slip';
+/** Why you got wet: ran off the edge, planted the pole before the board, let go too early, not high enough on the pole, or slid back off the mud. */
+export type Why = 'edge' | 'plant' | 'early' | 'low' | 'slip';
 export type Ev =
   | { e: 'ready' }
   | { e: 'go' }
+  | { e: 'step' }
   | { e: 'early' }
   | { e: 'plant'; q: number }
   | { e: 'grip'; n: number }
@@ -132,6 +139,7 @@ export type Ev =
   | { e: 'slip' }
   | { e: 'splash'; why: Why; x: number };
 
+/** `climb` is a tap of the left button: a step while you run, a grip while you climb. `act` is the right one: the pole, letting go. */
 export type Input = { act: boolean; climb: boolean; hold: boolean };
 
 export type Jump = {
@@ -151,8 +159,13 @@ export type Jump = {
   grips: number;
   /** How good the plant was (0 at the start of the board .. 1 at the edge). */
   q: number;
+  /** The pole was pressed before the board: it sticks in the grass and you can no longer plant it. */
   early: boolean;
+  /** Where the pole stuck in the grass then (metres from the near edge, like `x`). */
+  stuckAt: number;
   stumble: number;
+  /** How fast you run, 0..1: every tap of the run button adds to it, and it ebbs away between taps. */
+  pace: number;
   holdT: number;
   /** From the run onto the pole: 0 where you stood, 1 hanging on it. And where you stood. */
   blend: number;
@@ -171,7 +184,7 @@ export function newJump(d: Ditch, from = -RUN): Jump {
   const walk = from < -RUN - 0.05;
   return {
     d, phase: walk ? 'walk' : 'ready', t: 0, x: walk ? from : -RUN, y: 0, vx: 0, vy: 0,
-    phi: 0, s: 0, sTo: 0, grips: 0, q: 0, early: false, stumble: 0, holdT: 0, blend: 0, px: 0,
+    phi: 0, s: 0, sTo: 0, grips: 0, q: 0, early: false, stuckAt: 0, stumble: 0, pace: 0, holdT: 0, blend: 0, px: 0,
     at: 0, flop: false, why: null, from: 0, events: [],
   };
 }
@@ -266,8 +279,8 @@ function land(j: Jump, at: number, flop: boolean) {
 
 function plant(j: Jump) {
   const d = j.d;
-  j.q = clamp(1 + j.x / d.plank);
-  if (j.early) j.q = Math.min(j.q, 0.35);
+  // Where on the board, and how fast you came: a slow run-up is a lower jump onto the pole.
+  j.q = clamp(1 + j.x / d.plank) * (0.7 + 0.3 * j.pace);
   // The pole always leans back the same way (you are drawn jumping onto it from where you stood): the take-off only
   // says how high up it you land.
   const hx = -(d.foot + REACH);
@@ -312,22 +325,30 @@ export function step(j: Jump, inp: Input, dt: number) {
       }
       return;
     case 'ready':
-      if (inp.act) {
+      if (inp.climb) {
         j.phase = 'run';
         j.t = 0;
+        j.pace = PACE_TAP;
         j.events.push({ e: 'go' });
       }
       return;
     case 'run': {
-      if (inp.act && j.t > 0.3) {
+      if (inp.climb && !j.early) {
+        j.pace = Math.min(1, j.pace + PACE_TAP);
+        j.events.push({ e: 'step' });
+      }
+      if (inp.act && !j.early) {
         if (j.x >= -d.plank) return plant(j);
-        // Too early: a stumble, and less of a jump when the board comes.
+        // Too early: the pole sticks in the grass. You stumble on, without it, into the ditch.
         j.early = true;
+        j.stuckAt = j.x + 1.2;
         j.stumble = 0.5;
+        j.pace = Math.max(j.pace, 0.5);
         j.events.push({ e: 'early' });
       }
+      if (!j.early) j.pace = Math.max(PACE_MIN, j.pace - PACE_EBB * dt);
       j.stumble = Math.max(0, j.stumble - dt);
-      j.vx = (SPEED * Math.min(1, 0.4 + j.t / 0.8) * (j.stumble > 0 ? 0.5 : 1)) / d.slow;
+      j.vx = (SPEED * (0.25 + 0.75 * j.pace) * (j.stumble > 0 ? 0.6 : 1)) / d.slow;
       j.x += j.vx * dt;
       if (j.x > 0.12) {
         // Over the edge without the pole.
@@ -389,7 +410,7 @@ export function step(j: Jump, inp: Input, dt: number) {
         j.x = d.w - 0.12;
         j.vx = 0;
       }
-      if (j.y <= -d.drop) wet(j, j.phase === 'fall' ? 'edge' : j.why === 'early' ? 'early' : 'low');
+      if (j.y <= -d.drop) wet(j, j.phase === 'fall' ? (j.early ? 'plant' : 'edge') : j.why === 'early' ? 'early' : 'low');
       return;
     }
     case 'slide': {
