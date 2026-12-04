@@ -22,7 +22,7 @@ const HEADROOM = 4;
 export function DroughtWeirs({ engine, debug, onClose }: ScreenProps) {
   const t = useT();
   const s = (t.isles.water.water?.parts.drought ?? nl).weirs;
-  const spec = useMemo(() => engine.droughtWeirsSpec(), [engine]);
+  const spec = useMemo(() => engine.drought.weirsSpec(), [engine]);
   const round = useMemo(() => weirRound(spec.round, spec.young), [spec]);
   const text = s.rounds[Math.min(spec.round, s.rounds.length - 1)];
   const [crests, setCrests] = useState(round.start);
@@ -118,7 +118,7 @@ export function DroughtWeirs({ engine, debug, onClose }: ScreenProps) {
   };
 
   const close = (ok: boolean) => {
-    engine.droughtWeirsDone(ok);
+    engine.drought.weirsDone(ok);
     onClose();
   };
   const up = (n: number): CSSProperties => ({ bottom: `calc(var(--floor) + var(--u) * ${n})` });

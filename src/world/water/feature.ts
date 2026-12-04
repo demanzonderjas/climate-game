@@ -2,7 +2,7 @@ import type { Ground, SoundName } from '../../lib/sound';
 import type { Carry, Circle, Held, Inter, IsleAct, Offer, Poke, Roam } from '../engine';
 import type { Animal } from '../geo';
 import type { Look } from '../draw';
-import type { WaterBase } from '../waterland';
+import type { WaterBase, Levels } from '../waterland';
 
 // One job of Waterland, as a part of its own: the base (waterland.ts) runs the island and the punt, and asks each
 // job's feature what it adds. A feature keeps its own state and its own part of the save, and reaches the
@@ -33,8 +33,12 @@ export interface WaterFeature {
   target?(): Target | null | undefined;
   /** What stands in the way on land. */
   solids?(): Circle[];
+  /** Every frame, before the base and the jobs (drought: the dry spell comes before the water is eased). */
+  prepare?(dt: number): void;
   /** Every frame. */
   ambient?(dt: number): void;
+  /** What the weather asks of the water, changed by this job (drought: the weirs hold the ditches full). */
+  wanted?(want: Levels): void;
   /** On the ground, under the base's water (a puddle lies over it). */
   drawUnder?(inView: InView, pulse: number): void;
   /** On the ground, over the base's water. */
@@ -87,5 +91,5 @@ export type WaterKit = Pick<
   | 'save' | 'score' | 'setWeather' | 'solidsOf' | 'sprite' | 'task' | 'time' | 'toast' | 'wob' | 'wt' | 'wx' | 'act'
   | 'flights' | 'g' | 'hands' | 'hopAt' | 'anim' | 'catching' | 'drawTick' | 'putDown' | 'sparks' | 'stream' | 'wxWait'
   | 'appeared' | 'call' | 'canal' | 'carried' | 'deed' | 'dikeRidge' | 'fill' | 'finished' | 'groundLift' | 'landing' | 'paused'
-  | 'say' | 'shown' | 'waters' | 'wd' | 'dikeHeight' | 'sfx' | 'hears' | 'nextStep' | 'pool' | 'wading' | 'carried' | 'chattingWith' | 'droppedGoal' | 'offerChat' | 'riverPath' | 'sand' | 't' | 'dress' | 'animalAt' | 'animalGround' | 'animalMay' | 'animalWay' | 'artWide' | 'earn' | 'foot' | 'grass' | 'imgs' | 'inField' | 'inPond' | 'later' | 'pathPts' | 'playerLift' | 'probe' | 'rain' | 'sponge' | 'standable' | 'visible' | 'walkable' | 'wxAt' | 'wxPrev'
+  | 'say' | 'shown' | 'waters' | 'wd' | 'dikeHeight' | 'sfx' | 'hears' | 'nextStep' | 'pool' | 'wading' | 'carried' | 'chattingWith' | 'droppedGoal' | 'offerChat' | 'riverPath' | 'sand' | 't' | 'dress' | 'animalAt' | 'animalGround' | 'animalMay' | 'animalWay' | 'artWide' | 'earn' | 'foot' | 'grass' | 'imgs' | 'inField' | 'inPond' | 'later' | 'pathPts' | 'playerLift' | 'probe' | 'rain' | 'sponge' | 'standable' | 'visible' | 'walkable' | 'wxAt' | 'wxPrev' | 'lv' | 'told' | 'wanted'
 >;

@@ -4,8 +4,8 @@ import { grade } from '../../state/age';
 import { ellipse, INK } from '../draw';
 import type { Circle, Inter, Offer } from '../engine';
 import type { P } from '../geo';
-import type { IsleEngine } from '../isle';
-import { clamp, ease, mix, rnd, type Levels, WaterBase } from '../waterland';
+import { clamp, ease, mix, rnd, type Levels } from '../waterland';
+import type { Add, InView, JobCard, SeeThrough, Target, WaterFeature, WaterKit } from './feature';
 import {
   DROUGHT_ART, DROUGHT_BED, DROUGHT_BED_H, DROUGHT_DAYS, DROUGHT_DRAIN, DROUGHT_GATE_H, DROUGHT_REED_H, DROUGHT_REEDS, DROUGHT_ROUNDS, DROUGHT_TANK,
   DROUGHT_TANK_H, DROUGHT_THINGS, DROUGHT_WEIRS, DROUGHT_WHEEL_H, type DroughtWeir,
@@ -15,9 +15,8 @@ import { W_MARSH } from './spread';
 
 // Job 9: a dry summer: the weirs, the wet marsh, the water tank sums. See docs/waterland-plan.md.
 //
-// A layer of Waterland's engine: it extends the layer before it and overrides the hooks it needs, always
-// calling `super`. Everything it adds is named after its task (members `drought...`, ops 'drought.x', save
-// part 'drought'), so the layers never clash.
+// A feature of Waterland's engine (feature.ts): it keeps its own state and its part of the save ('drought'),
+// its ops are 'drought.x', and it reaches the game through its kit `k`. The engine has it as `drought`.
 //
 // When the job begins a dry, hot spell comes: the ditches run low and the fields crack (the base draws that).
 //  - The weirs. Three weirs stand in the small ditches around the polder's fields, open since long ago. At
@@ -67,84 +66,83 @@ const SPOT_RX = 26;
 
 const dist = (ax: number, ay: number, bx: number, by: number) => Math.hypot(ax - bx, ay - by);
 
-export class DroughtEngine extends WaterBase {
-  protected droughtText: DroughtText;
-  private droughtSv: DroughtSave;
+export class DroughtFeature implements WaterFeature {
+  protected text: DroughtText;
+  private sv: DroughtSave;
   /** The weir whose wheel you stand at (the puzzle is open for it). */
-  private droughtAt = 0;
+  private at = 0;
   /** How far down each weir's board is (0 up and open, 1 down and holding), and how wet the marsh looks (0-1; -1: not known yet). */
-  private droughtBoards: number[];
-  private droughtWet = -1;
+  private boards: number[];
+  private wet = -1;
   /** The dry spell was called up on this visit; until when the water hurries to follow it. */
-  private droughtSpell = false;
-  private droughtRush = -9;
+  private spell = false;
+  private rush = -9;
   /** When the drain's board went down. */
-  private droughtShutAt = -9;
+  private shutAt = -9;
 
-  constructor(...args: ConstructorParameters<typeof WaterBase>) {
-    super(...args);
-    this.droughtText = this.wt.parts.drought;
-    this.load(DROUGHT_ART);
-    this.droughtSv = this.part('drought', droughtFresh());
+  constructor(private readonly k: WaterKit) {
+    this.text = this.k.wt.parts.drought;
+    this.k.load(DROUGHT_ART);
+    this.sv = this.k.part('drought', droughtFresh());
     // A save from a map with other weirs or other places for the reeds.
-    const sv = this.droughtSv;
+    const sv = this.sv;
     sv.weirs = DROUGHT_WEIRS.map((_, i) => !!sv.weirs[i]);
     sv.reeds = DROUGHT_REEDS.map((_, i) => !!sv.reeds[i]);
-    this.droughtBoards = sv.weirs.map((set) => (set && !sv.open ? 1 : 0));
+    this.boards = sv.weirs.map((set) => (set && !sv.open ? 1 : 0));
   }
 
   // ---------- for the storm drill ----------
 
   /** All the weirs of the polder are set (the puzzle is done at each of them). */
-  droughtWeirsSet(): boolean {
-    return this.droughtSv.weirs.every(Boolean);
+  weirsSet(): boolean {
+    return this.sv.weirs.every(Boolean);
   }
 
   /** The weirs stand open: they let the water out instead of holding it. (Weirs that were never set are open too.) */
-  droughtWeirsOpen(): boolean {
-    return this.droughtSv.open || !this.droughtSv.weirs.some(Boolean);
+  weirsOpen(): boolean {
+    return this.sv.open || !this.sv.weirs.some(Boolean);
   }
 
   /** Opens the weirs that are set (before a storm: the water has to get out), or lets them hold water again (for a dry spell). */
-  droughtSetWeirs(open: boolean) {
-    const sv = this.droughtSv;
+  setWeirs(open: boolean) {
+    const sv = this.sv;
     if (sv.open === open) return;
     sv.open = open;
     DROUGHT_WEIRS.forEach((w, i) => {
       if (!sv.weirs[i]) return;
-      this.poked.set(`drought-wheel-${i}`, { t0: this.time, how: 'shake' });
-      this.sfx('ratchet', w.at[0], w.at[1], 700, { vol: 0.6 });
+      this.k.poked.set(`drought-wheel-${i}`, { t0: this.k.time, how: 'shake' });
+      this.k.sfx('ratchet', w.at[0], w.at[1], 700, { vol: 0.6 });
     });
-    this.save();
+    this.k.save();
   }
 
   // ---------- where everything is ----------
 
   /** How many weirs are set, reeds planted. */
-  private droughtCount(list: boolean[]): number {
+  private count(list: boolean[]): number {
     return list.filter(Boolean).length;
   }
 
-  private droughtHolds(): boolean {
-    const c = this.carried();
+  private holds(): boolean {
+    const c = this.k.carried();
     return c?.kind === 'drought' && c.id === 'reed';
   }
 
   /** How wet the marsh should be (0-1): half of it is the drain, half the reeds that hold the water. */
-  private droughtMarsh(): number {
-    const sv = this.droughtSv;
-    return (sv.drain ? 0.5 : 0) + 0.5 * (this.droughtCount(sv.reeds) / sv.reeds.length);
+  private marsh(): number {
+    const sv = this.sv;
+    return (sv.drain ? 0.5 : 0) + 0.5 * (this.count(sv.reeds) / sv.reeds.length);
   }
 
   /** How dry the marsh looks now (0-1): a marsh that cannot hold its water dries out in any weather, and worst in a hot spell. */
-  private droughtDryLook(): number {
-    const wet = this.droughtWet < 0 ? this.droughtMarsh() : this.droughtWet;
-    return (1 - wet) * (0.55 + 0.45 * clamp(this.levels().dry * 1.4));
+  private dryLook(): number {
+    const wet = this.wet < 0 ? this.marsh() : this.wet;
+    return (1 - wet) * (0.55 + 0.45 * clamp(this.k.levels().dry * 1.4));
   }
 
-  private droughtNearest(points: P[]): P | null {
+  private nearest(points: P[]): P | null {
     let best: P | null = null;
-    for (const p of points) if (!best || dist(this.p.x, this.p.y, p[0], p[1]) < dist(this.p.x, this.p.y, best[0], best[1])) best = p;
+    for (const p of points) if (!best || dist(this.k.p.x, this.k.p.y, p[0], p[1]) < dist(this.k.p.x, this.k.p.y, best[0], best[1])) best = p;
     return best;
   }
 
@@ -154,229 +152,233 @@ export class DroughtEngine extends WaterBase {
    * The weirs hold water in the ditches, however dry it is: each one that is set a part of it. Open (for a
    * storm) they hold nothing, and the ditches run off into the canal instead of standing brim-full.
    */
-  protected override wanted(): Levels {
-    const want = super.wanted();
-    const sv = this.droughtSv;
-    const set = this.droughtCount(sv.weirs) / sv.weirs.length;
+  wanted(want: Levels) {
+    const sv = this.sv;
+    const set = this.count(sv.weirs) / sv.weirs.length;
     if (!sv.open) want.ditch = Math.max(want.ditch, HELD * set);
     else if (want.ditch > OPEN_FROM) want.ditch = OPEN_FROM + (want.ditch - OPEN_FROM) * (1 - (1 - OPEN_KEEPS) * set);
-    return want;
   }
 
-  protected override ambient(dt: number) {
+  prepare() {
     // The dry spell: it comes when the job begins, and again on a later visit as long as the weirs are not set.
-    const mine = this.task() === 'drought';
-    if (!mine) this.droughtSpell = false;
-    else if (!this.droughtSpell && !this.droughtWeirsSet()) {
-      this.droughtSpell = true;
-      if (this.wx !== 'heat') {
-        const arriving = this.lv === null;
-        this.setWeather('heat', !arriving);
-        if (!arriving) this.droughtRush = this.time + 12;
+    const mine = this.k.task() === 'drought';
+    if (!mine) this.spell = false;
+    else if (!this.spell && !this.weirsSet()) {
+      this.spell = true;
+      if (this.k.wx !== 'heat') {
+        const arriving = this.k.lv === null;
+        this.k.setWeather('heat', !arriving);
+        if (!arriving) this.rush = this.k.time + 12;
       }
     }
-    super.ambient(dt);
-    const sv = this.droughtSv;
+  }
+
+  ambient(dt: number) {
+    const sv = this.sv;
+    const mine = this.k.task() === 'drought';
     // Called up in the middle of a visit, the spell does its work quickly: you should not have to wait for it.
-    if (this.lv && this.time < this.droughtRush && this.wx === 'heat') {
-      const want = this.wanted();
-      this.lv.ditch = ease(this.lv.ditch, want.ditch, 0, 0.07 * dt);
-      this.lv.dry = ease(this.lv.dry, want.dry, 0.12 * dt, 0);
+    if (this.k.lv && this.k.time < this.rush && this.k.wx === 'heat') {
+      const want = this.k.wanted();
+      this.k.lv.ditch = ease(this.k.lv.ditch, want.ditch, 0, 0.07 * dt);
+      this.k.lv.dry = ease(this.k.lv.dry, want.dry, 0.12 * dt, 0);
     }
-    this.droughtBoards = this.droughtBoards.map((b, i) => ease(b, sv.weirs[i] && !sv.open ? 1 : 0, BOARD_SPEED * dt, BOARD_SPEED * dt));
-    const marsh = this.droughtMarsh();
-    this.droughtWet = this.droughtWet < 0 ? marsh : ease(this.droughtWet, marsh, WET_SPEED * dt, WET_SPEED * dt);
+    this.boards = this.boards.map((b, i) => ease(b, sv.weirs[i] && !sv.open ? 1 : 0, BOARD_SPEED * dt, BOARD_SPEED * dt));
+    const marsh = this.marsh();
+    this.wet = this.wet < 0 ? marsh : ease(this.wet, marsh, WET_SPEED * dt, WET_SPEED * dt);
     // The first time you come to the dry marsh: a word about what you see.
-    if (mine && marsh < 1 && !this.told.has('drought-marsh') && !this.dialog && !this.punting && dist(this.p.x, this.p.y, MARSH.x, MARSH.y + 60) < 250) {
-      this.told.add('drought-marsh');
-      this.note(this.droughtText.hints.marshDry);
+    if (mine && marsh < 1 && !this.k.told.has('drought-marsh') && !this.k.dialog && !this.k.punting && dist(this.k.p.x, this.k.p.y, MARSH.x, MARSH.y + 60) < 250) {
+      this.k.told.add('drought-marsh');
+      this.k.note(this.text.hints.marshDry);
     }
   }
 
   // ---------- what you can do ----------
 
-  protected override solids(): Circle[] {
-    const list = super.solids();
-    return this.punting ? list : [...list, ...this.solidsOf(DROUGHT_THINGS)];
+  solids(): Circle[] {
+    return this.k.punting ? [] : this.k.solidsOf(DROUGHT_THINGS);
   }
 
-  protected override offers(offer: Offer) {
-    super.offers(offer);
-    if (!this.reachedTask('drought')) return;
-    const L = this.droughtText.labels;
-    const sv = this.droughtSv;
-    const holds = this.droughtHolds();
-    DROUGHT_WEIRS.forEach((w, i) => this.offerIsle(offer, w.wheel[0], w.wheel[1], 64, 'drought.weir', sv.weirs[i] ? L.weirAgain : L.weir, 'handwiel', DROUGHT_WHEEL_H, { i }));
+  offers(offer: Offer) {
+    if (!this.k.reachedTask('drought')) return;
+    const L = this.text.labels;
+    const sv = this.sv;
+    const holds = this.holds();
+    DROUGHT_WEIRS.forEach((w, i) => this.k.offerIsle(offer, w.wheel[0], w.wheel[1], 64, 'drought.weir', sv.weirs[i] ? L.weirAgain : L.weir, 'handwiel', DROUGHT_WHEEL_H, { i }));
     // The reeds: from the reed bed to the places around the pond, one at a time.
-    const left = sv.reeds.length - this.droughtCount(sv.reeds);
-    if (left > 0 && !holds) this.offerIsle(offer, DROUGHT_BED[0], DROUGHT_BED[1], 76, 'drought.take', L.take, 'riet', DROUGHT_BED_H);
-    if (holds) DROUGHT_REEDS.forEach(([x, y], i) => !sv.reeds[i] && this.offerIsle(offer, x, y, 62, 'drought.plant', L.plant, 'riet', 30, { i }));
+    const left = sv.reeds.length - this.count(sv.reeds);
+    if (left > 0 && !holds) this.k.offerIsle(offer, DROUGHT_BED[0], DROUGHT_BED[1], 76, 'drought.take', L.take, 'riet', DROUGHT_BED_H);
+    if (holds) DROUGHT_REEDS.forEach(([x, y], i) => !sv.reeds[i] && this.k.offerIsle(offer, x, y, 62, 'drought.plant', L.plant, 'riet', 30, { i }));
     const [gx, gy] = DROUGHT_DRAIN.gate;
-    if (!sv.drain) this.offerIsle(offer, gx, gy, 62, 'drought.drain', L.drain, 'handwiel', DROUGHT_GATE_H);
+    if (!sv.drain) this.k.offerIsle(offer, gx, gy, 62, 'drought.drain', L.drain, 'handwiel', DROUGHT_GATE_H);
     const [tx, ty] = DROUGHT_TANK;
-    this.offerIsle(offer, tx, ty, 92, 'drought.tank', sv.days >= DROUGHT_DAYS ? L.tankAgain : L.tank, 'watertank', DROUGHT_TANK_H, { pic: { art: 'watertank', h: DROUGHT_TANK_H } });
+    this.k.offerIsle(offer, tx, ty, 92, 'drought.tank', sv.days >= DROUGHT_DAYS ? L.tankAgain : L.tank, 'watertank', DROUGHT_TANK_H, { pic: { art: 'watertank', h: DROUGHT_TANK_H } });
   }
 
   /** Reed from the bed gets a sum first now and then (see Engine.sumGate). */
-  protected override pickupArt(a: Inter): string | null {
-    if (a.isle?.op !== 'drought.take') return super.pickupArt(a);
-    return this.s.carry ? null : 'riet';
+  pickupArt(a: Inter): string | null | undefined {
+    if (a.isle?.op !== 'drought.take') return undefined;
+    return this.k.s.carry ? null : 'riet';
   }
 
-  protected override isleAct(a: Inter) {
+  act(a: Inter): boolean {
+    if (!a.isle!.op.startsWith('drought.')) return false;
+    this.doAct(a);
+    return true;
+  }
+
+  private doAct(a: Inter) {
     const act = a.isle!;
-    const sv = this.droughtSv;
-    const H = this.droughtText.hints;
+    const sv = this.sv;
+    const H = this.text.hints;
     switch (act.op) {
       case 'drought.weir': {
         const i = act.i ?? 0;
         const [x, y] = DROUGHT_WEIRS[i].wheel;
-        this.face(x, y);
-        this.droughtAt = i;
-        this.poked.set(`drought-wheel-${i}`, { t0: this.time, how: 'shake' });
-        return this.openScreen('drought.weirs');
+        this.k.face(x, y);
+        this.at = i;
+        this.k.poked.set(`drought-wheel-${i}`, { t0: this.k.time, how: 'shake' });
+        return this.k.openScreen('drought.weirs');
       }
       case 'drought.take': {
         const [x, y] = DROUGHT_BED;
-        this.face(x, y);
-        if (this.s.carry) return this.hint(this.handsFull());
-        this.poked.set('drought-bed', { t0: this.time, how: 'shake' });
-        this.pickUp({ kind: 'thing', art: 'riet', tag: REED_TAG }, x, y - 30);
+        this.k.face(x, y);
+        if (this.k.s.carry) return this.k.hint(this.k.handsFull());
+        this.k.poked.set('drought-bed', { t0: this.k.time, how: 'shake' });
+        this.k.pickUp({ kind: 'thing', art: 'riet', tag: REED_TAG }, x, y - 30);
         play('rustle');
-        this.note(H.toSpot);
+        this.k.note(H.toSpot);
         return;
       }
       case 'drought.plant': {
         const i = act.i ?? 0;
-        if (sv.reeds[i] || !this.droughtHolds()) return;
+        if (sv.reeds[i] || !this.holds()) return;
         const [x, y] = DROUGHT_REEDS[i];
-        this.face(x, y);
-        this.putDown(`drought-reed-${i}`, x, y, () => {
+        this.k.face(x, y);
+        this.k.putDown(`drought-reed-${i}`, x, y, () => {
           sv.reeds[i] = true;
           // Into the wet earth, and it stands.
           play('squish');
           play('grow', { at: 0.15 });
-          this.burst(x, y - 12, 8, '#8fd46a');
-          this.poked.set(`drought-reed-${i}`, { t0: this.time, how: 'hop' });
-          const left = sv.reeds.length - this.droughtCount(sv.reeds);
-          if (left) this.note(fmt(H.planted, { n: left }));
+          this.k.burst(x, y - 12, 8, '#8fd46a');
+          this.k.poked.set(`drought-reed-${i}`, { t0: this.k.time, how: 'hop' });
+          const left = sv.reeds.length - this.count(sv.reeds);
+          if (left) this.k.note(fmt(H.planted, { n: left }));
           else {
-            this.droughtTidy();
-            this.note(sv.drain ? H.marshWet : H.reedsDone);
+            this.tidy();
+            this.k.note(sv.drain ? H.marshWet : H.reedsDone);
           }
-          if (!this.score('drought', x, y - DROUGHT_REED_H)) this.save();
+          if (!this.k.score('drought', x, y - DROUGHT_REED_H)) this.k.save();
         });
         return;
       }
       case 'drought.drain': {
         if (sv.drain) return;
         const [x, y] = DROUGHT_DRAIN.gate;
-        this.face(x, y);
+        this.k.face(x, y);
         sv.drain = true;
-        this.droughtShutAt = this.time;
+        this.shutAt = this.k.time;
         // The wheel, the board going down, and the trickle that stops.
         play('ratchet');
         play('thump', { at: 0.55 });
         play('gurgle', { at: 0.6, vol: 0.6 });
-        this.poked.set('drought-gate', { t0: this.time, how: 'shake' });
-        this.note(this.droughtCount(sv.reeds) === sv.reeds.length ? H.marshWet : H.drainShut);
-        if (!this.score('drought', x, y - DROUGHT_GATE_H)) this.save();
+        this.k.poked.set('drought-gate', { t0: this.k.time, how: 'shake' });
+        this.k.note(this.count(sv.reeds) === sv.reeds.length ? H.marshWet : H.drainShut);
+        if (!this.k.score('drought', x, y - DROUGHT_GATE_H)) this.k.save();
         return;
       }
       case 'drought.tank': {
         const [x, y] = DROUGHT_TANK;
-        this.face(x, y);
-        this.poked.set('drought-tank', { t0: this.time, how: 'bounce' });
-        return this.openScreen('drought.budget');
+        this.k.face(x, y);
+        this.k.poked.set('drought-tank', { t0: this.k.time, how: 'bounce' });
+        return this.k.openScreen('drought.budget');
       }
       default:
-        return super.isleAct(a);
+        return;
     }
   }
 
   /** Reeds that were put down somewhere and never planted go back to the reed bed once every place has one. */
-  private droughtTidy() {
-    const s = this.s;
-    if (s.dropped) s.dropped = s.dropped.filter((d) => !(d.isle === this.isleIndex && d.carry.kind === 'thing' && d.carry.tag === REED_TAG));
-    if (this.droughtHolds()) s.carry = null;
+  private tidy() {
+    const s = this.k.s;
+    if (s.dropped) s.dropped = s.dropped.filter((d) => !(d.isle === this.k.isleIndex && d.carry.kind === 'thing' && d.carry.tag === REED_TAG));
+    if (this.holds()) s.carry = null;
   }
 
   // ---------- the learning screens ----------
 
   /** The weir puzzle: a weir that is not set yet gets the next round, a set one its own round again. */
-  droughtWeirsSpec(): DroughtWeirsSpec {
-    const sv = this.droughtSv;
-    const again = sv.weirs[this.droughtAt];
-    const round = again ? this.droughtAt : this.droughtCount(sv.weirs);
+  weirsSpec(): DroughtWeirsSpec {
+    const sv = this.sv;
+    const again = sv.weirs[this.at];
+    const round = again ? this.at : this.count(sv.weirs);
     return { round: Math.min(DROUGHT_ROUNDS - 1, round), young: grade() <= 1, again };
   }
 
   /** The weir puzzle closed: `ok` when every field had its water. The weir you stood at goes down and holds its water. */
-  droughtWeirsDone(ok: boolean) {
-    const sv = this.droughtSv;
-    const i = this.droughtAt;
+  weirsDone(ok: boolean) {
+    const sv = this.sv;
+    const i = this.at;
     const w = DROUGHT_WEIRS[i];
-    this.poked.set(`drought-wheel-${i}`, { t0: this.time, how: 'shake' });
+    this.k.poked.set(`drought-wheel-${i}`, { t0: this.k.time, how: 'shake' });
     if (!ok || sv.weirs[i]) return;
     sv.weirs[i] = true;
     // A dry spell is what the weirs are for: they hold again, should they have stood open.
     sv.open = false;
     play('ratchet');
     play('thump', { at: 0.9 });
-    const H = this.droughtText.hints;
-    const left = sv.weirs.length - this.droughtCount(sv.weirs);
-    this.note(left ? fmt(H.weirSet, { n: left }) : H.weirsDone);
-    if (!this.score('drought', w.wheel[0], w.wheel[1] - DROUGHT_WHEEL_H)) this.save();
+    const H = this.text.hints;
+    const left = sv.weirs.length - this.count(sv.weirs);
+    this.k.note(left ? fmt(H.weirSet, { n: left }) : H.weirsDone);
+    if (!this.k.score('drought', w.wheel[0], w.wheel[1] - DROUGHT_WHEEL_H)) this.k.save();
   }
 
-  droughtBudgetSpec(): DroughtBudgetSpec {
-    const again = this.droughtSv.days >= DROUGHT_DAYS;
-    return { day: again ? 0 : this.droughtSv.days, grade: grade(), again };
+  budgetSpec(): DroughtBudgetSpec {
+    const again = this.sv.days >= DROUGHT_DAYS;
+    return { day: again ? 0 : this.sv.days, grade: grade(), again };
   }
 
   /** The water tank sums closed: `days` is how many days are done now. */
-  droughtBudgetDone(days: number) {
-    const sv = this.droughtSv;
+  budgetDone(days: number) {
+    const sv = this.sv;
     const [x, y] = DROUGHT_TANK;
-    this.poked.set('drought-tank', { t0: this.time, how: 'bounce' });
+    this.k.poked.set('drought-tank', { t0: this.k.time, how: 'bounce' });
     let changed = false;
     while (sv.days < Math.min(days, DROUGHT_DAYS)) {
       sv.days += 1;
       changed = true;
-      this.score('drought', x, y - DROUGHT_TANK_H);
+      this.k.score('drought', x, y - DROUGHT_TANK_H);
     }
-    if (changed) this.save();
+    if (changed) this.k.save();
   }
 
   // ---------- the job card and the arrow ----------
 
-  protected override job(): ReturnType<IsleEngine['job']> {
-    const base = super.job();
-    if (this.task() !== 'drought' || this.s.carry?.kind === 'seed') return base;
-    const text = this.droughtText.job.steps;
-    const sv = this.droughtSv;
+  job(base: JobCard): JobCard | undefined {
+    if (this.k.task() !== 'drought' || this.k.s.carry?.kind === 'seed') return base;
+    const text = this.text.job.steps;
+    const sv = this.sv;
     const step = (k: number, n: number, of: number) => ({ text: fmt(text[k] ?? '', { n, of }), done: n >= of });
     return {
       ...base,
       steps: [
-        step(0, this.droughtCount(sv.weirs), sv.weirs.length),
-        step(1, this.droughtCount(sv.reeds), sv.reeds.length),
+        step(0, this.count(sv.weirs), sv.weirs.length),
+        step(1, this.count(sv.reeds), sv.reeds.length),
         step(2, sv.drain ? 1 : 0, 1),
         step(3, sv.days, DROUGHT_DAYS),
       ],
     };
   }
 
-  protected override target(): { x: number; y: number; h: number; wide?: boolean } | null {
-    if (this.task() !== 'drought' || this.s.carry?.kind === 'seed') return super.target();
-    const sv = this.droughtSv;
+  target(): Target | null | undefined {
+    if (this.k.task() !== 'drought' || this.k.s.carry?.kind === 'seed') return undefined;
+    const sv = this.sv;
     const at = (p: P | null, h: number) => (p ? { x: p[0], y: p[1], h } : null);
     // A reed in your hands goes to the nearest place that waits for one.
-    if (this.droughtHolds()) return at(this.droughtNearest(DROUGHT_REEDS.filter((_, i) => !sv.reeds[i])), 36);
+    if (this.holds()) return at(this.nearest(DROUGHT_REEDS.filter((_, i) => !sv.reeds[i])), 36);
     // With something else in your hands the arrow has nothing to say: put it down first.
-    if (this.s.carry) return null;
-    if (!this.droughtWeirsSet()) return at(this.droughtNearest(DROUGHT_WEIRS.filter((_, i) => !sv.weirs[i]).map((w) => w.wheel)), DROUGHT_WHEEL_H);
-    if (this.droughtCount(sv.reeds) < sv.reeds.length) return at(DROUGHT_BED, DROUGHT_BED_H);
+    if (this.k.s.carry) return null;
+    if (!this.weirsSet()) return at(this.nearest(DROUGHT_WEIRS.filter((_, i) => !sv.weirs[i]).map((w) => w.wheel)), DROUGHT_WHEEL_H);
+    if (this.count(sv.reeds) < sv.reeds.length) return at(DROUGHT_BED, DROUGHT_BED_H);
     if (!sv.drain) return at(DROUGHT_DRAIN.gate, DROUGHT_GATE_H);
     if (sv.days < DROUGHT_DAYS) return at(DROUGHT_TANK, DROUGHT_TANK_H);
     return null;
@@ -384,47 +386,44 @@ export class DroughtEngine extends WaterBase {
 
   // ---------- testing ----------
 
-  override debugJob(to: number | 'points') {
-    super.debugJob(to);
-    if (to === 'points') return;
-    this.resetPart(this.droughtSv, droughtFresh(to > this.jobOf('drought')));
-    const sv = this.droughtSv;
-    const s = this.s;
-    if (s.dropped) s.dropped = s.dropped.filter((d) => !(d.isle === this.isleIndex && d.carry.kind === 'thing' && d.carry.tag === REED_TAG));
-    this.droughtBoards = sv.weirs.map((set) => (set ? 1 : 0));
-    this.droughtWet = -1;
-    this.droughtSpell = false;
-    this.droughtRush = -9;
-    this.told.delete('drought-marsh');
-    this.save();
+  debugJob(to: number) {
+    this.k.resetPart(this.sv, droughtFresh(to > this.k.jobOf('drought')));
+    const sv = this.sv;
+    const s = this.k.s;
+    if (s.dropped) s.dropped = s.dropped.filter((d) => !(d.isle === this.k.isleIndex && d.carry.kind === 'thing' && d.carry.tag === REED_TAG));
+    this.boards = sv.weirs.map((set) => (set ? 1 : 0));
+    this.wet = -1;
+    this.spell = false;
+    this.rush = -9;
+    this.k.told.delete('drought-marsh');
+    this.k.save();
   }
 
   // ---------- drawing ----------
 
   /** The colour of the water in the ditches now (as the base draws it). */
-  private droughtWater(): string {
-    const th = this.g.theme;
-    const h = Math.min(1, this.shown / 100);
-    return mix(mix(th.pond[0], th.pond[1], h), '#8a8468', 0.24 * clamp((this.levels().river - 0.6) / 0.4));
+  private water(): string {
+    const th = this.k.g.theme;
+    const h = Math.min(1, this.k.shown / 100);
+    return mix(mix(th.pond[0], th.pond[1], h), '#8a8468', 0.24 * clamp((this.k.levels().river - 0.6) / 0.4));
   }
 
-  protected override drawFlat(inView: (x: number, y: number, pad?: number) => boolean, pulse: number) {
-    super.drawFlat(inView, pulse);
-    const ctx = this.ctx;
-    const water = this.droughtWater();
+  drawFlat(inView: InView, pulse: number) {
+    const ctx = this.k.ctx;
+    const water = this.water();
     ctx.save();
     ctx.setLineDash([]);
     ctx.lineJoin = 'round';
 
     // Behind a weir that is down the ditch stands full, thinning out further back.
-    const wide = this.wd.ditchHalf * 2 - 4;
+    const wide = this.k.wd.ditchHalf * 2 - 4;
     DROUGHT_WEIRS.forEach((w, i) => {
-      const down = this.droughtBoards[i];
+      const down = this.boards[i];
       const [x, y] = w.at;
       if (down < 0.03 || !inView(x, y, 220)) return;
       const full = wide * (0.5 + 0.34 * down);
       // Nothing to add when the weather filled the ditch higher than the weir holds it.
-      if (full <= wide * clamp(this.levels().ditch) + 0.5) return;
+      if (full <= wide * clamp(this.k.levels().ditch) + 0.5) return;
       const [bx, by] = w.back;
       const len = dist(x, y, bx, by) || 1;
       const [ux, uy] = [(bx - x) / len, (by - y) / len];
@@ -442,20 +441,20 @@ export class DroughtEngine extends WaterBase {
       ctx.stroke();
     });
 
-    if (inView(MARSH.x, MARSH.y, MARSH.rx + 60)) this.droughtDrawMarsh(water, pulse);
+    if (inView(MARSH.x, MARSH.y, MARSH.rx + 60)) this.drawMarsh(water, pulse);
     ctx.restore();
   }
 
   /** The marsh: dried out, pale, cracked and sunk; or wet again, with water standing between the reeds. And its drain. */
-  private droughtDrawMarsh(water: string, pulse: number) {
-    const ctx = this.ctx;
-    const t = this.time;
-    const sv = this.droughtSv;
-    const th = this.g.theme;
-    const h = Math.min(1, this.shown / 100);
-    const dry = this.droughtDryLook();
-    const wet = clamp(this.droughtWet);
-    const pond = this.g.ponds[0];
+  private drawMarsh(water: string, pulse: number) {
+    const ctx = this.k.ctx;
+    const t = this.k.time;
+    const sv = this.sv;
+    const th = this.k.g.theme;
+    const h = Math.min(1, this.k.shown / 100);
+    const dry = this.dryLook();
+    const wet = clamp(this.wet);
+    const pond = this.k.g.ponds[0];
 
     ctx.save();
     ellipse(ctx, MARSH.x, MARSH.y, MARSH.rx, MARSH.ry);
@@ -581,14 +580,14 @@ export class DroughtEngine extends WaterBase {
     }
 
     // Where the reeds go: a patch of bare peat, with a ring while the job is at hand (brighter with a reed in your hands).
-    if (this.reachedTask('drought')) {
-      const holds = this.droughtHolds();
+    if (this.k.reachedTask('drought')) {
+      const holds = this.holds();
       DROUGHT_REEDS.forEach(([x, y], i) => {
-        if (sv.reeds[i] || this.landing(`drought-reed-${i}`)) return;
+        if (sv.reeds[i] || this.k.landing(`drought-reed-${i}`)) return;
         ctx.fillStyle = 'rgba(96,72,44,.5)';
         ellipse(ctx, x, y, SPOT_RX - 4, 9);
         ctx.fill();
-        if (this.task() !== 'drought') return;
+        if (this.k.task() !== 'drought') return;
         ctx.strokeStyle = `rgba(255,255,255,${(holds ? 0.6 : 0.4) + pulse * 0.4})`;
         ctx.lineWidth = holds ? 4 : 3;
         ellipse(ctx, x, y, SPOT_RX + pulse * 3, 11 + pulse * 1.5);
@@ -597,45 +596,40 @@ export class DroughtEngine extends WaterBase {
     }
   }
 
-  protected override drawThings(
-    add: (x: number, y: number, draw: () => void) => void,
-    seeThrough: (x: number, y: number, size: number) => number,
-    pulse: number,
-  ) {
-    super.drawThings(add, seeThrough, pulse);
-    const ctx = this.ctx;
-    const sv = this.droughtSv;
-    const reached = this.reachedTask('drought');
+  drawThings(add: Add, _seeThrough: SeeThrough, _pulse: number) {
+    const ctx = this.k.ctx;
+    const sv = this.sv;
+    const reached = this.k.reachedTask('drought');
 
     // The weirs: the board and its frame in the ditch, and the wheel on its post on the bank.
     DROUGHT_WEIRS.forEach((w, i) => {
       const [x, y] = w.at;
       const [wx, wy] = w.wheel;
-      const down = this.droughtBoards[i];
-      if (w.tall) add(x, y + 6, () => this.droughtDrawWeirFront(w, down));
-      else add(x, y + 20, () => this.droughtDrawWeirSide(w, down));
+      const down = this.boards[i];
+      if (w.tall) add(x, y + 6, () => this.drawWeirFront(w, down));
+      else add(x, y + 20, () => this.drawWeirSide(w, down));
       add(wx, wy, () => {
-        this.droughtDrawWheel(wx, wy, DROUGHT_WHEEL_H, 30, down * Math.PI * 3, `drought-wheel-${i}`);
+        this.drawWheel(wx, wy, DROUGHT_WHEEL_H, 30, down * Math.PI * 3, `drought-wheel-${i}`);
         // (The tick only while this is the job: in a later job, the storm drill, the wheel may be something still to do.)
-        if (this.task() === 'drought' && sv.weirs[i]) this.drawTick(wx + 20, wy - DROUGHT_WHEEL_H - 2, 0);
+        if (this.k.task() === 'drought' && sv.weirs[i]) this.k.drawTick(wx + 20, wy - DROUGHT_WHEEL_H - 2, 0);
       });
     });
 
     // The marsh: the reed bed, the reeds that stand, and the board in the drain.
-    this.drawThing(add, 'drought-bed', 'rietbed', DROUGHT_BED, DROUGHT_BED_H, reached && this.droughtCount(sv.reeds) === sv.reeds.length);
+    this.k.drawThing(add, 'drought-bed', 'rietbed', DROUGHT_BED, DROUGHT_BED_H, reached && this.count(sv.reeds) === sv.reeds.length);
     DROUGHT_REEDS.forEach((at, i) => {
       if (!sv.reeds[i]) return;
       const [x, y] = at;
       add(x, y, () => {
-        const wob = this.wob(`drought-reed-${i}`);
-        this.sprite('riet', x, y, DROUGHT_REED_H, { rot: wob.rot + Math.sin(this.time * 1.1 + i * 2) * 0.025, lift: wob.lift, scale: wob.scale });
+        const wob = this.k.wob(`drought-reed-${i}`);
+        this.k.sprite('riet', x, y, DROUGHT_REED_H, { rot: wob.rot + Math.sin(this.k.time * 1.1 + i * 2) * 0.025, lift: wob.lift, scale: wob.scale });
       });
     });
     const [gx, gy] = DROUGHT_DRAIN.gate;
-    add(gx, gy, () => this.droughtDrawGate());
+    add(gx, gy, () => this.drawGate());
 
     // What a dried-out marsh lets go of: grey wisps rise from the peat. In a wet marsh it stays in the ground.
-    const dry = this.droughtDryLook();
+    const dry = this.dryLook();
     if (dry > 0.25) {
       for (let k = 0; k < 7; k++) {
         const a = rnd(k + 700) * Math.PI * 2;
@@ -643,12 +637,12 @@ export class DroughtEngine extends WaterBase {
         const x = MARSH.x + Math.cos(a) * MARSH.rx * r;
         const y = MARSH.y + Math.sin(a) * MARSH.ry * r;
         add(x, y, () => {
-          const q = (this.time * 0.16 + rnd(k + 760)) % 1;
+          const q = (this.k.time * 0.16 + rnd(k + 760)) % 1;
           const alpha = (dry - 0.25) * 0.75 * Math.sin(Math.PI * q);
           ctx.save();
           ctx.fillStyle = `rgba(104,104,108,${alpha})`;
           for (const [dx, dy, size] of [[0, 0, 8], [7, -5, 6], [-6, -7, 5]]) {
-            ellipse(ctx, x + dx + Math.sin(this.time * 1.3 + k) * 4, y - 12 - q * 56 + dy, size * (0.6 + q), size * (0.6 + q) * 0.8);
+            ellipse(ctx, x + dx + Math.sin(this.k.time * 1.3 + k) * 4, y - 12 - q * 56 + dy, size * (0.6 + q), size * (0.6 + q) * 0.8);
             ctx.fill();
           }
           ctx.restore();
@@ -656,12 +650,12 @@ export class DroughtEngine extends WaterBase {
       }
     }
 
-    this.drawThing(add, 'drought-tank', 'watertank', DROUGHT_TANK, DROUGHT_TANK_H, reached && sv.days >= DROUGHT_DAYS);
+    this.k.drawThing(add, 'drought-tank', 'watertank', DROUGHT_TANK, DROUGHT_TANK_H, reached && sv.days >= DROUGHT_DAYS);
   }
 
   /** A wooden post or beam: a filled shape with a dark outline. */
-  private droughtWood(points: P[], colour: string) {
-    const ctx = this.ctx;
+  private wood(points: P[], colour: string) {
+    const ctx = this.k.ctx;
     ctx.beginPath();
     points.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
     ctx.closePath();
@@ -671,10 +665,10 @@ export class DroughtEngine extends WaterBase {
   }
 
   /** The hand wheel on its post, at (x, y) on the ground: `tall` the whole of it, `size` the wheel, turned by `turn`. */
-  private droughtDrawWheel(x: number, y: number, tall: number, size: number, turn: number, key: string) {
-    const ctx = this.ctx;
-    const wob = this.wob(key);
-    const img = this.imgs.get('handwiel');
+  private drawWheel(x: number, y: number, tall: number, size: number, turn: number, key: string) {
+    const ctx = this.k.ctx;
+    const wob = this.k.wob(key);
+    const img = this.k.imgs.get('handwiel');
     ctx.save();
     ctx.setLineDash([]);
     ctx.lineJoin = 'round';
@@ -701,10 +695,10 @@ export class DroughtEngine extends WaterBase {
    * over them that reaches to the wheel's post, and the board between them: hanging under the beam when the
    * weir is open, standing in the water when it is `down`.
    */
-  private droughtDrawWeirFront(w: DroughtWeir, down: number) {
-    const ctx = this.ctx;
+  private drawWeirFront(w: DroughtWeir, down: number) {
+    const ctx = this.k.ctx;
     const [x, y] = w.at;
-    const half = this.wd.ditchHalf + 5;
+    const half = this.k.wd.ditchHalf + 5;
     const top = y - 36;
     const boardTop = top + 5 + 17 * down;
     ctx.save();
@@ -732,7 +726,7 @@ export class DroughtEngine extends WaterBase {
       ctx.lineCap = 'round';
       ctx.beginPath();
       for (let k = -8; k <= 8; k += 8) {
-        const drip = (this.time * 1.6 + k * 0.07) % 1;
+        const drip = (this.k.time * 1.6 + k * 0.07) % 1;
         ctx.moveTo(x + k, y + 5 + drip * 4);
         ctx.lineTo(x + k, y + 8 + drip * 4);
       }
@@ -740,11 +734,11 @@ export class DroughtEngine extends WaterBase {
     }
     ctx.strokeStyle = INK;
     ctx.lineWidth = 2.5;
-    for (const px of [x - half, x + half]) this.droughtWood([[px - 4, top], [px + 4, top], [px + 4, y + 5], [px - 4, y + 5]], '#8a5a34');
+    for (const px of [x - half, x + half]) this.wood([[px - 4, top], [px + 4, top], [px + 4, y + 5], [px - 4, y + 5]], '#8a5a34');
     // The beam, on to the wheel's post.
     const [wx] = w.wheel;
     const [from, to] = [Math.min(x - half - 6, wx), Math.max(x + half + 6, wx)];
-    this.droughtWood([[from, top - 4], [to, top - 4], [to, top + 3], [from, top + 3]], '#a8763f');
+    this.wood([[from, top - 4], [to, top - 4], [to, top + 3], [from, top + 3]], '#a8763f');
     ctx.restore();
   }
 
@@ -752,8 +746,8 @@ export class DroughtEngine extends WaterBase {
    * A weir across a ditch that runs west-east: we look along it, a little from the side. The near post stands on
    * the south bank, the far one is the wheel's post on the north bank; the board hangs between them over the water.
    */
-  private droughtDrawWeirSide(w: DroughtWeir, down: number) {
-    const ctx = this.ctx;
+  private drawWeirSide(w: DroughtWeir, down: number) {
+    const ctx = this.k.ctx;
     const [x, y] = w.at;
     const [wx, wy] = w.wheel;
     const near: P = [x - 24, y + 20];
@@ -768,7 +762,7 @@ export class DroughtEngine extends WaterBase {
     ctx.lineWidth = 2.5;
     // The board, of three planks, over the water between the banks.
     const [a, b] = [0.08, 0.7];
-    this.droughtWood([on(a, lift), on(b, lift), on(b, lift + 21), on(a, lift + 21)], '#c6935c');
+    this.wood([on(a, lift), on(b, lift), on(b, lift + 21), on(a, lift + 21)], '#c6935c');
     ctx.lineWidth = 1.5;
     ctx.beginPath();
     for (const k of [7, 14]) {
@@ -785,7 +779,7 @@ export class DroughtEngine extends WaterBase {
       ctx.beginPath();
       for (const u of [0.24, 0.4, 0.56]) {
         const [px, py] = on(u, 0);
-        const drip = (this.time * 1.6 + u) % 1;
+        const drip = (this.k.time * 1.6 + u) % 1;
         ctx.moveTo(px + 5 + drip * 5, py + 2);
         ctx.lineTo(px + 9 + drip * 5, py + 2);
       }
@@ -794,18 +788,18 @@ export class DroughtEngine extends WaterBase {
     ctx.strokeStyle = INK;
     ctx.lineWidth = 2.5;
     // The beam from post to post, and the near post in front of it.
-    this.droughtWood([on(0, tall + 2), on(1, tall + 2), on(1, tall - 7), on(0, tall - 7)], '#a8763f');
-    this.droughtWood([[near[0] - 4.5, near[1] - tall - 4], [near[0] + 4.5, near[1] - tall - 4], [near[0] + 4.5, near[1]], [near[0] - 4.5, near[1]]], '#8a5a34');
+    this.wood([on(0, tall + 2), on(1, tall + 2), on(1, tall - 7), on(0, tall - 7)], '#a8763f');
+    this.wood([[near[0] - 4.5, near[1] - tall - 4], [near[0] + 4.5, near[1] - tall - 4], [near[0] + 4.5, near[1]], [near[0] - 4.5, near[1]]], '#8a5a34');
     ctx.restore();
   }
 
   /** The board in the marsh's drain, across the trench: up while the drain is open, down once it is closed. */
-  private droughtDrawGate() {
-    const ctx = this.ctx;
-    const sv = this.droughtSv;
+  private drawGate() {
+    const ctx = this.k.ctx;
+    const sv = this.sv;
     const [gx, gy] = DROUGHT_DRAIN.gate;
     const [cx, cy] = DROUGHT_DRAIN.line[1];
-    const down = sv.drain ? clamp((this.time - this.droughtShutAt) / 0.7) : 0;
+    const down = sv.drain ? clamp((this.k.time - this.shutAt) / 0.7) : 0;
     const eased = down * down * (3 - 2 * down);
     const far: P = [cx + 6, cy - 12];
     const near: P = [gx - 4, gy];
@@ -815,11 +809,11 @@ export class DroughtEngine extends WaterBase {
     ctx.lineJoin = 'round';
     ctx.strokeStyle = INK;
     ctx.lineWidth = 2.5;
-    this.droughtWood([[far[0] - 3.5, far[1] - 24], [far[0] + 3.5, far[1] - 24], [far[0] + 3.5, far[1]], [far[0] - 3.5, far[1]]], '#8a5a34');
-    this.droughtWood([[near[0], near[1] - lift - 13], [far[0], far[1] - lift - 13], [far[0], far[1] - lift + 1], [near[0], near[1] - lift + 1]], '#c6935c');
-    this.droughtWood([[near[0], near[1] - 26], [far[0], far[1] - 26], [far[0], far[1] - 21], [near[0], near[1] - 21]], '#a8763f');
+    this.wood([[far[0] - 3.5, far[1] - 24], [far[0] + 3.5, far[1] - 24], [far[0] + 3.5, far[1]], [far[0] - 3.5, far[1]]], '#8a5a34');
+    this.wood([[near[0], near[1] - lift - 13], [far[0], far[1] - lift - 13], [far[0], far[1] - lift + 1], [near[0], near[1] - lift + 1]], '#c6935c');
+    this.wood([[near[0], near[1] - 26], [far[0], far[1] - 26], [far[0], far[1] - 21], [near[0], near[1] - 21]], '#a8763f');
     ctx.restore();
-    this.droughtDrawWheel(near[0], near[1], DROUGHT_GATE_H, 22, eased * Math.PI * 3, 'drought-gate');
-    if (sv.drain && this.reachedTask('drought')) this.drawTick(near[0] + 18, near[1] - DROUGHT_GATE_H - 2, 0);
+    this.drawWheel(near[0], near[1], DROUGHT_GATE_H, 22, eased * Math.PI * 3, 'drought-gate');
+    if (sv.drain && this.k.reachedTask('drought')) this.k.drawTick(near[0] + 18, near[1] - DROUGHT_GATE_H - 2, 0);
   }
 }

@@ -12,6 +12,7 @@ import type { Basin, IsleDef, WaterDef, WaterTask, WaterText } from './isles/typ
 import type { Style } from './looks';
 import type { Passer, Roamed, Target, WaterFeature } from './water/feature';
 import type { WaterThing } from './water/kit';
+import { DroughtFeature } from './water/drought';
 import { DuneFeature } from './water/dune';
 import { HeatFeature } from './water/heat';
 import { DikeFeature } from './water/dike';
@@ -234,13 +235,13 @@ export class WaterBase extends IsleEngine {
   /** Branches being lifted out of the water into the punt: from where, and since when. */
   protected lifts: { x: number; y: number; t0: number; flip: boolean }[] = [];
   /** Where everything is now; `null` until the first weather is known, so nothing has to rise from empty. */
-  protected lv: Levels | null = null;
+  lv: Levels | null = null;
   /** How full each low place is (0-1), in the order of the island's basins. */
   fill: number[];
   rings: Ring[] = [];
   /** The puddle the player wades through (its place in the basins), and which ones were explained already. */
   wading = -1;
-  protected told = new Set<string>();
+  told = new Set<string>();
   nextStep = 0;
   /** The jobs that are features of their own (water/feature.ts), in the order of the island's jobs. */
   protected features: WaterFeature[] = [];
@@ -253,6 +254,7 @@ export class WaterBase extends IsleEngine {
   readonly river: RiverFeature;
   readonly dune: DuneFeature;
   readonly heat: HeatFeature;
+  readonly drought: DroughtFeature;
 
   constructor(
     canvas: HTMLCanvasElement, t: Strings, style: Style, onHud: (hud: Hud) => void, onPlace: (place: Place, animal?: string) => void,
@@ -320,6 +322,7 @@ export class WaterBase extends IsleEngine {
     this.river = this.feature(new RiverFeature(this));
     this.dune = this.feature(new DuneFeature(this));
     this.heat = this.feature(new HeatFeature(this));
+    this.drought = this.feature(new DroughtFeature(this));
   }
 
   private feature<F extends WaterFeature>(f: F): F {
@@ -1259,7 +1262,7 @@ export class WaterBase extends IsleEngine {
   }
 
   /** What the weather asks of the water right now, fading from the weather before; and what the jobs done change about it. */
-  protected wanted(): Levels {
+  wanted(): Levels {
     const now = WX_WATER[this.wx ?? 'partly'];
     const before = this.wxPrev ? WX_WATER[this.wxPrev] : now;
     const a = this.wx ? fadeOf(this.wxPrev, this.wx, this.time - this.wxAt) : 1;
@@ -1271,6 +1274,7 @@ export class WaterBase extends IsleEngine {
     const held = this.guard('drought');
     want.ditch = Math.max(want.ditch, 0.42 * held * want.dry);
     want.dry *= 1 - 0.85 * held;
+    for (const f of this.features ?? []) f.wanted?.(want);
     return want;
   }
 
@@ -1348,6 +1352,7 @@ export class WaterBase extends IsleEngine {
   }
 
   protected override ambient(dt: number) {
+    for (const f of this.features ?? []) f.prepare?.(dt);
     super.ambient(dt);
     this.tidyUp();
     this.puntTick = dt || this.puntTick;

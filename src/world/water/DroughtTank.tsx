@@ -112,7 +112,7 @@ function Answer({ line, answer, choices, help, onRight, onWrong }: { line: React
 export function DroughtBudget({ engine, debug, onClose }: ScreenProps) {
   const t = useT();
   const s = (t.isles.water.water?.parts.drought ?? nl).budget;
-  const spec = useMemo(() => engine.droughtBudgetSpec(), [engine]);
+  const spec = useMemo(() => engine.drought.budgetSpec(), [engine]);
   const [dayAt, setDayAt] = useState(spec.day);
   const [daysDone, setDaysDone] = useState(spec.again ? DROUGHT_DAYS : spec.day);
   const day = useMemo(() => budgetDay(spec.grade, dayAt), [spec.grade, dayAt]);
@@ -179,7 +179,7 @@ export function DroughtBudget({ engine, debug, onClose }: ScreenProps) {
     begin('ask');
   };
   const close = () => {
-    engine.droughtBudgetDone(daysDone);
+    engine.drought.budgetDone(daysDone);
     onClose();
   };
 

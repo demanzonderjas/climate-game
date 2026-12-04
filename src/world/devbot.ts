@@ -129,8 +129,8 @@ export function installBot(engine: () => Engine | null, closePanel: () => void =
     'dune.tide': (g) => g.dune.tideDone(true),
     'heat.map': (g) => g.heat.mapDone(true),
     'heat.day': (g) => g.heat.dayDone(true),
-    'drought.weirs': (g) => g.droughtWeirsDone(true),
-    'drought.budget': (g) => g.droughtBudgetDone(2),
+    'drought.weirs': (g) => g.drought.weirsDone(true),
+    'drought.budget': (g) => g.drought.budgetDone(2),
     'drill.plan': (g) => g.drillPlanDone(true),
     // Fierljeppen: the next course not won yet, every ditch cleared, dry.
     'jump.game': (g) => {

@@ -5,8 +5,7 @@ import { ellipse, INK, type Look } from '../draw';
 import type { Circle, Inter, Offer } from '../engine';
 import type { P } from '../geo';
 import type { IsleEngine } from '../isle';
-import { clamp, type Levels } from '../waterland';
-import { DroughtEngine } from './drought';
+import { clamp, type Levels, WaterBase } from '../waterland';
 import { DROUGHT_WEIRS, DROUGHT_WHEEL_H } from './droughtMap';
 import { DUNE_GATE, DUNE_WHEEL, DUNE_WHEEL_H } from './duneMap';
 import { RIVER_CHANNEL_HALF, RIVER_COURSE, RIVER_MOUND, RIVER_SHEEP } from './riverMap';
@@ -85,7 +84,7 @@ const drillBagAt = ([x, y]: P, k: number): P => [x - 14 + k * 28, y + 6 + (k % 2
 /** How long the neighbours take to walk from their own door to where they help. */
 const NEIGHBOUR_SPEED = 150;
 
-export class DrillEngine extends DroughtEngine {
+export class DrillEngine extends WaterBase {
   protected drillText: DrillText;
   private drill: DrillSave;
   private drillHigh: DrillHeights;
@@ -98,7 +97,7 @@ export class DrillEngine extends DroughtEngine {
   private drillChecked = 0;
   private drillWasPumping = false;
 
-  constructor(...args: ConstructorParameters<typeof DroughtEngine>) {
+  constructor(...args: ConstructorParameters<typeof WaterBase>) {
     super(...args);
     this.drillText = this.wt.parts.drill;
     this.load(DRILL_ART);
@@ -124,7 +123,7 @@ export class DrillEngine extends DroughtEngine {
       ([0, 1, 2].some((i) => this.sponge.gardenDone(i)) || this.sponge.wadiDug()) && H.gardens,
       (this.rain.stored() > 0 || this.rain.roofGreen()) && H.barrels,
       this.guard('dune') >= 1 && H.dunes,
-      this.droughtWeirsSet() && H.weirs,
+      this.drought.weirsSet() && H.weirs,
     ].filter((line): line is string => !!line);
     const bubbles: string[] = [];
     for (let i = 0; i < said.length; i += 2) bubbles.push(said.slice(i, i + 2).join(' '));
@@ -143,7 +142,7 @@ export class DrillEngine extends DroughtEngine {
    */
   private drillApply(on: boolean) {
     this.dune.setGate(on);
-    this.droughtSetWeirs(on);
+    this.drought.setWeirs(on);
     this.river.sheepToMound(on);
   }
 
@@ -384,7 +383,7 @@ export class DrillEngine extends DroughtEngine {
   // ---------- the storm ----------
 
   /** With the pump on, the ditches do not stay brim-full: it lifts the water over the dike. */
-  protected override wanted(): Levels {
+  override wanted(): Levels {
     const want = super.wanted();
     if (this.drillPumping()) want.ditch = Math.min(want.ditch, 0.84);
     return want;
@@ -407,7 +406,7 @@ export class DrillEngine extends DroughtEngine {
       // Nobody opens the gate or shuts the weirs in the middle of it.
       if (this.time > this.drillChecked) {
         this.drillChecked = this.time + 2;
-        if (!this.dune.gateShut() || !this.droughtWeirsOpen()) this.drillApply(true);
+        if (!this.dune.gateShut() || !this.drought.weirsOpen()) this.drillApply(true);
       }
     }
     // The pump hums and splutters when you are near.
