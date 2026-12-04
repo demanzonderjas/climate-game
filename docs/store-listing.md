@@ -13,9 +13,10 @@ collected. How to build and upload: `docs/apps.md`.
   free, default Dutch). Store listing nl-NL, en-GB and en-US with feature graphic, 7 phone and 7+7 tablet
   screenshots (`store-screens/tablet-wide`: Play's tablet slots take 16:9 only). Done in App content: privacy
   policy, ads (none), app access (all open), advertising ID (no), government, financial and health (none),
-  trader status, content rating (IARC: PEGI 3, ESRB Everyone). Target audience 6–8 and 9–12 started (the
-  children's-law declaration is the owner's to tick). Internal test release `1 (1.0)` saved as a draft with
-  `app-release.aab`. Still open: the rest of target audience, Data safety, store settings, rolling out the release.
+  trader status, content rating (IARC: PEGI 3, ESRB Everyone), target audience 6–8 and 9–12 (Teacher Approved
+  joined), Data safety (no data collected or shared), store settings (Educational, daan@puzzel.org). Release
+  `1 (1.0)` rolled out to internal testing (list innerCircle) on 4 December 2026. Next: closed or production
+  release when the internal test looks right.
 
 ## Links (Vercel, klimaatkanjers.puzzel.org)
 
