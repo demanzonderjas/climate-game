@@ -1,8 +1,7 @@
 import { fmt } from '../../i18n';
 import type { Look } from '../draw';
 import type { Circle, Inter, Offer } from '../engine';
-import type { IsleEngine } from '../isle';
-import { WaterBase } from '../waterland';
+import type { Add, InView, JobCard, Target, WaterFeature, WaterKit } from './feature';
 import { COURSES, DITCHES, ROW, ditchNo } from './jumpLogic';
 import { JUMP_ART, JUMP_BOARD, JUMP_POST, JUMP_POST_H, JUMP_REACH, JUMP_THINGS } from './jumpMap';
 import type { JumpText } from './jumpText';
@@ -10,9 +9,8 @@ import type { JumpText } from './jumpText';
 // The pole-jump game (fierljeppen) over the ditches: open at all times, and also a job (jump the greppel, then the
 // sloot, where you climb yourself). See docs/waterland-plan.md.
 //
-// A layer of Waterland's engine: it extends the layer before it and overrides the hooks it needs, always
-// calling `super`. Everything it adds is named after its task (members `jump...`, ops 'jump.x', save
-// part 'jump'), so the layers never clash.
+// A feature of Waterland's engine (feature.ts): it keeps its own state and its part of the save ('jump'),
+// its ops are 'jump.x', and it reaches the game through its kit `k`. The engine has it as `jump`.
 //
 // In the world it is one thing: a rack of vault poles on the north bank of the polder's north ditch, with a
 // take-off board at the water (jumpMap.ts). It is there from
@@ -35,48 +33,45 @@ export type JumpSpec = { course: number; won: boolean[]; dry: boolean[]; best: n
  */
 export type JumpResult = { course: number; jumps: number[]; wet: number; done: boolean };
 
-export class JumpEngine extends WaterBase {
-  protected jumpText: JumpText;
-  private jumpSv: JumpSave;
+export class JumpFeature implements WaterFeature {
+  protected text: JumpText;
+  private sv: JumpSave;
 
-  constructor(...args: ConstructorParameters<typeof WaterBase>) {
-    super(...args);
-    this.jumpText = this.wt.parts.jump;
-    this.load(JUMP_ART);
-    this.jumpSv = this.part('jump', FRESH());
+  constructor(private readonly k: WaterKit) {
+    this.text = this.k.wt.parts.jump;
+    this.k.load(JUMP_ART);
+    this.sv = this.k.part('jump', FRESH());
     // A save from when the game had other courses.
     const fresh = FRESH();
-    for (const k of ['won', 'dry', 'best'] as const) if (!Array.isArray(this.jumpSv[k]) || this.jumpSv[k].length !== fresh[k].length) (this.jumpSv[k] as unknown[]) = fresh[k];
+    for (const k of ['won', 'dry', 'best'] as const) if (!Array.isArray(this.sv[k]) || this.sv[k].length !== fresh[k].length) (this.sv[k] as unknown[]) = fresh[k];
   }
 
   // ---------- in the world: the rack of poles ----------
 
-  protected override offers(offer: Offer) {
-    super.offers(offer);
+  offers(offer: Offer) {
     const [x, y] = JUMP_POST;
-    this.offerIsle(offer, x, y, JUMP_REACH, 'jump.go', this.jumpText.labels.go ?? '', 'jump-paal', JUMP_POST_H, { pic: { art: 'jump-paal', h: JUMP_POST_H } });
+    this.k.offerIsle(offer, x, y, JUMP_REACH, 'jump.go', this.text.labels.go ?? '', 'jump-paal', JUMP_POST_H, { pic: { art: 'jump-paal', h: JUMP_POST_H } });
   }
 
-  protected override isleAct(a: Inter) {
-    if (a.isle!.op !== 'jump.go') return super.isleAct(a);
+  act(a: Inter): boolean {
+    if (a.isle!.op !== 'jump.go') return false;
     const [x, y] = JUMP_POST;
-    this.face(x, y);
-    this.poked.set('jump-post', { t0: this.time, how: 'bounce' });
-    this.openScreen('jump.game');
+    this.k.face(x, y);
+    this.k.poked.set('jump-post', { t0: this.k.time, how: 'bounce' });
+    this.k.openScreen('jump.game');
+    return true;
   }
 
-  protected override solids(): Circle[] {
-    const list = super.solids();
+  solids(): Circle[] {
     // In the punt nothing on the land is in the way.
-    return this.punting ? list : [...list, ...this.solidsOf(JUMP_THINGS)];
+    return this.k.punting ? [] : this.k.solidsOf(JUMP_THINGS);
   }
 
   /** The take-off board on the bank of the ditch, beside the rack: this is where they jump. */
-  protected override drawFlat(inView: (x: number, y: number, pad?: number) => boolean, pulse: number) {
-    super.drawFlat(inView, pulse);
+  drawFlat(inView: InView) {
     const { x, y, w, h } = JUMP_BOARD;
     if (!inView(x, y, 60)) return;
-    const ctx = this.ctx;
+    const ctx = this.k.ctx;
     ctx.save();
     ctx.setLineDash([]);
     ctx.lineJoin = 'round';
@@ -100,66 +95,59 @@ export class JumpEngine extends WaterBase {
     ctx.restore();
   }
 
-  protected override drawThings(
-    add: (x: number, y: number, draw: () => void) => void,
-    seeThrough: (x: number, y: number, size: number) => number,
-    pulse: number,
-  ) {
-    super.drawThings(add, seeThrough, pulse);
-    this.drawThing(add, 'jump-post', 'jump-paal', JUMP_POST, JUMP_POST_H);
+  drawThings(add: Add) {
+    this.k.drawThing(add, 'jump-post', 'jump-paal', JUMP_POST, JUMP_POST_H);
   }
 
   // ---------- the job ----------
 
   /** How many steps of the job are done: the first course jumped, then the second (also from before it came up). */
-  private jumpHave(): number {
-    const won = this.jumpSv.won;
+  private have(): number {
+    const won = this.sv.won;
     return won[0] ? (won[1] ? 2 : 1) : 0;
   }
 
   /** Counts what was jumped, while the job is the one at hand. */
-  private jumpJob() {
-    if (this.task() !== 'jump') return;
-    const j = this.active();
+  private check() {
+    if (this.k.task() !== 'jump') return;
+    const j = this.k.active();
     const [x, y] = JUMP_POST;
-    while (this.active() === j && this.st.jobs[j][0] < this.jumpHave()) if (!this.score('jump', x, y - JUMP_POST_H)) break;
+    while (this.k.active() === j && this.k.st.jobs[j][0] < this.have()) if (!this.k.score('jump', x, y - JUMP_POST_H)) break;
   }
 
-  protected override ambient(dt: number) {
-    super.ambient(dt);
+  ambient() {
     // Jumped before the job came up: it counts as soon as it is the job at hand.
-    this.jumpJob();
+    this.check();
   }
 
-  protected override job(): ReturnType<IsleEngine['job']> {
-    const base = super.job();
-    if (this.task() !== 'jump' || this.s.carry?.kind === 'seed') return base;
-    const text = this.jt(this.def.jobs[this.active()]).steps;
-    const won = this.jumpSv.won;
+  job(base: JobCard): JobCard | undefined {
+    if (this.k.task() !== 'jump' || this.k.s.carry?.kind === 'seed') return base;
+    const text = this.k.jt(this.k.def.jobs[this.k.active()]).steps;
+    const won = this.sv.won;
     return { ...base, steps: [{ text: fmt(text[0] ?? '', {}), done: won[0] }, { text: fmt(text[1] ?? '', {}), done: won[0] && won[1] }] };
   }
 
-  protected override target(): { x: number; y: number; h: number; wide?: boolean } | null {
-    if (this.task() !== 'jump' || this.s.carry?.kind === 'seed') return super.target();
+  target(): Target | null | undefined {
+    if (this.k.task() !== 'jump' || this.k.s.carry?.kind === 'seed') return undefined;
     const [x, y] = JUMP_POST;
     return { x, y, h: JUMP_POST_H };
   }
 
   // ---------- the game ----------
 
-  jumpSpec(): JumpSpec {
-    const sv = this.jumpSv;
+  spec(): JumpSpec {
+    const sv = this.sv;
     const next = sv.won.findIndex((w) => !w);
     return {
       course: next < 0 ? COURSES - 1 : next,
       won: [...sv.won],
       dry: [...sv.dry],
       best: [...sv.best],
-      coping: this.coping(),
+      coping: this.k.coping(),
       first: sv.plays === 0,
-      look: this.look,
+      look: this.k.look,
       // Jet, Sami and opa Koos come to watch.
-      crowd: this.def.npcs.map((n) => n.look),
+      crowd: this.k.def.npcs.map((n) => n.look),
     };
   }
 
@@ -167,10 +155,10 @@ export class JumpEngine extends WaterBase {
    * The game closed: every course tried during this visit. The furthest jump over each ditch is kept. A first
    * time across a course earns two climate points, a course jumped again with a longer best jump one.
    */
-  jumpDone(results: JumpResult[]) {
-    const sv = this.jumpSv;
+  done(results: JumpResult[]) {
+    const sv = this.sv;
     const [x, y] = JUMP_POST;
-    this.poked.set('jump-post', { t0: this.time, how: 'bounce' });
+    this.k.poked.set('jump-post', { t0: this.k.time, how: 'bounce' });
     if (results.length) sv.plays += 1;
     for (const r of results) {
       if (r.course < 0 || r.course >= COURSES) continue;
@@ -186,21 +174,19 @@ export class JumpEngine extends WaterBase {
       if (r.wet === 0) sv.dry[r.course] = true;
       if (!sv.won[r.course]) {
         sv.won[r.course] = true;
-        this.earn(2, x, y - JUMP_POST_H);
-      } else if (longer) this.earn(1, x, y - JUMP_POST_H);
+        this.k.earn(2, x, y - JUMP_POST_H);
+      } else if (longer) this.k.earn(1, x, y - JUMP_POST_H);
     }
-    this.save();
-    this.jumpJob();
+    this.k.save();
+    this.check();
   }
 
   // ---------- testing ----------
 
   /** A start from the very first job forgets what was won; a jump past this job has its two courses won. */
-  override debugJob(to: number | 'points') {
-    super.debugJob(to);
-    if (to === 'points') return;
-    if (to === 0) this.jumpSv = this.resetPart(this.jumpSv, FRESH());
-    else if (to > this.jobOf('jump')) this.jumpSv.won[0] = this.jumpSv.won[1] = true;
-    this.save();
+  debugJob(to: number) {
+    if (to === 0) this.sv = this.k.resetPart(this.sv, FRESH());
+    else if (to > this.k.jobOf('jump')) this.sv.won[0] = this.sv.won[1] = true;
+    this.k.save();
   }
 }

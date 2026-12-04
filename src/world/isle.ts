@@ -57,7 +57,7 @@ const FREE_BIKES = -1;
 
 export class IsleEngine extends Engine {
   def: IsleDef;
-  protected st: IsleState;
+  st: IsleState;
   protected txt: IsleText;
   /** tend: the place the player worked on last, so the arrow stays with it. */
   protected focus = -1;

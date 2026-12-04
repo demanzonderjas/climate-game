@@ -16,6 +16,7 @@ import { DroughtFeature } from './water/drought';
 import { DrillFeature } from './water/drill';
 import { DuneFeature } from './water/dune';
 import { HeatFeature } from './water/heat';
+import { JumpFeature } from './water/jump';
 import { DikeFeature } from './water/dike';
 import { RiverFeature } from './water/river';
 import { RainFeature } from './water/rain';
@@ -257,6 +258,7 @@ export class WaterBase extends IsleEngine {
   readonly heat: HeatFeature;
   readonly drought: DroughtFeature;
   readonly drill: DrillFeature;
+  readonly jump: JumpFeature;
 
   constructor(
     canvas: HTMLCanvasElement, t: Strings, style: Style, onHud: (hud: Hud) => void, onPlace: (place: Place, animal?: string) => void,
@@ -326,6 +328,7 @@ export class WaterBase extends IsleEngine {
     this.heat = this.feature(new HeatFeature(this));
     this.drought = this.feature(new DroughtFeature(this));
     this.drill = this.feature(new DrillFeature(this));
+    this.jump = this.feature(new JumpFeature(this));
   }
 
   private feature<F extends WaterFeature>(f: F): F {

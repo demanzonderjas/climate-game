@@ -134,8 +134,8 @@ export function installBot(engine: () => Engine | null, closePanel: () => void =
     'drill.plan': (g) => g.drill.planDone(true),
     // Fierljeppen: the next course not won yet, every ditch cleared, dry.
     'jump.game': (g) => {
-      const course = Math.max(0, g.jumpSv.won.findIndex((w: boolean) => !w));
-      g.jumpDone([{ course, jumps: Array(12).fill(20), wet: 0, done: true }]);
+      const course = Math.max(0, g.jump.sv.won.findIndex((w: boolean) => !w));
+      g.jump.done([{ course, jumps: Array(12).fill(20), wet: 0, done: true }]);
     },
   };
   /** The Koraalzee's learning screens (src/world/reef/Screens.tsx), by id: done, as the screen would say it. */

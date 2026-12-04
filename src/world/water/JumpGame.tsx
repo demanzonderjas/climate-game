@@ -118,7 +118,7 @@ export function JumpGame({ engine, debug, onClose }: ScreenProps) {
   const t = useT();
   const tx = (t.isles.water.water ?? NL.water.water!).parts.jump.game;
   useDollReady();
-  const spec = useMemo(() => engine.jumpSpec(), [engine]);
+  const spec = useMemo(() => engine.jump.spec(), [engine]);
   const look: Look = spec.look;
   const coping = spec.coping;
   const age = useMemo(() => grade(), []);
@@ -205,7 +205,7 @@ export function JumpGame({ engine, debug, onClose }: ScreenProps) {
 
   const leave = () => {
     if (modeRef.current === 'play') bank(false);
-    engine.jumpDone(results.current);
+    engine.jump.done(results.current);
     onClose();
   };
 
