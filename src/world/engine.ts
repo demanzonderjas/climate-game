@@ -17,6 +17,7 @@ import { drawRelief, drawSnowTufts, glacierLift, hillRises } from './relief';
 import { drawRise, groundUnder, liftAt, ridgeLift, type Ridge, type Rise } from './rise';
 import * as M from './map';
 import { roomText, type Room, type RoomSpot } from './rooms';
+import { findRoute, steerAround, type JoyWay } from './sim/route';
 import { freshSave, loadSave, writeSave } from './save';
 
 // The save is kept by save.ts; these two are used from here all over.
@@ -693,7 +694,7 @@ export class Engine {
   protected keys = new Set<string>();
   protected joy: { id: number; ox: number; oy: number; x: number; y: number; t0: number; moved: boolean } | null = null;
   /** While holding down to walk: the way around what stands in front (see `steer`); an empty `path` means just push on. */
-  protected joyWay: { ang: number; at: number; path: [number, number][] } | null = null;
+  protected joyWay: JoyWay | null = null;
   /**
    * Where the player is walking to after a click or tap, and the corners to pass on the way (see `route`).
    * With `tall` it is a thing (that tall) to use on arrival.
@@ -3952,11 +3953,6 @@ export class Engine {
     return this.walkable(x, y) && !solids.some((c) => dist(x, y, c.x, c.y) < c.r + BODY + room);
   }
 
-  /**
-   * A way to walk to (tx, ty) around everything that stands in between: the corners to pass, in order
-   * (none when the way is clear). When the place itself cannot be stood on (a thing you bump into,
-   * the sea), it leads as near to it as the player can get.
-   */
   /** How fast the player goes, in world units per second (faster on a bike, see IsleEngine). */
   protected speed(): number {
     return SPEED;
@@ -4028,196 +4024,34 @@ export class Engine {
     return 0;
   }
 
+  /** A way to walk to (tx, ty) around everything in between: the corners to pass (see sim/route.ts). */
   protected route(tx: number, ty: number): [number, number][] {
-    const C = 20; // the island as squares of this size
-    const W = Math.ceil(this.g.w / C);
-    const H = Math.ceil(this.g.h / C);
-    const p = this.p;
     const solids = this.solids();
-    const free = (x: number, y: number, room: number) => this.standable(x, y, room, solids);
-    /** Nothing in the way on the straight line between two places, with some room on both sides of it. */
-    const clear = (ax: number, ay: number, bx: number, by: number) => {
-      const len = dist(ax, ay, bx, by);
-      const n = Math.ceil(len / 8);
-      const sx = (-(by - ay) / (len || 1)) * 8;
-      const sy = ((bx - ax) / (len || 1)) * 8;
-      const from = this.stepCost(ax, ay);
-      for (let k = 1; k < n; k++) {
-        const x = ax + ((bx - ax) * k) / n;
-        const y = ay + ((by - ay) * k) / n;
-        if (!free(x, y, -1) || !free(x + sx, y + sy, -1) || !free(x - sx, y - sy, -1)) return false;
-        // Not straight over ground that costs extra (a street away from a crossing).
-        if (this.stepCost(x, y) > from) return false;
-      }
-      return true;
-    };
-    if (free(tx, ty, -1) && clear(p.x, p.y, tx, ty)) return [];
-
-    const mid = (k: number): [number, number] => [(k % W) * C + C / 2, Math.floor(k / W) * C + C / 2];
-    const far = (k: number) => dist(...mid(k), tx, ty);
-    const start = Math.min(H - 1, Math.max(0, Math.floor(p.y / C))) * W + Math.min(W - 1, Math.max(0, Math.floor(p.x / C)));
-    // A square counts when there is ground all round its middle too (`M`): otherwise a way over a narrow bridge
-    // runs along its very edge, one step slips off into the water, and the player is stuck at the end of the
-    // bridge. Only when that finds no way at all (standing in a nook by the water) do edge squares count.
-    const search = (M: number) => {
-      const state = new Uint8Array(W * H); // per square: 0 not looked at yet, 1 free to stand on, 2 not
-      const ground = (x: number, y: number) => this.walkable(x - M, y) && this.walkable(x + M, y) && this.walkable(x, y - M) && this.walkable(x, y + M);
-      const open = (i: number, j: number) => {
-        if (i < 0 || j < 0 || i >= W || j >= H) return false;
-        const k = j * W + i;
-        if (!state[k]) state[k] = free(...mid(k), 3) && (!M || ground(...mid(k))) ? 1 : 2;
-        return state[k] === 1;
-      };
-      state[start] = 1;
-
-      // A thing stands on its own place: getting to the nearest free square beside it is as good as it gets.
-      const ti = Math.floor(tx / C);
-      const tj = Math.floor(ty / C);
-      let enough = C * 0.75;
-      if (!open(ti, tj)) {
-        let beside = Infinity;
-        for (let j = tj - 5; j <= tj + 5; j++) for (let i = ti - 5; i <= ti + 5; i++) if (open(i, j)) beside = Math.min(beside, far(j * W + i));
-        // No free square anywhere near (far out at sea): then the nearest one the search can find will do.
-        enough = beside === Infinity ? 0 : beside + 1;
-      }
-
-      // The shortest way over the free squares (A*), from where the player stands.
-      const cost = new Float32Array(W * H).fill(Infinity);
-      const score = new Float32Array(W * H);
-      const from = new Int32Array(W * H).fill(-1);
-      const done = new Uint8Array(W * H);
-      const queue = [start];
-      cost[start] = 0;
-      score[start] = far(start);
-      let end = start;
-      while (queue.length) {
-        let q = 0;
-        for (let n = 1; n < queue.length; n++) if (score[queue[n]] < score[queue[q]]) q = n;
-        const k = queue[q];
-        queue[q] = queue[queue.length - 1];
-        queue.pop();
-        if (done[k]) continue;
-        done[k] = 1;
-        if (far(k) < far(end)) end = k;
-        if (far(k) <= enough) break;
-        const i = k % W;
-        const j = (k - i) / W;
-        for (let dj = -1; dj <= 1; dj++) {
-          for (let di = -1; di <= 1; di++) {
-            if ((!di && !dj) || !open(i + di, j + dj)) continue;
-            // Not diagonally past a corner.
-            if (di && dj && (!open(i + di, j) || !open(i, j + dj))) continue;
-            const next = (j + dj) * W + i + di;
-            const c = cost[k] + (di && dj ? 1.414 : 1) * C * (1 + this.stepCost(...mid(next)));
-            if (c >= cost[next]) continue;
-            cost[next] = c;
-            score[next] = c + far(next);
-            from[next] = k;
-            queue.push(next);
-          }
-        }
-      }
-      return { end, from };
-    };
-    let { end, from } = search(8);
-    if (end === start) ({ end, from } = search(0));
-
-    const squares: [number, number][] = [];
-    for (let k = end; k !== start && k >= 0; k = from[k]) squares.unshift(mid(k));
-    // Keep only the corners: skip ahead to the furthest square that can be walked to in a straight line.
-    const way: [number, number][] = [];
-    let at: [number, number] = [p.x, p.y];
-    for (let n = 0; n < squares.length; n++) {
-      let next = n;
-      for (let m = squares.length - 1; m > n; m--) {
-        if (clear(at[0], at[1], squares[m][0], squares[m][1])) {
-          next = m;
-          break;
-        }
-      }
-      at = squares[next];
-      way.push(at);
-      n = next;
-    }
-    // The last corner is not needed when the place itself is in plain sight from the one before.
-    const before = way[way.length - 2] ?? [p.x, p.y];
-    if (way.length && free(tx, ty, -1) && clear(before[0], before[1], tx, ty)) way.pop();
-    return way;
+    return findRoute(
+      { w: this.g.w, h: this.g.h, standable: (x, y, room) => this.standable(x, y, room, solids), walkable: (x, y) => this.walkable(x, y), stepCost: (x, y) => this.stepCost(x, y) },
+      this.p.x,
+      this.p.y,
+      tx,
+      ty,
+    );
   }
 
-  /**
-   * Holding down to walk in a direction: when something stands right in front, go around it the way a
-   * tap would, toward a place a little further along that direction. Returns the direction to walk in.
-   */
+  /** Holding down to walk in a direction: round what stands right in front (see sim/route.ts). */
   protected steer(ux: number, uy: number): [number, number] {
-    /** How far the way round may go back against the stick, at most. */
-    const BACK = 90;
-    const p = this.p;
     const solids = this.solids();
-    const open = (d: number) => {
-      for (let s = 8; s <= d; s += 8) if (!this.standable(p.x + ux * s, p.y + uy * s, -1, solids)) return false;
-      return true;
-    };
-    const ang = Math.atan2(uy, ux);
-    let w = this.joyWay;
-    if (w) {
-      while (w.path.length && dist(p.x, p.y, w.path[0][0], w.path[0][1]) < 8) w.path.shift();
-      const turned = Math.abs(Math.atan2(Math.sin(ang - w.ang), Math.cos(ang - w.ang)));
-      // A new look when the stick turns, the way is walked, the player stands still against something, or
-      // now and then (in case it got stuck).
-      const blocked = this.restFor > 0.25 && this.time - w.at > 0.3;
-      if (turned > 0.45 || !w.path.length || blocked || this.time - w.at > (w.path.length ? 1.2 : 0.5)) w = null;
-    }
-    // Nothing in the way for a good stretch, and no way round being walked: straight on. (A way round is
-    // walked to its end: halfway round a post the way ahead may look clear, but it leads back into the water.)
-    if (!w && open(100)) {
-      this.joyWay = null;
-      return [ux, uy];
-    }
-    if (!w) {
-      w = { ang, at: this.time, path: [] };
-      // Places ahead to walk to: straight on first, then a little to either side, then further to the side.
-      // A place in the water or in a thing does not count, so the one beside it (over the bridge, round the
-      // fence) gets its turn. The best is the one that gets the player furthest along the stick for the way walked.
-      let best = 0;
-      for (const turn of [0, 0.35, -0.35, 0.7, -0.7]) {
-        const cx = Math.cos(ang + turn);
-        const cy = Math.sin(ang + turn);
-        for (const far of [220, 150, 90]) {
-          const tx = p.x + cx * far;
-          const ty = p.y + cy * far;
-          if (!this.standable(tx, ty, 0, solids)) continue;
-          const path: [number, number][] = [...this.route(tx, ty), [tx, ty]];
-          let len = 0;
-          let at: [number, number] = [p.x, p.y];
-          for (const q of path) {
-            len += dist(at[0], at[1], q[0], q[1]);
-            at = q;
-          }
-          // A long way back round is not what the player means (a bridge a little to the side is fine), and nor
-          // is one that first goes far back against the stick (a step back round a post is fine).
-          if (len > far * 2.5 + 150) continue;
-          if (path.some(([qx, qy]) => (qx - p.x) * ux + (qy - p.y) * uy < -BACK)) continue;
-          const gain = ((tx - p.x) * ux + (ty - p.y) * uy) / (len || 1);
-          if (gain > best) {
-            best = gain;
-            w.path = path;
-          }
-          break;
-        }
-        // Straight on and easy (hardly longer than a straight line): no need to look to the sides.
-        if (best > 0.8) break;
-      }
-      this.joyWay = w;
-    }
-    const next = w.path[0];
-    if (!next) return [ux, uy];
-    const d = dist(p.x, p.y, next[0], next[1]) || 1;
-    const vx = (next[0] - p.x) / d;
-    const vy = (next[1] - p.y) / d;
-    // The way never goes more than BACK against the stick (see above), so it may be followed even where it
-    // turns right round for a moment.
-    return [vx, vy];
+    const { dir, way } = steerAround(
+      { standable: (x, y, room) => this.standable(x, y, room, solids) },
+      this.p.x,
+      this.p.y,
+      ux,
+      uy,
+      this.joyWay,
+      this.time,
+      this.restFor,
+      (tx, ty) => this.route(tx, ty),
+    );
+    this.joyWay = way;
+    return dir;
   }
 
   /** From a place on the canvas to a place in the world. */
