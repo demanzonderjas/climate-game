@@ -4,6 +4,33 @@
   width: min(720px, calc(100vw - 20px));
 }
 
+/* A phone on its side (Sum.tsx sets `wide`): the pictures on the left, the question, the sum and the numbers on
+   the right, so the numbers are never below the edge. */
+.sum--wide {
+  display: grid;
+  width: min(940px, calc(100vw - 20px));
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  justify-items: center;
+  column-gap: 16px;
+  row-gap: 10px;
+}
+.sum--wide > * {
+  grid-column: 2;
+}
+.sum--wide > .ws__head {
+  grid-column: 1 / -1;
+  justify-self: stretch;
+}
+.sum--wide > .sum__pics {
+  grid-column: 1;
+  grid-row: 2 / span 4;
+  align-self: stretch;
+}
+.sum--wide > .pz__say {
+  max-width: 300px;
+}
+
 .sum__pics {
   display: flex;
   flex-wrap: wrap;

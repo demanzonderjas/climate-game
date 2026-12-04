@@ -9,7 +9,7 @@
 //   ipad     2752 × 2064  Apple's 13" iPad, on its side
 //   android  1920 × 1080  Google Play phone (16:9; Play refuses more than 2:1)
 //   tablet   2752 × 2064  Google Play 10" tablet (also fine for 7")
-import { mkdirSync } from 'node:fs';
+import { existsSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { createLogger, createServer } from 'vite';
 import { chromium, type Page } from 'playwright-core';
@@ -57,43 +57,18 @@ for (const device of DEVICES) {
     const dir = join(out, device.name, lang.name);
     mkdirSync(dir, { recursive: true });
     for (const isle of names) {
-      const plan = PLAN[isle];
-      const context = await browser.newContext({
-        viewport: { width: device.width, height: device.height },
-        deviceScaleFactor: device.scale,
-        isMobile: device.name !== 'ipad' && device.name !== 'tablet' ? true : false,
-        hasTouch: true,
-        locale: lang.locale,
-      });
-      await context.addInitScript(({ id, v, lang }) => {
-        if (sessionStorage.getItem('klimaatkanjers.player')) return;
-        localStorage.clear();
-        localStorage.setItem('klimaatkanjers.lang', lang);
-        localStorage.setItem('klimaatkanjers.players', JSON.stringify({ ids: ['p1'], next: 2 }));
-        localStorage.setItem('klimaatkanjers.age#p1', '8');
-        localStorage.setItem('klimaatkanjers.progress.v1', JSON.stringify({ stars: {}, sound: false }));
-        localStorage.setItem('klimaatkanjers.world.v5#p1', JSON.stringify({ v, at: id, started: true }));
-        sessionStorage.setItem('klimaatkanjers.player', 'p1');
-      }, { id: isle, v: SAVE_V, lang: lang.name });
-      const page = await context.newPage();
-      let seen = 0;
-      // The robot waits for this on every screen it opens (__botLook in devbot.ts): the chosen one is shot.
-      await page.exposeFunction('__botLookNode', async (what: string) => {
-        if (what === 'talk' || ++seen !== plan.screen) return;
-        await page.waitForTimeout(1500);
-        await clean(page);
-        await page.screenshot({ path: join(dir, `${names.indexOf(isle)}-${isle}-screen.png`) });
-      });
-      await context.addInitScript(() => ((window as any).__botLook = (what: string) => (window as any).__botLookNode(what)));
-      await page.goto(url);
-      await page.waitForFunction(() => (window as any).__bot?.engine(), null, { timeout: 60_000 });
-      await page.evaluate((n) => (window as any).__bot.play(n), plan.presses).catch(() => undefined);
-      // Let the island run a moment (animals, people, weather), then shoot it.
-      await page.evaluate(() => (window as any).__bot.tick(90));
-      await page.waitForTimeout(800);
-      await clean(page);
-      await page.screenshot({ path: join(dir, `${names.indexOf(isle)}-${isle}-island.png`) });
-      await context.close();
+      const islandFile = join(dir, `${names.indexOf(isle)}-${isle}-island.png`);
+      if (existsSync(islandFile)) continue; // made in an earlier run
+      for (let tries = 1; ; tries++) {
+        try {
+          await shoot(device, lang, isle, dir, islandFile);
+          break;
+        } catch (e) {
+          // Vite can reload the page when it finds a new dependency: start the island again.
+          if (tries >= 3) throw e;
+          console.log(`${device.name} ${lang.name} ${isle}: again (${(e as Error).message.split('\n')[0]})`);
+        }
+      }
       console.log(`${device.name} ${lang.name} ${isle}`);
     }
   }
@@ -101,3 +76,44 @@ for (const device of DEVICES) {
 await browser.close();
 await server.close();
 process.exit(0);
+
+async function shoot(device: (typeof DEVICES)[number], lang: (typeof LANGS)[number], isle: string, dir: string, islandFile: string) {
+  const plan = PLAN[isle];
+  const context = await browser.newContext({
+    viewport: { width: device.width, height: device.height },
+    deviceScaleFactor: device.scale,
+    isMobile: device.name !== 'ipad' && device.name !== 'tablet' ? true : false,
+    hasTouch: true,
+    locale: lang.locale,
+  });
+  await context.addInitScript(({ id, v, lang }) => {
+    if (sessionStorage.getItem('klimaatkanjers.player')) return;
+    localStorage.clear();
+    localStorage.setItem('klimaatkanjers.lang', lang);
+    localStorage.setItem('klimaatkanjers.players', JSON.stringify({ ids: ['p1'], next: 2 }));
+    localStorage.setItem('klimaatkanjers.age#p1', '8');
+    localStorage.setItem('klimaatkanjers.progress.v1', JSON.stringify({ stars: {}, sound: false }));
+    localStorage.setItem('klimaatkanjers.world.v5#p1', JSON.stringify({ v, at: id, started: true }));
+    sessionStorage.setItem('klimaatkanjers.player', 'p1');
+  }, { id: isle, v: SAVE_V, lang: lang.name });
+  const page = await context.newPage();
+  let seen = 0;
+  // The robot waits for this on every screen it opens (__botLook in devbot.ts): the chosen one is shot.
+  await page.exposeFunction('__botLookNode', async (what: string) => {
+    // Every screen up to the chosen one, so there is one even when the robot gets less far.
+    if (what === 'talk' || ++seen > plan.screen) return;
+    await page.waitForTimeout(1500);
+    await clean(page);
+    await page.screenshot({ path: join(dir, `${names.indexOf(isle)}-${isle}-screen.png`) });
+  });
+  await context.addInitScript(() => ((window as any).__botLook = (what: string) => (window as any).__botLookNode(what)));
+  await page.goto(url);
+  await page.waitForFunction(() => (window as any).__bot?.engine(), null, { timeout: 60_000 });
+  await page.evaluate((n) => (window as any).__bot.play(n), plan.presses).catch(() => undefined);
+  // Let the island run a moment (animals, people, weather), then shoot it.
+  await page.evaluate(() => (window as any).__bot.tick(90));
+  await page.waitForTimeout(800);
+  await clean(page);
+  await page.screenshot({ path: islandFile });
+  await context.close();
+}
