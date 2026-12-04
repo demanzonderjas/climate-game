@@ -6,11 +6,13 @@ import './styles.css';
 import './question.css';
 import { App } from './App';
 import { initLocale } from './i18n';
+import { startNative } from './native';
 
-void initLocale().then(() =>
+void initLocale().then(() => {
   createRoot(document.getElementById('root')!).render(
     <StrictMode>
       <App />
     </StrictMode>,
-  ),
-);
+  );
+  void startNative();
+});

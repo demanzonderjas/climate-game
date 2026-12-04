@@ -1,11 +1,17 @@
-// Builds the iOS app icon and splash screen from Bo's raw illustration.
-//   node scripts/art/icon.mjs      (needs art-raw/bo-happy.png and the ios/ folder)
+// Builds the app icon and splash screen from Bo's raw illustration, for iOS and Android.
+//   npm run art:icon     (needs art-raw/bo-happy.png; ART_RAW=<folder> to read it from elsewhere, e.g. a worktree)
+// It writes the sources into resources/ (icon-only, icon-foreground, icon-background, splash), then
+// @capacitor/assets makes every size for ios/ and android/ from them. Never pass --pwa: that would rewrite public/.
+import { execFileSync } from 'node:child_process';
+import { mkdirSync } from 'node:fs';
 import path from 'node:path';
 import sharp from 'sharp';
 import { cutOut } from './cutout.mjs';
 
-const ASSETS = 'ios/App/App/Assets.xcassets';
-const bo = await cutOut('art-raw/bo-happy.png');
+const RAW = process.env.ART_RAW ?? 'art-raw';
+const OUT = 'resources';
+mkdirSync(OUT, { recursive: true });
+const bo = await cutOut(path.join(RAW, 'bo-happy.png'));
 
 const backdrop = (size, hill) =>
   Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 100 100">
@@ -18,17 +24,28 @@ const backdrop = (size, hill) =>
     <path d="M0 ${hill + 9}c26-8 50-4 70 0s22 2 30-2v${100 - hill}H0z" fill="#58c35f"/>
   </svg>`);
 
+const figure = (boSize) => sharp(bo).resize({ width: boSize, height: boSize, fit: 'inside' }).toBuffer();
+
 async function compose(size, boSize, hill, file) {
-  const figure = await sharp(bo).resize({ width: boSize, height: boSize, fit: 'inside' }).toBuffer();
   await sharp(backdrop(size, hill))
-    .composite([{ input: figure, gravity: 'centre' }])
+    .composite([{ input: await figure(boSize), gravity: 'centre' }])
     .flatten({ background: '#6ecbff' })
     .png()
     .toFile(file);
   console.log('wrote', file);
 }
 
-await compose(1024, 800, 72, path.join(ASSETS, 'AppIcon.appiconset/AppIcon-512@2x.png'));
-for (const name of ['splash-2732x2732.png', 'splash-2732x2732-1.png', 'splash-2732x2732-2.png']) {
-  await compose(2732, 760, 62, path.join(ASSETS, 'Splash.imageset', name));
-}
+// The whole icon (iOS, and Android before adaptive icons).
+await compose(1024, 800, 72, path.join(OUT, 'icon-only.png'));
+// Android's adaptive icon: the sky and hills behind, Bo in front. @capacitor/assets insets both into the part every mask keeps, so Bo can fill most of it.
+await sharp(backdrop(1024, 72)).png().toFile(path.join(OUT, 'icon-background.png'));
+await sharp({ create: { width: 1024, height: 1024, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } } })
+  .composite([{ input: await figure(840), gravity: 'centre' }])
+  .png()
+  .toFile(path.join(OUT, 'icon-foreground.png'));
+// The splash: Bo on the hills, small enough to sit in the middle of any screen, landscape or portrait.
+await compose(2732, 760, 62, path.join(OUT, 'splash.png'));
+await compose(2732, 760, 62, path.join(OUT, 'splash-dark.png'));
+console.log('wrote', OUT);
+
+execFileSync('npx', ['@capacitor/assets', 'generate', '--assetPath', OUT, '--ios', '--android'], { stdio: 'inherit' });
