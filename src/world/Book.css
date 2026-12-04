@@ -17,6 +17,11 @@
   gap: 10px;
 }
 
+.doe__who {
+  flex: 1;
+  min-width: 0;
+}
+
 .doe__head h2 {
   margin: 0;
   line-height: 1.1;
@@ -398,16 +403,9 @@
 }
 
 .doe__rename,
-.doe__close {
-  flex: none;
-}
-
 @media (max-width: 560px) {
   .doe__info {
     flex-wrap: wrap;
-  }
-  .doe__close {
-    width: 100%;
   }
   .doe__grid {
     grid-template-columns: repeat(auto-fill, minmax(88px, 1fr));

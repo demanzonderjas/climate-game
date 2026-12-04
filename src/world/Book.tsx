@@ -40,10 +40,13 @@ export function Book({ pages, start, here, face, clothes, onRename, onClose }: {
       <div className="modal__box doe" onClick={(e) => e.stopPropagation()}>
         <header className="doe__head">
           <Art id="doeboek" className="doe__icon" />
-          <div>
+          <div className="doe__who">
             <h2>{b.title}</h2>
             <p>{b.hint}</p>
           </div>
+          <button className="icon-btn modal__x" onClick={onClose} aria-label={t.common.close}>
+            ✕
+          </button>
         </header>
 
         <nav className="doe__tabs" role="tablist">
@@ -145,9 +148,6 @@ export function Book({ pages, start, here, face, clothes, onRename, onClose }: {
           ) : (
             <span className="doe__infotext doe__infotext--tip">{b.tap}</span>
           )}
-          <button className="btn btn--green doe__close" onClick={onClose}>
-            {t.common.close}
-          </button>
         </footer>
       </div>
     </div>

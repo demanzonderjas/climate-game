@@ -1006,7 +1006,7 @@ export function World({ onSwitch }: { onSwitch: () => void }) {
                 <span>{w.shop.have}</span> <Leaf /> <b>{hud.points}</b>
               </div>
               {!prize && (
-                <button className="icon-btn w-shop__x" onClick={() => setPanel(null)} aria-label={t.common.close}>
+                <button className="icon-btn modal__x" onClick={() => setPanel(null)} aria-label={t.common.close}>
                   ✕
                 </button>
               )}
@@ -1176,7 +1176,12 @@ export function World({ onSwitch }: { onSwitch: () => void }) {
       {panel === 'info' && (
         <div className="modal" onClick={() => setPanel(null)}>
           <div className="modal__box" onClick={(e) => e.stopPropagation()}>
-            <h2 onClick={tapTitle}>{t.parents.title}</h2>
+            <div className="modal__head">
+              <h2 onClick={tapTitle}>{t.parents.title}</h2>
+              <button className="icon-btn modal__x" onClick={() => setPanel(null)} aria-label={t.common.close}>
+                ✕
+              </button>
+            </div>
             {t.parents.body.map((line) => (
               <p key={line}>{line}</p>
             ))}
@@ -1214,14 +1219,9 @@ export function World({ onSwitch }: { onSwitch: () => void }) {
                 </div>
               </>
             ) : (
-              <div className="btn-row">
-                <button className="btn btn--blue" onClick={() => setPanel(null)}>
-                  {t.common.close}
-                </button>
-                <button className="btn btn--ghost" onClick={() => setConfirmReset(true)}>
-                  {t.parents.reset}
-                </button>
-              </div>
+              <button className="btn btn--ghost" onClick={() => setConfirmReset(true)}>
+                {t.parents.reset}
+              </button>
             )}
           </div>
         </div>
@@ -1296,7 +1296,12 @@ export function World({ onSwitch }: { onSwitch: () => void }) {
       {panel === 'debug' && (
         <div className="modal" onClick={() => setPanel(null)}>
           <div className="modal__box w-debugbox" onClick={(e) => e.stopPropagation()}>
-            <h2>Debug: spring naar</h2>
+            <div className="modal__head">
+              <h2>Debug: spring naar</h2>
+              <button className="icon-btn modal__x" onClick={() => setPanel(null)} aria-label={t.common.close}>
+                ✕
+              </button>
+            </div>
             {isle
               ? [...isle.jobTitles(), 'Alles klaar'].map((label, i) => (
                   <button
@@ -1340,9 +1345,6 @@ export function World({ onSwitch }: { onSwitch: () => void }) {
               }}
             >
               Alle eilanden open
-            </button>
-            <button className="btn btn--ghost" onClick={() => setPanel(null)}>
-              {t.common.close}
             </button>
           </div>
         </div>

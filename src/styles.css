@@ -274,6 +274,23 @@ button {
 .modal__box p {
   font-size: 16px;
 }
+/* Close a box you look around in (shop, Doe-boek, parents): a round ✕ at the top right of its header,
+   instead of a big button at the bottom. */
+.modal__head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.modal__head > h2 {
+  flex: 1;
+  margin: 0;
+}
+.modal__x {
+  width: 40px;
+  height: 40px;
+  font-size: 18px;
+  font-weight: 900;
+}
 .modal__warn {
   font-weight: 900;
   color: #c43a2d;
@@ -1576,13 +1593,6 @@ button.w-book__item {
   align-items: center;
   gap: 10px;
   text-align: left;
-}
-/* Close the shop: a round ✕ at the top right, instead of a big button under the shelves. */
-.w-shop__x {
-  width: 40px;
-  height: 40px;
-  font-size: 18px;
-  font-weight: 900;
 }
 .w-shop__head .art {
   width: 48px;
