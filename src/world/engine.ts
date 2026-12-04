@@ -1086,6 +1086,8 @@ export abstract class Engine {
   protected abstract job(): Pick<Hud, 'title' | 'jobKey' | 'allDone' | 'count' | 'total' | 'steps' | 'holding' | 'finish'>;
   /** On the ground, under everything that stands up. */
   protected abstract drawFlat(inView: (x: number, y: number, pad?: number) => boolean, pulse: number): void;
+  /** Drawn over everything that stands up (lights at a party): nothing by default. */
+  protected drawOver(): void {}
   /** Everything that stands up, added to be sorted from back to front. */
   protected abstract drawThings(
     add: (x: number, y: number, draw: () => void) => void,
@@ -4584,6 +4586,7 @@ export abstract class Engine {
     const dipping = this.anim?.kind === 'dip' && this.anim.at ? this.anim : null;
     if (dipping) things.push({ y: dipping.at!.y, draw: this.lifted(dipping.at!.x, dipping.at!.y, () => this.drawDip(dipping)) });
     things.sort((a, b) => a.y - b.y).forEach((thing) => thing.draw());
+    this.drawOver();
     // Puffs where somebody vanished.
     for (const f of this.poofs) drawPoof(ctx, f.x, f.y - 36, t - f.t0, 92);
 

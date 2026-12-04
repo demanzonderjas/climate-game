@@ -5,7 +5,7 @@ import { dollTall, drawPerson, faceOf } from './doll';
 import { poseOf } from './wander';
 import { bubbles, dist, halves, Engine, FACES_LEFT, onFoot, type Circle, type Held, type Hud, type Inter, type IsleAct, type IsleState, type Offer, type Place, type Poke } from './engine';
 import { activeJob, allBuilt, count, freshJob, fullJob, isDone, isleHealth, plantOff, plantPulls, puzzlesDone, stageAt, stateOf, tendTotal } from './isles/progress';
-import type { CraftJob, EscortJob, IsleDef, IsleText, Job, JobText, Pic, Plant, Prop, PuzzleSpec, PuzzleText, SortJob, SwitchJob, TendJob } from './isles/types';
+import type { CraftJob, EscortJob, IsleDef, IsleText, Job, JobText, Npc, Pic, Plant, Prop, PuzzleSpec, PuzzleText, SortJob, SwitchJob, TendJob } from './isles/types';
 
 /** How big the little kids you bring to school are, next to you. */
 const LITTLE = 0.72;
@@ -996,6 +996,14 @@ export class IsleEngine extends Engine {
     return this.traffic?.zebraEnds() ?? [];
   }
 
+  /**
+   * An islander dancing (a party): how high off the ground they are now, how far from their spot, how tilted
+   * (radians, round their feet) and which way they look. Null: standing as usual.
+   */
+  protected npcDance(_n: Npc): { lift: number; dx?: number; dy?: number; tilt?: number; flip?: boolean } | null {
+    return null;
+  }
+
   protected override people() {
     return this.def.npcs;
   }
@@ -1770,7 +1778,16 @@ export class IsleEngine extends Engine {
     }
 
     this.def.npcs.forEach((n) =>
-      add(n.x, n.y, () => drawPerson(ctx, n.x, n.y, n.look, poseOf(n, t))),
+      add(n.x, n.y, () => {
+        const dance = this.npcDance(n);
+        const pose = poseOf(n, t);
+        if (!dance) return drawPerson(ctx, n.x, n.y, n.look, pose);
+        ctx.save();
+        ctx.translate(n.x + (dance.dx ?? 0), n.y + (dance.dy ?? 0) - dance.lift);
+        if (dance.tilt) ctx.rotate(dance.tilt);
+        drawPerson(ctx, 0, 0, n.look, dance.flip === undefined ? pose : { ...pose, flip: dance.flip });
+        ctx.restore();
+      }),
     );
     // Oma Tine keeps the shop on every island too: she stands in it (drawShop).
 
