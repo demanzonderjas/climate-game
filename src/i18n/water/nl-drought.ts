@@ -35,6 +35,7 @@ const text: DroughtText = {
   },
   hints: {
     marshDry: 'Het moeras is droog en zakt in. Zie je de grijze wolkjes? Droog veen laat CO₂ los. Dat warmt de aarde op.',
+    already: 'Je hebt al een rietplant vast! Breng die eerst naar een kale plek bij de plas. Volg de gele pijl.',
     toSpot: 'Breng het riet naar een kale plek bij de plas.',
     planted: 'Die staat! Riet houdt het water vast. Nog {n}.',
     reedsDone: 'Al het riet staat! Sluit nu de afvoer. Dan loopt het water niet meer weg.',
