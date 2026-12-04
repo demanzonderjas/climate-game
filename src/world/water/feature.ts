@@ -1,5 +1,6 @@
 import type { Ground, SoundName } from '../../lib/sound';
-import type { Carry, Circle, Held, Inter, IsleAct, Offer, Poke } from '../engine';
+import type { Carry, Circle, Held, Inter, IsleAct, Offer, Poke, Roam } from '../engine';
+import type { Animal } from '../geo';
 import type { Look } from '../draw';
 import type { WaterBase } from '../waterland';
 
@@ -17,12 +18,13 @@ export type InView = (x: number, y: number, pad?: number) => boolean;
 export type Add = (x: number, y: number, draw: () => void) => void;
 export type SeeThrough = (x: number, y: number, size: number) => number;
 export type Passer = { name: string; look: Look; kind: 'kid' | 'adult' | 'old'; walker?: number };
+export type Roamed = { x: number; y: number; flight?: boolean; then?: [number, number] };
 
 export interface WaterFeature {
   /** What can be done in the world now (an `isle` offer with this feature's ops). */
   offers?(offer: Offer): void;
   /** Keeps another job's offer from being made for now (rain: a garden's plan waits while it is thirsty). */
-  blocks?(act: IsleAct): boolean;
+  blocks?(act: IsleAct, x: number, y: number): boolean;
   /** Does an `isle` action of this feature's own; true when it was one. */
   act?(a: Inter): boolean;
   /** The job card while this feature's task is the one at hand; `base` is what the base would show. */
@@ -57,6 +59,14 @@ export interface WaterFeature {
   speed?(): number;
   /** What the child walks on (for the steps); undefined: not this feature's ground. */
   ground?(): Ground | undefined;
+  /** Keeps a thing to tap on from being offered for now (heat: the old tree is for measuring first). */
+  hidesPoke?(p: Poke): boolean;
+  /** After the base has dressed the child (heat: the goggles in place of a hat). */
+  dressed?(): void;
+  /** The child picks other clothes (before the base dresses them again). */
+  restyle?(): void;
+  /** Where an animal of the island roams next; undefined: as it would anyway. */
+  roam?(a: Animal, r: Roam, solids: Circle[]): Roamed | undefined;
   /** Things to tap on that only tell something (marram grass). */
   scenery?(poke: (p: Poke, range?: number) => void): void;
   /** Somebody walking about that this feature knows (by 'id'); undefined: not one of its own. */
@@ -77,5 +87,5 @@ export type WaterKit = Pick<
   | 'save' | 'score' | 'setWeather' | 'solidsOf' | 'sprite' | 'task' | 'time' | 'toast' | 'wob' | 'wt' | 'wx' | 'act'
   | 'flights' | 'g' | 'hands' | 'hopAt' | 'anim' | 'catching' | 'drawTick' | 'putDown' | 'sparks' | 'stream' | 'wxWait'
   | 'appeared' | 'call' | 'canal' | 'carried' | 'deed' | 'dikeRidge' | 'fill' | 'finished' | 'groundLift' | 'landing' | 'paused'
-  | 'say' | 'shown' | 'waters' | 'wd' | 'dikeHeight' | 'sfx' | 'hears' | 'nextStep' | 'pool' | 'wading' | 'carried' | 'chattingWith' | 'droppedGoal' | 'offerChat' | 'riverPath' | 'sand' | 't'
+  | 'say' | 'shown' | 'waters' | 'wd' | 'dikeHeight' | 'sfx' | 'hears' | 'nextStep' | 'pool' | 'wading' | 'carried' | 'chattingWith' | 'droppedGoal' | 'offerChat' | 'riverPath' | 'sand' | 't' | 'dress' | 'animalAt' | 'animalGround' | 'animalMay' | 'animalWay' | 'artWide' | 'earn' | 'foot' | 'grass' | 'imgs' | 'inField' | 'inPond' | 'later' | 'pathPts' | 'playerLift' | 'probe' | 'rain' | 'sponge' | 'standable' | 'visible' | 'walkable' | 'wxAt' | 'wxPrev'
 >;

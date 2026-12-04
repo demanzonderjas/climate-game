@@ -155,7 +155,7 @@ const LEAP_ROUND = LEAP.under + LEAP.leaps * LEAP.hop + (LEAP.leaps - 1) * LEAP.
 const LEAP_RUN = LEAP.underRun + LEAP.leaps * LEAP.hopRun + (LEAP.leaps - 1) * LEAP.gapRun;
 /** Where a leaper is: `hop` is how far it is through a leap (null: under water), `out`/`in` how far its splashes are. */
 type LeapPos = { x: number; y: number; dir: number; hop: number | null; under: number; out: number | null; in: { q: number; x: number } | null };
-type Roam = { x: number; y: number; tx: number; ty: number; t0: number; dur: number; until: number; flip: boolean; flight?: boolean; then?: [number, number] };
+export type Roam = { x: number; y: number; tx: number; ty: number; t0: number; dur: number; until: number; flip: boolean; flight?: boolean; then?: [number, number] };
 /** Fallen fruit draws an animal from this far away; it sets off this long after the fruit lands, and eats this long. */
 const FETCH_FAR = 650;
 const FETCH_WAIT = 0.4;
@@ -667,10 +667,10 @@ export class Engine {
   protected ui = 1;
   protected name: string; // what the characters call the player
   ctx: CanvasRenderingContext2D;
-  protected probe: CanvasRenderingContext2D;
+  probe: CanvasRenderingContext2D;
   sand: Path2D;
-  protected grass: Path2D;
-  protected imgs = new Map<string, HTMLImageElement>();
+  grass: Path2D;
+  imgs = new Map<string, HTMLImageElement>();
   protected tufts: [number, number][] = [];
   /** Fish that leap out of the sea now and then, and little waves that come and go. */
   protected fish: Fish[] = [];
@@ -735,7 +735,7 @@ export class Engine {
   protected puffs: Puff[] = [];
   protected puffTimer = 0;
   protected grown = new Map<number, number>(); // planting spot -> moment it was watered
-  protected foot = new Map<string, number>(); // picture -> empty part under the drawing (0-1)
+  foot = new Map<string, number>(); // picture -> empty part under the drawing (0-1)
   flights: Flight[] = [];
   /** Seconds of play until the wind blows in the next piece of litter. */
   protected strayWait = STRAY_WAIT;
@@ -765,10 +765,10 @@ export class Engine {
   protected pluses: { x: number; y: number; n: number; t0: number }[] = []; // "+1" floating up after a good deed
   protected rewards: { art: string; text: string; until: number }[] = []; // announcements, one at a time
   protected known = new Set<string>(); // animals whose return was announced (or that were there already)
-  protected pathPts: [number, number][] = []; // points along the paths, to keep flowers off them
+  pathPts: [number, number][] = []; // points along the paths, to keep flowers off them
   protected spotFocus = -1; // the planting place the player worked on last
   protected raised = new Map<number, number>(); // windmill -> moment it started going up
-  protected later: { at: number; run: () => void }[] = []; // things that happen a moment from now
+  later: { at: number; run: () => void }[] = []; // things that happen a moment from now
   /** A trip by boat: stepping on board and sailing off ('out'), or sailing in and stepping ashore ('in'). */
   protected voyage: { kind: 'out' | 'in'; t0: number; from: { x: number; y: number }; done?: () => void; poof?: 'far' | 'aboard' } | null = null;
   /** Puffs of cloud where somebody just vanished (engine time they started). */
@@ -779,8 +779,8 @@ export class Engine {
   protected hudJson = '';
   /** The weather now, the one it is fading in from, when it changed, and seconds until it changes again. */
   wx: Wx | null = null;
-  protected wxPrev: Wx | null = null;
-  protected wxAt = -99;
+  wxPrev: Wx | null = null;
+  wxAt = -99;
   wxWait = 0;
   /** The weather now was chosen by a job, so tapping the badge does not change it. */
   protected wxJob = false;
@@ -2069,7 +2069,7 @@ export class Engine {
   }
 
   /** Climate points for a good deed, with a "+1" that floats up from where it happened. */
-  protected earn(n: number, x: number, y: number) {
+  earn(n: number, x: number, y: number) {
     const s = this.s;
     s.points += n;
     this.pluses.push({ x, y, n, t0: this.time });
@@ -2706,7 +2706,7 @@ export class Engine {
 
   // ---------- the world as it is right now ----------
 
-  protected inPond(x: number, y: number, pad: number): boolean {
+  inPond(x: number, y: number, pad: number): boolean {
     return this.g.ponds.some((pond) => ((x - pond.x) / (pond.rx + pad)) ** 2 + ((y - pond.y) / (pond.ry + pad)) ** 2 < 1);
   }
 
@@ -2746,7 +2746,7 @@ export class Engine {
     return this.shown >= at - 0.5;
   }
 
-  protected visible(key: string, at: number): boolean {
+  visible(key: string, at: number): boolean {
     // An animal in your arms (or on its way down from them) is drawn there, not where it lived.
     if (key === this.heldPet() || key === this.landingPet) return false;
     if (!this.reached(at)) return false;
@@ -2755,7 +2755,7 @@ export class Engine {
   }
 
   /** Where an animal is at this moment. */
-  protected animalAt(a: Animal, index: number): Pos {
+  animalAt(a: Animal, index: number): Pos {
     if (a.leap) {
       const l = this.leapAt(a, index);
       const q = l.hop ?? 0;
@@ -2966,7 +2966,7 @@ export class Engine {
   }
 
   /** Can an animal stand here? Land, not in a pond, not inside something. */
-  protected animalGround(x: number, y: number, solids: Circle[]): boolean {
+  animalGround(x: number, y: number, solids: Circle[]): boolean {
     return this.probe.isPointInPath(this.sand, x, y) && !this.inPond(x, y, 14) && !solids.some((c) => dist(x, y, c.x, c.y) < c.r + 8);
   }
 
@@ -2990,7 +2990,7 @@ export class Engine {
   }
 
   /** May an animal on foot be here? An island with streets keeps it off them, except on a zebra crossing. */
-  protected animalMay(_x: number, _y: number): boolean {
+  animalMay(_x: number, _y: number): boolean {
     return true;
   }
 
@@ -3000,7 +3000,7 @@ export class Engine {
   }
 
   /** Can an animal on foot go straight from one place to the other? */
-  protected animalWay(x: number, y: number, tx: number, ty: number, solids: Circle[]): boolean {
+  animalWay(x: number, y: number, tx: number, ty: number, solids: Circle[]): boolean {
     // Some animals live right by a door: they may always walk out of what they stand in.
     solids = solids.filter((c) => dist(x, y, c.x, c.y) >= c.r + 8);
     const n = Math.max(1, Math.ceil(dist(x, y, tx, ty) / 10));
@@ -3717,7 +3717,7 @@ export class Engine {
 
   /** How tall the thing is that belongs to an action. */
   /** Half the width of a picture that is drawn `h` tall (a little less: pictures have some air around them). */
-  protected artWide(art: string, h: number): number | undefined {
+  artWide(art: string, h: number): number | undefined {
     const img = this.imgs.get(art);
     return img?.naturalWidth ? ((h * img.naturalWidth) / img.naturalHeight) * 0.44 : undefined;
   }
@@ -3948,7 +3948,7 @@ export class Engine {
   }
 
   /** Whether the player can stand at a place: on the island and clear of everything they bump into, with `room` to spare. */
-  protected standable(x: number, y: number, room: number, solids: Circle[] = this.solids()): boolean {
+  standable(x: number, y: number, room: number, solids: Circle[] = this.solids()): boolean {
     return this.walkable(x, y) && !solids.some((c) => dist(x, y, c.x, c.y) < c.r + BODY + room);
   }
 

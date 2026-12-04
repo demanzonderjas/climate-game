@@ -3,16 +3,17 @@ import { isles as NL } from '../i18n/nl-isles';
 import { play, type Ground, type SoundName } from '../lib/sound';
 import { dollTall, drawPerson, faceOf, playerKid } from './doll';
 import { drawPier, ellipse, INK, type Look } from './draw';
-import type { Carry, Circle, Held, Hud, Inter, IsleAct, Offer, Place, Poke } from './engine';
-import type { P } from './geo';
+import type { Carry, Circle, Held, Hud, Inter, IsleAct, Offer, Place, Poke, Roam } from './engine';
+import type { Animal, P } from './geo';
 import { drawRidge, type Ridge } from './rise';
 import { IsleEngine } from './isle';
 import { count } from './isles/progress';
 import type { Basin, IsleDef, WaterDef, WaterTask, WaterText } from './isles/types';
 import type { Style } from './looks';
-import type { Passer, Target, WaterFeature } from './water/feature';
+import type { Passer, Roamed, Target, WaterFeature } from './water/feature';
 import type { WaterThing } from './water/kit';
 import { DuneFeature } from './water/dune';
+import { HeatFeature } from './water/heat';
 import { DikeFeature } from './water/dike';
 import { RiverFeature } from './water/river';
 import { RainFeature } from './water/rain';
@@ -251,6 +252,7 @@ export class WaterBase extends IsleEngine {
   readonly dike: DikeFeature;
   readonly river: RiverFeature;
   readonly dune: DuneFeature;
+  readonly heat: HeatFeature;
 
   constructor(
     canvas: HTMLCanvasElement, t: Strings, style: Style, onHud: (hud: Hud) => void, onPlace: (place: Place, animal?: string) => void,
@@ -317,6 +319,7 @@ export class WaterBase extends IsleEngine {
     this.dike = this.feature(new DikeFeature(this));
     this.river = this.feature(new RiverFeature(this));
     this.dune = this.feature(new DuneFeature(this));
+    this.heat = this.feature(new HeatFeature(this));
   }
 
   private feature<F extends WaterFeature>(f: F): F {
@@ -874,7 +877,7 @@ export class WaterBase extends IsleEngine {
     // An offer a job keeps back for now is not made (see WaterFeature.blocks).
     const offer: Offer = (kind, x, y, range, extra) => {
       const act = extra?.isle;
-      if (act && this.features.some((f) => f.blocks?.(act))) return;
+      if (act && this.features.some((f) => f.blocks?.(act, x, y))) return;
       given(kind, x, y, range, extra);
     };
     super.offers(offer);
@@ -1169,12 +1172,14 @@ export class WaterBase extends IsleEngine {
    * The life jacket is a piece of clothing: once you have taken one from the rack you wear it over your own
    * clothes, everywhere on Waterland. It is the island's, so on another island you do not have it on.
    */
-  protected dress() {
+  dress() {
     const { over: _, ...own } = this.look;
     this.look = this.sv?.jacket ? { ...own, over: 'vest' } : own;
+    for (const f of this.features ?? []) f.dressed?.();
   }
 
   override setStyle(style: Style) {
+    for (const f of this.features) f.restyle?.();
     super.setStyle(style);
     this.dress();
   }
@@ -1203,12 +1208,17 @@ export class WaterBase extends IsleEngine {
 
   // ---------- the water ----------
 
-  protected inField(x: number, y: number): boolean {
+  inField(x: number, y: number): boolean {
     return this.wd.fields.some((f) => x > f.x && x < f.x + f.w && y > f.y && y < f.y + f.h);
   }
 
   /** You cannot walk through the river or a ditch: only over the bridge and the planks. In the punt it is the other way round. */
-  protected override walkable(x: number, y: number): boolean {
+  /** How high the child stands off the ground (public for the jobs: the heat goggles go with it). */
+  override playerLift(): number {
+    return super.playerLift();
+  }
+
+  override walkable(x: number, y: number): boolean {
     if (this.punting) return this.onWater(x, y);
     // A bridge that is up (or on its way) is no way across.
     if (this.bridges.some((b) => b.open > 0 && this.onBridge(b, x, y))) return false;
@@ -1220,7 +1230,16 @@ export class WaterBase extends IsleEngine {
     return x > b.x - pad && x < b.x + b.w + pad && y > b.y - pad && y < b.y + b.h + pad;
   }
 
-  protected override animalMay(x: number, y: number): boolean {
+  /** A job may send an animal somewhere of its own (heat: into the shade, the cat to her water bowl). */
+  protected override roamNext(a: Animal, r: Roam, solids: Circle[]): Roamed {
+    for (const f of this.features) {
+      const to = f.roam?.(a, r, solids);
+      if (to) return to;
+    }
+    return super.roamNext(a, r, solids);
+  }
+
+  override animalMay(x: number, y: number): boolean {
     return super.animalMay(x, y) && !this.waters.wet(x, y, 10);
   }
 
@@ -1369,6 +1388,9 @@ export class WaterBase extends IsleEngine {
 
   /** The gauge in the river tells how high the water stands. */
   protected override scenery(poke: (p: Poke, range?: number) => void) {
+    // A job may keep a thing from being offered for now (see WaterFeature.hidesPoke).
+    const given = poke;
+    poke = (p, range) => (this.features.some((f) => f.hidesPoke?.(p)) ? undefined : given(p, range));
     super.scenery(poke);
     for (const f of this.features) f.scenery?.(poke);
     const [x, y] = this.wd.gauge;

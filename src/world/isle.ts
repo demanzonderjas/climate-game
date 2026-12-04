@@ -987,7 +987,7 @@ export class IsleEngine extends Engine {
     return `${this.def.id}:${key}`;
   }
 
-  protected override animalMay(x: number, y: number): boolean {
+  override animalMay(x: number, y: number): boolean {
     const tr = this.traffic;
     return !tr || !tr.onRoad(x, y, 10) || tr.crossingAt(x, y)?.kind === 'zebra';
   }

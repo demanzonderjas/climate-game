@@ -1462,7 +1462,7 @@ export class FarmEngine extends IsleEngine {
   }
 
   /** You can walk on the quay; the crane's legs, the containers and the lorries are in the way. */
-  protected override walkable(x: number, y: number): boolean {
+  override walkable(x: number, y: number): boolean {
     const q = this.fd.harbour.quay;
     return super.walkable(x, y) || (x > q.x + 6 && x < q.x + q.w - 6 && y > q.y && y < q.y + q.h - 8);
   }

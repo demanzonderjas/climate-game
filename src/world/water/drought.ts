@@ -5,8 +5,7 @@ import { ellipse, INK } from '../draw';
 import type { Circle, Inter, Offer } from '../engine';
 import type { P } from '../geo';
 import type { IsleEngine } from '../isle';
-import { clamp, ease, mix, rnd, type Levels } from '../waterland';
-import { HeatEngine } from './heat';
+import { clamp, ease, mix, rnd, type Levels, WaterBase } from '../waterland';
 import {
   DROUGHT_ART, DROUGHT_BED, DROUGHT_BED_H, DROUGHT_DAYS, DROUGHT_DRAIN, DROUGHT_GATE_H, DROUGHT_REED_H, DROUGHT_REEDS, DROUGHT_ROUNDS, DROUGHT_TANK,
   DROUGHT_TANK_H, DROUGHT_THINGS, DROUGHT_WEIRS, DROUGHT_WHEEL_H, type DroughtWeir,
@@ -68,7 +67,7 @@ const SPOT_RX = 26;
 
 const dist = (ax: number, ay: number, bx: number, by: number) => Math.hypot(ax - bx, ay - by);
 
-export class DroughtEngine extends HeatEngine {
+export class DroughtEngine extends WaterBase {
   protected droughtText: DroughtText;
   private droughtSv: DroughtSave;
   /** The weir whose wheel you stand at (the puzzle is open for it). */
@@ -82,7 +81,7 @@ export class DroughtEngine extends HeatEngine {
   /** When the drain's board went down. */
   private droughtShutAt = -9;
 
-  constructor(...args: ConstructorParameters<typeof HeatEngine>) {
+  constructor(...args: ConstructorParameters<typeof WaterBase>) {
     super(...args);
     this.droughtText = this.wt.parts.drought;
     this.load(DROUGHT_ART);

@@ -155,7 +155,7 @@ export function HeatDay({ engine, debug, onClose }: ScreenProps) {
   };
 
   const close = () => {
-    engine.heatDayDone(done);
+    engine.heat.dayDone(done);
     onClose();
   };
   const tray = ACTS.filter((a) => !placed.includes(a.id));

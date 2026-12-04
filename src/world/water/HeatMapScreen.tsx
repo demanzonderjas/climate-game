@@ -65,7 +65,7 @@ export function HeatMapScreen({ engine, debug, onClose }: ScreenProps) {
   const t = useT();
   const all = t.isles.water.water?.parts.heat ?? nl;
   const s = all.map;
-  const spec = useMemo(() => engine.heatMapSpec(), [engine]);
+  const spec = useMemo(() => engine.heat.mapSpec(), [engine]);
   const heat = useMemo(() => fieldUrl(spec.field), [spec]);
   /** Which colour each place got (its place in the key). */
   const [filled, setFilled] = useState<Partial<Record<HeatPlaceId, number>>>({});
@@ -144,7 +144,7 @@ export function HeatMapScreen({ engine, debug, onClose }: ScreenProps) {
   };
 
   const close = () => {
-    engine.heatMapDone(complete);
+    engine.heat.mapDone(complete);
     onClose();
   };
 
