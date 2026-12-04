@@ -8,13 +8,16 @@ collected. How to build and upload: `docs/apps.md`.
 - **App Store Connect:** app id `6842985449` (SKU `klimaatkanjers`, bundle `org.puzzel.klimaatkanjers`). Version 1.0
   with build 1, Dutch (primary) and English (U.S.) filled in with 7 iPhone and 7 iPad screenshots each, privacy
   "Data Not Collected", free in 174 countries (not mainland China), Kids 6–8, review notes from
-  `docs/app-review-notes.md`. Not yet sent for review.
+  `docs/app-review-notes.md`. Sent for review on 4 December 2026 (Waiting for Review).
 - **Play Console:** app `4976249084364312497` in the Puzzel.org account (package `org.puzzel.klimaatkanjers`, game,
   free, default Dutch). Store listing nl-NL, en-GB and en-US with feature graphic, 7 phone and 7+7 tablet
   screenshots (`store-screens/tablet-wide`: Play's tablet slots take 16:9 only). Done in App content: privacy
   policy, ads (none), app access (all open), advertising ID (no), government, financial and health (none),
-  trader status. Still open: content rating (IARC), target audience (needs the rating first), Data safety, store
-  settings, and the first release (`app-release.aab`, signed with the upload key from `docs/apps.md`).
+  trader status, content rating (IARC: PEGI 3, ESRB Everyone), target audience 6–8 and 9–12 (Teacher Approved
+  joined), Data safety (no data collected or shared), store settings (Educational, daan@puzzel.org). Release
+  `1 (1.0)` rolled out to internal testing (list innerCircle) on 4 December 2026. Production release `1 (1.0)`
+  prepared for all countries (listing saved without AI labels, by the owner's choice); in the publishing overview,
+  sent for review on 4 December 2026.
 
 ## Links (Vercel, klimaatkanjers.puzzel.org)
 
