@@ -5,7 +5,7 @@ import { grade } from '../state/age';
 import { forgetHalfway } from '../state/halfway';
 import { forgetSeen } from './houseKit';
 import {
-  BOAT_SEAT, boatBob, boatBox, drawArrow, drawBoat, drawFish, drawMill, drawPier, drawSpot, drawStall, drawThirst, drawWheel, ellipse, INK, LOOKS, mix,
+  BOAT_SEAT, boatBob, boatBox, drawBoat, drawFish, drawMill, drawPier, drawSpot, drawStall, drawThirst, drawWheel, ellipse, INK, LOOKS, mix,
   type Look, type Pose,
 } from './draw';
 import { KANJER, type Animal, type Geo } from './geo';
@@ -13,10 +13,11 @@ import { ISLE_HEALTH, ISLE_JOBS } from './isles';
 import { CLOTHES_ISLE, dressFor, lookOf, partOf, PRICES, type Style } from './looks';
 import { drawPerson, drawPoof, faceOf, lightPerson, loadDoll, lookEmote, onPerson, poofIn, speaks } from './doll';
 import { poseOf, roam } from './wander';
-import { drawRelief, drawSnowTufts, glacierLift, hillRises } from './relief';
-import { drawRise, groundUnder, liftAt, ridgeLift, type Ridge, type Rise } from './rise';
+import { glacierLift, hillRises } from './relief';
+import { groundUnder, liftAt, ridgeLift, type Ridge, type Rise } from './rise';
 import * as M from './map';
 import { roomText, type Room, type RoomSpot } from './rooms';
+import { drawBang, drawFillSpot, drawGoalArrow, drawJoystick, drawLand, drawNameTag, drawPlusText, drawPonds, drawRoads, drawSown, drawSpark, holdPose, tone } from './render/scene';
 import { findRoute, steerAround, type JoyWay } from './sim/route';
 import { freshSave, loadSave, writeSave } from './save';
 
@@ -4492,6 +4493,9 @@ export class Engine {
       return false;
     });
     this.pluses = this.pluses.filter((plus) => this.time < plus.t0 + 1.3);
+    this.poofs = this.poofs.filter((f) => this.time - f.t0 < 1);
+    // Fallen fruit lies a while, then it is gone.
+    this.fruit = this.fruit.filter((f) => this.time < f.t0 + FRUIT_LIFE);
     const due = this.later.filter((job) => job.at <= this.time);
     this.later = this.later.filter((job) => job.at > this.time);
     due.forEach((job) => job.run());
@@ -5152,118 +5156,18 @@ export class Engine {
 
     // Sea, beach and grass get their colour back as the island heals.
     const th = this.g.theme;
-    const tone = (two: [string, string]) => mix(two[0], two[1], h);
-    ctx.fillStyle = tone(th.sea);
+    ctx.fillStyle = tone(th.sea, h);
     ctx.fillRect(cam.x, cam.y, viewW, viewH);
     this.drawSea(t, h, inView);
-    ctx.lineJoin = 'round';
-    ctx.strokeStyle = `rgba(255,255,255,${0.2 + h * 0.2})`;
-    ctx.lineWidth = 46 + Math.sin(t * 1.4) * 8;
-    ctx.stroke(this.sand);
-    ctx.strokeStyle = `rgba(255,255,255,${0.3 + h * 0.3})`;
-    ctx.lineWidth = 16 + Math.sin(t * 1.4 + 1) * 5;
-    ctx.stroke(this.sand);
-    if (th.shelf) {
-      // An ice shelf: the land stands on a blue wall of ice.
-      ctx.save();
-      ctx.fillStyle = mix(tone(th.shelf), '#ffffff', 0.35);
-      ctx.translate(0, 30);
-      ctx.fill(this.sand);
-      ctx.fillStyle = tone(th.shelf);
-      ctx.translate(0, -12);
-      ctx.fill(this.sand);
-      ctx.restore();
-    }
-    ctx.fillStyle = tone(th.sand);
-    ctx.fill(this.sand);
-    ctx.fillStyle = tone(th.grass);
-    ctx.fill(this.grass);
-    ctx.strokeStyle = tone(th.grassEdge);
-    ctx.lineWidth = 5;
-    ctx.stroke(this.grass);
-
-    for (const patch of this.g.patches) {
-      if (patch.rise) continue;
-      ctx.fillStyle = tone(patch.colour);
-      ellipse(ctx, patch.x, patch.y, patch.rx, patch.ry);
-      ctx.fill();
-    }
-    // Raised ground (a terp, a mound, a snow hill): over the flat patches, so it can stand on one.
-    for (const r of this.rises()) if (inView(r.x, r.y, r.rx + 20)) drawRise(ctx, r, tone(r.colour), r.shade && tone(r.shade));
-
     const lift = (x: number, y: number) => this.groundLift(x, y);
-    if (this.g.relief) drawRelief(ctx, this.g.relief, h, t, inView, lift);
-
-    if (th.snow) drawSnowTufts(ctx, this.tufts, tone(th.tuft), h, t, inView, lift);
-    else {
-      ctx.strokeStyle = tone(th.tuft);
-      ctx.lineWidth = 2.4;
-      ctx.lineCap = 'round';
-      ctx.beginPath();
-      for (const [x, y] of this.tufts) {
-        if (!inView(x, y, 20)) continue;
-        const up = this.groundLift(x, y);
-        ctx.moveTo(x - 5, y - 6 - up);
-        ctx.lineTo(x, y - up);
-        ctx.lineTo(x + 5, y - 7 - up);
-      }
-      ctx.stroke();
-    }
-
-    // Paths, and the narrow lanes to the doors: all the edges first, so where a lane meets a path they run into each other.
-    const roads = [...this.g.paths.map((path) => ({ path, w: 0 })), ...(this.g.lanes ?? []).map((path) => ({ path, w: 14 }))];
-    for (const [width, colour] of [[50, tone(th.pathEdge)], [40, tone(th.path)]] as const) {
-      ctx.strokeStyle = colour;
-      for (const { path, w } of roads) {
-        ctx.lineWidth = width - w;
-        ctx.beginPath();
-        ctx.moveTo(path[0][0], path[0][1]);
-        for (let i = 1; i < path.length - 1; i++) {
-          const mx = (path[i][0] + path[i + 1][0]) / 2;
-          const my = (path[i][1] + path[i + 1][1]) / 2;
-          ctx.quadraticCurveTo(path[i][0], path[i][1], mx, my);
-        }
-        const end = path[path.length - 1];
-        ctx.lineTo(end[0], end[1]);
-        ctx.stroke();
-      }
-    }
-
-    // Ponds
-    for (const pond of this.g.ponds) {
-      ctx.lineWidth = 7;
-      ctx.strokeStyle = tone(th.pondEdge);
-      ellipse(ctx, pond.x, pond.y, pond.rx, pond.ry);
-      ctx.fillStyle = tone(th.pond);
-      ctx.fill();
-      ctx.stroke();
-      ctx.strokeStyle = `rgba(255,255,255,${0.25 + h * 0.35})`;
-      ctx.lineWidth = 4;
-      const k = pond.rx / 140;
-      for (const [ox, oy, r] of [[-50, -20, 26], [40, 18, 20], [70, -30, 14]]) {
-        ctx.beginPath();
-        ctx.arc(pond.x + ox * k + Math.sin(t + ox) * 4, pond.y + oy * k, r * k, Math.PI * 1.1, Math.PI * 1.7);
-        ctx.stroke();
-      }
-    }
+    drawLand(ctx, this.g, { sand: this.sand, grass: this.grass, tufts: this.tufts, rises: this.rises() }, h, t, inView, lift);
+    drawRoads(ctx, this.g, h);
+    drawPonds(ctx, this.g, h, t);
 
     // Where to fill the watering can: a bright circle on the water, with ripples running out of it.
     const dip = this.anim?.kind === 'dip' && this.anim.at ? this.anim : null;
     if (this.fillNow() || (dip && this.time - dip.t0 < DIP_IN * dip.dur)) {
-      const { x, y } = M.FILL;
-      for (const shift of [0, 0.5]) {
-        const q = (t * 0.8 + shift) % 1;
-        ctx.strokeStyle = `rgba(255,255,255,${0.7 * (1 - q)})`;
-        ctx.lineWidth = 3;
-        ellipse(ctx, x, y, 30 + q * 26, 13 + q * 11);
-        ctx.stroke();
-      }
-      ctx.fillStyle = 'rgba(255,255,255,0.28)';
-      ellipse(ctx, x, y, 30, 13);
-      ctx.fill();
-      ctx.strokeStyle = '#ffffff';
-      ctx.lineWidth = 4;
-      ctx.stroke();
+      drawFillSpot(ctx, M.FILL.x, M.FILL.y, t);
     }
 
     drawPier(ctx, this.g.pier.x, this.g.pier.y, this.g.pier.w, this.g.pier.h);
@@ -5309,19 +5213,8 @@ export class Engine {
         add(r.x, r.y + 0.5, () => this.drawTick(r.x + r.h * 0.3, r.y - r.h * 0.86, pulse));
         return;
       }
-      add(r.x, r.y + 0.5, () => {
-        ctx.font = "700 30px 'Fredoka Variable', sans-serif";
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.lineWidth = 6;
-        ctx.strokeStyle = '#fff';
-        ctx.fillStyle = '#ff6b5e';
-        // The same spot as the green tick of a finished building: it shows one of the two, never both.
-        const bx = r.x + r.h * 0.3;
-        const by = r.y - r.h * 0.86 - pulse * 5;
-        ctx.strokeText('!', bx, by);
-        ctx.fillText('!', bx, by);
-      });
+      // The same spot as the green tick of a finished building: it shows one of the two, never both.
+      add(r.x, r.y + 0.5, () => drawBang(ctx, r.x + r.h * 0.3, r.y - r.h * 0.86 - pulse * 5, 30, 6));
     });
     add(this.g.shop.x, this.g.shop.y, () => this.drawShop(this.g.shop.x, this.g.shop.y, t));
     s.gifts.forEach((g) => {
@@ -5335,17 +5228,7 @@ export class Engine {
         add(g.x, g.y, () => this.sprite(g.art, g.x, g.y, plantH(g.art), { scale: since === undefined ? 1 : this.pop(since), rot }));
       } else if (grow < 0.15) {
         // Just sown: a patch of turned earth with little seeds in it.
-        add(g.x, g.y, () => {
-          const ctx = this.ctx;
-          ctx.fillStyle = '#8a5a36';
-          ellipse(ctx, g.x, g.y, 15, 6);
-          ctx.fill();
-          ctx.fillStyle = '#f3e3b0';
-          for (let d = 0; d < 3; d++) {
-            ellipse(ctx, g.x - 7 + d * 7, g.y - (d % 2) * 2.5, 2.2, 1.6);
-            ctx.fill();
-          }
-        });
+        add(g.x, g.y, () => drawSown(ctx, g.x, g.y));
       } else if (grow < 0.45) {
         add(g.x, g.y, () => this.sprite('g-sprout', g.x, g.y, 14 + grow * 40, { rot }));
       } else {
@@ -5363,7 +5246,6 @@ export class Engine {
       });
     });
     // Fallen fruit: a drop from the tree with two little bounces, and it fades away after a while.
-    this.fruit = this.fruit.filter((f) => t < f.t0 + FRUIT_LIFE);
     this.fruit.forEach((f) => {
       const q = (t - f.t0) / FRUIT_FALL;
       if (q < 0) return; // still in the tree
@@ -5391,15 +5273,7 @@ export class Engine {
         }
         if (!s.animals.includes(a.id)) {
           // A little "!" so children notice a new friend.
-          ctx.font = "700 22px 'Fredoka Variable', sans-serif";
-          ctx.textAlign = 'center';
-          ctx.textBaseline = 'middle';
-          ctx.lineWidth = 5;
-          ctx.strokeStyle = '#fff';
-          ctx.fillStyle = '#ff6b5e';
-          const by = pos.y - pos.lift - animalH(a) - 14 - pulse * 4;
-          ctx.strokeText('!', pos.x, by);
-          ctx.fillText('!', pos.x, by);
+          drawBang(ctx, pos.x, pos.y - pos.lift - animalH(a) - 14 - pulse * 4, 22, 5);
         }
       });
     });
@@ -5425,33 +5299,10 @@ export class Engine {
         // On a bike: the bike under the player, who sits on the saddle and looks the way it rides.
         const holding = held ? () => {
           const q = anim ? Math.min(1, Math.max(0, (t - anim.t0) / anim.dur)) : 0;
-          if (anim?.kind === 'dig') {
-            // Two quick scoops.
-            const down = Math.abs(Math.sin(q * Math.PI * 2));
-            // The blade goes forward and down into the hole.
-            ctx.translate(6 + down * 5, down * 9);
-            ctx.rotate(-down * 0.75);
-          } else if (anim?.kind === 'pour') {
-            ctx.translate(6, -5);
-            ctx.rotate(Math.min(1, q * 5) * 0.8);
-          } else if (anim?.kind === 'dip') {
-            const dip = Math.sin(Math.PI * q);
-            ctx.translate(4, dip * 15);
-            ctx.rotate(dip * 0.6);
-          } else if (anim?.kind === 'shake') {
-            // Tipped forward over the ground with its opening down, wiggling quickly: shaking seeds out of a bag.
-            ctx.translate(9, -6);
-            ctx.rotate(Math.min(1, q * 6) * 0.95 + Math.sin(q * Math.PI * 12) * 0.16);
-          } else if (anim?.kind === 'turn') {
-            ctx.translate(8, -4);
-            ctx.rotate(Math.sin(q * Math.PI * 3) * 0.9);
-          } else if (held.kind === 'shovel' || (held.kind === 'tool' && !SMALL_TOOLS.has(held.art))) {
-            ctx.translate(8, 0);
-            ctx.rotate(0.12);
-          }
+          const long = held.kind === 'shovel' || (held.kind === 'tool' && !SMALL_TOOLS.has(held.art));
+          holdPose(ctx, anim?.kind, q, long);
           // Tools are held by their handle: the shovel near the top of its shaft with the
           // blade down by the feet, the wrench by its grip with the jaw up.
-          const long = held.kind === 'shovel' || (held.kind === 'tool' && !SMALL_TOOLS.has(held.art));
           const grip = long ? 13 : held.kind === 'wrench' ? -9 : 0;
           this.drawItem(held, 0, grip, long ? 1.4 : 1.2);
         } : undefined;
@@ -5469,7 +5320,6 @@ export class Engine {
     if (dipping) things.push({ y: dipping.at!.y, draw: this.lifted(dipping.at!.x, dipping.at!.y, () => this.drawDip(dipping)) });
     things.sort((a, b) => a.y - b.y).forEach((thing) => thing.draw());
     // Puffs where somebody vanished.
-    this.poofs = this.poofs.filter((f) => t - f.t0 < 1);
     for (const f of this.poofs) drawPoof(ctx, f.x, f.y - 36, t - f.t0, 92);
 
     // Things on their way through the air: a clear arc, a bit bigger at the top.
@@ -5488,30 +5338,7 @@ export class Engine {
       const alpha = Math.min(1, (PET_NEAR - dist(this.p.x, this.p.y, pos.x, pos.y)) / 36);
       if (alpha <= 0) return;
       const label = s.names[a.id] ?? this.animalInfo(a.id).name;
-      const ly = pos.y - pos.lift - animalH(a) - 18;
-      ctx.globalAlpha = alpha;
-      ctx.font = "600 16px 'Fredoka Variable', sans-serif";
-      const lw = ctx.measureText(label).width + 20;
-      ctx.fillStyle = '#fff';
-      ctx.strokeStyle = INK;
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.roundRect(pos.x - lw / 2, ly - 13, lw, 26, 13);
-      ctx.fill();
-      ctx.stroke();
-      // A little point under the label, so it is clear whose name it is.
-      ctx.beginPath();
-      ctx.moveTo(pos.x - 6, ly + 12);
-      ctx.lineTo(pos.x, ly + 19);
-      ctx.lineTo(pos.x + 6, ly + 12);
-      ctx.fill();
-      ctx.stroke();
-      ctx.fillRect(pos.x - 5, ly + 11, 10, 3.2);
-      ctx.fillStyle = INK;
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(label, pos.x, ly + 1);
-      ctx.globalAlpha = 1;
+      drawNameTag(ctx, label, pos.x, pos.y - pos.lift - animalH(a) - 18, alpha);
     });
 
     // "+1" with a leaf, floating up from a good deed.
@@ -5520,14 +5347,7 @@ export class Engine {
       const py = plus.y - q * 46;
       ctx.globalAlpha = Math.min(1, (1 - q) * 3);
       this.sprite('point', plus.x + 20, py + 14, 28, { shadow: false });
-      ctx.font = "700 26px 'Fredoka Variable', sans-serif";
-      ctx.textAlign = 'right';
-      ctx.textBaseline = 'middle';
-      ctx.lineWidth = 6;
-      ctx.strokeStyle = '#fff';
-      ctx.fillStyle = '#2f9e4f';
-      ctx.strokeText(`+${plus.n}`, plus.x + 4, py);
-      ctx.fillText(`+${plus.n}`, plus.x + 4, py);
+      drawPlusText(ctx, plus.n, plus.x + 4, py);
       ctx.globalAlpha = 1;
     }
 
@@ -5558,25 +5378,7 @@ export class Engine {
         });
       }
     }
-    this.sparks.forEach((k) => {
-      const q = 1 - k.age / k.life;
-      ctx.fillStyle = k.colour;
-      ctx.strokeStyle = INK;
-      ctx.lineWidth = 1.5;
-      ctx.save();
-      ctx.translate(k.x, k.y);
-      ctx.rotate(k.age * 6);
-      ctx.beginPath();
-      const r = 7 * q + 2;
-      for (let i = 0; i < 8; i++) {
-        const rr = i % 2 ? r * 0.42 : r;
-        ctx.lineTo(Math.cos((i * Math.PI) / 4) * rr, Math.sin((i * Math.PI) / 4) * rr);
-      }
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-      ctx.restore();
-    });
+    this.sparks.forEach((k) => drawSpark(ctx, k));
 
     // The weather, over the whole screen but under the arrow and the buttons.
     if (this.wx) {
@@ -5598,23 +5400,7 @@ export class Engine {
     // The yellow arrow: above the goal when it is on screen; when it is not, it circles the kid,
     // pointing the way (at the screen edge it would hide behind the menus and buttons).
     const goal = s.started && !this.dialog && !this.finished ? (this.droppedGoal() ?? this.target()) : null;
-    if (goal && dist(this.p.x, this.p.y, goal.x, goal.y) > 95) {
-      const bounce = Math.sin(t * 5) * 5;
-      const sx = (goal.x - cam.x) * z;
-      const sy = (goal.y - cam.y) * z;
-      const margin = 46;
-      const onScreen = sx > margin && sx < this.vw - margin && sy - goal.h * z > 150 && sy < this.vh - 60;
-      if (onScreen) {
-        // A whole group (the bins) gets no arrow on top: it would look like "drop it here".
-        if (!goal.wide) drawArrow(ctx, goal.x, goal.y - goal.h - 20 + bounce, Math.PI / 2, 1.1);
-      } else {
-        const kx = this.p.x;
-        const ky = this.p.y - KID / 2;
-        const angle = Math.atan2(goal.y - goal.h / 2 - ky, goal.x - kx);
-        const reach = KID * 0.8 + bounce * 0.6;
-        drawArrow(ctx, kx + Math.cos(angle) * reach, ky + Math.sin(angle) * reach, angle, 0.7);
-      }
-    }
+    if (goal && dist(this.p.x, this.p.y, goal.x, goal.y) > 95) drawGoalArrow(ctx, goal, this.p, { x: cam.x, y: cam.y, zoom: z, vw: this.vw, vh: this.vh }, t);
 
     // Screen space: smog over everything, then Bo's tip and the joystick.
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -5624,21 +5410,7 @@ export class Engine {
     }
     this.showTip(t);
     const j = this.joy;
-    if (j && j.moved) {
-      const jx = j.x - j.ox;
-      const jy = j.y - j.oy;
-      const len = Math.hypot(jx, jy) || 1;
-      const reach = Math.min(44, len);
-      ctx.lineWidth = 3;
-      ctx.strokeStyle = 'rgba(255,255,255,.75)';
-      ctx.fillStyle = 'rgba(255,255,255,.22)';
-      ellipse(ctx, j.ox, j.oy, 54, 54);
-      ctx.fill();
-      ctx.stroke();
-      ctx.fillStyle = 'rgba(255,255,255,.85)';
-      ellipse(ctx, j.ox + (jx / len) * reach, j.oy + (jy / len) * reach, 24, 24);
-      ctx.fill();
-    }
+    if (j && j.moved) drawJoystick(ctx, j);
   }
 
   /**
