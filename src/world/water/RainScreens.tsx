@@ -101,7 +101,7 @@ function Gutter({ dir, len, roof, ghost }: { dir: 1 | -1; len: number; roof?: bo
 function GutterRun({ engine, debug, onClose }: ScreenProps) {
   const t = useT();
   const s = (t.isles.water.water ?? NL.water.water!).parts.rain.gutter;
-  const [spec] = useState(() => engine.rainGutterSpec());
+  const [spec] = useState(() => engine.rain.gutterSpec());
   const level = LEVELS[spec.house % LEVELS.length];
   const [placed, setPlaced] = useState<Placed[]>([]);
   const [phase, setPhase] = useState<'build' | 'run' | 'end'>('build');
@@ -237,7 +237,7 @@ function GutterRun({ engine, debug, onClose }: ScreenProps) {
     setPhase('build');
   };
   const done = (ok: boolean) => {
-    engine.rainGutterDone(ok);
+    engine.rain.gutterDone(ok);
     onClose();
   };
 

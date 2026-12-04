@@ -1,6 +1,6 @@
 import { fmt, type Strings } from '../i18n';
 import { isles as NL } from '../i18n/nl-isles';
-import { play, type Ground } from '../lib/sound';
+import { play, type Ground, type SoundName } from '../lib/sound';
 import { dollTall, drawPerson, faceOf, playerKid } from './doll';
 import { drawPier, ellipse, INK, type Look } from './draw';
 import type { Carry, Circle, Held, Hud, Inter, IsleAct, Offer, Place, Poke } from './engine';
@@ -12,6 +12,7 @@ import type { Basin, IsleDef, WaterDef, WaterTask, WaterText } from './isles/typ
 import type { Style } from './looks';
 import type { Target, WaterFeature } from './water/feature';
 import type { WaterThing } from './water/kit';
+import { RainFeature } from './water/rain';
 import { SpongeFeature } from './water/sponge';
 import { toLine, watersOf, type Waters } from './waterGeo';
 import { fadeOf, type Wx } from './weather';
@@ -241,6 +242,8 @@ export class WaterBase extends IsleEngine {
   protected features: WaterFeature[] = [];
   /** Job 3, the sponge town (water/sponge.ts). */
   readonly sponge: SpongeFeature;
+  /** Job 4, rain barrels and a green roof (water/rain.ts). */
+  readonly rain: RainFeature;
 
   constructor(
     canvas: HTMLCanvasElement, t: Strings, style: Style, onHud: (hud: Hud) => void, onPlace: (place: Place, animal?: string) => void,
@@ -303,6 +306,7 @@ export class WaterBase extends IsleEngine {
       this.p.y = this.st.y = def.geo.start.y;
     }
     this.sponge = this.feature(new SpongeFeature(this));
+    this.rain = this.feature(new RainFeature(this));
   }
 
   private feature<F extends WaterFeature>(f: F): F {
@@ -821,6 +825,22 @@ export class WaterBase extends IsleEngine {
     return list;
   }
 
+  protected override carrySound(item: Carry): SoundName {
+    for (const f of this.features) {
+      const sound = f.carrySound?.(item);
+      if (sound !== undefined) return sound;
+    }
+    return super.carrySound(item);
+  }
+
+  protected override pickupArt(a: Inter): string | null {
+    for (const f of this.features) {
+      const art = f.pickupArt?.(a);
+      if (art !== undefined) return art;
+    }
+    return super.pickupArt(a);
+  }
+
   protected override isTool(item: Carry): boolean {
     return this.features.some((f) => f.isTool?.(item)) || super.isTool(item);
   }
@@ -840,7 +860,13 @@ export class WaterBase extends IsleEngine {
 
   // ---------- what you can do ----------
 
-  protected override offers(offer: Offer) {
+  protected override offers(given: Offer) {
+    // An offer a job keeps back for now is not made (see WaterFeature.blocks).
+    const offer: Offer = (kind, x, y, range, extra) => {
+      const act = extra?.isle;
+      if (act && this.features.some((f) => f.blocks?.(act))) return;
+      given(kind, x, y, range, extra);
+    };
     super.offers(offer);
     const L = this.wt.labels;
     const sv = this.sv;

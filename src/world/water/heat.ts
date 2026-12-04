@@ -170,12 +170,6 @@ export class HeatEngine extends DuneEngine {
 
   // ---------- the heat ----------
 
-  /** Asks a layer below for something it may not have yet (a method that comes later). */
-  private heatAsk<T>(name: string, ...args: unknown[]): T | undefined {
-    const f = (this as unknown as Record<string, unknown>)[name];
-    return typeof f === 'function' ? (f as (...a: unknown[]) => T).apply(this, args) : undefined;
-  }
-
   /** The bike shed of the rain layer: where it stands, how tall, how much room it takes. */
   private heatShed(): { at: P; h: number; r: number } {
     const m = RAIN as { RAIN_SHED?: P; RAIN_SHED_H?: number; RAIN_SHED_R?: number };
@@ -183,7 +177,7 @@ export class HeatEngine extends DuneEngine {
   }
 
   private heatRoofGreen(): boolean {
-    return this.heatAsk<boolean>('rainRoofGreen') ?? false;
+    return this.rain.roofGreen();
   }
 
   /** How warm today's air is and how much the sun does (0-1), gliding from the weather before. */

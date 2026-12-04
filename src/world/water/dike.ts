@@ -4,8 +4,7 @@ import { ellipse, INK } from '../draw';
 import { dist, type Circle, type Inter, type Offer } from '../engine';
 import type { P } from '../geo';
 import type { IsleEngine } from '../isle';
-import { clamp, mix, rnd } from '../waterland';
-import { RainEngine } from './rain';
+import { clamp, mix, rnd, WaterBase } from '../waterland';
 import { DIKE_ART, DIKE_CLAY, DIKE_FLOCK, DIKE_GRAZE, DIKE_LOW, DIKE_MEADOW, DIKE_MEADOW_NEAR, DIKE_PEN, DIKE_SPOTS, type DikeKind } from './dikeMap';
 import type { DikeText } from './dikeText';
 
@@ -56,7 +55,7 @@ const BUILT = 1.1;
 /** Over how far the dike runs down to the low stretch at each end. */
 const LOW_RAMP = 40;
 
-export class DikeEngine extends RainEngine {
+export class DikeEngine extends WaterBase {
   protected dikeText: DikeText;
   private dikeSv: DikeSave;
   private dikeFlock: DikeSheep[] = [];
@@ -78,7 +77,7 @@ export class DikeEngine extends RainEngine {
   /** The island's low place behind the low stretch (its place in the basins). */
   private dikeBasin: number;
 
-  constructor(...args: ConstructorParameters<typeof RainEngine>) {
+  constructor(...args: ConstructorParameters<typeof WaterBase>) {
     super(...args);
     this.dikeText = this.wt.parts.dike;
     this.load(DIKE_ART);

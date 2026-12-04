@@ -1,18 +1,18 @@
 import { fmt } from '../../i18n';
-import { play } from '../../lib/sound';
+import { play, type SoundName } from '../../lib/sound';
 import { ellipse, INK } from '../draw';
-import type { Carry, Circle, Inter, Offer } from '../engine';
+import type { Carry, Circle, Inter, IsleAct, Offer } from '../engine';
 import type { P } from '../geo';
-import { clamp, rnd, WaterBase } from '../waterland';
+import { clamp, rnd } from '../waterland';
+import type { Add, InView, JobCard, SeeThrough, Target, WaterFeature, WaterKit } from './feature';
 import { RAIN_ART, RAIN_BARREL_H, RAIN_BARRELS, RAIN_EAVES, RAIN_MAT_COUNT, RAIN_MAT_H, RAIN_MATS, RAIN_SHED, RAIN_SHED_H, RAIN_SHED_R } from './rainMap';
 import type { RainText } from './rainText';
 import { SPONGE_GARDENS, SPONGE_GARDEN_R } from './spongeMap';
 
 // Job 4: catch the rain: the gutter run, rain barrels, the sedum roof, watering from what you saved. See docs/waterland-plan.md.
 //
-// A layer of Waterland's engine: it extends the layer before it and overrides the hooks it needs, always
-// calling `super`. Everything it adds is named after its task (members `rain...`, ops 'rain.x', save
-// part 'rain'), so the layers never clash.
+// A feature of Waterland's engine (feature.ts): it keeps its own state and its part of the save ('rain'),
+// its ops are 'rain.x', and it reaches the game through its kit `k`. The engine has it as `rain`.
 //
 // The job, step by step:
 //  1. At three houses the downpipe ends in a drain. At each one the gutter run opens (RainScreens.tsx); when the
@@ -62,148 +62,146 @@ const ROOF = { size: 400, left: [10, 160] as P, front: [155, 240] as P, across: 
 const ZINC = '#aebbc4';
 const WATER = '#3aa0e6';
 
-export class RainEngine extends WaterBase {
-  protected rainText: RainText;
-  private rainSv: RainSave;
+export class RainFeature implements WaterFeature {
+  protected text: RainText;
+  private sv: RainSave;
   /** The house the gutter run is open for. */
-  private rainHouse = 0;
+  private house = 0;
   /** When the last mat landed on the roof, and when each barrel was put down (they pop in). */
-  private rainUnroll = -9;
-  private rainPlaced = [-9, -9, -9];
+  private unroll = -9;
+  private placed = [-9, -9, -9];
   /** When a shower was last called up, so it is not asked for again right away. */
-  private rainAsked = -99;
+  private asked = -99;
   /** The garden that is being watered, and when each one last had water (wet earth is dark for a while). */
-  private rainPour: { i: number; t0: number } | null = null;
-  private rainWetAt = [-99, -99, -99];
+  private pour: { i: number; t0: number } | null = null;
+  private wetAt = [-99, -99, -99];
   /** The gardens were said to be dry (once per dry spell). */
-  private rainTold = false;
-  private rainDripAt = 0;
+  private told = false;
+  private dripAt = 0;
   /** The first moment of this visit has been (see `rainOn`). */
-  private rainBack = false;
+  private back = false;
 
-  constructor(...args: ConstructorParameters<typeof WaterBase>) {
-    super(...args);
-    this.rainText = this.wt.parts.rain;
-    this.load(RAIN_ART);
-    this.rainSv = this.part('rain', freshSave());
+  constructor(private readonly k: WaterKit) {
+    this.text = this.k.wt.parts.rain;
+    this.k.load(RAIN_ART);
+    this.sv = this.k.part('rain', freshSave());
     // A save in which this job is done already (all islands opened for testing) has everything in place.
-    const j = this.jobOf('rain');
-    const a = this.active();
-    if (j >= 0 && (a < 0 || a > j) && !this.rainSv.done) this.resetPart(this.rainSv, fullSave());
+    const j = this.k.jobOf('rain');
+    const a = this.k.active();
+    if (j >= 0 && (a < 0 || a > j) && !this.sv.done) this.k.resetPart(this.sv, fullSave());
   }
 
   // ---------- for the other layers ----------
 
   /** The sedum mats lie on the roof of the bike shed (see RAIN_SHED): it is a green roof now. */
-  rainRoofGreen(): boolean {
-    return this.rainSv.mats >= RAIN_MAT_COUNT;
+  roofGreen(): boolean {
+    return this.sv.mats >= RAIN_MAT_COUNT;
   }
 
   /** How full the rain barrels are together, from 0 to 1 (a house without a barrel counts as empty). */
-  rainStored(): number {
-    const sv = this.rainSv;
+  stored(): number {
+    const sv = this.sv;
     return sv.level.reduce((sum, v, i) => sum + (sv.houses[i] ? v : 0), 0) / sv.level.length;
   }
 
   // ---------- what you hold ----------
 
-  private rainHolds(tag: string): boolean {
-    const c = this.s.carry;
+  private holds(tag: string): boolean {
+    const c = this.k.s.carry;
     return c?.kind === 'thing' && c.tag === tag;
   }
 
   /** The mats still on the stack: all of them, less those on the roof, in your hands or lying about. */
-  private rainStack(): number {
-    const out = (this.rainHolds(MAT_TAG) ? 1 : 0) + this.droppedHere().filter((d) => d.carry.kind === 'thing' && d.carry.tag === MAT_TAG).length;
-    return Math.max(0, RAIN_MAT_COUNT - this.rainSv.mats - out);
+  private stack(): number {
+    const out = (this.holds(MAT_TAG) ? 1 : 0) + this.k.droppedHere().filter((d) => d.carry.kind === 'thing' && d.carry.tag === MAT_TAG).length;
+    return Math.max(0, RAIN_MAT_COUNT - this.sv.mats - out);
   }
 
   /** The gardens that want water now. */
-  private rainThirsty(): number[] {
-    const sv = this.rainSv;
+  private thirsty(): number[] {
+    const sv = this.sv;
     if (!sv.dry) return [];
-    return sv.thirst.map((_, i) => i).filter((i) => sv.thirst[i] > THIRSTY && this.rainPour?.i !== i);
+    return sv.thirst.map((_, i) => i).filter((i) => sv.thirst[i] > THIRSTY && this.pour?.i !== i);
   }
 
-  protected override carrySound(item: Carry) {
-    if (item.kind === 'thing' && item.tag === MAT_TAG) return 'rustle' as const;
-    return super.carrySound(item);
+  carrySound(item: Carry): SoundName | undefined {
+    return item.kind === 'thing' && item.tag === MAT_TAG ? 'rustle' : undefined;
   }
 
   // ---------- test weather ----------
 
   /** "Here comes the rain. Let's see!": a shower, unless it rains already. */
-  private rainShower(text: string) {
-    if (this.wx !== 'rain' && this.wx !== 'storm') this.setWeather('rain');
-    this.rainAsked = this.time;
-    this.note(text);
-    this.toast!.until = this.time + 6;
+  private shower(text: string) {
+    if (this.k.wx !== 'rain' && this.k.wx !== 'storm') this.k.setWeather('rain');
+    this.asked = this.k.time;
+    this.k.note(text);
+    this.k.toast!.until = this.k.time + 6;
   }
 
   /** The barrels fill in the rain, the green roof drinks, and in a dry spell the gardens dry out. */
-  private rainOn(dt: number) {
-    const sv = this.rainSv;
-    const lv = this.levels();
-    const H = this.rainText.hints;
+  private on(dt: number) {
+    const sv = this.sv;
+    const lv = this.k.levels();
+    const H = this.text.hints;
     const rain = clamp(lv.rain * 4);
     sv.houses.forEach((has, i) => {
       if (has && rain > 0) sv.level[i] = Math.min(1, sv.level[i] + rain * BARREL_FILL * dt);
     });
-    if (this.rainRoofGreen()) sv.roofWet = clamp(sv.roofWet + (rain * ROOF_FILL - lv.dry * 0.012) * dt);
+    if (this.roofGreen()) sv.roofWet = clamp(sv.roofWet + (rain * ROOF_FILL - lv.dry * 0.012) * dt);
 
-    const mine = this.task() === 'rain';
-    const built = sv.houses.every(Boolean) && this.rainRoofGreen();
-    const wet = this.wx === 'rain' || this.wx === 'storm';
+    const mine = this.k.task() === 'rain';
+    const built = sv.houses.every(Boolean) && this.roofGreen();
+    const wet = this.k.wx === 'rain' || this.k.wx === 'storm';
     // A shower that was called up stays until the barrels are full.
-    if (wet && this.time < this.rainAsked + 40 && sv.level.some((v, i) => sv.houses[i] && v < 1)) this.wxWait = Math.max(this.wxWait, 4);
+    if (wet && this.k.time < this.asked + 40 && sv.level.some((v, i) => sv.houses[i] && v < 1)) this.k.wxWait = Math.max(this.k.wxWait, 4);
     // Back in the game in the middle of the job's dry spell: it is still hot and dry.
-    if (!this.rainBack) {
-      this.rainBack = true;
-      if (mine && sv.dry && !sv.done && this.wx !== 'heat') this.setWeather('heat', false);
+    if (!this.back) {
+      this.back = true;
+      if (mine && sv.dry && !sv.done && this.k.wx !== 'heat') this.k.setWeather('heat', false);
     }
-    if (mine && built && !sv.dry && !this.dialog) {
+    if (mine && built && !sv.dry && !this.k.dialog) {
       const full = sv.level.every((v) => v > 0.995);
-      if (full && this.time > this.rainAsked + SHOWER) {
+      if (full && this.k.time > this.asked + SHOWER) {
         // Everything is in and the barrels are full: now the dry spell comes. (Not in the middle of the
         // shower that was just called up: that one is there to be looked at.)
         sv.dry = true;
         sv.watered = sv.watered.map(() => false);
-        this.rainTold = false;
-        this.setWeather('heat');
-        this.note(H.dryComes ?? '');
-        this.toast!.until = this.time + 7;
-        this.save();
-      } else if (!full && !wet && this.time > this.rainAsked + 8) {
-        this.rainShower(H.rainComes ?? '');
+        this.told = false;
+        this.k.setWeather('heat');
+        this.k.note(H.dryComes ?? '');
+        this.k.toast!.until = this.k.time + 7;
+        this.k.save();
+      } else if (!full && !wet && this.k.time > this.asked + 8) {
+        this.shower(H.rainComes ?? '');
       }
     }
     if (sv.dry && !sv.done) {
       // The dry spell of the job lasts until the gardens had their water: the heat does not pass by itself.
-      if (mine && this.wx === 'heat') this.wxWait = Math.max(this.wxWait, 6);
+      if (mine && this.k.wx === 'heat') this.k.wxWait = Math.max(this.k.wxWait, 6);
       if (lv.rain < 0.12) sv.thirst = sv.thirst.map((t, i) => (sv.watered[i] ? 0 : Math.min(1, t + DRY_OUT * dt)));
     } else if (sv.done) {
       // Afterwards: a long dry spell dries the gardens out again, and rain waters them.
       const drying = lv.dry > 0.6 && lv.rain < 0.05 ? 0.035 : 0;
       sv.thirst = sv.thirst.map((t) => clamp(t + (drying - lv.rain * 0.4) * dt));
     }
-    const thirsty = this.rainThirsty().length;
-    if (!thirsty) this.rainTold = false;
+    const thirsty = this.thirsty().length;
+    if (!thirsty) this.told = false;
     // (Not while a later job has called up its own hot or dry day: then the child is busy with that.)
-    else if (!this.rainTold && thirsty === sv.thirst.length && !this.dialog && !this.rainPour && (this.task() === 'rain' || this.active() < 0 || this.wx !== 'heat')) {
-      this.rainTold = true;
-      this.note(H.thirsty ?? '');
-      this.toast!.until = this.time + 6;
+    else if (!this.told && thirsty === sv.thirst.length && !this.k.dialog && !this.pour && (this.k.task() === 'rain' || this.k.active() < 0 || this.k.wx !== 'heat')) {
+      this.told = true;
+      this.k.note(H.thirsty ?? '');
+      this.k.toast!.until = this.k.time + 6;
     }
     // A full barrel in the rain runs over, and a wet roof drips for a long time after the shower.
-    if (this.time > this.rainDripAt) {
-      this.rainDripAt = this.time + 0.12;
-      this.rainTidy();
+    if (this.k.time > this.dripAt) {
+      this.dripAt = this.k.time + 0.12;
+      this.tidy();
       RAIN_BARRELS.forEach(([x, y], i) => {
-        if (sv.houses[i] && sv.level[i] >= 1 && rain > 0.3) this.rainDrop(x - RAIN_BARREL_H * 0.42, y - RAIN_BARREL_H * 0.62, -18);
+        if (sv.houses[i] && sv.level[i] >= 1 && rain > 0.3) this.drop(x - RAIN_BARREL_H * 0.42, y - RAIN_BARREL_H * 0.62, -18);
       });
       const [sx, sy] = RAIN_SHED;
-      if (this.rainRoofGreen() ? sv.roofWet > 0.25 && Math.random() < 0.18 : rain > 0.3) {
-        this.rainDrop(sx - RAIN_SHED_H * 0.38 + Math.random() * RAIN_SHED_H * 0.5, sy - RAIN_SHED_H * 0.5 + Math.random() * 8, 0);
+      if (this.roofGreen() ? sv.roofWet > 0.25 && Math.random() < 0.18 : rain > 0.3) {
+        this.drop(sx - RAIN_SHED_H * 0.38 + Math.random() * RAIN_SHED_H * 0.5, sy - RAIN_SHED_H * 0.5 + Math.random() * 8, 0);
       }
     }
   }
@@ -212,276 +210,269 @@ export class RainEngine extends WaterBase {
    * No garden wants water any more (the rain came, or they all had theirs): a watering can that is still full
    * goes back to the nearest barrel, and its water with it. So no can is left lying about.
    */
-  private rainTidy() {
-    if (this.rainPour || this.anim || this.rainThirsty().length) return;
-    const s = this.s;
-    const sv = this.rainSv;
+  private tidy() {
+    if (this.pour || this.k.anim || this.thirsty().length) return;
+    const s = this.k.s;
+    const sv = this.sv;
     const back = (x: number, y: number) => {
       const home = RAIN_BARRELS.map(([bx, by], i) => ({ x: bx, y: by, i })).filter((b) => sv.houses[b.i]).sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y))[0];
       if (!home) return;
       sv.level[home.i] = Math.min(1, sv.level[home.i] + CAN);
-      this.flights.push({ t0: this.time, dur: 0.5, from: { x, y: y - 20 }, to: () => ({ x: home.x, y: home.y - RAIN_BARREL_H * 0.5 }), item: { kind: 'thing', art: 'watering-can', tag: CAN_TAG }, scale: 0.8 });
+      this.k.flights.push({ t0: this.k.time, dur: 0.5, from: { x, y: y - 20 }, to: () => ({ x: home.x, y: home.y - RAIN_BARREL_H * 0.5 }), item: { kind: 'thing', art: 'watering-can', tag: CAN_TAG }, scale: 0.8 });
     };
-    if (this.rainHolds(CAN_TAG) && this.time >= this.catching) {
+    if (this.holds(CAN_TAG) && this.k.time >= this.k.catching) {
       s.carry = null;
-      back(this.p.x, this.p.y);
+      back(this.k.p.x, this.k.p.y);
     }
-    const lying = this.droppedHere().filter((d) => d.carry.kind === 'thing' && d.carry.tag === CAN_TAG);
+    const lying = this.k.droppedHere().filter((d) => d.carry.kind === 'thing' && d.carry.tag === CAN_TAG);
     if (!lying.length) return;
     s.dropped = (s.dropped ?? []).filter((d) => !lying.includes(d));
     lying.forEach((d) => back(d.x, d.y));
   }
 
-  private rainDrop(x: number, y: number, vx: number) {
-    this.sparks.push({ x, y, vx: vx + (Math.random() - 0.5) * 10, vy: 30 + Math.random() * 30, age: 0, life: 0.5, colour: WATER });
+  private drop(x: number, y: number, vx: number) {
+    this.k.sparks.push({ x, y, vx: vx + (Math.random() - 0.5) * 10, vy: 30 + Math.random() * 30, age: 0, life: 0.5, colour: WATER });
   }
 
-  protected override ambient(dt: number) {
-    super.ambient(dt);
-    this.rainOn(dt);
+  ambient(dt: number) {
+    this.on(dt);
   }
 
   // ---------- what you can do ----------
 
-  protected override offers(offer: Offer) {
-    const thirsty = this.reachedTask('rain') ? this.rainThirsty() : [];
-    // A dry garden asks for water first: a tap on it waters it. Its garden plan (the sponge layer's screen,
-    // 'sponge.plan') can be looked at again as soon as it has had its water.
-    const below: Offer = thirsty.length
-      ? (kind, x, y, range, extra) => {
-          if (extra?.isle?.op === 'sponge.plan' && thirsty.includes(extra.isle.i ?? -1)) return;
-          offer(kind, x, y, range, extra);
-        }
-      : offer;
-    super.offers(below);
-    if (!this.reachedTask('rain')) return;
-    const L = this.rainText.labels;
-    const sv = this.rainSv;
-    const can = this.rainHolds(CAN_TAG);
+  /** A dry garden asks for water first: its garden plan (the sponge's screen) can be looked at again once it has had it. */
+  blocks(act: IsleAct): boolean {
+    return act.op === 'sponge.plan' && this.k.reachedTask('rain') && this.thirsty().includes(act.i ?? -1);
+  }
+
+  offers(offer: Offer) {
+    if (!this.k.reachedTask('rain')) return;
+    const thirsty = this.thirsty();
+    const L = this.text.labels;
+    const sv = this.sv;
+    const can = this.holds(CAN_TAG);
     RAIN_BARRELS.forEach(([x, y], i) => {
       // The drain under the downpipe, until the gutter is laid; then the barrel.
-      if (!sv.houses[i]) return this.offerIsle(offer, x, y, 68, 'rain.gutter', L.gutter ?? '', 'regenton', 28, { i });
-      if (thirsty.length && !can) this.offerIsle(offer, x, y, 68, 'rain.fill', L.fill ?? '', 'watering-can', RAIN_BARREL_H, { i });
-      else if (!thirsty.length) this.offerIsle(offer, x, y, 68, 'rain.gutter', L.gutterAgain ?? '', 'regenton', RAIN_BARREL_H, { i });
+      if (!sv.houses[i]) return this.k.offerIsle(offer, x, y, 68, 'rain.gutter', L.gutter ?? '', 'regenton', 28, { i });
+      if (thirsty.length && !can) this.k.offerIsle(offer, x, y, 68, 'rain.fill', L.fill ?? '', 'watering-can', RAIN_BARREL_H, { i });
+      else if (!thirsty.length) this.k.offerIsle(offer, x, y, 68, 'rain.gutter', L.gutterAgain ?? '', 'regenton', RAIN_BARREL_H, { i });
     });
-    if (!this.rainRoofGreen()) {
+    if (!this.roofGreen()) {
       const [sx, sy] = RAIN_SHED;
       const [mx, my] = RAIN_MATS;
-      if (!this.rainHolds(MAT_TAG) && this.rainStack() > 0) this.offerIsle(offer, mx, my, 70, 'rain.mat', L.mat ?? '', 'sedummat', 50);
-      this.offerIsle(offer, sx, sy, RAIN_SHED_R + 52, 'rain.roof', L.roof ?? '', 'sedummat', RAIN_SHED_H * 0.8, { wide: RAIN_SHED_H * 0.45 });
+      if (!this.holds(MAT_TAG) && this.stack() > 0) this.k.offerIsle(offer, mx, my, 70, 'rain.mat', L.mat ?? '', 'sedummat', 50);
+      this.k.offerIsle(offer, sx, sy, RAIN_SHED_R + 52, 'rain.roof', L.roof ?? '', 'sedummat', RAIN_SHED_H * 0.8, { wide: RAIN_SHED_H * 0.45 });
     }
     for (const i of thirsty) {
       const [gx, gy] = SPONGE_GARDENS[i];
-      this.offerIsle(offer, gx, gy, SPONGE_GARDEN_R.rx + 34, 'rain.water', L.water ?? '', 'watering-can', 34, { i, wide: SPONGE_GARDEN_R.rx, zone: { x: gx, y: gy, rx: SPONGE_GARDEN_R.rx, ry: SPONGE_GARDEN_R.ry } });
+      this.k.offerIsle(offer, gx, gy, SPONGE_GARDEN_R.rx + 34, 'rain.water', L.water ?? '', 'watering-can', 34, { i, wide: SPONGE_GARDEN_R.rx, zone: { x: gx, y: gy, rx: SPONGE_GARDEN_R.rx, ry: SPONGE_GARDEN_R.ry } });
     }
   }
 
   /** A sedum mat from the pile gets a sum first now and then (see Engine.sumGate). */
-  protected override pickupArt(a: Inter): string | null {
-    if (a.isle?.op !== 'rain.mat') return super.pickupArt(a);
-    return this.s.carry ? null : 'sedummat';
+  pickupArt(a: Inter): string | null | undefined {
+    if (a.isle?.op !== 'rain.mat') return undefined;
+    return this.k.s.carry ? null : 'sedummat';
   }
 
-  protected override isleAct(a: Inter) {
+  act(a: Inter): boolean {
+    if (!a.isle!.op.startsWith('rain.')) return false;
+    this.doAct(a);
+    return true;
+  }
+
+  private doAct(a: Inter) {
     const act = a.isle!;
-    if (!act.op.startsWith('rain.')) return super.isleAct(a);
-    const sv = this.rainSv;
-    const s = this.s;
-    const H = this.rainText.hints;
+    const sv = this.sv;
+    const s = this.k.s;
+    const H = this.text.hints;
     const i = act.i ?? 0;
     switch (act.op) {
       case 'rain.gutter': {
         const [x, y] = RAIN_BARRELS[i];
-        this.face(x, y);
-        this.rainHouse = i;
-        return this.openScreen('rain.gutter');
+        this.k.face(x, y);
+        this.house = i;
+        return this.k.openScreen('rain.gutter');
       }
       case 'rain.mat': {
         const [x, y] = RAIN_MATS;
-        this.face(x, y);
-        if (s.carry) return this.hint(this.handsFull());
-        this.poked.set('rain-mats', { t0: this.time, how: 'shake' });
-        this.pickUp({ kind: 'thing', art: 'sedummat', tag: MAT_TAG }, x, y - 30);
-        this.note(H.matTaken ?? '');
-        this.save();
+        this.k.face(x, y);
+        if (s.carry) return this.k.hint(this.k.handsFull());
+        this.k.poked.set('rain-mats', { t0: this.k.time, how: 'shake' });
+        this.k.pickUp({ kind: 'thing', art: 'sedummat', tag: MAT_TAG }, x, y - 30);
+        this.k.note(H.matTaken ?? '');
+        this.k.save();
         return;
       }
       case 'rain.roof': {
         const [x, y] = RAIN_SHED;
-        this.face(x, y);
-        if (!this.rainHolds(MAT_TAG)) return this.hint((s.carry ? this.handsFull() : H.needMat) ?? '');
-        this.putDown('rain-roof', x, y - RAIN_SHED_H * 0.62, () => {
+        this.k.face(x, y);
+        if (!this.holds(MAT_TAG)) return this.k.hint((s.carry ? this.k.handsFull() : H.needMat) ?? '');
+        this.k.putDown('rain-roof', x, y - RAIN_SHED_H * 0.62, () => {
           sv.mats = Math.min(RAIN_MAT_COUNT, sv.mats + 1);
-          this.rainUnroll = this.time;
-          this.poked.set('rain-shed', { t0: this.time, how: 'bounce' });
+          this.unroll = this.k.time;
+          this.k.poked.set('rain-shed', { t0: this.k.time, how: 'bounce' });
           play('rustle');
           play('grow', { at: 0.25 });
-          this.burst(x, y - RAIN_SHED_H * 0.6, 8, '#6cc04a');
+          this.k.burst(x, y - RAIN_SHED_H * 0.6, 8, '#6cc04a');
           if (sv.mats < RAIN_MAT_COUNT) {
-            this.note(fmt(H.roofMore ?? '', { n: RAIN_MAT_COUNT - sv.mats }));
-            return this.save();
+            this.k.note(fmt(H.roofMore ?? '', { n: RAIN_MAT_COUNT - sv.mats }));
+            return this.k.save();
           }
-          if (!this.score('rain', x, y - RAIN_SHED_H * 0.8)) this.save();
-          this.rainShower(H.roofDone ?? '');
+          if (!this.k.score('rain', x, y - RAIN_SHED_H * 0.8)) this.k.save();
+          this.shower(H.roofDone ?? '');
         });
-        this.save();
+        this.k.save();
         return;
       }
       case 'rain.fill': {
         const [x, y] = RAIN_BARRELS[i];
-        this.face(x, y);
-        if (s.carry) return this.hint(this.handsFull());
-        this.poked.set(`rain-barrel-${i}`, { t0: this.time, how: 'shake' });
+        this.k.face(x, y);
+        if (s.carry) return this.k.hint(this.k.handsFull());
+        this.k.poked.set(`rain-barrel-${i}`, { t0: this.k.time, how: 'shake' });
         // An empty barrel gives nothing.
-        if (sv.level[i] < CAN - 0.02) return this.hint((sv.level.some((v, k) => sv.houses[k] && v >= CAN - 0.02) ? H.empty : H.allEmpty) ?? '');
+        if (sv.level[i] < CAN - 0.02) return this.k.hint((sv.level.some((v, k) => sv.houses[k] && v >= CAN - 0.02) ? H.empty : H.allEmpty) ?? '');
         sv.level[i] = Math.max(0, sv.level[i] - CAN);
         if (sv.level[i] < 0.02) sv.level[i] = 0;
         const item: Carry = { kind: 'thing', art: 'watering-can', tag: CAN_TAG };
         s.carry = item;
-        this.act('dip', 0.7, item, () => play('good'));
-        this.burst(x, y - RAIN_BARREL_H * 0.6, 8, WATER);
-        this.note(H.filled ?? '');
-        this.save();
+        this.k.act('dip', 0.7, item, () => play('good'));
+        this.k.burst(x, y - RAIN_BARREL_H * 0.6, 8, WATER);
+        this.k.note(H.filled ?? '');
+        this.k.save();
         return;
       }
       case 'rain.water': {
         const [x, y] = SPONGE_GARDENS[i];
-        this.face(x, y);
-        if (!this.rainHolds(CAN_TAG)) return this.hint((s.carry ? this.handsFull() : H.needCan) ?? '');
+        this.k.face(x, y);
+        if (!this.holds(CAN_TAG)) return this.k.hint((s.carry ? this.k.handsFull() : H.needCan) ?? '');
         const item = s.carry!;
         s.carry = null;
-        this.rainPour = { i, t0: this.time };
-        this.stream = { t0: this.time, tx: x, ty: y, dur: POUR };
-        this.act('pour', POUR, item, () => {
-          this.rainPour = null;
-          this.stream = null;
+        this.pour = { i, t0: this.k.time };
+        this.k.stream = { t0: this.k.time, tx: x, ty: y, dur: POUR };
+        this.k.act('pour', POUR, item, () => {
+          this.pour = null;
+          this.k.stream = null;
           sv.thirst[i] = 0;
-          this.rainWetAt[i] = this.time;
-          this.burst(x, y - 10, 12, WATER);
+          this.wetAt[i] = this.k.time;
+          this.k.burst(x, y - 10, 12, WATER);
           play('grow');
           // The empty can goes back to the nearest barrel: there it is filled again.
-          const home = this.nearest(RAIN_BARRELS.map(([bx, by]) => ({ x: bx, y: by })))!;
-          this.flights.push({ t0: this.time, dur: 0.5, from: this.hands(), to: () => ({ x: home.x, y: home.y - RAIN_BARREL_H * 0.5 }), item, scale: 0.8 });
+          const home = this.k.nearest(RAIN_BARRELS.map(([bx, by]) => ({ x: bx, y: by })))!;
+          this.k.flights.push({ t0: this.k.time, dur: 0.5, from: this.k.hands(), to: () => ({ x: home.x, y: home.y - RAIN_BARREL_H * 0.5 }), item, scale: 0.8 });
           const first = !sv.watered[i];
           sv.watered[i] = true;
           const left = sv.thirst.filter((t) => t > THIRSTY).length;
           if (!sv.done && sv.watered.every(Boolean)) {
             // All three gardens had their water from the barrels: that is the job.
             sv.done = true;
-            if (!this.score('rain', x, y - 40)) this.save();
+            if (!this.k.score('rain', x, y - 40)) this.k.save();
             return;
           }
           play('good');
-          this.note(left ? fmt(H.wateredMore ?? '', { n: left }) : (H.wateredAll ?? ''));
-          if (first || !left) this.save();
+          this.k.note(left ? fmt(H.wateredMore ?? '', { n: left }) : (H.wateredAll ?? ''));
+          if (first || !left) this.k.save();
         });
         return;
       }
-      default:
-        return super.isleAct(a);
     }
   }
 
   // ---------- the learning screen ----------
 
-  rainGutterSpec(): GutterSpec {
-    return { house: this.rainHouse, again: this.rainSv.houses[this.rainHouse] };
+  gutterSpec(): GutterSpec {
+    return { house: this.house, again: this.sv.houses[this.house] };
   }
 
   /** The gutter run closed: `ok` when the water ran into the barrel and its overflow into the garden. */
-  rainGutterDone(ok: boolean) {
-    const sv = this.rainSv;
-    const i = this.rainHouse;
+  gutterDone(ok: boolean) {
+    const sv = this.sv;
+    const i = this.house;
     const [x, y] = RAIN_BARRELS[i];
-    this.poked.set(`rain-barrel-${i}`, { t0: this.time, how: 'bounce' });
+    this.k.poked.set(`rain-barrel-${i}`, { t0: this.k.time, how: 'bounce' });
     if (!ok || sv.houses[i]) return;
     // The barrel stands there now, still empty: the next shower fills it.
     sv.houses[i] = true;
     sv.level[i] = 0;
-    this.rainPlaced[i] = this.time;
+    this.placed[i] = this.k.time;
     play('thud');
-    if (!this.score('rain', x, y - RAIN_BARREL_H)) this.save();
-    this.rainShower(this.rainText.hints.barrelIn ?? '');
+    if (!this.k.score('rain', x, y - RAIN_BARREL_H)) this.k.save();
+    this.shower(this.text.hints.barrelIn ?? '');
   }
 
   // ---------- the job card and the arrow ----------
 
-  protected override job(): ReturnType<WaterBase['job']> {
-    const base = super.job();
-    if (this.task() !== 'rain' || this.s.carry?.kind === 'seed') return base;
-    const text = this.jt(this.def.jobs[this.active()]).steps;
-    const sv = this.rainSv;
+  job(base: JobCard): JobCard | undefined {
+    if (this.k.task() !== 'rain' || this.k.s.carry?.kind === 'seed') return undefined;
+    const text = this.k.jt(this.k.def.jobs[this.k.active()]).steps;
+    const sv = this.sv;
     const n = sv.houses.filter(Boolean).length;
     const step = (k: number, done: boolean, vars: Record<string, string | number> = {}) => ({ text: fmt(text[k] ?? '', vars), done });
     return {
       ...base,
       steps: [
         step(0, n >= sv.houses.length, { n, of: sv.houses.length }),
-        step(1, this.rainRoofGreen(), { n: sv.mats, of: RAIN_MAT_COUNT }),
+        step(1, this.roofGreen(), { n: sv.mats, of: RAIN_MAT_COUNT }),
         step(2, sv.dry),
         step(3, sv.done, { n: sv.dry ? sv.watered.filter(Boolean).length : 0, of: sv.watered.length }),
       ],
     };
   }
 
-  protected override target(): { x: number; y: number; h: number; wide?: boolean } | null {
-    if (this.task() !== 'rain' || this.s.carry?.kind === 'seed') return super.target();
-    const sv = this.rainSv;
+  target(): Target | null | undefined {
+    if (this.k.task() !== 'rain' || this.k.s.carry?.kind === 'seed') return undefined;
+    const sv = this.sv;
     const spot = (list: { x: number; y: number }[], h: number) => {
-      const at = this.nearest(list);
+      const at = this.k.nearest(list);
       return at ? { x: at.x, y: at.y, h } : null;
     };
     const barrels = RAIN_BARRELS.map(([x, y], i) => ({ x, y, i }));
-    if (this.rainHolds(MAT_TAG)) return { x: RAIN_SHED[0], y: RAIN_SHED[1], h: RAIN_SHED_H * 0.8, wide: true };
-    const thirsty = this.rainThirsty();
-    if (this.rainHolds(CAN_TAG)) return spot(thirsty.map((i) => ({ x: SPONGE_GARDENS[i][0], y: SPONGE_GARDENS[i][1] })), 34);
+    if (this.holds(MAT_TAG)) return { x: RAIN_SHED[0], y: RAIN_SHED[1], h: RAIN_SHED_H * 0.8, wide: true };
+    const thirsty = this.thirsty();
+    if (this.holds(CAN_TAG)) return spot(thirsty.map((i) => ({ x: SPONGE_GARDENS[i][0], y: SPONGE_GARDENS[i][1] })), 34);
     const open = barrels.filter((b) => !sv.houses[b.i]);
     if (open.length) return spot(open, 28);
-    if (!this.rainRoofGreen()) return this.rainStack() > 0 ? { x: RAIN_MATS[0], y: RAIN_MATS[1], h: 50 } : null;
+    if (!this.roofGreen()) return this.stack() > 0 ? { x: RAIN_MATS[0], y: RAIN_MATS[1], h: 50 } : null;
     // The barrels are filling, or the gardens are not dry yet: nothing to do but watch.
     if (!thirsty.length) return null;
     return spot(barrels.filter((b) => sv.level[b.i] >= CAN - 0.02), RAIN_BARREL_H);
   }
 
-  protected override solids(): Circle[] {
-    const list = super.solids();
-    if (this.punting) return list;
-    const sv = this.rainSv;
+  solids(): Circle[] {
+    const list: Circle[] = [];
+    const sv = this.sv;
     list.push({ x: RAIN_SHED[0], y: RAIN_SHED[1] - 20, r: RAIN_SHED_R });
-    if (this.rainStack() > 0) list.push({ x: RAIN_MATS[0], y: RAIN_MATS[1] - 6, r: 16 });
+    if (this.stack() > 0) list.push({ x: RAIN_MATS[0], y: RAIN_MATS[1] - 6, r: 16 });
     RAIN_BARRELS.forEach(([x, y], i) => sv.houses[i] && list.push({ x, y: y - 5, r: 12 }));
     return list;
   }
 
   // ---------- testing ----------
 
-  override debugJob(to: number | 'points') {
-    super.debugJob(to);
-    if (to === 'points') return;
-    this.resetPart(this.rainSv, to > this.jobOf('rain') ? fullSave() : freshSave());
-    this.rainPour = null;
-    this.stream = null;
-    this.rainTold = false;
-    this.rainAsked = -99;
+  debugJob(to: number) {
+    this.k.resetPart(this.sv, to > this.k.jobOf('rain') ? fullSave() : freshSave());
+    this.pour = null;
+    this.k.stream = null;
+    this.told = false;
+    this.asked = -99;
     // Mats and cans that lay about are gone too.
-    const s = this.s;
-    if (s.dropped) s.dropped = s.dropped.filter((d) => !(d.isle === this.isleIndex && d.carry.kind === 'thing' && d.carry.tag.startsWith('rain:')));
-    this.save();
+    const s = this.k.s;
+    if (s.dropped) s.dropped = s.dropped.filter((d) => !(d.isle === this.k.isleIndex && d.carry.kind === 'thing' && d.carry.tag.startsWith('rain:')));
+    this.k.save();
   }
 
   // ---------- drawing ----------
 
   /** How dry a garden looks right now: while it is being watered the dry earth fades. */
-  private rainDryness(i: number): number {
-    const pour = this.rainPour;
-    const t = this.rainSv.thirst[i];
-    return pour?.i === i ? t * (1 - clamp((this.time - pour.t0) / POUR)) : t;
+  private dryness(i: number): number {
+    const pour = this.pour;
+    const t = this.sv.thirst[i];
+    return pour?.i === i ? t * (1 - clamp((this.k.time - pour.t0) / POUR)) : t;
   }
 
-  protected override drawFlat(inView: (x: number, y: number, pad?: number) => boolean, pulse: number) {
-    super.drawFlat(inView, pulse);
-    const ctx = this.ctx;
-    const sv = this.rainSv;
+  drawFlat(inView: InView, _pulse: number) {
+    const ctx = this.k.ctx;
+    const sv = this.sv;
     ctx.save();
     ctx.setLineDash([]);
     ctx.lineJoin = 'round';
@@ -511,8 +502,8 @@ export class RainEngine extends WaterBase {
     SPONGE_GARDENS.forEach(([x, y], i) => {
       if (!inView(x, y, 90)) return;
       const { rx, ry } = SPONGE_GARDEN_R;
-      const dry = this.rainDryness(i);
-      const wet = clamp(1 - (this.time - this.rainWetAt[i]) / 8) * (1 - dry);
+      const dry = this.dryness(i);
+      const wet = clamp(1 - (this.k.time - this.wetAt[i]) / 8) * (1 - dry);
       if (dry < 0.03 && wet < 0.03) return;
       ctx.save();
       ellipse(ctx, x, y, rx, ry);
@@ -544,23 +535,18 @@ export class RainEngine extends WaterBase {
     ctx.restore();
   }
 
-  protected override drawThings(
-    add: (x: number, y: number, draw: () => void) => void,
-    seeThrough: (x: number, y: number, size: number) => number,
-    pulse: number,
-  ) {
-    super.drawThings(add, seeThrough, pulse);
-    const ctx = this.ctx;
-    const sv = this.rainSv;
-    const reached = this.reachedTask('rain');
+  drawThings(add: Add, seeThrough: SeeThrough, _pulse: number) {
+    const ctx = this.k.ctx;
+    const sv = this.sv;
+    const reached = this.k.reachedTask('rain');
 
     // The bike shed: its roof turns green mat by mat, from left to right.
     const [sx, sy] = RAIN_SHED;
     add(sx, sy, () => {
-      const w = this.wob('rain-shed');
+      const w = this.k.wob('rain-shed');
       const alpha = seeThrough(sx, sy, RAIN_SHED_H);
-      this.sprite('fietsenstalling', sx, sy, RAIN_SHED_H, { rot: w.rot, lift: w.lift, scale: w.scale, alpha });
-      const rolled = sv.mats - 1 + clamp((this.time - this.rainUnroll) / UNROLL);
+      this.k.sprite('fietsenstalling', sx, sy, RAIN_SHED_H, { rot: w.rot, lift: w.lift, scale: w.scale, alpha });
+      const rolled = sv.mats - 1 + clamp((this.k.time - this.unroll) / UNROLL);
       const part = Math.min(sv.mats, Math.max(0, rolled)) / RAIN_MAT_COUNT;
       if (part <= 0) return;
       // The mats roll out along the roof, which is drawn at an angle: the green picture shows through a
@@ -574,17 +560,17 @@ export class RainEngine extends WaterBase {
       [corner(ROOF.left, -0.6, -0.25), corner(ROOF.front, 0.6, -0.25), corner(ROOF.front, 0.6, far), corner(ROOF.left, -0.6, far)].forEach(([px, py], n) => (n ? ctx.lineTo(px, py) : ctx.moveTo(px, py)));
       ctx.closePath();
       ctx.clip();
-      this.sprite('fietsenstalling-groen', sx, sy, RAIN_SHED_H, { rot: w.rot, lift: w.lift, scale: w.scale, alpha, shadow: false });
+      this.k.sprite('fietsenstalling-groen', sx, sy, RAIN_SHED_H, { rot: w.rot, lift: w.lift, scale: w.scale, alpha, shadow: false });
       ctx.restore();
-      if (this.rainRoofGreen() && reached && this.task() === 'rain') this.drawTick(sx + RAIN_SHED_H * 0.42, sy - RAIN_SHED_H * 0.86, 0);
+      if (this.roofGreen() && reached && this.k.task() === 'rain') this.k.drawTick(sx + RAIN_SHED_H * 0.42, sy - RAIN_SHED_H * 0.86, 0);
     });
 
     // The stack of sedum mats on its pallet.
     const [mx, my] = RAIN_MATS;
-    const left = this.rainStack();
-    if (left > 0 || !this.rainRoofGreen()) {
+    const left = this.stack();
+    if (left > 0 || !this.roofGreen()) {
       add(mx, my, () => {
-        const w = this.wob('rain-mats');
+        const w = this.k.wob('rain-mats');
         ctx.save();
         ctx.setLineDash([]);
         ctx.lineJoin = 'round';
@@ -604,19 +590,19 @@ export class RainEngine extends WaterBase {
         }
         ctx.restore();
         const spots: P[] = [[-17, -5], [17, -5], [0, -5 - RAIN_MAT_H * 0.62]];
-        spots.slice(0, left).forEach(([dx, dy], k) => this.sprite('sedummat', mx + dx, my + dy, RAIN_MAT_H, { shadow: false, rot: w.rot, lift: w.lift, flip: k === 1 }));
+        spots.slice(0, left).forEach(([dx, dy], k) => this.k.sprite('sedummat', mx + dx, my + dy, RAIN_MAT_H, { shadow: false, rot: w.rot, lift: w.lift, flip: k === 1 }));
       });
     }
 
     // At each house: the downpipe, and the barrel once the gutter is laid.
-    RAIN_BARRELS.forEach(([x, y], i) => add(x, y, () => this.rainDrawBarrel(i)));
+    RAIN_BARRELS.forEach(([x, y], i) => add(x, y, () => this.drawBarrel(i)));
 
     // A dry garden asks for water: a drop in a little cloud above it.
     if (reached) {
-      for (const i of this.rainThirsty()) {
+      for (const i of this.thirsty()) {
         const [gx, gy] = SPONGE_GARDENS[i];
         add(gx, gy + SPONGE_GARDEN_R.ry + 2, () => {
-          const by = gy - 58 + Math.sin(this.time * 2.4 + i) * 3;
+          const by = gy - 58 + Math.sin(this.k.time * 2.4 + i) * 3;
           ctx.save();
           ctx.setLineDash([]);
           ctx.lineJoin = 'round';
@@ -650,15 +636,15 @@ export class RainEngine extends WaterBase {
   }
 
   /** The downpipe of a house and what it ends in: the barrel with its level glass, or (before) the drain. */
-  private rainDrawBarrel(i: number) {
-    const ctx = this.ctx;
-    const sv = this.rainSv;
+  private drawBarrel(i: number) {
+    const ctx = this.k.ctx;
+    const sv = this.sv;
     const [x, y] = RAIN_BARRELS[i];
     const [ex, ey] = RAIN_EAVES[i];
     const has = sv.houses[i];
     const tall = RAIN_BARREL_H;
-    const rain = clamp(this.levels().rain * 4);
-    const w = this.wob(`rain-barrel-${i}`);
+    const rain = clamp(this.k.levels().rain * 4);
+    const w = this.k.wob(`rain-barrel-${i}`);
     // The pipe leaves the roof, bends and goes straight down: into the barrel, or onto the drain.
     const end = has ? y - tall * 0.93 : y - 12;
     const bend = Math.min(ey + 14, end - 8);
@@ -691,7 +677,7 @@ export class RainEngine extends WaterBase {
       ctx.lineWidth = 3.5;
       ctx.lineCap = 'round';
       ctx.setLineDash([6, 5]);
-      ctx.lineDashOffset = -this.time * 60;
+      ctx.lineDashOffset = -this.k.time * 60;
       ctx.beginPath();
       ctx.moveTo(x, end);
       ctx.lineTo(x, has ? y - tall * 0.84 : y - 1);
@@ -701,7 +687,7 @@ export class RainEngine extends WaterBase {
         // It splashes into the drain and is gone.
         ctx.strokeStyle = `rgba(255,255,255,${0.75 * rain})`;
         ctx.lineWidth = 2;
-        const q = (this.time * 1.6 + i * 0.3) % 1;
+        const q = (this.k.time * 1.6 + i * 0.3) % 1;
         ellipse(ctx, x, y, 5 + 9 * q, 2.5 + 4 * q);
         ctx.globalAlpha = 1 - q;
         ctx.stroke();
@@ -711,8 +697,8 @@ export class RainEngine extends WaterBase {
     ctx.restore();
     if (!has) return;
 
-    const grow = this.pop(this.rainPlaced[i]);
-    this.sprite('regenton', x, y, tall, { rot: w.rot, lift: w.lift, scale: w.scale * grow });
+    const grow = this.k.pop(this.placed[i]);
+    this.k.sprite('regenton', x, y, tall, { rot: w.rot, lift: w.lift, scale: w.scale * grow });
     if (grow < 1) return;
     // The level glass on its front: how much rain is saved, in three cans.
     const level = sv.level[i];
@@ -747,6 +733,6 @@ export class RainEngine extends WaterBase {
     }
     ctx.stroke();
     ctx.restore();
-    if (this.task() === 'rain' && !sv.dry && level >= 1) this.drawTick(x + 16, y - tall - 6, 0);
+    if (this.k.task() === 'rain' && !sv.dry && level >= 1) this.k.drawTick(x + 16, y - tall - 6, 0);
   }
 }

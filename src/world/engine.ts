@@ -731,7 +731,7 @@ export class Engine {
   protected tipBox: { x: number; y: number; w: number; h: number; pages: number } | null = null;
   private hudAt = -1;
   private hudSeen: { x: number; y: number; w: number; h: number }[] = [];
-  protected sparks: Spark[] = [];
+  sparks: Spark[] = [];
   protected puffs: Puff[] = [];
   protected puffTimer = 0;
   protected grown = new Map<number, number>(); // planting spot -> moment it was watered
@@ -742,9 +742,9 @@ export class Engine {
   protected toldWind = false;
   /** When each piece of blown-in litter arrived, for its tumble. */
   protected blown = new Map<string, number>();
-  protected anim: Anim | null = null;
+  anim: Anim | null = null;
   protected leverShown = 0; // the lever as it is drawn; it moves smoothly to where it was pulled
-  protected catching = 0; // until this moment the thing just picked up is still on its way to the hands
+  catching = 0; // until this moment the thing just picked up is still on its way to the hands
   hopAt = -9; // moment of the last little jump
   poked = new Map<string, { t0: number; how: Poke['how']; said?: number; spun?: number }>(); // poked thing -> when, and how it wobbles
   protected pokeLine = new Map<string, number>(); // poked thing -> which of its lines comes next
@@ -781,7 +781,7 @@ export class Engine {
   wx: Wx | null = null;
   protected wxPrev: Wx | null = null;
   protected wxAt = -99;
-  protected wxWait = 0;
+  wxWait = 0;
   /** The weather now was chosen by a job, so tapping the badge does not change it. */
   protected wxJob = false;
   protected resizer: ResizeObserver;
@@ -2143,7 +2143,7 @@ export class Engine {
   }
 
   /** Water pouring from the can, if any. */
-  protected stream: Stream | null = null;
+  stream: Stream | null = null;
 
   /** Which way the player looks, as a step on the ground. */
   protected facingStep(): [number, number] {
@@ -2383,7 +2383,7 @@ export class Engine {
   }
 
   /** The thing in the player's hands flies to where it belongs; `done` runs when it lands. */
-  protected putDown(key: string, x: number, y: number, done: () => void) {
+  putDown(key: string, x: number, y: number, done: () => void) {
     const item = this.s.carry;
     if (!item) return done();
     this.s.carry = null;
@@ -3542,7 +3542,7 @@ export class Engine {
   }
 
   /** A green tick on something that is done, so you can see there is nothing left to do there. */
-  protected drawTick(x: number, y: number, pulse = 0) {
+  drawTick(x: number, y: number, pulse = 0) {
     const ctx = this.ctx;
     const r = 15 + pulse * 1.5;
     ctx.save();

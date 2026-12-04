@@ -1,4 +1,5 @@
-import type { Carry, Circle, Held, Inter, Offer } from '../engine';
+import type { SoundName } from '../../lib/sound';
+import type { Carry, Circle, Held, Inter, IsleAct, Offer } from '../engine';
 import type { WaterBase } from '../waterland';
 
 // One job of Waterland, as a part of its own: the base (waterland.ts) runs the island and the punt, and asks each
@@ -18,6 +19,8 @@ export type SeeThrough = (x: number, y: number, size: number) => number;
 export interface WaterFeature {
   /** What can be done in the world now (an `isle` offer with this feature's ops). */
   offers?(offer: Offer): void;
+  /** Keeps another job's offer from being made for now (rain: a garden's plan waits while it is thirsty). */
+  blocks?(act: IsleAct): boolean;
   /** Does an `isle` action of this feature's own; true when it was one. */
   act?(a: Inter): boolean;
   /** The job card while this feature's task is the one at hand; `base` is what the base would show. */
@@ -42,6 +45,10 @@ export interface WaterFeature {
   heldSize?(item: Held): number | undefined;
   /** Draws a carried thing of this feature's its own way; true when it did. */
   drawItem?(item: Held, x: number, y: number, size: number): boolean;
+  /** The sound of picking up a thing of this feature's; undefined: not one of its own. */
+  carrySound?(item: Carry): SoundName | undefined;
+  /** What an action of this feature's picks up (a sum may come first), null: nothing; undefined: not its own. */
+  pickupArt?(a: Inter): string | null | undefined;
 }
 
 /**
@@ -54,5 +61,5 @@ export type WaterKit = Pick<
   | 'isleIndex' | 'jobOf' | 'jt' | 'active' | 'layDown' | 'levels' | 'load' | 'look' | 'nearest' | 'note' | 'offerIsle'
   | 'openScreen' | 'p' | 'part' | 'pickUp' | 'poked' | 'pop' | 'punting' | 'reachedTask' | 'resetPart' | 'rings' | 's'
   | 'save' | 'score' | 'setWeather' | 'solidsOf' | 'sprite' | 'task' | 'time' | 'toast' | 'wob' | 'wt' | 'wx' | 'act'
-  | 'flights' | 'g' | 'hands' | 'hopAt'
+  | 'flights' | 'g' | 'hands' | 'hopAt' | 'anim' | 'catching' | 'drawTick' | 'putDown' | 'sparks' | 'stream' | 'wxWait'
 >;

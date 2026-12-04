@@ -122,7 +122,7 @@ export class DrillEngine extends DroughtEngine {
       this.riverChannelDug() && H.channel,
       this.dikeRaised() && H.dike,
       ([0, 1, 2].some((i) => this.sponge.gardenDone(i)) || this.sponge.wadiDug()) && H.gardens,
-      (this.rainStored() > 0 || this.rainRoofGreen()) && H.barrels,
+      (this.rain.stored() > 0 || this.rain.roofGreen()) && H.barrels,
       this.guard('dune') >= 1 && H.dunes,
       this.droughtWeirsSet() && H.weirs,
     ].filter((line): line is string => !!line);

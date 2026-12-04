@@ -3653,7 +3653,7 @@ export class FarmEngine extends IsleEngine {
   }
 
   /** And you let go of it where you stand. */
-  protected override putDown(key: string, x: number, y: number, done: () => void) {
+  override putDown(key: string, x: number, y: number, done: () => void) {
     if (!this.isBarrow(this.s.carry)) return super.putDown(key, x, y, done);
     this.s.carry = null;
     this.hopAt = this.time;
