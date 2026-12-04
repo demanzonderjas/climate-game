@@ -226,6 +226,11 @@ export type IsleAct = {
   pic?: { art: string; h: number; open?: boolean };
   /** Ground that belongs to it: tapping anywhere on it is tapping the thing (the whole skating rink, not just its flag). */
   zone?: Zone;
+  /**
+   * A distant action: tapping the thing does it at once, wherever you are, without walking there (a switch hanging
+   * high up, like the mirror ball at the party). It is never on the action button.
+   */
+  far?: boolean;
 };
 /** How long a name for an animal may be. */
 export const PET_NAME_MAX = 12;
@@ -2621,6 +2626,7 @@ export abstract class Engine {
     let best: Inter | null = null;
     let wanted: Inter | null = null;
     const offer: Offer = (kind, ix, iy, range, extra = {}) => {
+      if (extra.isle?.far) return;
       const d = dist(x, y, ix, iy);
       if (d > range) return;
       // Poking things is for fun: anything else in reach goes first.
@@ -3511,6 +3517,14 @@ export abstract class Engine {
       const at = this.toWorld(j.ox, j.oy);
       // A click or tap on a thing itself: walk up to it and use it.
       const thing = this.findHover(at.x, at.y, e.pointerType === 'touch' ? 1.3 : 1);
+      // A distant action: done right away, from where you are.
+      if (thing?.isle?.far) {
+        this.goal = null;
+        this.want = null;
+        this.near = thing;
+        this.action();
+        return;
+      }
       const stand = thing && this.standFor(thing);
       // A tap on raised ground means the place on it that is drawn there, which lies further down the map.
       const ground = { x: at.x, y: this.groundSeen(at.x, at.y) };
