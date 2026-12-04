@@ -2,7 +2,7 @@ import type { P } from '../geo';
 import { by, sp, W_SQUARE } from './spread';
 import type { WaterThing } from './kit';
 
-// Where everything of this layer stands (the numbers in plan units: ./spread.ts), and what it needs: plain data, no engine (scripts/check-isles.ts reads it too).
+// Where everything of this job stands (the numbers in plan units: ./spread.ts), and what it needs: plain data, no engine (scripts/check-isles.ts reads it too).
 // Job 8 of docs/waterland-plan.md: a hot day: the heat goggles and the heat map, shade trees, the shade sail, opa Koos's cool day.
 //
 //     Sami's weather station: the stand with the heat goggles (800, 512)
@@ -45,7 +45,7 @@ export const HEAT_POST_H = 118;
 
 /**
  * Where you stand to measure a place (`at`), and where its reading hangs (`tag`, and how high above the ground).
- * The green roof is the bike shed of the rain layer (RAIN_SHED in ./rainMap.ts): the engine fills that one in.
+ * The green roof is the bike shed of the rain job (RAIN_SHED in ./rainMap.ts): the engine fills that one in.
  */
 export const HEAT_SPOTS: Record<Exclude<HeatPlaceId, 'green'>, { at: P; tag: P; up: number }> = {
   // The middle of the square: bare stone all around. (A mark on the paving: nothing stands there.)
@@ -124,7 +124,7 @@ export const HEAT_SPARROWS: P[] = [sp(1436, 946), sp(1560, 990), sp(1668, 968)];
 /** The school children: where they play when it is not hot. */
 export const HEAT_KIDS: P[] = [sp(1616, 886), sp(1668, 878), by(HEAT_SLIDE, -32, 20), by(HEAT_SLIDE, 36, 14)];
 
-/** The pictures this layer uses: the engine loads them, the check makes sure they exist. */
+/** The pictures this job uses: the engine loads them, the check makes sure they exist. */
 export const HEAT_ART: string[] = [
   'hittebril', 'brilrek', 'boomkar', 'jonge-boom', 'schaduwdoek', 'drinkbak', 'glijbaan', 'hittekaartbord', 'thermometer', 'kat', 'mus',
   // On the heat map (HeatMapScreen.tsx) and in opa Koos's day (HeatDay.tsx).

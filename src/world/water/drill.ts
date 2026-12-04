@@ -31,8 +31,8 @@ import { s } from './spread';
 //   2. The storm is on until you say so: you walk to three places of the plan and look how each holds. Then Jet
 //      gives the all-clear, the storm passes and everything goes back to how it was.
 //
-// The tide gate, the weirs and the sheep belong to the layers of the earlier jobs (dune.ts, drought.ts,
-// river.ts): this layer only tells them what to do, through their "for the storm drill" methods (see
+// The tide gate, the weirs and the sheep belong to the features of the earlier jobs (dune.ts, drought.ts,
+// river.ts): this job only tells them what to do, through their "for the storm drill" methods (see
 // `drillApply`), and reads where they are from their maps. When the drill comes up they are put as on an
 // ordinary day (gate open, weirs holding water, sheep grazing by the river), so that the plan has work to do.
 
@@ -107,7 +107,7 @@ export class DrillFeature implements WaterFeature {
     this.low = DRILL_DOORS.map((_, i) => i).filter((i) => drillBand(high[i]) === lowest).sort((a, b) => high[a] - high[b]).slice(0, 3);
   }
 
-  // ---------- the other layers ----------
+  // ---------- the other features ----------
 
   /**
    * What of everything built before helped in this storm, as Jet names it at the end: one short sentence each
@@ -134,7 +134,7 @@ export class DrillFeature implements WaterFeature {
   }
 
   /**
-   * Everything of the plan that other layers keep is done in the world (`on`: the tide gate shut, the weirs
+   * Everything of the plan that other features keep is done in the world (`on`: the tide gate shut, the weirs
    * open, the sheep sent to the mound), or put back as on an ordinary day (the gate open, the weirs holding
    * water for a dry spell, the sheep grazing by the river).
    */

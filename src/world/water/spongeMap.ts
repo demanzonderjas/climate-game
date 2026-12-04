@@ -3,13 +3,13 @@ import { by, s, sp, W_SQUARE } from './spread';
 import { BARROW_VIEWS } from '../barrow';
 import type { WaterThing } from './kit';
 
-// Where everything of this layer stands, and what it needs: plain data, no engine (scripts/check-isles.ts reads it too).
+// Where everything of this job stands, and what it needs: plain data, no engine (scripts/check-isles.ts reads it too).
 // Job 3 of docs/waterland-plan.md: the sponge town: the pour test, tiles out and plants in (the garden planner), the wadi.
 
 /** How many things the job counts: the pour test, the square, three gardens and the wadi (src/world/isles/water.ts takes it from here). */
 export const SPONGE_NEED = 6;
 
-// ---------- for the other layers: where the gardens and the wadi are ----------
+// ---------- for the other features: where the gardens and the wadi are ----------
 
 /** The three gardens, each in front of (or beside) its house: huis-a, huis-c, huis-b. Their middles. */
 export const SPONGE_GARDENS: P[] = [by(sp(1210, 840), 5, 73), by(sp(1860, 830), 0, 82), by(sp(1610, 1105), -132, -3)];
@@ -59,7 +59,7 @@ export const SPONGE_LOAD = 3;
 /** The plants that go into the open soil (pictures that exist: plants of wet land and garden flowers). */
 export const SPONGE_PLANTS = ['g-iris', 'g-kingcup', 'g-daisy', 'g-fritillary', 'g-cornflower', 'g-poppy'];
 
-/** The pictures this layer uses: the engine loads them, the check makes sure they exist. */
+/** The pictures this job uses: the engine loads them, the check makes sure they exist. */
 export const SPONGE_ART: string[] = [
   'koevoet', 'kruiwagen', 'kruiwagen-vol', ...BARROW_VIEWS, 'kruiwagen-vol-achter', 'kruiwagen-vol-voor', 'plantenkrat', 'shovel', 'tegelstapel', 'tegelcontainer', 'tegelcontainer-half', 'tegelcontainer-vol', 'gietproef', 'watering-can',
   'tuintegel', 'tuindeur', 'tuinschuurtje', 'tuinhek', 'wx-rain', 'tree',

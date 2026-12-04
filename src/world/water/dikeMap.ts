@@ -2,10 +2,10 @@ import type { P } from '../geo';
 import { by, s, sp, W_DIKE } from './spread';
 import type { WaterThing } from './kit';
 
-// Where everything of this layer stands, and what it needs: plain data, no engine (scripts/check-isles.ts reads it too).
+// Where everything of this job stands, and what it needs: plain data, no engine (scripts/check-isles.ts reads it too).
 // Job 5 of docs/waterland-plan.md: look after the dike: five weak spots, the sheep, building the dike in cross-section.
 //
-// The dike itself is the island's (`water.dike`): its crest runs along y ≈ 1245 (plan units: ./spread.ts), 26 wide on each side. This layer
+// The dike itself is the island's (`water.dike`): its crest runs along y ≈ 1245 (plan units: ./spread.ts), 26 wide on each side. This job
 // uses its east half, from the path over it (x = 1400) to x ≈ 2400. The sheep pen stands north of the canal, by
 // Jet's dike watch house; the little drawbridge at x ≈ 2112 is the way up onto the dike, and the clay heap
 // stands on the dike right beside it.
@@ -27,7 +27,7 @@ export const DIKE_SPOTS: { kind: DikeKind; at: P }[] = [
 
 /**
  * The heap of clay to take from: on the dike's north slope, just east of where the little bridge comes up. (It
- * takes no room in the check: the bank between the canal and the dike is narrow. The layer keeps you from
+ * takes no room in the check: the bank between the canal and the dike is narrow. The job keeps you from
  * walking through it.)
  */
 export const DIKE_CLAY: P = [s(2112) + 54, W_DIKE - 23];
@@ -52,7 +52,7 @@ export const DIKE_GRAZE: P[] = [[s(1600), W_DIKE - 7], [s(1880), W_DIKE + 5], [s
  */
 export const DIKE_LOW = { x0: s(1700), x1: s(1860), at: [s(1780), W_DIKE - 1] as P };
 
-/** The pictures this layer uses: the engine loads them, the check makes sure they exist. */
+/** The pictures this job uses: the engine loads them, the check makes sure they exist. */
 export const DIKE_ART: string[] = ['schaap', 'kleihoop', 'kleikluit', 'molshoop', 'dijklijst', 'dijkbouw', 'dijkzand', 'dijkgras', 'shovel'];
 
 /** What stands where (checked: on land, out of the water, not inside something else, reachable from the pier). */

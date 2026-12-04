@@ -124,7 +124,7 @@ export class DuneFeature implements WaterFeature {
     this.walkers = WALKERS.map((look, i) => ({ look, route: this.pathLine, len: lengthOf(this.pathLine), at: 0, dir: 1, wait: 1.5 + i * 3.2, cut: -1, seen: 0 }));
   }
 
-  // ---------- for the other layers ----------
+  // ---------- for the other features ----------
 
   /** Is the tide gate shut now? */
   gateShut(): boolean {

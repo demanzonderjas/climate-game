@@ -2,7 +2,7 @@ import type { P } from '../geo';
 import { by, s, sp, W_RIVER } from './spread';
 import type { WaterThing } from './kit';
 
-// Where everything of this layer stands, and what it needs: plain data, no engine (scripts/check-isles.ts reads it too).
+// Where everything of this job stands, and what it needs: plain data, no engine (scripts/check-isles.ts reads it too).
 // Job 6 of docs/waterland-plan.md: room for the river: the sand table, the side channel, the sheep to the mound, the inlet.
 //
 // All of it lies in the floodplain, between the dike (its crest along y≈1245) and the river (y≈1490), in plan units (./spread.ts):
@@ -69,7 +69,7 @@ export const RIVER_MOUND_SPOTS: P[] = [
   by(RIVER_MOUND, -22, 29),
 ];
 
-/** The pictures this layer uses: the engine loads them, the check makes sure they exist. */
+/** The pictures this job uses: the engine loads them, the check makes sure they exist. */
 export const RIVER_ART: string[] = ['schaap', 'zandtafel', 'graafschep', 'inlaat', 'inlaat-open', 'rivier-gieter', 'rivier-dorpje', 'rivier-vlag'];
 
 /** What stands where (checked: on land, out of the water, not inside something else, reachable from the pier). */

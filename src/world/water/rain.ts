@@ -78,7 +78,7 @@ export class RainFeature implements WaterFeature {
   /** The gardens were said to be dry (once per dry spell). */
   private told = false;
   private dripAt = 0;
-  /** The first moment of this visit has been (see `rainOn`). */
+  /** The first moment of this visit has been (see `on`). */
   private back = false;
 
   constructor(private readonly k: WaterKit) {
@@ -91,7 +91,7 @@ export class RainFeature implements WaterFeature {
     if (j >= 0 && (a < 0 || a > j) && !this.sv.done) this.k.resetPart(this.sv, fullSave());
   }
 
-  // ---------- for the other layers ----------
+  // ---------- for the other features ----------
 
   /** The sedum mats lie on the roof of the bike shed (see RAIN_SHED): it is a green roof now. */
   roofGreen(): boolean {

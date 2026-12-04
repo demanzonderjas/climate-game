@@ -1,7 +1,7 @@
 import type { WaterThing } from './kit';
 import { s } from './spread';
 
-// Where everything of this layer stands, and what it needs: plain data, no engine (scripts/check-isles.ts reads it too).
+// Where everything of this job stands, and what it needs: plain data, no engine (scripts/check-isles.ts reads it too).
 // docs/waterland-plan.md: the pole-jump game (fierljeppen) over the ditches: open at all times, not a job.
 
 /**
@@ -14,10 +14,10 @@ export const JUMP_POST: [number, number] = [s(900), s(640) - 42];
 export const JUMP_POST_H = 110;
 /** From how far the post offers the game. */
 export const JUMP_REACH = 84;
-/** The take-off board on the edge of the ditch, in front of the rack: flat on the ground (drawn by the layer). */
+/** The take-off board on the edge of the ditch, in front of the rack: flat on the ground (drawn by the jump feature). */
 export const JUMP_BOARD = { x: JUMP_POST[0] - 14, y: JUMP_POST[1] + 6, w: 28, h: 20 };
 
-/** The pictures this layer uses: the engine loads them, the check makes sure they exist. */
+/** The pictures this job uses: the engine loads them, the check makes sure they exist. */
 export const JUMP_ART: string[] = [
   // In the world: the rack of poles. In the game: the pole, the prize, the polder behind the ditches (well and sodden).
   'jump-paal', 'jump-stok', 'jump-klomp', 'jump-polder', 'jump-polder-nat',

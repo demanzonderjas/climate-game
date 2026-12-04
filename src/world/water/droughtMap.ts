@@ -2,7 +2,7 @@ import type { P } from '../geo';
 import { by, s, sp } from './spread';
 import type { WaterThing } from './kit';
 
-// Where everything of this layer stands, and what it needs: plain data, no engine (scripts/check-isles.ts reads it too).
+// Where everything of this job stands, and what it needs: plain data, no engine (scripts/check-isles.ts reads it too).
 // Job 9 of docs/waterland-plan.md: a dry summer: the weirs, the wet marsh, the water tank sums.
 
 /**
@@ -61,7 +61,7 @@ export const DROUGHT_DAYS = 2;
  */
 export const DROUGHT_NEED = DROUGHT_WEIRS.length + DROUGHT_REEDS.length + 1 + DROUGHT_DAYS;
 
-/** The pictures this layer uses: the engine loads them, the check makes sure they exist. */
+/** The pictures this job uses: the engine loads them, the check makes sure they exist. */
 export const DROUGHT_ART: string[] = [
   // In the world.
   'riet', 'handwiel', 'rietbed', 'watertank',

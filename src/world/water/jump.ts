@@ -14,7 +14,7 @@ import type { JumpText } from './jumpText';
 //
 // In the world it is one thing: a rack of vault poles on the north bank of the polder's north ditch, with a
 // take-off board at the water (jumpMap.ts). It is there from
-// the first visit and never waits for the job: courses jumped before the job comes up count as soon as it does. The game itself is JumpGame.tsx (its rules are in jumpLogic.ts); this layer tells it how well the island
+// the first visit and never waits for the job: courses jumped before the job comes up count as soon as it does. The game itself is JumpGame.tsx (its rules are in jumpLogic.ts); this job tells it how well the island
 // copes, and keeps what was won.
 
 /**

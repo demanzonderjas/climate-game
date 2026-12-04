@@ -2,7 +2,7 @@ import type { P } from '../geo';
 import { s, sp } from './spread';
 import type { WaterThing } from './kit';
 
-// Where everything of this layer stands, and what it needs: plain data, no engine (scripts/check-isles.ts reads it too).
+// Where everything of this job stands, and what it needs: plain data, no engine (scripts/check-isles.ts reads it too).
 // Job 7 of docs/waterland-plan.md: the coast: the fan test, marram grass, sand fences, the tide gate.
 //
 // The dunes are the four humps of `water.dunes` along the north coast. The two outer ones still have their
@@ -70,7 +70,7 @@ export const DUNE_WHEEL_H = 72;
 export const DUNE_GAUGE: P = [DUNE_GATE.x - 48, s(1500) - 34];
 export const DUNE_GAUGE_H = 96;
 
-/** The pictures this layer uses: the engine loads them, the check makes sure they exist. */
+/** The pictures this job uses: the engine loads them, the check makes sure they exist. */
 export const DUNE_ART: string[] = [
   'helmgras', 'helmgras-bak', 'helmgras-kar', 'stuifscherm', 'duinbord', 'windproef', 'ventilator', 'sluiswiel', 'duinzee',
   // In the tide gate screen: the town behind the gate, what swims and sails through it, and Sami's forecast.

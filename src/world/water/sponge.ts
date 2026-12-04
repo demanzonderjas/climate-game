@@ -33,7 +33,7 @@ import type { SpongeText } from './spongeText';
 // up again. Taking one while you hold another swaps them. A tool that got lost stands at its own place again.
 //
 // It counts six things: the test, the four places and the wadi. The base makes the square's and the school
-// yard's puddles smaller with every one of them (`guard('sponge')`); the gardens' own puddles are this layer's.
+// yard's puddles smaller with every one of them (`guard('sponge')`); the gardens' own puddles are this job's.
 // When the job is done a shower comes, so the child sees the same rain sink away.
 
 /**
@@ -129,7 +129,7 @@ export class SpongeFeature implements WaterFeature {
     if (sp.rounds?.length !== SPONGE_PLACES.length) sp.rounds = SPONGE_PLACES.map((_, k) => sp.scored[k] || BEDS.some((b, n) => b.place === k && sp.green[n]));
   }
 
-  // ---------- for the other layers ----------
+  // ---------- for the other features ----------
 
   /** Garden `i` (0-2, the order of SPONGE_GARDENS) has its tiles out and its plants in. */
   gardenDone(i: number): boolean {

@@ -29,6 +29,19 @@
   Never change a step that is already out. Adding a new field with a default in `freshSave` needs none.
 - A test save in the browser: `klimaatkanjers.world.v5#p1` = `{"v":3,"at":"water","started":true}`.
 
+## Waterland's jobs
+
+- Each job is a feature (`src/world/water/<job>.ts`, class `<Job>Feature implements WaterFeature`), not a
+  subclass: `WaterBase` (`src/world/waterland.ts`) runs the island and the punt and asks every feature
+  through the hooks in `water/feature.ts` (offers, act, job card, arrow, drawing, ...). A feature
+  answers only for its own task and its own ops (`'dune.x'`) and returns `undefined`/`false` otherwise.
+- A feature keeps its own state and save part, and reaches the game only through its kit `this.k`
+  (`WaterKit` in `feature.ts`). Needs more of the engine? Add the name to `WaterKit` and make it public
+  in engine.ts / isle.ts / waterland.ts. Another job's state: through that feature (`this.k.dune.gateShut()`).
+- A new job: a feature file, `this.<job> = this.feature(new <Job>Feature(this))` in WaterBase's
+  constructor (order matters for "first answer wins" hooks), its screens in `water/Screens.tsx`, and the
+  devbot line (see Checks). Need a hook that isn't there? Add it to `WaterFeature` and call it in WaterBase.
+
 ## Parallel sessions
 
 - Work in a session worktree (the desktop app's worktree option; they live in `.claude/worktrees`), not

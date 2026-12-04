@@ -85,11 +85,16 @@ export interface WaterFeature {
  */
 export type WaterKit = Pick<
   WaterBase,
-  | 'burst' | 'coping' | 'ctx' | 'def' | 'dialog' | 'drawThing' | 'droppedHere' | 'face' | 'guard' | 'handsFull' | 'hint'
-  | 'isleIndex' | 'jobOf' | 'jt' | 'active' | 'layDown' | 'levels' | 'load' | 'look' | 'nearest' | 'note' | 'offerIsle'
-  | 'openScreen' | 'p' | 'part' | 'pickUp' | 'poked' | 'pop' | 'punting' | 'reachedTask' | 'resetPart' | 'rings' | 's'
-  | 'save' | 'score' | 'setWeather' | 'solidsOf' | 'sprite' | 'task' | 'time' | 'toast' | 'wob' | 'wt' | 'wx' | 'act'
-  | 'flights' | 'g' | 'hands' | 'hopAt' | 'anim' | 'catching' | 'drawTick' | 'putDown' | 'sparks' | 'stream' | 'wxWait'
-  | 'appeared' | 'call' | 'canal' | 'carried' | 'deed' | 'dikeRidge' | 'fill' | 'finished' | 'groundLift' | 'landing' | 'paused'
-  | 'say' | 'shown' | 'waters' | 'wd' | 'dikeHeight' | 'sfx' | 'hears' | 'nextStep' | 'pool' | 'wading' | 'carried' | 'chattingWith' | 'droppedGoal' | 'offerChat' | 'riverPath' | 'sand' | 't' | 'dress' | 'animalAt' | 'animalGround' | 'animalMay' | 'animalWay' | 'artWide' | 'earn' | 'foot' | 'grass' | 'imgs' | 'inField' | 'inPond' | 'later' | 'pathPts' | 'playerLift' | 'probe' | 'rain' | 'sponge' | 'standable' | 'visible' | 'walkable' | 'wxAt' | 'wxPrev' | 'lv' | 'told' | 'wanted' | 'dike' | 'drought' | 'dune' | 'river' | 'passerby' | 'st'
+  | 'act' | 'active' | 'anim' | 'animalAt' | 'animalGround' | 'animalMay' | 'animalWay' | 'appeared' | 'artWide'
+  | 'burst' | 'call' | 'canal' | 'carried' | 'catching' | 'chattingWith' | 'coping' | 'ctx' | 'deed' | 'def'
+  | 'dialog' | 'dike' | 'dikeHeight' | 'dikeRidge' | 'drawThing' | 'drawTick' | 'dress' | 'droppedGoal'
+  | 'droppedHere' | 'drought' | 'dune' | 'earn' | 'face' | 'fill' | 'finished' | 'flights' | 'foot' | 'g' | 'grass'
+  | 'groundLift' | 'guard' | 'hands' | 'handsFull' | 'hears' | 'hint' | 'hopAt' | 'imgs' | 'inField' | 'inPond'
+  | 'isleIndex' | 'jobOf' | 'jt' | 'landing' | 'later' | 'layDown' | 'levels' | 'load' | 'look' | 'lv' | 'nearest'
+  | 'nextStep' | 'note' | 'offerChat' | 'offerIsle' | 'openScreen' | 'p' | 'part' | 'passerby' | 'pathPts'
+  | 'paused' | 'pickUp' | 'playerLift' | 'poked' | 'pool' | 'pop' | 'probe' | 'punting' | 'putDown' | 'rain'
+  | 'reachedTask' | 'resetPart' | 'rings' | 'river' | 'riverPath' | 's' | 'sand' | 'save' | 'say' | 'score'
+  | 'setWeather' | 'sfx' | 'shown' | 'solidsOf' | 'sparks' | 'sponge' | 'sprite' | 'st' | 'standable' | 'stream'
+  | 't' | 'task' | 'time' | 'toast' | 'told' | 'visible' | 'wading' | 'walkable' | 'wanted' | 'waters' | 'wd'
+  | 'wob' | 'wt' | 'wx' | 'wxAt' | 'wxPrev' | 'wxWait'
 >;

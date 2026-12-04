@@ -112,10 +112,10 @@ const HEAT_KID = 'heat-kid:';
 /** Which buildings have a dark roof, and which pictures are trees. */
 const DARK_ROOFS = new Set(['huis-a', 'huis-c']);
 const TREES = new Set(['tree', 'knotwilg']);
-/** The things of this layer that always stand in the way (the shade trees only once they are planted). */
+/** The things of this job that always stand in the way (the shade trees only once they are planted). */
 const FIXED = HEAT_THINGS.filter((t) => t.r > 0 && !t.n.includes('shade tree'));
 
-/** Somebody of this layer who looks for shade: a school child, opa Koos's cat, a sparrow. */
+/** Somebody of this job who looks for shade: a school child, opa Koos's cat, a sparrow. */
 type Folk = { kind: 'kid' | 'bird'; x: number; y: number; home: P; look?: Look; to: P | null; rest: number; flip: boolean; moving: boolean; cool: boolean; drinks: boolean; seed: number };
 type Shade = { x: number; y: number; rx: number; ry: number };
 
@@ -153,7 +153,7 @@ export class HeatFeature implements WaterFeature {
     HEAT_SPARROWS.forEach(([x, y], i) => this.folk.push({ kind: 'bird', x, y, home: [x, y], to: null, rest: 1 + i, flip: i % 2 === 0, moving: false, cool: false, drinks: false, seed: 11 + i }));
   }
 
-  // ---------- for the other layers ----------
+  // ---------- for the other features ----------
 
   /** How warm the ground is at a place right now, in degrees. */
   at(x: number, y: number): number {
@@ -168,7 +168,7 @@ export class HeatFeature implements WaterFeature {
 
   // ---------- the heat ----------
 
-  /** The bike shed of the rain layer: where it stands, how tall, how much room it takes. */
+  /** The bike shed of the rain job: where it stands, how tall, how much room it takes. */
   private shed(): { at: P; h: number; r: number } {
     const m = RAIN as { RAIN_SHED?: P; RAIN_SHED_H?: number; RAIN_SHED_R?: number };
     return { at: m.RAIN_SHED ?? sp(1494, 770), h: m.RAIN_SHED_H ?? 112, r: m.RAIN_SHED_R ?? 40 };
@@ -215,7 +215,7 @@ export class HeatFeature implements WaterFeature {
     if (far(x, y, shed.at[0], shed.at[1] - shed.r * 0.5) < shed.r) return this.roofGreen() ? HOT.greenRoof : HOT.darkRoof - 3;
     if (shades.some(inOval)) return inOval(HEAT_PLAYGROUND) ? HOT.sail : HOT.shade;
     if (inOval(HEAT_PLAYGROUND)) return HOT.playground;
-    // The gardens of the sponge layer: tiled they are hot, planted they are cool.
+    // The gardens of the sponge job: tiled they are hot, planted they are cool.
     const gardens = (SPONGE as { SPONGE_GARDENS?: P[] }).SPONGE_GARDENS ?? [];
     const size = (SPONGE as { SPONGE_GARDEN_R?: { rx: number; ry: number } }).SPONGE_GARDEN_R ?? { rx: 58, ry: 32 };
     for (let i = 0; i < gardens.length; i++) {

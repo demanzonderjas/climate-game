@@ -28,7 +28,7 @@ import { W_MARSH } from './spread';
 //  - The water tank at Sami's weather station: the sums in litres for a day at home (DroughtTank.tsx).
 // The three can be done in any order.
 //
-// For the storm drill (the layer after this one): `droughtWeirsSet`, `droughtWeirsOpen`, `droughtSetWeirs`.
+// For the storm drill (engine.drill): `weirsSet`, `weirsOpen`, `setWeirs`.
 
 /**
  * What is saved (the part 'drought'). `weirs`: which weirs are set. `open`: the set weirs stand open for now, to
@@ -51,7 +51,7 @@ export type DroughtBudgetSpec = { day: number; grade: number; again: boolean };
 
 /** What a reed in your hands is called in the save. */
 const REED_TAG = 'drought:-1:reed';
-/** The marsh: its patch of ground and its pond (src/world/isles/water.ts), as this layer draws over them. */
+/** The marsh: its patch of ground and its pond (src/world/isles/water.ts), as this job draws over them. */
 const MARSH = W_MARSH;
 /** How fast a weir's board goes down and up, the marsh gets wet and dries (per second). */
 const BOARD_SPEED = 0.9;

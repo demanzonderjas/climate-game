@@ -223,10 +223,11 @@ must pass (the latter learns `kind: 'water'`). A new island needs no migration o
    the ride ends); nothing to carry by boat (sandbags
    for the dike job would fit); only one thing to do from the boat.
 3. **The sponge town.** Jobs 3 and 4, stored water, the garden planner and the gutter run.
-   **Done (2026-12-02).** How it is built: every job from here on is a layer of its own on top of
+   **Done (2026-12-02).** How it is built: every job from here on is a feature of its own beside
    `waterland.ts` (`src/world/water/<job>.ts`, with its map data, texts, screens, styles and
-   pictures beside it; `water/index.ts` stacks them into `WaterEngine`, `water/Screens.tsx` shows
-   the screens). What is there:
+   pictures beside it; the engine has it as `engine.<job>`, see `water/feature.ts` for its hooks;
+   `water/Screens.tsx` shows the screens). Since 2026-12-04; before that each job was a class
+   extending the one before. What is there:
    - **Job 3 (spons).** Lift the tiles with the crowbar, wheel them to the tile container, put plants in
      the open soil, dig the wadi with the spade; a test shower shows the puddles staying away. Screens:
      the pour test (three glass trays: tiles, grass, plants) and the garden planner (drag plants

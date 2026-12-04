@@ -2,12 +2,12 @@ import type { P } from '../geo';
 import { by, s, sp, W_CANAL, W_DIKE, W_RIVER } from './spread';
 import type { WaterThing } from './kit';
 
-// Where everything of this layer stands, and what it needs: plain data, no engine (scripts/check-isles.ts reads it too).
+// Where everything of this job stands, and what it needs: plain data, no engine (scripts/check-isles.ts reads it too).
 // Job 10 of docs/waterland-plan.md: the big storm drill: the storm plan on the map, then the storm itself.
 //
-// What is this layer's own: the plan table and the storm bell at Jet's dike watch house, the heap of sandbags
+// What is this job's own: the plan table and the storm bell at Jet's dike watch house, the heap of sandbags
 // beside them, and the pump with its three solar panels at the pumping mill. Everything else the drill uses
-// belongs to the layers of the earlier jobs, and is read from their maps: the tide gate (duneMap.ts), the
+// belongs to the features of the earlier jobs, and is read from their maps: the tide gate (duneMap.ts), the
 // weirs (droughtMap.ts), the sheep, the mound and the side channel (riverMap.ts).
 
 /** How many places you go and look at while the storm is on (out of all there are: see `DrillEngine.drillSpots`). */
@@ -54,7 +54,7 @@ export const DRILL_NEIGHBOURS: P[] = [sp(1118, 1140), sp(1612, 1148), sp(2150, 1
 /** How tall the things are drawn. */
 export const DRILL_H = { table: 78, bell: 120, heap: 64, pump: 74, panel: 54, bag: 36 };
 
-/** The pictures this layer uses: the engine loads them, the check makes sure they exist. */
+/** The pictures this job uses: the engine loads them, the check makes sure they exist. */
 export const DRILL_ART: string[] = ['kaarttafel', 'stormbel', 'zandzak', 'zandzakken', 'gemaalpomp', 'paneel', 'poldermolen', 'schaap', 'sluiswiel', 'handwiel', 'house', 'huis-a', 'huis-b', 'huis-c', 'school', 'dijkhuis', 'wx-storm'];
 
 /** What stands where (checked: on land, out of the water, not inside something else, reachable from the pier). */

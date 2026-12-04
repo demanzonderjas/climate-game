@@ -92,7 +92,7 @@ export class DikeFeature implements WaterFeature {
     this.flockHome();
   }
 
-  // ---------- for the other layers ----------
+  // ---------- for the other features ----------
 
   /** The low stretch of the dike has been built up (the storm drill asks). */
   raised(): boolean {

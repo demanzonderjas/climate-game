@@ -2,7 +2,7 @@ import type { P } from '../geo';
 import { by, sp } from './spread';
 import type { WaterThing } from './kit';
 
-// Where everything of this layer stands, and what it needs: plain data, no engine (scripts/check-isles.ts reads it too).
+// Where everything of this job stands, and what it needs: plain data, no engine (scripts/check-isles.ts reads it too).
 // Job 4 of docs/waterland-plan.md: catch the rain: the gutter run, rain barrels, the sedum roof, watering from what you saved.
 
 /** How many things the job counts: three houses with a barrel, the green roof, the watering in the dry spell. */
@@ -33,7 +33,7 @@ export const RAIN_MATS: P = sp(1456, 612);
 export const RAIN_MAT_COUNT = 3;
 export const RAIN_MAT_H = 34;
 
-/** The pictures this layer uses: the engine loads them, the check makes sure they exist. */
+/** The pictures this job uses: the engine loads them, the check makes sure they exist. */
 export const RAIN_ART: string[] = ['regenton', 'watering-can', 'fietsenstalling', 'fietsenstalling-groen', 'sedummat', 'gootmuur', 'gootraam', 'g-daisy', 'g-poppy', 'g-cornflower'];
 
 /** What stands where (checked: on land, out of the water, not inside something else, reachable from the pier). */
