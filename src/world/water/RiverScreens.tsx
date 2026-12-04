@@ -88,7 +88,7 @@ function Tray({ kind, p, pouring, mark }: { kind: RiverModel; p: number; pouring
 export function SandTable({ engine, debug, onClose }: ScreenProps) {
   const t = useT();
   const s = (t.isles.water.water ?? NL.water.water!).parts.river.table;
-  const spec = useMemo(() => engine.riverTableSpec(), [engine]);
+  const spec = useMemo(() => engine.river.tableSpec(), [engine]);
   /** The three rivers stand in another order every time. */
   const order = useMemo(() => shuffle(KINDS), []);
   const [step, setStep] = useState<Step>('guess');
@@ -194,7 +194,7 @@ export function SandTable({ engine, debug, onClose }: ScreenProps) {
     setStep('why');
   };
   const close = (ok: boolean) => {
-    engine.riverTableDone(ok);
+    engine.river.tableDone(ok);
     onClose();
   };
 

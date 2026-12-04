@@ -1,4 +1,4 @@
-import type { SoundName } from '../../lib/sound';
+import type { Ground, SoundName } from '../../lib/sound';
 import type { Carry, Circle, Held, Inter, IsleAct, Offer } from '../engine';
 import type { WaterBase } from '../waterland';
 
@@ -51,6 +51,10 @@ export interface WaterFeature {
   pickupArt?(a: Inter): string | null | undefined;
   /** Talking to somebody; true when this feature had something to say. */
   talk?(id: string, a: Inter): boolean;
+  /** How fast the child walks, as a factor (river: slower while wading in the channel). */
+  speed?(): number;
+  /** What the child walks on (for the steps); undefined: not this feature's ground. */
+  ground?(): Ground | undefined;
   /** How high the dike is at `x`, given how high it would be (`full`): the dike job changes one stretch. */
   dikeHeight?(x: number, full: number): number;
 }
@@ -67,5 +71,5 @@ export type WaterKit = Pick<
   | 'save' | 'score' | 'setWeather' | 'solidsOf' | 'sprite' | 'task' | 'time' | 'toast' | 'wob' | 'wt' | 'wx' | 'act'
   | 'flights' | 'g' | 'hands' | 'hopAt' | 'anim' | 'catching' | 'drawTick' | 'putDown' | 'sparks' | 'stream' | 'wxWait'
   | 'appeared' | 'call' | 'canal' | 'carried' | 'deed' | 'dikeRidge' | 'fill' | 'finished' | 'groundLift' | 'landing' | 'paused'
-  | 'say' | 'shown' | 'waters' | 'wd' | 'dikeHeight'
+  | 'say' | 'shown' | 'waters' | 'wd' | 'dikeHeight' | 'sfx' | 'hears' | 'nextStep' | 'pool' | 'wading'
 >;

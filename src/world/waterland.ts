@@ -13,6 +13,7 @@ import type { Style } from './looks';
 import type { Target, WaterFeature } from './water/feature';
 import type { WaterThing } from './water/kit';
 import { DikeFeature } from './water/dike';
+import { RiverFeature } from './water/river';
 import { RainFeature } from './water/rain';
 import { SpongeFeature } from './water/sponge';
 import { toLine, watersOf, type Waters } from './waterGeo';
@@ -236,9 +237,9 @@ export class WaterBase extends IsleEngine {
   fill: number[];
   rings: Ring[] = [];
   /** The puddle the player wades through (its place in the basins), and which ones were explained already. */
-  protected wading = -1;
+  wading = -1;
   protected told = new Set<string>();
-  protected nextStep = 0;
+  nextStep = 0;
   /** The jobs that are features of their own (water/feature.ts), in the order of the island's jobs. */
   protected features: WaterFeature[] = [];
   /** Job 3, the sponge town (water/sponge.ts). */
@@ -247,6 +248,7 @@ export class WaterBase extends IsleEngine {
   readonly rain: RainFeature;
   /** Job 5, the dike: weak spots, sheep and the low stretch (water/dike.ts). */
   readonly dike: DikeFeature;
+  readonly river: RiverFeature;
 
   constructor(
     canvas: HTMLCanvasElement, t: Strings, style: Style, onHud: (hud: Hud) => void, onPlace: (place: Place, animal?: string) => void,
@@ -311,6 +313,7 @@ export class WaterBase extends IsleEngine {
     this.sponge = this.feature(new SpongeFeature(this));
     this.rain = this.feature(new RainFeature(this));
     this.dike = this.feature(new DikeFeature(this));
+    this.river = this.feature(new RiverFeature(this));
   }
 
   private feature<F extends WaterFeature>(f: F): F {
@@ -1219,11 +1222,17 @@ export class WaterBase extends IsleEngine {
   }
 
   protected override speed(): number {
-    return super.speed() * (this.punting ? 1.15 : this.wading >= 0 ? WADE_SPEED : 1);
+    let k = 1;
+    for (const g of this.features) if (g.speed) k *= g.speed();
+    return super.speed() * (this.punting ? 1.15 : this.wading >= 0 ? WADE_SPEED : 1) * k;
   }
 
   /** In a puddle your steps slosh. */
   protected override ground(): Ground {
+    for (const g of this.features) {
+      const on = g.ground?.();
+      if (on) return on;
+    }
     return this.wading >= 0 ? 'water' : super.ground();
   }
 
@@ -1252,7 +1261,7 @@ export class WaterBase extends IsleEngine {
   }
 
   /** The part of a low place that is under water now, as an oval. */
-  protected pool(i: number): { x: number; y: number; rx: number; ry: number } {
+  pool(i: number): { x: number; y: number; rx: number; ry: number } {
     const b = this.wd.basins[i];
     const k = Math.sqrt(this.fill[i]);
     return { x: b.x, y: b.y, rx: b.rx * k, ry: b.ry * k };

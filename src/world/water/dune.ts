@@ -5,9 +5,8 @@ import { ellipse, INK, type Look } from '../draw';
 import type { Circle, Inter, Offer, Poke } from '../engine';
 import type { P } from '../geo';
 import type { IsleEngine } from '../isle';
-import { clamp, mix, rnd } from '../waterland';
+import { clamp, mix, rnd, WaterBase } from '../waterland';
 import { smooth } from '../waterGeo';
-import { RiverEngine } from './river';
 import {
   DUNE_ART, DUNE_CRATE, DUNE_CRATE_H, DUNE_CUTS, DUNE_FAN, DUNE_FAN_H, DUNE_FENCE_H, DUNE_FENCE_SPOTS, DUNE_FENCES, DUNE_GATE, DUNE_GAUGE, DUNE_GAUGE_H,
   DUNE_GROWN, DUNE_PATCH, DUNE_PATCHES, DUNE_PATH, DUNE_SIGN_H, DUNE_SIGNS, DUNE_THINGS, DUNE_TRAY, DUNE_WHEEL, DUNE_WHEEL_H,
@@ -90,7 +89,7 @@ const along = (line: P[], at: number): { x: number; y: number; dx: number; dy: n
 };
 const soft = (q: number) => q * q * (3 - 2 * q);
 
-export class DuneEngine extends RiverEngine {
+export class DuneEngine extends WaterBase {
   protected duneText: DuneText;
   private dune: DuneSave;
   /** How far the gate's doors are shut (0 open, 1 shut): it swings towards what `dune.shut` says. */
@@ -105,7 +104,7 @@ export class DuneEngine extends RiverEngine {
   private duneTrackPaths: Path2D[];
   private dunePathPath: Path2D;
 
-  constructor(...args: ConstructorParameters<typeof RiverEngine>) {
+  constructor(...args: ConstructorParameters<typeof WaterBase>) {
     super(...args);
     this.duneText = this.wt.parts.dune;
     this.load(DUNE_ART);

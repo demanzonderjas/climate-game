@@ -2582,14 +2582,14 @@ export class Engine {
   // ---------- sound ----------
 
   /** How well something at (x, y) is heard from where the player stands: 1 right next to it, 0 beyond `reach`. */
-  protected hears(x: number, y: number, reach = 700): number {
+  hears(x: number, y: number, reach = 700): number {
     const q = Math.max(0, 1 - dist(this.p.x, this.p.y, x, y) / reach);
     // With a screen on top of the island, the island is heard from further away.
     return q * q * (this.paused ? 0.3 : 1);
   }
 
   /** A sound made somewhere on the island: softer the further away it is, and from the side it is on. */
-  protected sfx(name: SoundName, x: number, y: number, reach = 700, opt: Opt = {}) {
+  sfx(name: SoundName, x: number, y: number, reach = 700, opt: Opt = {}) {
     const vol = this.hears(x, y, reach) * (opt.vol ?? 1);
     if (vol >= 0.02) play(name, { ...opt, vol, pan: Math.max(-0.8, Math.min(0.8, (x - this.p.x) / 500)) });
   }

@@ -499,12 +499,12 @@ export class FarmEngine extends IsleEngine {
 
   // ---------- helpers ----------
 
-  private jobOf(task: FarmTask): number {
+  jobOf(task: FarmTask): number {
     return this.def.jobs.findIndex((job) => job.kind === 'farm' && job.task === task);
   }
 
   /** The job for this task is the one at hand, or done already. */
-  private reachedTask(task: FarmTask): boolean {
+  reachedTask(task: FarmTask): boolean {
     const a = this.active();
     const k = this.jobOf(task);
     return k >= 0 && (a < 0 || a >= k);
@@ -538,7 +538,7 @@ export class FarmEngine extends IsleEngine {
     return barrel && { x: barrel.x, y: barrel.y, h: 80 };
   }
 
-  private task(): FarmTask | null {
+  task(): FarmTask | null {
     const job = this.def.jobs[this.active()];
     return job?.kind === 'farm' ? job.task : null;
   }

@@ -119,7 +119,7 @@ export class DrillEngine extends DroughtEngine {
   private drillHelped(): string[] {
     const H = this.drillText.helped;
     const said = [
-      this.riverChannelDug() && H.channel,
+      this.river.channelDug() && H.channel,
       this.dike.raised() && H.dike,
       ([0, 1, 2].some((i) => this.sponge.gardenDone(i)) || this.sponge.wadiDug()) && H.gardens,
       (this.rain.stored() > 0 || this.rain.roofGreen()) && H.barrels,
@@ -144,7 +144,7 @@ export class DrillEngine extends DroughtEngine {
   private drillApply(on: boolean) {
     this.duneSetGate(on);
     this.droughtSetWeirs(on);
-    this.riverSheepToMound(on);
+    this.river.sheepToMound(on);
   }
 
   // ---------- the job ----------
@@ -291,7 +291,7 @@ export class DrillEngine extends DroughtEngine {
       doors: DRILL_DOORS.map((door, i) => ({ id: door.id, art: door.art, at: door.at, low: this.drillLow.includes(i) })),
       gate: this.drillGateAt(),
       weirs: DROUGHT_WEIRS.map((w) => w.at),
-      channel: this.riverChannelDug() ? { line: RIVER_COURSE, half: RIVER_CHANNEL_HALF } : null,
+      channel: this.river.channelDug() ? { line: RIVER_COURSE, half: RIVER_CHANNEL_HALF } : null,
       mill: mill ? [mill.x, mill.y] : [DRILL_PUMP[0] + 48, DRILL_PUMP[1] - 96],
       pump: DRILL_PUMP,
       // On the map the bell stands beside Jet's house, not in front of it: there the sandbags have to go.
