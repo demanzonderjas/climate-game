@@ -1,4 +1,5 @@
-/* The question card of every learning screen (the shell .sci with .cp__head and .cp__say, see styles.css).
+/* The question card of every learning screen (the shell .sci with .cp__head and .cp__say, see styles.css), and
+   of every other screen with a .cp__say (the dive, the house games): the card goes wherever the notice is.
    The title is a ribbon on top of the card, both in the middle; Bo asks the question from the card's left side;
    a tail points down at the work below. Every new line pops in (the screens remount .cp__say with a new key),
    so the child looks at it the moment it changes. Loaded after styles.css, so these rules win. */
@@ -41,8 +42,11 @@
   rotate: -1.5deg;
   animation: qc-ribbon 0.5s cubic-bezier(0.3, 1.6, 0.5, 1) both;
 }
-.sci > .cp__say {
+/* Bo and the tail hang on the card; a screen that places its card itself (absolute, like the dive) keeps that. */
+:where(.cp__say) {
   position: relative;
+}
+.cp__say.cp__say {
   width: min(940px, calc(100% - 6.8em));
   padding: 0.95em 1.3em 0.8em 2.6em;
   border-radius: 26px;
@@ -59,16 +63,16 @@
     qc-glow 1.3s 0.4s ease-out 2;
 }
 /* Room for Bo, also on screens that set the card's own padding (doubled class: wins whatever loads later). */
-.sci > .cp__say.cp__say {
+.cp__say.cp__say.cp__say {
   padding-left: 2.6em;
 }
 @media (max-width: 600px), (orientation: landscape) and (max-height: 500px) {
-  .sci > .cp__say.cp__say {
+  .cp__say.cp__say.cp__say {
     padding-left: 2em;
   }
 }
 /* Bo asks: his face half over the card's left edge. */
-.sci > .cp__say::before {
+.cp__say.cp__say::before {
   content: '';
   position: absolute;
   left: -3.3em;
@@ -82,7 +86,7 @@
   pointer-events: none;
 }
 /* The tail: the question points down, at what it is about. */
-.sci > .cp__say::after {
+.cp__say.cp__say::after {
   content: '';
   position: absolute;
   left: 50%;
@@ -98,27 +102,29 @@
   rotate: 45deg;
   pointer-events: none;
 }
-.sci > .cp__say.is-bad {
+.cp__say.cp__say.is-bad {
   background: #fff1ee;
   box-shadow:
     inset 0 0 0 5px var(--wrong),
     0 7px 0 rgba(179, 38, 30, 0.25);
   animation: qc-pop 0.45s cubic-bezier(0.3, 1.5, 0.5, 1) both;
 }
-.sci > .cp__say.is-bad::before {
+.cp__say.cp__say.is-bad::before {
   background-image: url('/art/bo-sad.webp');
 }
-.sci > .cp__say.is-bad::after {
+.cp__say.cp__say.is-bad::after {
   background: #fff1ee;
   box-shadow:
     inset -5px -5px 0 var(--wrong),
     5px 5px 0 rgba(179, 38, 30, 0.12);
 }
 
+/* With translate and scale, not transform: screens that centre the card with a transform keep it. */
 @keyframes qc-pop {
   from {
     opacity: 0;
-    transform: translateY(-10px) scale(0.85);
+    translate: 0 -10px;
+    scale: 0.85;
   }
 }
 @keyframes qc-glow {
@@ -142,8 +148,8 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .sci > .cp__say,
-  .sci > .cp__say::before,
+  .cp__say.cp__say,
+  .cp__say.cp__say::before,
   .sci > .cp__head h2 {
     animation: none;
   }
@@ -151,12 +157,12 @@
 
 /* A phone, or a phone on its side: a smaller card and Bo, still in the middle. */
 @media (max-width: 600px), (orientation: landscape) and (max-height: 500px) {
-  .sci > .cp__say {
+  .cp__say.cp__say {
     font-size: 1.05em;
     width: calc(100% - 4.8em);
     padding: 0.7em 0.9em 0.6em 2em;
   }
-  .sci > .cp__say::before {
+  .cp__say.cp__say::before {
     left: -2.5em;
     width: 3.8em;
     height: 3.8em;
