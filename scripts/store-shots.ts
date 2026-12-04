@@ -8,7 +8,8 @@
 //   iphone   2622 × 1206  Apple's 6.3" iPhone ("with Dynamic Island"), on its side
 //   ipad     2752 × 2064  Apple's 13" iPad, on its side
 //   android  1920 × 1080  Google Play phone (16:9; Play refuses more than 2:1)
-//   tablet   2752 × 2064  Google Play 10" tablet (also fine for 7")
+//   tablet   2752 × 2064  a 4:3 tablet (Google Play's tablet slots refuse it)
+//   tablet-wide 2560 × 1440  Google Play 7" and 10" tablet (16:9)
 import { existsSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { createLogger, createServer } from 'vite';
@@ -23,6 +24,8 @@ const DEVICES = [
   { name: 'ipad', width: 1376, height: 1032, scale: 2 },
   { name: 'android', width: 960, height: 540, scale: 2 },
   { name: 'tablet', width: 1376, height: 1032, scale: 2 },
+  // Google Play's tablet slots take 16:9 only.
+  { name: 'tablet-wide', width: 1280, height: 720, scale: 2 },
 ];
 const LANGS = [
   { name: 'nl', locale: 'nl-NL' },
@@ -84,7 +87,7 @@ async function shoot(device: (typeof DEVICES)[number], lang: (typeof LANGS)[numb
   const context = await browser.newContext({
     viewport: { width: device.width, height: device.height },
     deviceScaleFactor: device.scale,
-    isMobile: device.name !== 'ipad' && device.name !== 'tablet' ? true : false,
+    isMobile: !['ipad', 'tablet', 'tablet-wide'].includes(device.name),
     hasTouch: true,
     locale: lang.locale,
   });
