@@ -1,7 +1,12 @@
 // Checks every language against Dutch (the source): same structure, same {placeholders}, same pictures,
 // and words the word games can use. Run it after adding or changing a translation:
 //   npm run check:texts
-import { LOCALES, type Locale } from '../src/i18n';
+import type { Locale, Strings } from '../src/i18n';
+import { en } from '../src/i18n/en';
+import { nl } from '../src/i18n/nl';
+
+// Every language the game speaks (a language added in src/i18n must be added here too, or this does not compile).
+const LOCALES: Record<Locale, Strings> = { nl, en };
 
 const source = LOCALES.nl;
 let problems = 0;

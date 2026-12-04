@@ -1,12 +1,15 @@
-import { en } from './en';
-import { nl } from './nl';
+import type { nl } from './nl';
 
 export type Strings = typeof nl;
 
 // Every language the game speaks. To add one: copy nl.ts, nl-isles.ts, nl-houses.ts and nl-chatter.ts,
 // translate the values, register it here and give it a name in LANGUAGE_NAMES.
 // Then run scripts/check-texts.ts to catch word-game words that will not fit.
-export const LOCALES = { nl, en } satisfies Record<string, Strings>;
+// Each language is its own chunk: only the player's is loaded (switching reloads the page).
+export const LOCALES = {
+  nl: () => import('./nl').then((m) => m.nl),
+  en: () => import('./en').then((m) => m.en),
+} satisfies Record<string, () => Promise<Strings>>;
 export type Locale = keyof typeof LOCALES;
 
 /** The name of each language, written in that language (for the language picker). */
@@ -19,6 +22,7 @@ const KEY = 'klimaatkanjers.lang';
 const isLocale = (code: string | null | undefined): code is Locale => !!code && code in LOCALES;
 
 let current: Locale = FALLBACK;
+let texts: Strings | null = null;
 
 /** The language chosen before, or else the first device language the game speaks ('nl-BE' counts as 'nl'). */
 function pick(): Locale {
@@ -41,9 +45,10 @@ function apply(locale: Locale) {
   if (typeof document !== 'undefined') document.documentElement.lang = locale;
 }
 
-/** Call once before the game is drawn. */
-export function initLocale() {
+/** Call once, and wait for it, before the game is drawn: it loads the texts of the player's language. */
+export async function initLocale() {
   apply(pick());
+  texts = await LOCALES[current]();
 }
 
 export function getLocale(): Locale {
@@ -68,7 +73,8 @@ export function changeLocale(locale: Locale, onBeforeSwitch?: () => void) {
 
 /** Returns all texts for the active language. */
 export function useT(): Strings {
-  return LOCALES[current];
+  if (!texts) throw new Error('initLocale() has not finished');
+  return texts;
 }
 
 /** Fills `{name}` placeholders in a text. */

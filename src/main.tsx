@@ -7,10 +7,10 @@ import './question.css';
 import { App } from './App';
 import { initLocale } from './i18n';
 
-initLocale();
-
-createRoot(document.getElementById('root')!).render(
-  <StrictMode>
-    <App />
-  </StrictMode>,
+void initLocale().then(() =>
+  createRoot(document.getElementById('root')!).render(
+    <StrictMode>
+      <App />
+    </StrictMode>,
+  ),
 );
