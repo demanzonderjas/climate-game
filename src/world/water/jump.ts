@@ -2,7 +2,7 @@ import { fmt } from '../../i18n';
 import type { Look } from '../draw';
 import type { Circle, Inter, Offer } from '../engine';
 import type { IsleEngine } from '../isle';
-import { DrillEngine } from './drill';
+import { WaterBase } from '../waterland';
 import { COURSES, DITCHES, ROW, ditchNo } from './jumpLogic';
 import { JUMP_ART, JUMP_BOARD, JUMP_POST, JUMP_POST_H, JUMP_REACH, JUMP_THINGS } from './jumpMap';
 import type { JumpText } from './jumpText';
@@ -35,11 +35,11 @@ export type JumpSpec = { course: number; won: boolean[]; dry: boolean[]; best: n
  */
 export type JumpResult = { course: number; jumps: number[]; wet: number; done: boolean };
 
-export class JumpEngine extends DrillEngine {
+export class JumpEngine extends WaterBase {
   protected jumpText: JumpText;
   private jumpSv: JumpSave;
 
-  constructor(...args: ConstructorParameters<typeof DrillEngine>) {
+  constructor(...args: ConstructorParameters<typeof WaterBase>) {
     super(...args);
     this.jumpText = this.wt.parts.jump;
     this.load(JUMP_ART);

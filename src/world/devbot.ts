@@ -131,7 +131,7 @@ export function installBot(engine: () => Engine | null, closePanel: () => void =
     'heat.day': (g) => g.heat.dayDone(true),
     'drought.weirs': (g) => g.drought.weirsDone(true),
     'drought.budget': (g) => g.drought.budgetDone(2),
-    'drill.plan': (g) => g.drillPlanDone(true),
+    'drill.plan': (g) => g.drill.planDone(true),
     // Fierljeppen: the next course not won yet, every ditch cleared, dry.
     'jump.game': (g) => {
       const course = Math.max(0, g.jumpSv.won.findIndex((w: boolean) => !w));

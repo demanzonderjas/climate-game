@@ -13,6 +13,7 @@ import type { Style } from './looks';
 import type { Passer, Roamed, Target, WaterFeature } from './water/feature';
 import type { WaterThing } from './water/kit';
 import { DroughtFeature } from './water/drought';
+import { DrillFeature } from './water/drill';
 import { DuneFeature } from './water/dune';
 import { HeatFeature } from './water/heat';
 import { DikeFeature } from './water/dike';
@@ -255,6 +256,7 @@ export class WaterBase extends IsleEngine {
   readonly dune: DuneFeature;
   readonly heat: HeatFeature;
   readonly drought: DroughtFeature;
+  readonly drill: DrillFeature;
 
   constructor(
     canvas: HTMLCanvasElement, t: Strings, style: Style, onHud: (hud: Hud) => void, onPlace: (place: Place, animal?: string) => void,
@@ -323,6 +325,7 @@ export class WaterBase extends IsleEngine {
     this.dune = this.feature(new DuneFeature(this));
     this.heat = this.feature(new HeatFeature(this));
     this.drought = this.feature(new DroughtFeature(this));
+    this.drill = this.feature(new DrillFeature(this));
   }
 
   private feature<F extends WaterFeature>(f: F): F {
@@ -1383,7 +1386,7 @@ export class WaterBase extends IsleEngine {
   }
 
   /** People walking about that a job knows (the beach walkers of the dunes). */
-  protected override passerby(who: string): Passer | null {
+  override passerby(who: string): Passer | null {
     for (const f of this.features) {
       const p = f.passerby?.(who);
       if (p !== undefined) return p;

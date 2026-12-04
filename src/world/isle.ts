@@ -543,7 +543,7 @@ export class IsleEngine extends Engine {
    * Somebody without a job you can still talk to: a person walking around (`walker:3`) or a child at
    * school (`kid:4:1`, job and child). Their name, how they look and what kind of person they are.
    */
-  protected passerby(who: string): { name: string; look: Look; kind: 'kid' | 'adult' | 'old'; walker?: number } | null {
+  passerby(who: string): { name: string; look: Look; kind: 'kid' | 'adult' | 'old'; walker?: number } | null {
     const [what, a, b] = who.split(':');
     const names = this.t.world.chatter.names;
     if (what === 'walker') {

@@ -39,7 +39,7 @@ const bagFrom = (item: Item) => (item.startsWith('bag:') ? Number(item.slice(4))
 export function DrillPlan({ engine, debug, onClose }: ScreenProps) {
   const t = useT();
   const s = (t.isles.water.water ?? NL.water.water!).parts.drill.plan;
-  const spec = useMemo<DrillPlanSpec>(() => engine.drillPlanSpec(), [engine]);
+  const spec = useMemo<DrillPlanSpec>(() => engine.drill.planSpec(), [engine]);
   const grid = spec.grid;
   const low = useMemo(() => spec.doors.map((d, i) => (d.low ? i : -1)).filter((i) => i >= 0), [spec]);
   const g = s.guide;
@@ -349,7 +349,7 @@ export function DrillPlan({ engine, debug, onClose }: ScreenProps) {
         <button
           className="icon-btn"
           onClick={() => {
-            engine.drillPlanDone(false);
+            engine.drill.planDone(false);
             onClose();
           }}
           aria-label={s.back}
@@ -525,7 +525,7 @@ export function DrillPlan({ engine, debug, onClose }: ScreenProps) {
             <button
               className="btn btn--big btn--green btn--pulse wdrill-go"
               onClick={() => {
-                engine.drillPlanDone(true);
+                engine.drill.planDone(true);
                 onClose();
               }}
             >
