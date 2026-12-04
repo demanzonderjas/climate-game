@@ -139,6 +139,19 @@
         "--bypass-lock"
       ],
       "port": 5320
+    },
+    {
+      "name": "web-question",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "run",
+        "dev",
+        "--",
+        "--port",
+        "5323",
+        "--bypass-lock"
+      ],
+      "port": 5323
     }
   ]
 }
