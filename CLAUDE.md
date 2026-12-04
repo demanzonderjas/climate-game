@@ -57,6 +57,10 @@
   the panels listed in `ISLE_PANELS`. A new screen for one of those islands: a `case` in its module and its
   panel id in `ISLE_PANELS`, not a block in World.tsx. Shared screens (Book, House, Sum, ...) are
   `lazyNamed(...)` in World.tsx. Only the player's language is loaded (`initLocale` in `src/i18n`).
+- Texts: only the player's language is in memory, so never fall back to the Dutch file (`?? NL...`): that loads
+  all Dutch texts for everyone. An island's own texts come through `farmText(t)` / `iceText(t)` / `waterText(t)`
+  (`src/world/isles/text.ts`); outside a component `getT()`. `npm run check:texts` makes sure every language has them.
+- `src/games` holds only the house games (Memory, Lab, the quiz answers); the island screens are in `src/world`.
 - `src/styles.css` holds what is on screen from the start (the shell, the HUD, the island) and the screen
   base every learning screen shares (`cp`, `sci`, which `question.css` builds on). A screen's own styles go
   in a CSS file imported by the component(s) that use those classes: `<Screen>.css` beside it, or
