@@ -26,6 +26,18 @@ export class KanjerEngine extends Engine {
     return true;
   }
 
+  /** A piece of litter, or a sapling from the nursery once a hole is dug: picked up, so a sum may come first. */
+  protected override pickupArt(a: Inter): string | null {
+    const s = this.s;
+    if (s.carry) return null;
+    if (a.kind === 'pick') {
+      const stray = s.strays.find((l) => l.id === a.id);
+      return stray ? litterItem(stray) : litterItem({ id: a.id! });
+    }
+    if (a.kind === 'take') return s.spots.some((n) => n === HOLE) ? 'g-sprout' : null;
+    return super.pickupArt(a);
+  }
+
   /** The wind blows stray litter about while the game runs. */
   protected override running(dt: number) {
     this.gust(dt);

@@ -18,6 +18,7 @@ import { groundUnder, liftAt, ridgeLift, type Ridge, type Rise } from './rise';
 import * as M from './map';
 import { roomText, type Room, type RoomSpot } from './rooms';
 import { drawBang, drawGoalArrow, drawJoystick, drawLand, drawNameTag, drawPlusText, drawPonds, drawRoads, drawSown, drawSpark, holdPose, tone } from './render/scene';
+import { makeSum, type SumSpec } from './sim/sums';
 import { findRoute, steerAround, type JoyWay } from './sim/route';
 import { freshSave, loadSave, writeSave } from './save';
 
@@ -433,7 +434,7 @@ export type Save = {
  * another (for minus, the same thing: some of them are taken away). `choices` are the numbers to pick from.
  */
 /** A sum in pictures. For `×`: `a.n` groups of `b.n` of the same picture. */
-export type SumSpec = { a: { art: string; n: number }; b: { art: string; n: number }; op: '+' | '-' | '×'; answer: number; choices: number[] };
+export type { SumSpec } from './sim/sums';
 
 /** Everything done on one of the later islands. */
 export type IsleState = {
@@ -4110,16 +4111,11 @@ export abstract class Engine {
 
   /**
    * Island: what this action would pick up (its picture), if it is a pick-up that will work right now;
-   * null for anything else. Kanjereiland: litter, a sapling from the nursery, fallen fruit.
+   * null for anything else. Every island: fallen fruit an animal likes (Kanjereiland adds its own, kanjer.ts).
    */
   protected pickupArt(a: Inter): string | null {
     const s = this.s;
     if (s.carry) return null;
-    if (a.kind === 'pick') {
-      const stray = s.strays.find((l) => l.id === a.id);
-      return stray ? litterItem(stray) : litterById(a.id!).item;
-    }
-    if (a.kind === 'take') return s.spots.some((n) => n === HOLE) ? 'g-sprout' : null;
     if (a.kind === 'fruit') {
       const f = this.fruit.find((n) => n.id === a.id);
       return f && this.eaters(f.art).length ? f.art : null;
@@ -4141,7 +4137,7 @@ export abstract class Engine {
     if (s.sumIn > 0) return false;
     // Where the thing is on screen, so the sum can open out of it (see Sum.tsx).
     const up = Math.min(this.tallOf(a) * 0.5, 40);
-    this.gate = { a, spec: this.makeSum(art), from: { x: (a.x - this.cam.x) * this.zoom, y: (a.y - up - this.cam.y) * this.zoom } };
+    this.gate = { a, spec: makeSum(art, this.sumThings(), grade(), this.s.sums ?? 0), from: { x: (a.x - this.cam.x) * this.zoom, y: (a.y - up - this.cam.y) * this.zoom } };
     this.hopAt = this.time;
     this.burst(a.x, a.y - up, 8, '#ffd84a');
     play('tap');
@@ -4178,44 +4174,6 @@ export abstract class Engine {
       this.passGate = false;
     }
     this.save();
-  }
-
-  /**
-   * A sum about `art` (what is picked up) and one more thing from the island. It grows with the child:
-   * first plus up to 10, then up to 15 and minus within 10, then plus and minus up to 20, and for the
-   * older ones groups of the same (times tables). Where it starts and how far it goes depends on age:
-   * six starts at the beginning and stops at 20, eight starts at 20, nine and ten start with groups.
-   */
-  private makeSum(art: string): SumSpec {
-    const solved = this.s.sums ?? 0;
-    const g = grade();
-    const level = Math.min([3, 3, 4, 5, 5][g] ?? 3, ([1, 2, 3, 4, 4][g] ?? 2) + (solved < 4 ? 0 : solved < 12 ? 1 : 2));
-    const r = (lo: number, hi: number) => lo + Math.floor(Math.random() * (hi - lo + 1));
-    if (level >= 4 && Math.random() < (level === 4 ? 0.4 : 0.6)) {
-      // Groups of the same: at most thirty pictures, so they can still be counted.
-      const groups = level === 4 ? r(2, 4) : r(3, 6);
-      const each = level === 4 ? r(2, 5) : r(3, 5);
-      const product = groups * each;
-      const off = [...new Set([product - each, product + each, product - 1, product + 1, product + 2])].filter((n) => n > 0).sort(() => Math.random() - 0.5).slice(0, 2);
-      return { a: { art, n: groups }, b: { art, n: each }, op: '×', answer: product, choices: [product, ...off].sort((x, y) => x - y) };
-    }
-    const others = this.sumThings().filter((x) => x !== art);
-    const other = others.length ? others[Math.floor(Math.random() * others.length)] : art;
-    const minus = level > 1 && Math.random() < 0.4;
-    let a: number;
-    let b: number;
-    if (!minus) {
-      a = level === 1 ? r(1, 5) : level === 2 ? r(2, 9) : r(3, 12);
-      const max = level === 1 ? 10 : level === 2 ? 15 : 20;
-      b = level === 1 ? r(1, Math.min(5, max - a)) : r(1, max - a);
-    } else {
-      a = level === 2 ? r(4, 10) : r(8, 20);
-      b = r(1, a - (level === 2 ? 1 : 2));
-    }
-    const answer = minus ? a - b : a + b;
-    const wrong = [answer - 2, answer - 1, answer + 1, answer + 2].filter((n) => n >= 0).sort(() => Math.random() - 0.5).slice(0, 2);
-    const choices = [answer, ...wrong].sort((x, y) => x - y);
-    return { a: { art, n: a }, b: { art: minus ? art : other, n: b }, op: minus ? '-' : '+', answer, choices };
   }
 
   /** Island: how far the big lever is pulled, 0-1. */
