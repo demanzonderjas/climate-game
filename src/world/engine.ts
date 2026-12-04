@@ -4679,6 +4679,17 @@ export abstract class Engine {
   }
 
   /**
+   * What on the screen the panels over the game should stay clear of, in pixels from the canvas's
+   * top left: the kid (a box from the feet up), and the mouse while it is over the game.
+   */
+  hudAvoid(): { kid: { x: number; y: number; w: number; h: number }; mouse: { x: number; y: number } | null } {
+    const z = this.zoom;
+    const x = (this.p.x - this.cam.x) * z;
+    const y = (this.p.y - this.cam.y) * z;
+    return { kid: { x: x - 30 * z, y: y - (KID + 8) * z, w: 60 * z, h: (KID + 14) * z }, mouse: this.mouse };
+  }
+
+  /**
    * The bars, panels and buttons that lie over the game, in the canvas's own points with a little air
    * around them, measured a few times a second: Bo's tip stays clear of them, whatever the screen,
    * the language or the job at hand makes of them.
