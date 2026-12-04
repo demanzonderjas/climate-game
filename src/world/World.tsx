@@ -12,6 +12,7 @@ import { loadProgress, saveProgress } from '../state/progress';
 import { GhostHand, type Spot } from './GhostHand';
 import { carryPic } from './useDemo';
 import { Engine, loadSave, PET_NAME_MAX, portrait, seedOpen, type Hud, type Prize } from './engine';
+import { KanjerEngine } from './kanjer';
 import { FarmEngine } from './farm';
 import { IceEngine } from './ice';
 import { IsleEngine } from './isle';
@@ -234,7 +235,7 @@ export function World({ onSwitch }: { onSwitch: () => void }) {
       ? new ReefEngine(canvas.current!, t, firstStyle.current, setHud, onPlace, def, at)
       : def
       ? new IsleEngine(canvas.current!, t, firstStyle.current, setHud, onPlace, def, at)
-      : new Engine(canvas.current!, t, firstStyle.current, setHud, onPlace);
+      : new KanjerEngine(canvas.current!, t, firstStyle.current, setHud, onPlace);
     engine.current = e;
     e.setUi(uiNow.current);
     // Handy while developing: lets you poke the game from the browser console.
@@ -1227,11 +1228,11 @@ export function World({ onSwitch }: { onSwitch: () => void }) {
 
       {panel === 'workshop' && (
         <Workshop
-          level={engine.current?.workshopLevel() ?? 0}
+          level={engine.current instanceof KanjerEngine ? engine.current.workshopLevel() : 0}
           debug={debug}
           onClose={() => setPanel(null)}
           onDone={() => {
-            engine.current?.takeKit();
+            if (engine.current instanceof KanjerEngine) engine.current.takeKit();
             setPanel(null);
           }}
         />
