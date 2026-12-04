@@ -123,7 +123,6 @@ export function World({ onSwitch }: { onSwitch: () => void }) {
   if (hud && healthyAtLaunch.current === undefined) healthyAtLaunch.current = hud.isles[hud.isle].health >= 100 ? hud.isle : null;
   const [onwardOff, setOnwardOff] = useState(false);
   /** On a small screen: the job whose whole checklist is open (it folds again for the next job). */
-  const [stepsOpen, setStepsOpen] = useState<string | null>(null);
   /** On a small screen: the menu with the map, sound, zoom, the Doe-boek and the wardrobe is open. */
   const [menuOpen, setMenuOpen] = useState(false);
   /** The building the player went into (its key on this island), and what its game is. */
@@ -261,6 +260,35 @@ export function World({ onSwitch }: { onSwitch: () => void }) {
     if (soundPlace) setAmbience({ place: soundPlace, weather: soundWeather, health: soundHealth, inside: panel !== null });
   }, [soundPlace, soundWeather, soundHealth, panel]);
   useEffect(() => () => setAmbience(null), []);
+
+  // The goal and its checklist sit in the top left, over the game. When the kid walks up to them (or
+  // the mouse goes there) they make way: see-through, and folded to the step at hand, so nothing on
+  // the map stays hidden under them. Measured against the panel's full size, so folding it does not
+  // make it spring open again.
+  const sideEl = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    let frame = 0;
+    let full: DOMRect | null = null;
+    const look = () => {
+      frame = requestAnimationFrame(look);
+      const el = sideEl.current;
+      const c = canvas.current;
+      const e = engine.current;
+      if (!el || !c || !e) return;
+      const tucked = el.classList.contains('is-tucked');
+      if (!tucked || !full) full = el.getBoundingClientRect();
+      const box = c.getBoundingClientRect();
+      const { kid, mouse } = e.hudAvoid();
+      const air = 40;
+      const r = { l: full.left - box.left - air, t: full.top - box.top - air, r: full.right - box.left + air, b: full.bottom - box.top + air };
+      const near =
+        (kid.x < r.r && kid.x + kid.w > r.l && kid.y < r.b && kid.y + kid.h > r.t) ||
+        (mouse !== null && mouse.x < r.r - air && mouse.y < r.b - air && mouse.x > r.l + air && mouse.y > r.t + air);
+      if (near !== tucked) el.classList.toggle('is-tucked', near);
+    };
+    frame = requestAnimationFrame(look);
+    return () => cancelAnimationFrame(frame);
+  }, []);
 
   useEffect(() => {
     engine.current?.setPaused(panel !== null || trip !== null);
@@ -613,7 +641,7 @@ export function World({ onSwitch }: { onSwitch: () => void }) {
             </button>
           )}
 
-          <div className="w-side">
+          <div className="w-side" ref={sideEl}>
             <div className="w-quest" key={hud.jobKey}>
               <span>{hud.title}</span>
               {!hud.allDone && hud.total > 1 && (
@@ -622,29 +650,16 @@ export function World({ onSwitch }: { onSwitch: () => void }) {
                 </b>
               )}
             </div>
-            {hud.steps.length > 0 && (() => {
-              // On a small screen only the step at hand shows; a tap opens the whole list.
-              const now = Math.max(0, hud.steps.findIndex((st) => !st.done));
-              const more = hud.steps.length - 1;
-              const open = stepsOpen === hud.jobKey;
-              return (
-                <ul
-                  className={open ? 'w-steps is-open' : 'w-steps'}
-                  role={more > 0 ? 'button' : undefined}
-                  aria-expanded={more > 0 ? open : undefined}
-                  onClick={more > 0 ? () => setStepsOpen(open ? null : hud.jobKey) : undefined}
-                >
-                  {hud.steps.map((step, i) => (
-                    <li
-                      key={step.text}
-                      className={`w-steps__item${step.done ? ' w-steps__item--done' : ''}${i === now ? ' w-steps__item--now' : ''}`}
-                    >
-                      <i aria-hidden />
-                      <span>{step.text}</span>
-                      {i === now && more > 0 && <b className="w-steps__more" aria-hidden>+{more}</b>}
-                    </li>
-                  ))}
-                </ul>
+            {/* Only the step at hand: the goal is the whole job, this is what to do now. */}
+            {(() => {
+              const now = hud.steps.find((st) => !st.done);
+              return now && (
+                <div className="w-steps" key={now.text}>
+                  <div className="w-steps__item">
+                    <i aria-hidden />
+                    <span>{now.text}</span>
+                  </div>
+                </div>
               );
             })()}
           </div>

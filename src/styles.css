@@ -2096,6 +2096,13 @@ button {
   gap: 8px;
   pointer-events: none;
 }
+/* The kid (or the mouse) is near: the goal and checklist make way for what lies under them. */
+.w-side > * {
+  transition: opacity 0.25s;
+}
+.w-side.is-tucked > * {
+  opacity: 0.28;
+}
 .w-quest {
   display: flex;
   align-items: center;
@@ -2659,16 +2666,12 @@ button.w-book__item {
 
 /* The job at hand as a checklist, the watering can, and progress on the big button */
 .w-steps {
-  list-style: none;
-  margin: 0;
   padding: 8px 12px 8px 9px;
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
   background: rgba(255, 255, 255, 0.92);
   border-radius: 16px;
   box-shadow: 0 4px 0 rgba(31, 51, 80, 0.16);
   max-width: 230px;
+  animation: pop 0.3s both;
 }
 .w-steps__item {
   display: flex;
@@ -2688,13 +2691,6 @@ button.w-book__item {
   border: 2.5px solid var(--ink);
   background: #fff;
   position: relative;
-}
-.w-steps__item--done {
-  color: rgba(31, 51, 80, 0.55);
-}
-.w-steps__item--done i {
-  background: var(--green);
-  animation: pop 0.3s both;
 }
 /* The menu button: only on a phone, where it holds zoom, sound, the map, the Doe-boek and the wardrobe. */
 .w-menu {
@@ -2845,12 +2841,7 @@ button.w-book__item {
     padding: 5px 10px 5px 7px;
   }
 }
-/* The "+2" behind the step at hand: only on a small screen, where the other steps are folded away. */
-.w-steps__more {
-  display: none;
-}
-/* A phone: the goal pill and checklist get smaller, and the checklist shows only the step at hand.
-   A tap on it opens the whole list (and closes it again). */
+/* A phone: the goal pill and the step at hand get smaller. */
 @media (max-width: 640px), (orientation: landscape) and (max-height: 500px) {
   .w-side {
     gap: 6px;
@@ -2865,8 +2856,6 @@ button.w-book__item {
     padding: 0 7px;
   }
   .w-steps {
-    pointer-events: auto;
-    cursor: pointer;
     padding: 6px 8px 6px 7px;
     border-radius: 13px;
     max-width: 210px;
@@ -2880,40 +2869,6 @@ button.w-book__item {
     height: 16px;
     border-radius: 5px;
   }
-  .w-steps .w-steps__item--done i::after {
-    left: 3.5px;
-    top: -0.5px;
-  }
-  .w-steps:not(.is-open) .w-steps__item:not(.w-steps__item--now) {
-    display: none;
-  }
-  .w-steps:not(.is-open) .w-steps__item--now {
-    animation: pop 0.3s both;
-  }
-  .w-steps:not(.is-open) .w-steps__more {
-    display: block;
-    flex: none;
-    align-self: flex-start;
-    margin-left: auto;
-    background: var(--ink);
-    color: #fff;
-    font-weight: 600;
-    font-size: 11.5px;
-    line-height: 1;
-    padding: 3px 6px;
-    border-radius: 999px;
-  }
-}
-.w-steps__item--done i::after {
-  content: '';
-  position: absolute;
-  left: 4px;
-  top: 0;
-  width: 4px;
-  height: 9px;
-  border: solid #fff;
-  border-width: 0 2.5px 2.5px 0;
-  transform: rotate(40deg);
 }
 .w-toast--good {
   background: var(--green);
