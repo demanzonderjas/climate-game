@@ -360,17 +360,17 @@ export class IceEngine extends IsleEngine {
 
   // ---------- jobs ----------
 
-  jobOf(task: IceTask): number {
+  private jobOf(task: IceTask): number {
     return this.def.jobs.findIndex((job) => job.kind === 'ice' && job.task === task);
   }
 
-  task(): IceTask | null {
+  private task(): IceTask | null {
     const job = this.def.jobs[this.active()];
     return job?.kind === 'ice' ? job.task : null;
   }
 
   /** The job for this task is the one at hand, or done already. */
-  reachedTask(task: IceTask): boolean {
+  private reachedTask(task: IceTask): boolean {
     const a = this.active();
     const k = this.jobOf(task);
     return k >= 0 && (a < 0 || a >= k);
