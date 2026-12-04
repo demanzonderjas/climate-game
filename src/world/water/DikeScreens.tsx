@@ -91,7 +91,7 @@ const slopeX = (foot: number, y: number) => CX - foot / 2 + (((foot - TOP) / 2) 
 function DikeBuild({ engine, debug, onClose }: ScreenProps) {
   const t = useT();
   const s = (t.isles.water.water?.parts.dike ?? NL).build;
-  const [spec] = useState(() => engine.dikeBuildSpec());
+  const [spec] = useState(() => engine.dike.buildSpec());
   const [step, setStep] = useState<Step>('build');
   const [put, setPut] = useState<Record<Zone, Part | null>>({ core: null, coat: null, skin: null });
   const [foot, setFoot] = useState(FOOT_MIN);
@@ -258,7 +258,7 @@ function DikeBuild({ engine, debug, onClose }: ScreenProps) {
     setSay(kind === 'foot' ? s.hintFoot : s.hintOrder);
   };
   const close = (ok: boolean) => {
-    engine.dikeBuildDone(ok);
+    engine.dike.buildDone(ok);
     onClose();
   };
 

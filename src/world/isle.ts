@@ -305,7 +305,7 @@ export class IsleEngine extends Engine {
     this.save();
   }
 
-  protected carried(): { kind: string; job: number; id: string } | null {
+  carried(): { kind: string; job: number; id: string } | null {
     const c = this.s.carry;
     if (c?.kind !== 'thing') return null;
     const [kind, job, id] = c.tag.split(':');

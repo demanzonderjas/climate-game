@@ -12,6 +12,7 @@ import type { Basin, IsleDef, WaterDef, WaterTask, WaterText } from './isles/typ
 import type { Style } from './looks';
 import type { Target, WaterFeature } from './water/feature';
 import type { WaterThing } from './water/kit';
+import { DikeFeature } from './water/dike';
 import { RainFeature } from './water/rain';
 import { SpongeFeature } from './water/sponge';
 import { toLine, watersOf, type Waters } from './waterGeo';
@@ -187,17 +188,17 @@ export const rnd = (i: number) => {
  * isleAct, job, target, solids, ambient, drawFlat, drawThings, debugJob, ...) and always calls `super`.
  */
 export class WaterBase extends IsleEngine {
-  protected wd: WaterDef;
-  protected waters: Waters;
+  wd: WaterDef;
+  waters: Waters;
   wt: WaterText;
   protected riverPath = new Path2D();
   protected dikePath = new Path2D();
   /** The dike as raised ground: what stands on it stands higher (rise.ts). */
-  protected dikeRidge!: Ridge;
+  dikeRidge!: Ridge;
   protected ditchPath = new Path2D();
   protected canalPath = new Path2D();
   /** The dike canal, where job 1 is: how far south it lies, from where to where, and half its width. */
-  protected canal: { y: number; x0: number; x1: number; half: number };
+  canal: { y: number; x0: number; x1: number; half: number };
   /** All the waterways the punt goes on (the dike canal first). */
   private reaches: Reach[] = [];
   protected sv: WaterSave;
@@ -232,7 +233,7 @@ export class WaterBase extends IsleEngine {
   /** Where everything is now; `null` until the first weather is known, so nothing has to rise from empty. */
   protected lv: Levels | null = null;
   /** How full each low place is (0-1), in the order of the island's basins. */
-  protected fill: number[];
+  fill: number[];
   rings: Ring[] = [];
   /** The puddle the player wades through (its place in the basins), and which ones were explained already. */
   protected wading = -1;
@@ -244,6 +245,8 @@ export class WaterBase extends IsleEngine {
   readonly sponge: SpongeFeature;
   /** Job 4, rain barrels and a green roof (water/rain.ts). */
   readonly rain: RainFeature;
+  /** Job 5, the dike: weak spots, sheep and the low stretch (water/dike.ts). */
+  readonly dike: DikeFeature;
 
   constructor(
     canvas: HTMLCanvasElement, t: Strings, style: Style, onHud: (hud: Hud) => void, onPlace: (place: Place, animal?: string) => void,
@@ -307,6 +310,7 @@ export class WaterBase extends IsleEngine {
     }
     this.sponge = this.feature(new SpongeFeature(this));
     this.rain = this.feature(new RainFeature(this));
+    this.dike = this.feature(new DikeFeature(this));
   }
 
   private feature<F extends WaterFeature>(f: F): F {
@@ -1358,10 +1362,17 @@ export class WaterBase extends IsleEngine {
   }
 
   /** How high the dike is at `x`: all the same, running out at its two ends. (The dike job has a low stretch.) */
-  protected dikeHeight(x: number): number {
+  dikeHeight(x: number): number {
     const line = this.waters.dike;
     const e = Math.min(1, Math.max(0, Math.min(x - line[0][0], line[line.length - 1][0] - x) / 110));
-    return DIKE_RISE * e * e * (3 - 2 * e);
+    let h = DIKE_RISE * e * e * (3 - 2 * e);
+    for (const f of this.features ?? []) if (f.dikeHeight) h = f.dikeHeight(x, h);
+    return h;
+  }
+
+  protected override talk(id: string, a: Inter) {
+    for (const f of this.features) if (f.talk?.(id, a)) return;
+    super.talk(id, a);
   }
 
   protected override drawFlat(inView: (x: number, y: number, pad?: number) => boolean, pulse: number) {

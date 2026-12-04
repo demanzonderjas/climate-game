@@ -689,7 +689,7 @@ export class Engine {
 
   s: Save;
   p: Pose & { x: number; y: number };
-  protected shown = 0; // the island's health as it is drawn (eases towards the real value)
+  shown = 0; // the island's health as it is drawn (eases towards the real value)
   protected keys = new Set<string>();
   protected joy: { id: number; ox: number; oy: number; x: number; y: number; t0: number; moved: boolean } | null = null;
   /** While holding down to walk: the way around what stands in front (see `steer`); an empty `path` means just push on. */
@@ -703,10 +703,10 @@ export class Engine {
   protected hover: Inter | null = null; // the thing under the mouse that a click would use
   protected hoverWalk = false; // the mouse is over ground a click would walk to
   protected want: string | null = null; // the thing that was clicked: use it on arrival (see keyOf)
-  protected paused = false;
+  paused = false;
   dialog: { who: Speaker; lines: string[]; i: number; then?: () => void; chat?: boolean } | null = null;
   toast: { text: string; until: number; good: boolean } | null = null;
-  protected finished = false;
+  finished = false;
   protected near: Inter | null = null;
   /** How long the player has been standing still (walking into something counts as standing). */
   protected restFor = 0;
@@ -774,7 +774,7 @@ export class Engine {
   /** Puffs of cloud where somebody just vanished (engine time they started). */
   protected poofs: { x: number; y: number; t0: number }[] = [];
   protected landed: (() => void) | null = null; // what to do once the player stands on the pier
-  protected appeared = new Map<string, number>(); // flower/animal -> moment it showed up
+  appeared = new Map<string, number>(); // flower/animal -> moment it showed up
   protected saveTimer = 0;
   protected hudJson = '';
   /** The weather now, the one it is fading in from, when it changed, and seconds until it changes again. */
@@ -1982,7 +1982,7 @@ export class Engine {
     this.say('bo', lines, allDone ? () => (this.finished = true) : undefined);
   }
 
-  protected say(who: Speaker, lines: readonly string[], then?: () => void) {
+  say(who: Speaker, lines: readonly string[], then?: () => void) {
     // Everyone on the island knows the player's name.
     this.dialog = { who, lines: lines.map((line) => fmt(line, { name: this.name })), i: 0, then };
     this.babble(who);
@@ -2568,7 +2568,7 @@ export class Engine {
   }
 
   /** True while something thrown at this bin, planting place or windmill is still in the air. */
-  protected landing(key: string): boolean {
+  landing(key: string): boolean {
     return (this.arrive.get(key) ?? 0) > this.time;
   }
 
@@ -2595,7 +2595,7 @@ export class Engine {
   }
 
   /** The call of an animal (by its picture) somewhere on the island. False when that animal has no call. */
-  protected call(art: string, x: number, y: number, reach = 600, opt: Opt = {}): boolean {
+  call(art: string, x: number, y: number, reach = 600, opt: Opt = {}): boolean {
     const vol = this.hears(x, y, reach) * (opt.vol ?? 1);
     return vol < 0.02 ? true : voice(art, { ...opt, vol, pan: Math.max(-0.8, Math.min(0.8, (x - this.p.x) / 500)) });
   }
@@ -3991,7 +3991,7 @@ export class Engine {
   }
 
   /** How much higher than the plain grass the ground stands at (x, y): what stands there is drawn this much higher. */
-  protected groundLift(x: number, y: number): number {
+  groundLift(x: number, y: number): number {
     const rises = this.rises();
     let up = rises.length ? liftAt(rises, x, y) : 0;
     for (const r of this.ridges()) up = Math.max(up, ridgeLift(r, x, y));

@@ -123,7 +123,7 @@ export function installBot(engine: () => Engine | null, closePanel: () => void =
     'sponge.plan': (g) => g.sponge.planDone(true),
     'sponge.flowers': (g) => g.sponge.flowersDone(true),
     'rain.gutter': (g) => g.rain.gutterDone(true),
-    'dike.build': (g) => g.dikeBuildDone(true),
+    'dike.build': (g) => g.dike.buildDone(true),
     'river.table': (g) => g.riverTableDone(true),
     'dune.wind': (g) => g.duneWindDone(true),
     'dune.tide': (g) => g.duneTideDone(true),

@@ -49,6 +49,10 @@ export interface WaterFeature {
   carrySound?(item: Carry): SoundName | undefined;
   /** What an action of this feature's picks up (a sum may come first), null: nothing; undefined: not its own. */
   pickupArt?(a: Inter): string | null | undefined;
+  /** Talking to somebody; true when this feature had something to say. */
+  talk?(id: string, a: Inter): boolean;
+  /** How high the dike is at `x`, given how high it would be (`full`): the dike job changes one stretch. */
+  dikeHeight?(x: number, full: number): number;
 }
 
 /**
@@ -62,4 +66,6 @@ export type WaterKit = Pick<
   | 'openScreen' | 'p' | 'part' | 'pickUp' | 'poked' | 'pop' | 'punting' | 'reachedTask' | 'resetPart' | 'rings' | 's'
   | 'save' | 'score' | 'setWeather' | 'solidsOf' | 'sprite' | 'task' | 'time' | 'toast' | 'wob' | 'wt' | 'wx' | 'act'
   | 'flights' | 'g' | 'hands' | 'hopAt' | 'anim' | 'catching' | 'drawTick' | 'putDown' | 'sparks' | 'stream' | 'wxWait'
+  | 'appeared' | 'call' | 'canal' | 'carried' | 'deed' | 'dikeRidge' | 'fill' | 'finished' | 'groundLift' | 'landing' | 'paused'
+  | 'say' | 'shown' | 'waters' | 'wd' | 'dikeHeight'
 >;

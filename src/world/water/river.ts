@@ -4,8 +4,7 @@ import { ellipse, INK } from '../draw';
 import type { Circle, Inter, Offer } from '../engine';
 import type { P } from '../geo';
 import type { IsleEngine } from '../isle';
-import { clamp, ease, mix, rnd } from '../waterland';
-import { DikeEngine } from './dike';
+import { clamp, ease, mix, rnd, WaterBase } from '../waterland';
 import {
   RIVER_ART, RIVER_CHANNEL_HALF, RIVER_COURSE, RIVER_GATE, RIVER_GATE_H, RIVER_GATE_U, RIVER_MOUND, RIVER_MOUND_SPOTS, RIVER_SHEEP, RIVER_SHEEP_H,
   RIVER_SPADE, RIVER_SPADE_H, RIVER_STRETCHES, RIVER_TABLE, RIVER_TABLE_H, RIVER_THINGS,
@@ -60,7 +59,7 @@ const RIVER_GATE_T = 0.9;
 
 type RiverSheep = { x: number; y: number; flip: boolean; moving: boolean; step: number; nibble: number };
 
-export class RiverEngine extends DikeEngine {
+export class RiverEngine extends WaterBase {
   protected riverText: RiverText;
   private riverSv: RiverSave;
   /** The sheep in the floodplain, and the trail you walked while they follow you (null: they are not following). */
@@ -80,7 +79,7 @@ export class RiverEngine extends DikeEngine {
   private riverTold = new Set<string>();
   private riverBaaAt = 0;
 
-  constructor(...args: ConstructorParameters<typeof DikeEngine>) {
+  constructor(...args: ConstructorParameters<typeof WaterBase>) {
     super(...args);
     this.riverText = this.wt.parts.river;
     this.load(RIVER_ART);

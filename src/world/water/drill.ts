@@ -120,7 +120,7 @@ export class DrillEngine extends DroughtEngine {
     const H = this.drillText.helped;
     const said = [
       this.riverChannelDug() && H.channel,
-      this.dikeRaised() && H.dike,
+      this.dike.raised() && H.dike,
       ([0, 1, 2].some((i) => this.sponge.gardenDone(i)) || this.sponge.wadiDug()) && H.gardens,
       (this.rain.stored() > 0 || this.rain.roofGreen()) && H.barrels,
       this.guard('dune') >= 1 && H.dunes,

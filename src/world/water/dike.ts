@@ -3,16 +3,15 @@ import { play } from '../../lib/sound';
 import { ellipse, INK } from '../draw';
 import { dist, type Circle, type Inter, type Offer } from '../engine';
 import type { P } from '../geo';
-import type { IsleEngine } from '../isle';
-import { clamp, mix, rnd, WaterBase } from '../waterland';
+import { clamp, mix, rnd } from '../waterland';
+import type { Add, InView, JobCard, SeeThrough, Target, WaterFeature, WaterKit } from './feature';
 import { DIKE_ART, DIKE_CLAY, DIKE_FLOCK, DIKE_GRAZE, DIKE_LOW, DIKE_MEADOW, DIKE_MEADOW_NEAR, DIKE_PEN, DIKE_SPOTS, type DikeKind } from './dikeMap';
 import type { DikeText } from './dikeText';
 
 // Job 5: look after the dike: five weak spots, the sheep, building the dike in cross-section. See docs/waterland-plan.md.
 //
-// A layer of Waterland's engine: it extends the layer before it and overrides the hooks it needs, always
-// calling `super`. Everything it adds is named after its task (members `dike...`, ops 'dike.x', save
-// part 'dike'), so the layers never clash.
+// A feature of Waterland's engine (feature.ts): it keeps its own state and its part of the save ('dike'),
+// its ops are 'dike.x', and it reaches the game through its kit `k`. The engine has it as `dike`.
 //
 // What you do, in order:
 //   1. Jet gives you her list. On the dike are five weak spots (a mole hill, a crack, a wet patch, a bare patch,
@@ -55,68 +54,66 @@ const BUILT = 1.1;
 /** Over how far the dike runs down to the low stretch at each end. */
 const LOW_RAMP = 40;
 
-export class DikeEngine extends WaterBase {
-  protected dikeText: DikeText;
-  private dikeSv: DikeSave;
-  private dikeFlock: DikeSheep[] = [];
+export class DikeFeature implements WaterFeature {
+  protected text: DikeText;
+  private sv: DikeSave;
+  private flock: DikeSheep[] = [];
   /** The flock: in its pen, walking behind you, or waiting where it lost you. */
-  private dikeHerd: 'pen' | 'follow' | 'wait' = 'pen';
+  private herd: 'pen' | 'follow' | 'wait' = 'pen';
   /** Where you walked since you let the flock out (the newest place last): the sheep follow this line. */
-  private dikeTrail: P[] = [];
+  private trail: P[] = [];
   /** When the gate of the pen was opened. */
-  private dikeGateAt = -9;
+  private gateAt = -9;
   /** The weak spot Jet pointed out (the arrow shows it until you find it), or -1. */
-  private dikeTip = -1;
+  private tip = -1;
   /** When the low stretch was built up (it pops up), and whether the test storm is still to be looked at. */
-  private dikeRaisedAt = -9;
-  private dikeWatch = false;
-  private dikeToldClay = false;
-  private dikeToldLow = false;
-  private dikeFence: Circle[] = [];
-  private dikeGate: Circle[] = [];
+  private raisedAt = -9;
+  private watch = false;
+  private toldClay = false;
+  private toldLow = false;
+  private fence: Circle[] = [];
+  private gate: Circle[] = [];
   /** The island's low place behind the low stretch (its place in the basins). */
-  private dikeBasin: number;
+  private basin: number;
 
-  constructor(...args: ConstructorParameters<typeof WaterBase>) {
-    super(...args);
-    this.dikeText = this.wt.parts.dike;
-    this.load(DIKE_ART);
-    this.dikeSv = this.part('dike', freshSave());
-    this.dikeBasin = this.wd.basins.findIndex((b) => b.fix === 'dike');
+  constructor(private readonly k: WaterKit) {
+    this.text = this.k.wt.parts.dike;
+    this.k.load(DIKE_ART);
+    this.sv = this.k.part('dike', freshSave());
+    this.basin = this.k.wd.basins.findIndex((b) => b.fix === 'dike');
     // The fence around the pen, as a row of small circles; the gate's are apart (they go when it opens).
     const pen = DIKE_PEN;
     const post = (x: number, y: number): Circle => ({ x, y, r: 7 });
-    for (let x = pen.x; x <= pen.x + pen.w; x += FENCE_STEP) this.dikeFence.push(post(x, pen.y), post(x, pen.y + pen.h));
+    for (let x = pen.x; x <= pen.x + pen.w; x += FENCE_STEP) this.fence.push(post(x, pen.y), post(x, pen.y + pen.h));
     for (let y = pen.y; y <= pen.y + pen.h; y += FENCE_STEP) {
-      this.dikeFence.push(post(pen.x, y));
-      (y > pen.gate && y < pen.gate + pen.gateH ? this.dikeGate : this.dikeFence).push(post(pen.x + pen.w, y));
+      this.fence.push(post(pen.x, y));
+      (y > pen.gate && y < pen.gate + pen.gateH ? this.gate : this.fence).push(post(pen.x + pen.w, y));
     }
-    this.dikeFlockHome();
+    this.flockHome();
   }
 
   // ---------- for the other layers ----------
 
   /** The low stretch of the dike has been built up (the storm drill asks). */
-  dikeRaised(): boolean {
-    return this.dikeSv.built;
+  raised(): boolean {
+    return this.sv.built;
   }
 
   // ---------- helpers ----------
 
   /** The low stretch lies lower than the rest of the dike, until it is built up (then it pops up, a little higher than the rest). */
-  protected override dikeHeight(x: number): number {
-    const full = super.dikeHeight(x);
+  dikeHeight(x: number, full: number): number {
     const { x0, x1 } = DIKE_LOW;
     const e = Math.min(1, Math.max(0, Math.min(x - (x0 - LOW_RAMP), x1 + LOW_RAMP - x) / LOW_RAMP));
-    if (!e || !this.dikeSv) return full;
+    if (!e) return full;
     const k = e * e * (3 - 2 * e);
-    const now = this.dikeSv.built ? LOW + (BUILT - LOW) * this.pop(this.dikeRaisedAt, 1.4) : LOW;
+    const now = this.sv.built ? LOW + (BUILT - LOW) * this.k.pop(this.raisedAt, 1.4) : LOW;
     return full * (1 + (now - 1) * k);
   }
 
   /** How far south the crest of the dike lies at `x`. */
-  private dikeCrest(x: number): number {
-    const line = this.waters.dike;
+  private crest(x: number): number {
+    const line = this.k.waters.dike;
     for (let i = 1; i < line.length; i++) {
       const [ax, ay] = line[i - 1];
       const [bx, by] = line[i];
@@ -126,46 +123,46 @@ export class DikeEngine extends WaterBase {
   }
 
   /** The sheep stand where they belong: on the dike once they were brought there, else in the pen. */
-  private dikeFlockHome() {
-    const on = this.dikeSv.sheep;
-    this.dikeHerd = 'pen';
-    this.dikeTrail = [];
-    this.dikeFlock = DIKE_FLOCK.map(([px, py], i): DikeSheep => {
+  private flockHome() {
+    const on = this.sv.sheep;
+    this.herd = 'pen';
+    this.trail = [];
+    this.flock = DIKE_FLOCK.map(([px, py], i): DikeSheep => {
       const home = DIKE_GRAZE[i % DIKE_GRAZE.length];
       const [x, y] = on ? home : [px, py];
       return { x, y, flip: i % 2 === 0, moving: false, route: [], home, tx: x, ty: y, wait: 1 + rnd(i + 3) * 4, phase: rnd(i) * 6 };
     });
   }
 
-  private dikeLeft(): number {
-    return this.dikeSv.fixed.filter((n) => !n).length;
+  private left(): number {
+    return this.sv.fixed.filter((n) => !n).length;
   }
 
   /** You hold a lump of clay. */
-  private dikeHolds(): boolean {
-    const c = this.carried();
+  private holds(): boolean {
+    const c = this.k.carried();
     return c?.kind === 'dike' && c.id === 'clay';
   }
 
   /** The clay that is left when the last spot is closed (in your hands, or put down somewhere) goes back to the heap. */
-  private dikeTidy() {
-    const s = this.s;
+  private tidy() {
+    const s = this.k.s;
     const mine = (c: { kind: string; tag?: string } | null | undefined) => c?.kind === 'thing' && !!c.tag?.startsWith('dike:');
     if (mine(s.carry)) s.carry = null;
-    if (s.dropped) s.dropped = s.dropped.filter((d) => !(d.isle === this.isleIndex && mine(d.carry)));
+    if (s.dropped) s.dropped = s.dropped.filter((d) => !(d.isle === this.k.isleIndex && mine(d.carry)));
   }
 
   /** The gate of the pen: 0 shut, 1 open. */
-  private dikeGateOpen(): number {
-    if (this.dikeSv.sheep || this.dikeHerd !== 'pen') return clamp((this.time - this.dikeGateAt) / GATE_T);
+  private gateOpen(): number {
+    if (this.sv.sheep || this.herd !== 'pen') return clamp((this.k.time - this.gateAt) / GATE_T);
     return 0;
   }
 
   /** The place `far` back along the line you walked, counted from where you are now; and which stretch of the line that is on. */
-  private dikeBack(far: number): { at: P; i: number } {
-    const trail = this.dikeTrail;
+  private back(far: number): { at: P; i: number } {
+    const trail = this.trail;
     let left = far;
-    let [x, y]: P = [this.p.x, this.p.y];
+    let [x, y]: P = [this.k.p.x, this.k.p.y];
     for (let i = trail.length - 1; i >= 0; i--) {
       const [tx, ty] = trail[i];
       const d = dist(x, y, tx, ty);
@@ -179,205 +176,211 @@ export class DikeEngine extends WaterBase {
 
   // ---------- what you can do ----------
 
-  protected override offers(offer: Offer) {
-    super.offers(offer);
-    if (!this.reachedTask('dike')) return;
-    const L = this.dikeText.labels;
-    const sv = this.dikeSv;
-    const on = this.task() === 'dike';
+  offers(offer: Offer) {
+    if (!this.k.reachedTask('dike')) return;
+    const L = this.text.labels;
+    const sv = this.sv;
+    const on = this.k.task() === 'dike';
     const low = DIKE_LOW.at;
     const zone = { x: low[0], y: low[1], rx: (DIKE_LOW.x1 - DIKE_LOW.x0) / 2, ry: 22 };
     if (on) {
-      const clay = this.dikeHolds();
+      const clay = this.holds();
       // The weak spots: look at one to find it, then close it with clay.
       DIKE_SPOTS.forEach((s, i) => {
-        if (sv.fixed[i] || this.landing(`dike-spot-${i}`)) return;
+        if (sv.fixed[i] || this.k.landing(`dike-spot-${i}`)) return;
         const [x, y] = s.at;
         const tall = s.kind === 'mole' ? MOLE_H : 22;
-        if (sv.found[i] && clay) this.offerIsle(offer, x, y, 64, 'dike.fill', L.fill, 'kleikluit', tall, { i });
-        else this.offerIsle(offer, x, y, 64, 'dike.look', L.look, 'dijklijst', tall, { i });
+        if (sv.found[i] && clay) this.k.offerIsle(offer, x, y, 64, 'dike.fill', L.fill, 'kleikluit', tall, { i });
+        else this.k.offerIsle(offer, x, y, 64, 'dike.look', L.look, 'dijklijst', tall, { i });
       });
-      if (!clay && this.dikeLeft()) this.offerIsle(offer, DIKE_CLAY[0], DIKE_CLAY[1], 64, 'dike.clay', L.clay, 'kleikluit', CLAY_H);
+      if (!clay && this.left()) this.k.offerIsle(offer, DIKE_CLAY[0], DIKE_CLAY[1], 64, 'dike.clay', L.clay, 'kleikluit', CLAY_H);
       // The sheep: let them out of the pen; call them when they lost you.
       if (!sv.sheep) {
         const pen = DIKE_PEN;
-        if (this.dikeHerd === 'pen') this.offerIsle(offer, pen.x + pen.w + 14, pen.gate + pen.gateH / 2 + 6, 70, 'dike.gate', L.gate, 'schaap', 44);
+        if (this.herd === 'pen') this.k.offerIsle(offer, pen.x + pen.w + 14, pen.gate + pen.gateH / 2 + 6, 70, 'dike.gate', L.gate, 'schaap', 44);
         // Any of them: they all come when you call.
-        if (this.dikeHerd === 'wait') this.dikeFlock.forEach((s, i) => this.offerIsle(offer, s.x, s.y, 80, 'dike.call', L.call, 'schaap', SHEEP_H + 6, { i }));
+        if (this.herd === 'wait') this.flock.forEach((s, i) => this.k.offerIsle(offer, s.x, s.y, 80, 'dike.call', L.call, 'schaap', SHEEP_H + 6, { i }));
       }
-      if (!sv.built) this.offerIsle(offer, low[0], low[1], 70, 'dike.build', L.build, 'shovel', 34, { zone });
+      if (!sv.built) this.k.offerIsle(offer, low[0], low[1], 70, 'dike.build', L.build, 'shovel', 34, { zone });
     }
     // Built: the screen can be played again, for fun.
-    if (sv.built) this.offerIsle(offer, low[0], low[1], 60, 'dike.build', L.again, 'shovel', 34);
+    if (sv.built) this.k.offerIsle(offer, low[0], low[1], 60, 'dike.build', L.again, 'shovel', 34);
   }
 
   /** A clod of clay from the pile gets a sum first now and then (see Engine.sumGate). */
-  protected override pickupArt(a: Inter): string | null {
-    if (a.isle?.op !== 'dike.clay') return super.pickupArt(a);
-    const sv = this.dikeSv;
-    return !this.s.carry && sv.list && sv.found.some((n, i) => n && !sv.fixed[i]) ? 'kleikluit' : null;
+  pickupArt(a: Inter): string | null | undefined {
+    if (a.isle?.op !== 'dike.clay') return undefined;
+    const sv = this.sv;
+    return !this.k.s.carry && sv.list && sv.found.some((n, i) => n && !sv.fixed[i]) ? 'kleikluit' : null;
   }
 
-  protected override isleAct(a: Inter) {
+  act(a: Inter): boolean {
+    if (!a.isle!.op.startsWith('dike.')) return false;
+    this.doAct(a);
+    return true;
+  }
+
+  private doAct(a: Inter) {
     const act = a.isle!;
-    if (!act.op.startsWith('dike.')) return super.isleAct(a);
-    const sv = this.dikeSv;
-    const H = this.dikeText.hints;
-    const j = this.jobOf('dike');
+    const sv = this.sv;
+    const H = this.text.hints;
+    const j = this.k.jobOf('dike');
     switch (act.op) {
       case 'dike.look': {
         const i = act.i!;
         const spot = DIKE_SPOTS[i];
         const [x, y] = spot.at;
-        this.face(x, y);
-        this.poked.set(`dike-spot-${i}`, { t0: this.time, how: 'bounce' });
-        if (!sv.list) return this.hint(H.askJet);
-        if (sv.found[i]) return this.hint(H.needClay);
+        this.k.face(x, y);
+        this.k.poked.set(`dike-spot-${i}`, { t0: this.k.time, how: 'bounce' });
+        if (!sv.list) return this.k.hint(H.askJet);
+        if (sv.found[i]) return this.k.hint(H.needClay);
         // Found: it goes onto the list.
         sv.found[i] = 1;
-        if (this.dikeTip === i) this.dikeTip = -1;
+        if (this.tip === i) this.tip = -1;
         play('write');
         play('good', { at: 0.2 });
-        this.burst(x, y - 12, 8, '#ffd23f');
-        this.hopAt = this.time;
+        this.k.burst(x, y - 12, 8, '#ffd23f');
+        this.k.hopAt = this.k.time;
         // The first time: what to do about it.
-        this.note(sv.found.filter(Boolean).length === 1 ? `${this.dikeText.found[spot.kind]} ${H.getClay}` : this.dikeText.found[spot.kind]);
-        this.save();
+        this.k.note(sv.found.filter(Boolean).length === 1 ? `${this.text.found[spot.kind]} ${H.getClay}` : this.text.found[spot.kind]);
+        this.k.save();
         return;
       }
       case 'dike.clay': {
         const [x, y] = DIKE_CLAY;
-        this.face(x, y);
-        if (this.s.carry) return this.hint(this.handsFull());
-        if (!sv.list) return this.hint(H.askJet);
+        this.k.face(x, y);
+        if (this.k.s.carry) return this.k.hint(this.k.handsFull());
+        if (!sv.list) return this.k.hint(H.askJet);
         // Clay is for a spot you found: looking comes first.
-        if (!sv.found.some((n, i) => n && !sv.fixed[i])) return this.hint(H.noSpot);
-        this.poked.set('dike-clay', { t0: this.time, how: 'shake' });
-        this.pickUp({ kind: 'thing', art: 'kleikluit', tag: `dike:${j}:clay` }, x, y - CLAY_H * 0.5);
-        if (!this.dikeToldClay) this.note(H.gotClay);
-        this.dikeToldClay = true;
+        if (!sv.found.some((n, i) => n && !sv.fixed[i])) return this.k.hint(H.noSpot);
+        this.k.poked.set('dike-clay', { t0: this.k.time, how: 'shake' });
+        this.k.pickUp({ kind: 'thing', art: 'kleikluit', tag: `dike:${j}:clay` }, x, y - CLAY_H * 0.5);
+        if (!this.toldClay) this.k.note(H.gotClay);
+        this.toldClay = true;
         return;
       }
       case 'dike.fill': {
         const i = act.i!;
         const [x, y] = DIKE_SPOTS[i].at;
-        if (!this.dikeHolds() || sv.fixed[i]) return;
-        this.face(x, y);
-        this.putDown(`dike-spot-${i}`, x, y - 8, () => {
+        if (!this.holds() || sv.fixed[i]) return;
+        this.k.face(x, y);
+        this.k.putDown(`dike-spot-${i}`, x, y - 8, () => {
           sv.fixed[i] = 1;
-          this.appeared.set(`dike-spot-${i}`, this.time);
+          this.k.appeared.set(`dike-spot-${i}`, this.k.time);
           // Pressed in and stamped down.
           play('squish');
           play('thump', { at: 0.18, vol: 0.7 });
           play('thump', { at: 0.4, vol: 0.7 });
-          this.burst(x, y - 6, 10, '#9c9284');
-          const left = this.dikeLeft();
-          if (!left) this.dikeTidy();
-          this.note(left ? fmt(H.fixed, { n: left }) : H.allFixed);
-          if (!this.score('dike', x, y - 30)) this.save();
+          this.k.burst(x, y - 6, 10, '#9c9284');
+          const left = this.left();
+          if (!left) this.tidy();
+          this.k.note(left ? fmt(H.fixed, { n: left }) : H.allFixed);
+          if (!this.k.score('dike', x, y - 30)) this.k.save();
         });
         return;
       }
       case 'dike.gate': {
         const pen = DIKE_PEN;
-        this.face(pen.x + pen.w, pen.gate + pen.gateH / 2);
-        if (this.dikeLeft()) return this.hint(H.sheepLater);
-        if (this.s.carry) return this.hint(this.handsFull());
-        this.dikeHerd = 'follow';
-        this.dikeGateAt = this.time;
+        this.k.face(pen.x + pen.w, pen.gate + pen.gateH / 2);
+        if (this.left()) return this.k.hint(H.sheepLater);
+        if (this.k.s.carry) return this.k.hint(this.k.handsFull());
+        this.herd = 'follow';
+        this.gateAt = this.k.time;
         // They come out through the gate, one behind the other, and then along the way you walk.
-        this.dikeTrail = [[pen.x + pen.w * 0.5, pen.gate + pen.gateH / 2], [pen.x + pen.w + 4, pen.gate + pen.gateH / 2], [this.p.x, this.p.y]];
+        this.trail = [[pen.x + pen.w * 0.5, pen.gate + pen.gateH / 2], [pen.x + pen.w + 4, pen.gate + pen.gateH / 2], [this.k.p.x, this.k.p.y]];
         play('creak', { dur: GATE_T });
-        this.call('schaap', pen.x + pen.w / 2, pen.y + pen.h / 2, 900, { at: 0.3 });
-        this.hopAt = this.time;
-        this.note(H.follow);
+        this.k.call('schaap', pen.x + pen.w / 2, pen.y + pen.h / 2, 900, { at: 0.3 });
+        this.k.hopAt = this.k.time;
+        this.k.note(H.follow);
         return;
       }
       case 'dike.call': {
-        const first = this.dikeFlock[0];
-        const s = this.dikeFlock[act.i ?? 0] ?? first;
-        this.face(s.x, s.y);
-        this.dikeHerd = 'follow';
-        this.dikeTrail = [[first.x, first.y], [this.p.x, this.p.y]];
-        this.call('schaap', first.x, first.y, 900);
-        this.hopAt = this.time;
-        this.note(H.follow);
+        const first = this.flock[0];
+        const s = this.flock[act.i ?? 0] ?? first;
+        this.k.face(s.x, s.y);
+        this.herd = 'follow';
+        this.trail = [[first.x, first.y], [this.k.p.x, this.k.p.y]];
+        this.k.call('schaap', first.x, first.y, 900);
+        this.k.hopAt = this.k.time;
+        this.k.note(H.follow);
         return;
       }
       case 'dike.build': {
         const [x, y] = DIKE_LOW.at;
-        this.face(x, y);
-        if (!sv.built && (this.dikeLeft() || !sv.sheep)) return this.hint(H.buildLater);
-        if (this.s.carry) return this.hint(this.handsFull());
-        return this.openScreen('dike.build');
+        this.k.face(x, y);
+        if (!sv.built && (this.left() || !sv.sheep)) return this.k.hint(H.buildLater);
+        if (this.k.s.carry) return this.k.hint(this.k.handsFull());
+        return this.k.openScreen('dike.build');
       }
     }
   }
 
   /** Jet hands you her list; later she points out a weak spot you have not found yet. */
-  protected override talk(id: string, a: Inter) {
-    const sv = this.dikeSv;
-    if (id !== 'jet' || this.task() !== 'dike') return super.talk(id, a);
-    const H = this.dikeText.hints;
+  talk(id: string, a: Inter): boolean {
+    const sv = this.sv;
+    if (id !== 'jet' || this.k.task() !== 'dike') return false;
+    const H = this.text.hints;
     if (!sv.list) {
-      this.deed('talk');
-      return this.say('jet', this.dikeText.give, () => {
+      this.k.deed('talk');
+      this.k.say('jet', this.text.give, () => {
         sv.list = true;
         play('good');
         play('page', { at: 0.3 });
-        this.burst(a.x, a.y - 60, 12, '#ffd23f');
-        this.flights.push({ t0: this.time, dur: 0.45, from: { x: a.x, y: a.y - 34 }, to: () => this.hands(), item: { kind: 'tool', art: 'dijklijst' } });
-        this.catching = this.time + 0.45;
-        this.hopAt = this.time;
-        this.note(H.gotList);
-        this.save();
+        this.k.burst(a.x, a.y - 60, 12, '#ffd23f');
+        this.k.flights.push({ t0: this.k.time, dur: 0.45, from: { x: a.x, y: a.y - 34 }, to: () => this.k.hands(), item: { kind: 'tool', art: 'dijklijst' } });
+        this.k.catching = this.k.time + 0.45;
+        this.k.hopAt = this.k.time;
+        this.k.note(H.gotList);
+        this.k.save();
       });
+      return true;
     }
     // Still searching: she saw one. The arrow shows it.
     const open = DIKE_SPOTS.map((s, i) => ({ x: s.at[0], y: s.at[1], i })).filter((s) => !sv.found[s.i]);
     // One is found and still open: she says what it needs.
     if (sv.found.some((n, i) => n && !sv.fixed[i])) {
-      this.deed('talk');
-      return this.say('jet', [this.dikeHolds() ? H.gotClay : H.getClay]);
+      this.k.deed('talk');
+      this.k.say('jet', [this.holds() ? H.gotClay : H.getClay]);
+      return true;
     }
     if (open.length) {
-      const near = this.nearest(open)!;
-      this.dikeTip = near.i;
-      this.deed('talk');
-      return this.say('jet', [near.x < this.p.x ? H.tipWest : H.tipEast]);
+      const near = this.k.nearest(open)!;
+      this.tip = near.i;
+      this.k.deed('talk');
+      this.k.say('jet', [near.x < this.k.p.x ? H.tipWest : H.tipEast]);
+      return true;
     }
-    super.talk(id, a);
+    return false;
   }
 
   // ---------- the build screen ----------
 
-  dikeBuildSpec(): DikeBuildSpec {
-    return { again: this.dikeSv.built };
+  buildSpec(): DikeBuildSpec {
+    return { again: this.sv.built };
   }
 
   /** The build screen closed: `ok` when your dike held against the wave. */
-  dikeBuildDone(ok: boolean) {
-    const sv = this.dikeSv;
+  buildDone(ok: boolean) {
+    const sv = this.sv;
     const [x, y] = DIKE_LOW.at;
     if (!ok || sv.built) return;
     sv.built = true;
-    this.dikeRaisedAt = this.time;
+    this.raisedAt = this.k.time;
     play('thud');
-    this.burst(x, y - 14, 14, '#7fd45c');
-    this.note(this.dikeText.hints.raised);
-    if (!this.score('dike', x, y - 40)) this.save();
+    this.k.burst(x, y - 14, 14, '#7fd45c');
+    this.k.note(this.text.hints.raised);
+    if (!this.k.score('dike', x, y - 40)) this.k.save();
   }
 
   // ---------- the job card and the arrow ----------
 
-  protected override job(): ReturnType<IsleEngine['job']> {
-    const base = super.job();
-    if (this.task() !== 'dike' || this.s.carry?.kind === 'seed') return base;
-    const T = this.dikeText;
+  job(base: JobCard): JobCard | undefined {
+    if (this.k.task() !== 'dike' || this.k.s.carry?.kind === 'seed') return undefined;
+    const T = this.text;
     const text = T.job.steps;
-    const sv = this.dikeSv;
+    const sv = this.sv;
     if (!sv.list) return { ...base, steps: [{ text: text[0], done: false }] };
-    const left = this.dikeLeft();
+    const left = this.left();
     if (left) {
       // Jet's list: every kind of weak spot, ticked when it is closed.
       const n = DIKE_SPOTS.length - left;
@@ -392,31 +395,31 @@ export class DikeEngine extends WaterBase {
     return { ...base, steps: [{ text: text[2], done: sv.sheep }, { text: text[3], done: sv.built }] };
   }
 
-  protected override target(): { x: number; y: number; h: number; wide?: boolean } | null {
-    if (this.task() !== 'dike' || this.s.carry?.kind === 'seed') return super.target();
-    const sv = this.dikeSv;
+  target(): Target | null | undefined {
+    if (this.k.task() !== 'dike' || this.k.s.carry?.kind === 'seed') return undefined;
+    const sv = this.sv;
     if (!sv.list) {
-      const jet = this.def.npcs.find((n) => n.id === 'jet');
+      const jet = this.k.def.npcs.find((n) => n.id === 'jet');
       return jet ? { x: jet.x, y: jet.y, h: 84 } : null;
     }
-    if (this.dikeLeft()) {
+    if (this.left()) {
       const open = DIKE_SPOTS.map((s, i) => ({ x: s.at[0], y: s.at[1], i })).filter((s) => sv.found[s.i] && !sv.fixed[s.i]);
       // With clay in your hands: to the spot it is for. A spot you found and no clay: to the heap.
-      if (this.dikeHolds()) {
-        const to = this.nearest(open);
+      if (this.holds()) {
+        const to = this.k.nearest(open);
         return to && { x: to.x, y: to.y, h: 40 };
       }
       if (open.length) return { x: DIKE_CLAY[0], y: DIKE_CLAY[1], h: CLAY_H };
       // Jet pointed one out.
-      if (this.dikeTip >= 0 && !sv.found[this.dikeTip]) return { x: DIKE_SPOTS[this.dikeTip].at[0], y: DIKE_SPOTS[this.dikeTip].at[1], h: 40 };
+      if (this.tip >= 0 && !sv.found[this.tip]) return { x: DIKE_SPOTS[this.tip].at[0], y: DIKE_SPOTS[this.tip].at[1], h: 40 };
       // Nothing found yet and not on the dike: the arrow only shows the way up. On the dike you look for yourself.
-      if (!sv.found.some(Boolean) && this.p.y < this.canal.y + this.canal.half) return { x: DIKE_CLAY[0] - 54, y: this.dikeCrest(DIKE_CLAY[0] - 54), h: 40 };
+      if (!sv.found.some(Boolean) && this.k.p.y < this.k.canal.y + this.k.canal.half) return { x: DIKE_CLAY[0] - 54, y: this.crest(DIKE_CLAY[0] - 54), h: 40 };
       return null;
     }
     if (!sv.sheep) {
       const pen = DIKE_PEN;
-      if (this.dikeHerd === 'pen') return { x: pen.x + pen.w + 14, y: pen.gate + pen.gateH / 2 + 6, h: 50 };
-      if (this.dikeHerd === 'wait') return { x: this.dikeFlock[0].x, y: this.dikeFlock[0].y, h: SHEEP_H + 10 };
+      if (this.herd === 'pen') return { x: pen.x + pen.w + 14, y: pen.gate + pen.gateH / 2 + 6, h: 50 };
+      if (this.herd === 'wait') return { x: this.flock[0].x, y: this.flock[0].y, h: SHEEP_H + 10 };
       return { x: DIKE_MEADOW[0], y: DIKE_MEADOW[1], h: 60 };
     }
     return sv.built ? null : { x: DIKE_LOW.at[0], y: DIKE_LOW.at[1], h: 60 };
@@ -424,47 +427,45 @@ export class DikeEngine extends WaterBase {
 
   // ---------- what stands in the way ----------
 
-  protected override solids(): Circle[] {
-    const list = super.solids();
-    if (this.punting) return list;
+  solids(): Circle[] {
+    const list: Circle[] = [];
     list.push({ x: DIKE_CLAY[0], y: DIKE_CLAY[1] - 8, r: 14 });
-    list.push(...this.dikeFence);
-    if (this.dikeGateOpen() < 0.5) list.push(...this.dikeGate);
+    list.push(...this.fence);
+    if (this.gateOpen() < 0.5) list.push(...this.gate);
     return list;
   }
 
   // ---------- the flock, and the test storm ----------
 
-  protected override ambient(dt: number) {
-    super.ambient(dt);
-    this.dikeSheepOn(dt);
-    const sv = this.dikeSv;
-    const H = this.dikeText.hints;
-    if (this.dialog || this.paused || this.finished) return;
+  ambient(dt: number) {
+    this.sheepOn(dt);
+    const sv = this.sv;
+    const H = this.text.hints;
+    if (this.k.dialog || this.k.paused || this.k.finished) return;
     // The job is done and Bo has had his say: here comes the storm, to show that the dike holds.
-    if (sv.built && !sv.stormed && this.guard('dike') >= 1) {
+    if (sv.built && !sv.stormed && this.k.guard('dike') >= 1) {
       sv.stormed = true;
-      this.dikeWatch = true;
-      this.setWeather('storm');
-      this.note(H.storm);
-      this.save();
+      this.watch = true;
+      this.k.setWeather('storm');
+      this.k.note(H.storm);
+      this.k.save();
     }
-    if (this.dikeWatch && this.levels().river > 0.9) {
-      this.dikeWatch = false;
-      this.note(H.holds);
+    if (this.watch && this.k.levels().river > 0.9) {
+      this.watch = false;
+      this.k.note(H.holds);
     }
     // The sheep are on the dike: now the low stretch. Said once, when you come near it.
-    if (this.task() === 'dike' && sv.sheep && !sv.built && !this.dikeToldLow && dist(this.p.x, this.p.y, DIKE_LOW.at[0], DIKE_LOW.at[1]) < 260) {
-      this.dikeToldLow = true;
-      this.note(H.lowHere);
+    if (this.k.task() === 'dike' && sv.sheep && !sv.built && !this.toldLow && dist(this.k.p.x, this.k.p.y, DIKE_LOW.at[0], DIKE_LOW.at[1]) < 260) {
+      this.toldLow = true;
+      this.k.note(H.lowHere);
     }
   }
 
-  private dikeSheepOn(dt: number) {
-    const sv = this.dikeSv;
-    const H = this.dikeText.hints;
-    const flock = this.dikeFlock;
-    const p = this.p;
+  private sheepOn(dt: number) {
+    const sv = this.sv;
+    const H = this.text.hints;
+    const flock = this.flock;
+    const p = this.k.p;
     const step = (s: DikeSheep, tx: number, ty: number, speed: number): boolean => {
       const d = dist(s.x, s.y, tx, ty);
       if (d < 1.5) return true;
@@ -478,44 +479,44 @@ export class DikeEngine extends WaterBase {
     };
     for (const s of flock) s.moving = false;
 
-    if (!sv.sheep && this.dikeHerd === 'follow') {
+    if (!sv.sheep && this.herd === 'follow') {
       const first = flock[0];
       // Sheep do not go by punt, and they do not find you from far away: they wait where they are.
-      if (this.punting || dist(first.x, first.y, p.x, p.y) > FOLLOW_LOST) {
-        this.dikeHerd = 'wait';
-        this.dikeTrail = [];
-        this.hint(this.punting ? H.noPunt : H.lost);
+      if (this.k.punting || dist(first.x, first.y, p.x, p.y) > FOLLOW_LOST) {
+        this.herd = 'wait';
+        this.trail = [];
+        this.k.hint(this.k.punting ? H.noPunt : H.lost);
         return;
       }
-      const trail = this.dikeTrail;
+      const trail = this.trail;
       const last = trail[trail.length - 1];
       if (!last || dist(p.x, p.y, last[0], last[1]) > 8) trail.push([p.x, p.y]);
       // Only the last stretch matters: the sheep are never further behind than that.
       if (trail.length > 90) trail.splice(0, trail.length - 90);
       flock.forEach((s, k) => {
         const far = FOLLOW_FIRST + k * FOLLOW_GAP;
-        const { at } = this.dikeBack(far);
+        const { at } = this.back(far);
         // A little to one side of the line, so they walk as a flock and not as beads on a string.
         const side = (k % 2 ? 1 : -1) * 5;
         const d = dist(s.x, s.y, at[0], at[1] + side);
         if (d > 3) step(s, at[0], at[1] + side, Math.min(FOLLOW_SPEED, 40 + d * 5));
       });
       // Up on the dike with you, the first of them at least: they are where they have to be.
-      const crest = this.dikeCrest(p.x);
-      const up = (y: number) => y > crest - this.wd.dike.half - 6;
+      const crest = this.crest(p.x);
+      const up = (y: number) => y > crest - this.k.wd.dike.half - 6;
       if (up(p.y) && up(first.y) && dist(p.x, p.y, DIKE_MEADOW[0], DIKE_MEADOW[1]) < DIKE_MEADOW_NEAR) {
         // The rest walk the last bit of your line (over the bridge), then each goes to its own place to graze.
         flock.forEach((s, k) => {
-          const { i } = this.dikeBack(FOLLOW_FIRST + k * FOLLOW_GAP);
-          const mid: P = [(p.x + s.home[0]) / 2, this.dikeCrest((p.x + s.home[0]) / 2)];
+          const { i } = this.back(FOLLOW_FIRST + k * FOLLOW_GAP);
+          const mid: P = [(p.x + s.home[0]) / 2, this.crest((p.x + s.home[0]) / 2)];
           s.route = [...trail.slice(i), [p.x, p.y], mid, s.home];
         });
         sv.sheep = true;
-        this.dikeTrail = [];
-        this.call('schaap', first.x, first.y, 900);
-        this.call('schaap', first.x, first.y, 900, { at: 0.5, rate: 1.15 });
-        this.note(H.onDike);
-        if (!this.score('dike', DIKE_MEADOW[0], DIKE_MEADOW[1] - 50)) this.save();
+        this.trail = [];
+        this.k.call('schaap', first.x, first.y, 900);
+        this.k.call('schaap', first.x, first.y, 900, { at: 0.5, rate: 1.15 });
+        this.k.note(H.onDike);
+        if (!this.k.score('dike', DIKE_MEADOW[0], DIKE_MEADOW[1] - 50)) this.k.save();
       }
       return;
     }
@@ -533,7 +534,7 @@ export class DikeEngine extends WaterBase {
         s.wait -= dt;
         if (s.wait > 0) return;
         const x = s.home[0] + (Math.random() - 0.5) * 150;
-        [s.tx, s.ty] = [x, this.dikeCrest(x) + (Math.random() - 0.5) * 26];
+        [s.tx, s.ty] = [x, this.crest(x) + (Math.random() - 0.5) * 26];
         s.wait = 3 + Math.random() * 6 + k;
         return;
       }
@@ -543,40 +544,37 @@ export class DikeEngine extends WaterBase {
 
   // ---------- testing ----------
 
-  override debugJob(to: number | 'points') {
-    super.debugJob(to);
-    if (to === 'points') return;
-    const sv = this.resetPart(this.dikeSv, freshSave());
-    if (to > this.jobOf('dike')) {
+  debugJob(to: number) {
+    const sv = this.k.resetPart(this.sv, freshSave());
+    if (to > this.k.jobOf('dike')) {
       sv.list = sv.sheep = sv.built = sv.stormed = true;
       sv.found = DIKE_SPOTS.map(() => 1);
       sv.fixed = DIKE_SPOTS.map(() => 1);
     }
-    this.dikeTidy();
-    this.dikeTip = -1;
-    this.dikeWatch = false;
-    this.dikeToldClay = this.dikeToldLow = false;
-    this.dikeRaisedAt = this.dikeGateAt = -9;
-    this.dikeFlockHome();
-    this.save();
+    this.tidy();
+    this.tip = -1;
+    this.watch = false;
+    this.toldClay = this.toldLow = false;
+    this.raisedAt = this.gateAt = -9;
+    this.flockHome();
+    this.k.save();
   }
 
   // ---------- drawing ----------
 
-  protected override drawFlat(inView: (x: number, y: number, pad?: number) => boolean, pulse: number) {
-    super.drawFlat(inView, pulse);
-    const ctx = this.ctx;
-    const t = this.time;
-    const sv = this.dikeSv;
-    const th = this.g.theme;
-    const h = Math.min(1, this.shown / 100);
+  drawFlat(inView: InView, pulse: number) {
+    const ctx = this.k.ctx;
+    const t = this.k.time;
+    const sv = this.sv;
+    const th = this.k.g.theme;
+    const h = Math.min(1, this.k.shown / 100);
     const grass = mix(th.grass[0], th.grass[1], h);
     const edge = mix(th.grassEdge[0], th.grassEdge[1], h);
-    const lv = this.levels();
-    const dk = this.wd.dike.half;
+    const lv = this.k.levels();
+    const dk = this.k.wd.dike.half;
     const { x0, x1 } = DIKE_LOW;
     const mx = (x0 + x1) / 2;
-    const my = this.dikeCrest(mx);
+    const my = this.crest(mx);
     ctx.save();
     ctx.setLineDash([]);
     ctx.lineJoin = 'round';
@@ -584,7 +582,7 @@ export class DikeEngine extends WaterBase {
     if (inView(mx, my, 260)) {
       // The crest of the low stretch, as high as it is drawn.
       const crest = new Path2D();
-      for (let x = x0; x <= x1; x += 10) (x === x0 ? crest.moveTo : crest.lineTo).call(crest, x, this.dikeCrest(x) - this.dikeHeight(x));
+      for (let x = x0; x <= x1; x += 10) (x === x0 ? crest.moveTo : crest.lineTo).call(crest, x, this.crest(x) - this.k.dikeHeight(x));
       const stroke = (width: number, colour: string, dy = 0, cap: CanvasLineCap = 'round') => {
         ctx.save();
         ctx.translate(0, dy);
@@ -600,11 +598,11 @@ export class DikeEngine extends WaterBase {
       if (high > 0.02) {
         ctx.globalAlpha = 0.85 * high;
         ctx.fillStyle = water;
-        ellipse(ctx, mx, my + this.dikeRidge.foot + 6, (x1 - x0) / 2 + 56, 27);
+        ellipse(ctx, mx, my + this.k.dikeRidge.foot + 6, (x1 - x0) / 2 + 56, 27);
         ctx.fill();
         ctx.globalAlpha = 1;
       }
-      const up = sv.built ? this.pop(this.dikeRaisedAt, 1.4) : 0;
+      const up = sv.built ? this.k.pop(this.raisedAt, 1.4) : 0;
       if (up > 0) {
         // Built up (the dike itself stands higher now: dikeHeight): fresh green on its new crest.
         stroke(dk * 1.4, mix(grass, '#c4f58a', 0.3 * Math.min(1, up)), 0, 'butt');
@@ -616,7 +614,7 @@ export class DikeEngine extends WaterBase {
           for (let x = x0 - 20; x < x1 + 20; x += 34) {
             const q = Math.sin(t * 2.2 + x * 0.05);
             ctx.beginPath();
-            ctx.arc(x + 10, my + this.dikeRidge.foot + 4 + q * 3, 9, Math.PI * 1.15, Math.PI * 1.85);
+            ctx.arc(x + 10, my + this.k.dikeRidge.foot + 4 + q * 3, 9, Math.PI * 1.15, Math.PI * 1.85);
             ctx.stroke();
           }
         }
@@ -629,21 +627,21 @@ export class DikeEngine extends WaterBase {
         ctx.lineWidth = 3;
         ctx.lineCap = 'round';
         for (const [x, dir] of [[x0, 1], [x1, -1]] as const) {
-          const y = this.dikeCrest(x);
+          const y = this.crest(x);
           ctx.beginPath();
           for (let k = -2; k <= 2; k++) {
-            const up = this.groundLift(x, y + k * 9);
+            const up = this.k.groundLift(x, y + k * 9);
             ctx.moveTo(x, y + k * 9 - up);
             ctx.lineTo(x + dir * 9, y + k * 9 + 2 - up);
           }
           ctx.stroke();
         }
         // The river comes over it: a stream across the dike, down to the canal and the low land behind it.
-        const over = this.dikeBasin >= 0 ? clamp(this.fill[this.dikeBasin] * 4) * clamp((lv.river - 0.82) / 0.1) : 0;
+        const over = this.basin >= 0 ? clamp(this.k.fill[this.basin] * 4) * clamp((lv.river - 0.82) / 0.1) : 0;
         if (over > 0.02) {
           ctx.save();
           // Over the low crest, which stands this high.
-          ctx.translate(0, -this.dikeHeight(mx) * 0.6);
+          ctx.translate(0, -this.k.dikeHeight(mx) * 0.6);
           ctx.globalAlpha = 0.8 * over;
           ctx.fillStyle = water;
           ctx.beginPath();
@@ -674,16 +672,16 @@ export class DikeEngine extends WaterBase {
     DIKE_SPOTS.forEach((s, i) => {
       const [x, y] = s.at;
       if (!inView(x, y, 60)) return;
-      const w = this.wob(`dike-spot-${i}`);
-      const up = this.groundLift(x, y);
+      const w = this.k.wob(`dike-spot-${i}`);
+      const up = this.k.groundLift(x, y);
       ctx.save();
       ctx.translate(x, y - up);
       ctx.scale(w.scale, w.scale);
-      if (sv.fixed[i]) this.dikeClayPatch(i, grass);
-      else this.dikeWeak(s.kind, grass, t);
+      if (sv.fixed[i]) this.clayPatch(i, grass);
+      else this.weak(s.kind, grass, t);
       ctx.restore();
       // Found, and you hold the clay for it: it lights up.
-      if (!sv.fixed[i] && sv.found[i] && this.dikeHolds() && this.task() === 'dike') {
+      if (!sv.fixed[i] && sv.found[i] && this.holds() && this.k.task() === 'dike') {
         ctx.strokeStyle = `rgba(255,255,255,${0.5 + pulse * 0.4})`;
         ctx.lineWidth = 4;
         ellipse(ctx, x, y - up, 34 + pulse * 3, 14 + pulse * 1.5);
@@ -692,18 +690,18 @@ export class DikeEngine extends WaterBase {
     });
 
     // Where the flock has to go.
-    if (this.task() === 'dike' && !sv.sheep && this.dikeHerd === 'follow') {
+    if (this.k.task() === 'dike' && !sv.sheep && this.herd === 'follow') {
       ctx.strokeStyle = `rgba(255,255,255,${0.5 + pulse * 0.4})`;
       ctx.lineWidth = 4;
-      ellipse(ctx, DIKE_MEADOW[0], DIKE_MEADOW[1] - this.groundLift(DIKE_MEADOW[0], DIKE_MEADOW[1]), 60 + pulse * 3, 18 + pulse * 1.5);
+      ellipse(ctx, DIKE_MEADOW[0], DIKE_MEADOW[1] - this.k.groundLift(DIKE_MEADOW[0], DIKE_MEADOW[1]), 60 + pulse * 3, 18 + pulse * 1.5);
       ctx.stroke();
     }
     ctx.restore();
   }
 
   /** A weak spot, drawn flat around (0, 0). (The mole hill is a picture: see drawThings.) */
-  private dikeWeak(kind: DikeKind, grass: string, t: number) {
-    const ctx = this.ctx;
+  private weak(kind: DikeKind, grass: string, t: number) {
+    const ctx = this.k.ctx;
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
     if (kind === 'crack') {
@@ -783,9 +781,9 @@ export class DikeEngine extends WaterBase {
   }
 
   /** A closed spot: a patch of smooth clay, pressed flat, with the grass already coming back at its rim. */
-  private dikeClayPatch(i: number, grass: string) {
-    const ctx = this.ctx;
-    const k = this.pop(this.appeared.get(`dike-spot-${i}`) ?? -9, 3);
+  private clayPatch(i: number, grass: string) {
+    const ctx = this.k.ctx;
+    const k = this.k.pop(this.k.appeared.get(`dike-spot-${i}`) ?? -9, 3);
     ctx.scale(k, k);
     ctx.fillStyle = '#7f766a';
     ellipse(ctx, 0, 1.5, 31, 12.5);
@@ -810,29 +808,24 @@ export class DikeEngine extends WaterBase {
     ctx.stroke();
   }
 
-  protected override drawThings(
-    add: (x: number, y: number, draw: () => void) => void,
-    seeThrough: (x: number, y: number, size: number) => number,
-    pulse: number,
-  ) {
-    super.drawThings(add, seeThrough, pulse);
-    const ctx = this.ctx;
-    const sv = this.dikeSv;
-    const t = this.time;
-    this.drawThing(add, 'dike-clay', 'kleihoop', DIKE_CLAY, CLAY_H);
+  drawThings(add: Add, _seeThrough: SeeThrough, _pulse: number) {
+    const ctx = this.k.ctx;
+    const sv = this.sv;
+    const t = this.k.time;
+    this.k.drawThing(add, 'dike-clay', 'kleihoop', DIKE_CLAY, CLAY_H);
     // The mole hill stands up from the dike.
     DIKE_SPOTS.forEach((s, i) => {
       if (s.kind !== 'mole' || sv.fixed[i]) return;
       const [x, y] = s.at;
       add(x, y + 6, () => {
-        const w = this.wob(`dike-spot-${i}`);
-        this.sprite('molshoop', x, y + 8, MOLE_H, { scale: w.scale, shadow: false });
+        const w = this.k.wob(`dike-spot-${i}`);
+        this.k.sprite('molshoop', x, y + 8, MOLE_H, { scale: w.scale, shadow: false });
       });
     });
     // The low stretch: two stakes with a line between them show how high the dike has to be.
     if (!sv.built) {
       const { x0, x1 } = DIKE_LOW;
-      const y = this.dikeCrest(x0) - this.wd.dike.half + 4;
+      const y = this.crest(x0) - this.k.wd.dike.half + 4;
       add((x0 + x1) / 2, y, () => {
         ctx.save();
         ctx.setLineDash([]);
@@ -863,22 +856,22 @@ export class DikeEngine extends WaterBase {
         ctx.restore();
       });
     }
-    this.dikePenDraw(add);
-    for (const s of this.dikeFlock) {
+    this.penDraw(add);
+    for (const s of this.flock) {
       add(s.x, s.y, () => {
         // Walking: a little trot. Standing on the dike: now and then the head goes down to graze.
         const trot = s.moving ? Math.abs(Math.sin(s.phase)) * 3 : 0;
         const graze = !s.moving && sv.sheep && Math.sin(t * 0.7 + s.phase) > 0.3 ? 0.1 : 0;
-        this.sprite('schaap', s.x, s.y, SHEEP_H, { flip: !s.flip, lift: trot, rot: (s.flip ? -1 : 1) * graze });
+        this.k.sprite('schaap', s.x, s.y, SHEEP_H, { flip: !s.flip, lift: trot, rot: (s.flip ? -1 : 1) * graze });
       });
     }
   }
 
   /** The pen: a wooden fence around its box, drawn side by side so the sheep stand behind the front of it and before the back. */
-  private dikePenDraw(add: (x: number, y: number, draw: () => void) => void) {
-    const ctx = this.ctx;
+  private penDraw(add: (x: number, y: number, draw: () => void) => void) {
+    const ctx = this.k.ctx;
     const pen = DIKE_PEN;
-    const open = this.dikeGateOpen();
+    const open = this.gateOpen();
     const [xa, xb, ya, yb] = [pen.x, pen.x + pen.w, pen.y, pen.y + pen.h];
     const rail = (ax: number, ay: number, bx: number, by: number, wood = '#c6935c') => {
       for (const up of [9, 18]) {
