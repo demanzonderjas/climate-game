@@ -3,6 +3,14 @@
 Written 4 December 2026, for the first release. Decided that day: **free**, no ads, no in-app purchases, nothing
 collected. How to build and upload: `docs/apps.md`.
 
+## Where it stands
+
+- **App Store Connect:** app id `6842985449` (SKU `klimaatkanjers`, bundle `org.puzzel.klimaatkanjers`). Version 1.0
+  with build 1, Dutch (primary) and English (U.S.) filled in with 7 iPhone and 7 iPad screenshots each, privacy
+  "Data Not Collected", free in 174 countries (not mainland China), Kids 6–8, review notes from
+  `docs/app-review-notes.md`. Not yet sent for review.
+- **Play Console:** not yet created.
+
 ## Links (Vercel, klimaatkanjers.puzzel.org)
 
 - Privacy policy: `https://klimaatkanjers.puzzel.org/privacy.html` (Dutch first, English at `#en`)
@@ -61,8 +69,8 @@ kinderen" out of the name and subtitle (Apple guideline 2.3.7).
 
 ## Keywords (Apple, 100, comma-separated, no spaces)
 
-- **nl:** klimaat,natuur,milieu,duurzaam,eiland,leren,school,rekenen,plastic,zee,boerderij,energie,dieren,afval
-- **en:** climate,nature,environment,ocean,island,learning,school,plastic,farm,energy,animals,recycling,science
+- **nl:** klimaat,natuur,milieu,duurzaam,eiland,leren,rekenen,plastic,zee,boerderij,energie,dieren,afval
+- **en:** climate,nature,environment,ocean,island,learning,plastic,farm,energy,animals,recycling,science
 
 ## Description
 

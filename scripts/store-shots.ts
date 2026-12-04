@@ -5,7 +5,7 @@
 //
 // Then pick the best five or six per device and language (docs/store-listing.md). The testing buttons that the
 // dev server shows are hidden. Sizes:
-//   iphone   2868 × 1320  Apple's 6.9" iPhone, on its side (the smaller iPhones are scaled from it)
+//   iphone   2622 × 1206  Apple's 6.3" iPhone ("with Dynamic Island"), on its side
 //   ipad     2752 × 2064  Apple's 13" iPad, on its side
 //   android  1920 × 1080  Google Play phone (16:9; Play refuses more than 2:1)
 //   tablet   2752 × 2064  Google Play 10" tablet (also fine for 7")
@@ -19,7 +19,7 @@ import { SAVE_V } from '../src/world/save';
 const out = process.argv[2] ?? 'store-screens';
 const names = ['kanjer', ...ISLES.map((d) => d.id)];
 const DEVICES = [
-  { name: 'iphone', width: 956, height: 440, scale: 3 },
+  { name: 'iphone', width: 874, height: 402, scale: 3 },
   { name: 'ipad', width: 1376, height: 1032, scale: 2 },
   { name: 'android', width: 960, height: 540, scale: 2 },
   { name: 'tablet', width: 1376, height: 1032, scale: 2 },
@@ -112,6 +112,18 @@ async function shoot(device: (typeof DEVICES)[number], lang: (typeof LANGS)[numb
   await page.goto(url);
   await page.waitForFunction(() => (window as any).__bot?.engine(), null, { timeout: 60_000 });
   await page.evaluate((n) => (window as any).__bot.play(n), plan.presses).catch(() => undefined);
+  // The robot can stop inside a screen (in English it is slower through the town's talk): leave it the way a
+  // player does, through its ✕ (like Android's back button in src/native.ts), so the island itself is shot.
+  for (let i = 0; i < 4; i++) {
+    const closed = await page.evaluate(() => {
+      const all = [...document.querySelectorAll<HTMLElement>('button')].filter((b) => b.textContent?.trim() === '✕');
+      const open = all.reverse().find((b) => b.getBoundingClientRect().width > 0 && getComputedStyle(b).visibility !== 'hidden');
+      open?.click();
+      return !!open;
+    });
+    if (!closed) break;
+    await page.waitForTimeout(600);
+  }
   // Let the island run a moment (animals, people, weather), then shoot it.
   await page.evaluate(() => (window as any).__bot.tick(90));
   await page.waitForTimeout(800);
