@@ -2,7 +2,7 @@ import './Thermo.css';
 import { useState } from 'react';
 import { artUrl } from '../components/Art';
 import { fmt, useT } from '../i18n';
-import { isles as NL } from '../i18n/nl-isles';
+import { iceText } from './isles/text';
 import { play } from '../lib/sound';
 
 // The thermometer by IJseiland's station. Tap a time (when grandpa was little, when mum was little, now) and
@@ -26,7 +26,7 @@ const deg = (t: number) => `${t < 0 ? '−' : t > 0 ? '+' : ''}${Math.abs(t)}°`
 
 export function Thermo({ onDone }: Props) {
   const t = useT();
-  const s = (t.isles.ijs.ice ?? NL.ijs.ice!).thermo;
+  const s = iceText(t).thermo;
   const [seen, setSeen] = useState<Era[]>([]);
   const [now, setNow] = useState<Era | null>(null);
   const all = seen.length === ERAS.length;

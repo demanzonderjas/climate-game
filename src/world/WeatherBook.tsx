@@ -2,7 +2,7 @@ import './WeatherBook.css';
 import { useEffect, useState } from 'react';
 import { Art, artUrl } from '../components/Art';
 import { fmt, useT } from '../i18n';
-import { isles as NL } from '../i18n/nl-isles';
+import { waterText } from './isles/text';
 import { play } from '../lib/sound';
 import { BOOK_PAGES, type BookSpec } from './waterland';
 
@@ -51,7 +51,7 @@ const keyOf = (side: Side, day: number) => `${side}:${day}`;
 
 export function WeatherBook({ spec, onDone, debug }: Props) {
   const t = useT();
-  const s = (t.isles.water.water ?? NL.water.water!).book;
+  const s = waterText(t).book;
   const [page, setPage] = useState(spec.from);
   const [data, setData] = useState(() => deal(spec.from));
   /** Pages finished in this sitting. */

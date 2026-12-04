@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Art, artUrl } from '../../components/Art';
 import { fmt, useT } from '../../i18n';
-import { isles as NL } from '../../i18n/nl-isles';
+import { waterText } from '../isles/text';
 import { play } from '../../lib/sound';
 import { clamp, DuneCanvas, fit, INK, soft, stand, useArt, type Painter } from './DuneCanvas';
 import type { ScreenProps } from './kit';
@@ -290,7 +290,7 @@ type Phase = 'intro' | 'ask' | 'run' | 'result';
 
 export function DuneTide({ engine, debug, onClose }: ScreenProps) {
   const t = useT();
-  const s = (t.isles.water.water ?? NL.water.water!).parts.dune.tide;
+  const s = waterText(t).parts.dune.tide;
   const [spec] = useState(() => engine.dune.tideSpec());
   const art = useArt(['huis-a', 'house', 'vis', 'punter']);
   const [round, setRound] = useState(0);

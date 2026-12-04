@@ -3,7 +3,7 @@ import './Melken.css';
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { Art } from '../components/Art';
 import { fmt, useT } from '../i18n';
-import { isles as NL } from '../i18n/nl-isles';
+import { farmText } from './isles/text';
 import { play, voice } from '../lib/sound';
 
 // Milking a cow on Boereneiland, by hand. The cow stands side on (koe-zij), and you:
@@ -33,7 +33,7 @@ type Drag = { what: 'bucket' | 'cloth'; x: number; y: number; sx: number; sy: nu
 
 export function Melken({ onDone, fact, debug }: Props) {
   const t = useT();
-  const farm = t.isles.boer.farm ?? NL.boer.farm!;
+  const farm = farmText(t);
   const m = farm.milking;
   const facts = farm.lines.milk ?? [];
   const [step, setStep] = useState<Step>('bucket');

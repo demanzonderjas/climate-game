@@ -2,7 +2,7 @@ import { useMemo, useRef, useState } from 'react';
 import { keepsHalfway } from '../state/halfway';
 import { Art } from '../components/Art';
 import { useT } from '../i18n';
-import { isles as NL } from '../i18n/nl-isles';
+import { iceText } from './isles/text';
 import { play } from '../lib/sound';
 import type { AgainSpec } from './ice';
 import { over, useDrag } from './sciDrag';
@@ -35,7 +35,7 @@ keepsHalfway(() => {
 
 export function Logbook({ spec, onDone, debug }: Props) {
   const t = useT();
-  const b = (t.isles.ijs.ice ?? NL.ijs.ice!).logbook;
+  const b = iceText(t).logbook;
   const n = b.lines.length;
   const [filled, setFilled] = useState<boolean[]>(() => (!spec.again && kept.length === n ? [...kept] : Array(n).fill(spec.again)));
   const [say, setSay] = useState(spec.again ? b.done.join(' ') : b.intro);

@@ -2,7 +2,7 @@ import './Glass.css';
 import { useRef, useState } from 'react';
 import { Art } from '../components/Art';
 import { useT } from '../i18n';
-import { isles as NL } from '../i18n/nl-isles';
+import { iceText } from './isles/text';
 import { play } from '../lib/sound';
 import type { GlassSpec } from './ice';
 import { over, useDrag, useRun } from './sciDrag';
@@ -31,7 +31,7 @@ const MELT = 5;
 
 export function Glass({ spec, onDone, debug }: Props) {
   const t = useT();
-  const g = (t.isles.ijs.ice ?? NL.ijs.ice!).glass;
+  const g = iceText(t).glass;
   const [step, setStep] = useState<Step>(spec.round >= 1 ? 'map' : 'place');
   const [say, setSay] = useState(spec.round >= 1 ? g.map : g.place);
   const [bad, setBad] = useState(false);

@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState } from 'react';
 import { Art } from '../../components/Art';
 import { fmt, useT } from '../../i18n';
-import { isles as NL } from '../../i18n/nl-isles';
+import { waterText } from '../isles/text';
 import { play } from '../../lib/sound';
 import { useDrag } from '../sciDrag';
 import type { SpongeFlowersSpec } from './sponge';
@@ -17,7 +17,7 @@ type Props = { spec: SpongeFlowersSpec; onDone: (ok: boolean) => void; debug?: b
 
 export function SpongeFlowers({ spec, onDone, debug }: Props) {
   const t = useT();
-  const s = (t.isles.water.water ?? NL.water.water!).parts.sponge.flowers;
+  const s = waterText(t).parts.sponge.flowers;
   const level = FLOWER_LEVELS[spec.level] ?? FLOWER_LEVELS[0];
   const puzzle = useMemo(() => makePuzzle(level), [level]);
   const { n } = level;

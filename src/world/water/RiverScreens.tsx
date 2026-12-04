@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Art, artUrl } from '../../components/Art';
 import { fmt, useT } from '../../i18n';
-import { isles as NL } from '../../i18n/nl-isles';
+import { waterText } from '../isles/text';
 import { play } from '../../lib/sound';
 import { shuffle } from '../../lib/util';
 import { over, useDrag } from '../sciDrag';
@@ -87,7 +87,7 @@ function Tray({ kind, p, pouring, mark }: { kind: RiverModel; p: number; pouring
 
 export function SandTable({ engine, debug, onClose }: ScreenProps) {
   const t = useT();
-  const s = (t.isles.water.water ?? NL.water.water!).parts.river.table;
+  const s = waterText(t).parts.river.table;
   const spec = useMemo(() => engine.river.tableSpec(), [engine]);
   /** The three rivers stand in another order every time. */
   const order = useMemo(() => shuffle(KINDS), []);

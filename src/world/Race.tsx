@@ -1,8 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { Art, artUrl } from '../components/Art';
-import { fmt, getLocale } from '../i18n';
-import { race as EN } from '../i18n/en-race';
-import { race as NL, type RaceText } from '../i18n/nl-race';
+import { fmt, getT } from '../i18n';
+import type { RaceText } from '../i18n/nl-race';
 import { play } from '../lib/sound';
 import { drawPerson, drawSkater, playerKid, useDollReady } from './doll';
 import type { Look } from './draw';
@@ -63,7 +62,7 @@ function pic(id: string): HTMLImageElement | null {
 }
 
 function texts(): RaceText {
-  return getLocale() === 'en' ? EN : NL;
+  return getT().race;
 }
 
 /** Things that never change during a race: shapes for drawing the lake, the trees round it, cracks. */

@@ -7,7 +7,7 @@ import {
 import { keepsHalfway } from "../state/halfway";
 import { artUrl } from "../components/Art";
 import { fmt, useT } from "../i18n";
-import { isles as NL } from "../i18n/nl-isles";
+import { iceText } from './isles/text';
 import { play } from "../lib/sound";
 import type { AgainSpec } from "./ice";
 
@@ -210,7 +210,7 @@ function Bay({ now, found, hint, sel, note, miss, onTap, onClose }: BayProps) {
 
 export function ThenNow({ spec, onDone, debug }: Props) {
   const t = useT();
-  const c = (t.isles.ijs.ice ?? NL.ijs.ice!).thenNow;
+  const c = iceText(t).thenNow;
   const [found, setFound] = useState<string[]>(() =>
     spec.again
       ? DIFFS.map((d) => d.key)

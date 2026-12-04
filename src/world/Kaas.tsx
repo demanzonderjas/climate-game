@@ -2,7 +2,7 @@ import './css/kz.css';
 import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { Art, artUrl } from '../components/Art';
 import { fmt, useT } from '../i18n';
-import { isles as NL } from '../i18n/nl-isles';
+import { farmText } from './isles/text';
 import { hold, play } from '../lib/sound';
 import { mid } from './GhostHand';
 import { HintButton, carryPic, move, spot, useDemo } from './useDemo';
@@ -154,7 +154,7 @@ function renderPic(p: Pic, k: number) {
 
 export function Kaas({ onDone, debug, round = 0 }: Props) {
   const t = useT();
-  const c = (t.isles.boer.farm ?? NL.boer.farm!).cheese;
+  const c = farmText(t).cheese;
   /** This cheese's questions: the next of each kind. */
   const fact = FACTS[round % FACTS.length];
   const sum = SUMS[round % SUMS.length];

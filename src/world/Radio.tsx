@@ -2,7 +2,7 @@ import './Radio.css';
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { Art, artUrl } from '../components/Art';
 import { fmt, useT } from '../i18n';
-import { isles as NL } from '../i18n/nl-isles';
+import { iceText } from './isles/text';
 import { hold, play } from '../lib/sound';
 import { playerFace, useDollReady } from './doll';
 import { RADIO_ISLES, type RadioSpec } from './ice';
@@ -34,7 +34,7 @@ type Phase = 'tune' | 'locked' | 'sending' | 'reply';
 
 export function Radio({ spec, onCall, onDone, debug }: Props) {
   const t = useT();
-  const r = (t.isles.ijs.ice ?? NL.ijs.ice!).radio;
+  const r = iceText(t).radio;
   useDollReady();
   const [calls, setCalls] = useState<boolean[]>(spec.calls);
   const [f, setF] = useState(START);

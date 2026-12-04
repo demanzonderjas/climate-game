@@ -1,5 +1,5 @@
 import { fmt, type Strings } from '../i18n';
-import { isles as NL } from '../i18n/nl-isles';
+import { need } from './isles/text';
 import { play, type Ground, type SoundName } from '../lib/sound';
 import { dollTall, drawPerson, faceOf, playerKid } from './doll';
 import { drawPier, ellipse, INK, type Look } from './draw';
@@ -267,10 +267,7 @@ export class WaterBase extends IsleEngine {
     super(canvas, t, style, onHud, onPlace, def, index);
     this.wd = def.water!;
     this.waters = watersOf(this.wd);
-    // A language that has no texts for Waterland yet speaks Dutch here, rather than break.
-    const nl = NL[def.id];
-    this.txt = { ...nl, ...this.txt, jobs: { ...nl.jobs, ...this.txt.jobs }, water: this.txt.water ?? nl.water };
-    this.wt = this.txt.water!;
+    this.wt = need(this.txt.water, `isles.${def.id}.water`);
     const line = this.wd.ditches[this.wd.canal.ditches[0]];
     this.canal = { y: line[0][1], x0: Math.min(line[0][0], line[line.length - 1][0]), x1: Math.max(line[0][0], line[line.length - 1][0]), half: this.wd.canal.half };
     this.reaches = this.reachesOf();

@@ -3,6 +3,8 @@
 import { groups, orders, quiz, tf, themes } from './nl-houses';
 import { chatter } from './nl-chatter';
 import { isles } from './nl-isles';
+import { race } from './nl-race';
+import { sledrun } from './nl-sledrun';
 
 export const nl = {
   app: {
@@ -1037,4 +1039,6 @@ export const nl = {
 
 
   isles,
+  race,
+  sledrun,
 };

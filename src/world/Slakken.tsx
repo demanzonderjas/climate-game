@@ -3,7 +3,7 @@ import './Slakken.css';
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { Art } from '../components/Art';
 import { fmt, useT } from '../i18n';
-import { isles as NL } from '../i18n/nl-isles';
+import { farmText, need } from './isles/text';
 import { play } from '../lib/sound';
 import { mid } from './GhostHand';
 import { HintButton, carryPic, move, spot, useDemo } from './useDemo';
@@ -57,7 +57,7 @@ const SLOT_AT: [number, number][] = [[50, 12], [83, 45], [50, 78], [17, 45]];
 
 export function Slakken({ onDone, debug }: Props) {
   const t = useT();
-  const d = (t.isles.boer.farm ?? NL.boer.farm!).ducks ?? NL.boer.farm!.ducks!;
+  const d = need(farmText(t).ducks, 'isles.boer.farm.ducks');
   const [phase, setPhase] = useState<Phase>('hide');
   const [say, setSay] = useState(d.hide.ask);
   const [sayKind, setSayKind] = useState<'' | 'bad' | 'learn'>('');

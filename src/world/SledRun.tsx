@@ -1,8 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { Art, artUrl } from '../components/Art';
-import { fmt, getLocale } from '../i18n';
-import { sledrun as EN } from '../i18n/en-sledrun';
-import { sledrun as NL, type SledRunText } from '../i18n/nl-sledrun';
+import { fmt, getT } from '../i18n';
+import type { SledRunText } from '../i18n/nl-sledrun';
 import { hold, play } from '../lib/sound';
 import { drawPerson, useDollReady } from './doll';
 import type { Look } from './draw';
@@ -103,7 +102,7 @@ const wideOf = (id: string, h: number) => {
 };
 
 function texts(): SledRunText {
-  return getLocale() === 'en' ? EN : NL;
+  return getT().sledrun;
 }
 
 function seeded(n: number) {

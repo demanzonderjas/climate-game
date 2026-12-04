@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react';
 import { artUrl } from '../../components/Art';
 import { useT } from '../../i18n';
-import { isles as NL } from '../../i18n/nl-isles';
+import { waterText } from '../isles/text';
 import { play } from '../../lib/sound';
 import { useDrag } from '../sciDrag';
 import type { ScreenProps, Screens } from './kit';
@@ -100,7 +100,7 @@ function Gutter({ dir, len, roof, ghost }: { dir: 1 | -1; len: number; roof?: bo
 
 function GutterRun({ engine, debug, onClose }: ScreenProps) {
   const t = useT();
-  const s = (t.isles.water.water ?? NL.water.water!).parts.rain.gutter;
+  const s = waterText(t).parts.rain.gutter;
   const [spec] = useState(() => engine.rain.gutterSpec());
   const level = LEVELS[spec.house % LEVELS.length];
   const [placed, setPlaced] = useState<Placed[]>([]);

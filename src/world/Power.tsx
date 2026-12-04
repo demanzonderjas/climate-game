@@ -2,7 +2,7 @@ import './Power.css';
 import { useState } from 'react';
 import { artUrl } from '../components/Art';
 import { useT } from '../i18n';
-import { isles as NL } from '../i18n/nl-isles';
+import { iceText } from './isles/text';
 import { play } from '../lib/sound';
 
 // The power meter by IJseiland's station, up close. Every lamp on the meter stands for something that makes
@@ -26,7 +26,7 @@ const works = (kind: 'turbine' | 'panel', mode: PowerMode) => (kind === 'turbine
 
 export function Power({ spec, onDone }: Props) {
   const t = useT();
-  const s = (t.isles.ijs.ice ?? NL.ijs.ice!).power;
+  const s = iceText(t).power;
   const [mode, setMode] = useState<PowerMode | null>(null);
   const [tried, setTried] = useState<PowerMode[]>([]);
   const built = (kind: 'turbine' | 'panel') => spec.sites.some((x) => x.built && x.kind === kind);

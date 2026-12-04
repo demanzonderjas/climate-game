@@ -3,7 +3,7 @@ import './css/kz.css';
 import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { Art } from '../components/Art';
 import { fmt, useT } from '../i18n';
-import { isles as NL } from '../i18n/nl-isles';
+import { farmText, need } from './isles/text';
 import { play } from '../lib/sound';
 import { young } from '../state/age';
 import './slagerij.css';
@@ -75,7 +75,7 @@ export function Slagerij(props: Props) {
 
 function Counter({ animal, onDone, onAgain, debug }: Props & { onAgain: () => void }) {
   const t = useT();
-  const c = (t.isles.boer.farm ?? NL.boer.farm!).slagerij ?? NL.boer.farm!.slagerij!;
+  const c = need(farmText(t).slagerij, 'isles.boer.farm.slagerij');
   const queue = useMemo(() => (animal ? shuffle([...CRATE[animal], ...EXTRA[animal]]) : freeRound()), [animal]);
   // Without a crate there is no sum (it is never shown): the pig's stands in.
   const sum = SUM[animal ?? 'varken'];

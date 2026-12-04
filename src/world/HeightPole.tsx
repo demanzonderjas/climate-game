@@ -3,7 +3,7 @@ import './HeightPole.css';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Art } from '../components/Art';
 import { fmt, useT } from '../i18n';
-import { isles as NL } from '../i18n/nl-isles';
+import { waterText } from './isles/text';
 import { play } from '../lib/sound';
 import { nearby } from '../lib/util';
 import type { PoleSpec } from './waterland';
@@ -36,7 +36,7 @@ type Step = 'me' | 'sea' | 'ready' | 'flood' | 'dike';
 
 export function HeightPole({ spec, onDone, debug }: Props) {
   const t = useT();
-  const s = (t.isles.water.water ?? NL.water.water!).pole;
+  const s = waterText(t).pole;
   const [step, setStep] = useState<Step>('me');
   const [counted, setCounted] = useState(0);
   const [say, setSay] = useState(s.count);

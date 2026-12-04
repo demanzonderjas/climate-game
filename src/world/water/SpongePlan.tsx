@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Art } from '../../components/Art';
 import { fmt, useT } from '../../i18n';
-import { isles as NL } from '../../i18n/nl-isles';
+import { waterText } from '../isles/text';
 import { play } from '../../lib/sound';
 import { useDrag } from '../sciDrag';
 import type { SpongePlanSpec } from './sponge';
@@ -30,7 +30,7 @@ const fromKey = (key: string): Cell => key.split(',').map(Number) as Cell;
 
 export function SpongePlan({ spec, onDone, debug }: Props) {
   const t = useT();
-  const s = (t.isles.water.water ?? NL.water.water!).parts.sponge.plan;
+  const s = waterText(t).parts.sponge.plan;
   const level = PLAN_LEVELS[spec.level] ?? PLAN_LEVELS[0];
   const cells = useMemo(() => planCells(level), [level]);
   /** The cells that are planted (their keys). */

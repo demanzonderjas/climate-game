@@ -3,6 +3,8 @@ import type { Strings } from './index';
 import { groups, orders, quiz, tf, themes } from './en-houses';
 import { chatter } from './en-chatter';
 import { isles } from './en-isles';
+import { race } from './en-race';
+import { sledrun } from './en-sledrun';
 
 export const en: Strings = {
   app: {
@@ -1017,4 +1019,6 @@ export const en: Strings = {
 
 
   isles,
+  race,
+  sledrun,
 };

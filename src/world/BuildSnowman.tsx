@@ -2,7 +2,7 @@ import './BuildSnowman.css';
 import { useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from 'react';
 import { artUrl } from '../components/Art';
 import { useT } from '../i18n';
-import { isles as NL } from '../i18n/nl-isles';
+import { iceText } from './isles/text';
 import { play } from '../lib/sound';
 import { keepsHalfway } from '../state/halfway';
 import type { SnowmanSpec } from './ice';
@@ -45,7 +45,7 @@ keepsHalfway(() => {
 
 export function BuildSnowman({ spec, onDone, debug }: Props) {
   const t = useT();
-  const s = (t.isles.ijs.ice ?? NL.ijs.ice!).snowman;
+  const s = iceText(t).snowman;
   const begin = kept ?? spec.man;
   const [balls, setBalls] = useState<number[]>(() => begin?.balls ?? []);
   const keys = useRef(1);

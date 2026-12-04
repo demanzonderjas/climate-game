@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { artUrl } from '../components/Art';
 import { fmt, useT } from '../i18n';
-import { isles as NL } from '../i18n/nl-isles';
+import { waterText } from './isles/text';
 import { play } from '../lib/sound';
 import type { JamSpec } from './waterland';
 import './driftjam.css';
@@ -78,7 +78,7 @@ const slot = (k: number) => ({ x: PUNT.x - 3 + (k % 3) * 3, y: PUNT.y - 1.4 + (k
 
 export function DriftJam({ spec, onDone, debug }: Props) {
   const t = useT();
-  const s = (t.isles.water.water ?? NL.water.water!).jam;
+  const s = waterText(t).jam;
   const sticks = useMemo(() => lay(spec.seed, spec.n), [spec.seed, spec.n]);
   /** Which branches lie on top of which: `over[i]` the ones on top of branch i (they came later). */
   const over = useMemo(() => sticks.map((a, i) => sticks.filter((b, j) => j > i && segDist(ends(a), ends(b)) < TOUCH).map((b) => b.id)), [sticks]);

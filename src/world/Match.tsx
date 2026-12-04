@@ -3,7 +3,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEven
 import { keepsHalfway } from '../state/halfway';
 import { Art } from '../components/Art';
 import { useT } from '../i18n';
-import { isles as NL } from '../i18n/nl-isles';
+import { iceText } from './isles/text';
 import { play } from '../lib/sound';
 import type { AgainSpec } from './ice';
 import { over } from './sciDrag';
@@ -32,7 +32,7 @@ keepsHalfway(() => {
 
 export function Match({ onDone, debug }: Props) {
   const t = useT();
-  const m = (t.isles.ijs.ice ?? NL.ijs.ice!).match;
+  const m = iceText(t).match;
   const n = m.causes.length;
   const order = useMemo(() => {
     const a = Array.from({ length: n }, (_, i) => i);

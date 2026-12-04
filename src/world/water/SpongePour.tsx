@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Art, artUrl } from '../../components/Art';
 import { fmt, useT } from '../../i18n';
-import { isles as NL } from '../../i18n/nl-isles';
+import { waterText } from '../isles/text';
 import { play } from '../../lib/sound';
 import { over, useDrag } from '../sciDrag';
 import type { SpongePourSpec } from './sponge';
@@ -118,7 +118,7 @@ function TrayPic({ tray, q, running }: { tray: Tray; q: number; running: boolean
 
 export function SpongePour({ spec, onDone, debug }: Props) {
   const t = useT();
-  const s = (t.isles.water.water ?? NL.water.water!).parts.sponge.pour;
+  const s = waterText(t).parts.sponge.pour;
   const [step, setStep] = useState<'guess' | 'pour' | 'seen' | 'ask' | 'done'>('guess');
   const [guess, setGuess] = useState<Tray | null>(null);
   const [say, setSay] = useState(s.ask);

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { artUrl } from '../../components/Art';
 import { useT } from '../../i18n';
-import { isles as NL } from '../../i18n/nl-isles';
+import { waterText } from '../isles/text';
 import { play } from '../../lib/sound';
 import { clamp, DuneCanvas, fit, INK, rnd, soft, stand, useArt, type Painter } from './DuneCanvas';
 import type { ScreenProps } from './kit';
@@ -204,7 +204,7 @@ type Phase = 'ask' | 'picked' | 'blow' | 'seen' | 'roots' | 'end';
 
 export function DuneWind({ engine, debug, onClose }: ScreenProps) {
   const t = useT();
-  const s = (t.isles.water.water ?? NL.water.water!).parts.dune.wind;
+  const s = waterText(t).parts.dune.wind;
   const art = useArt(['ventilator', 'helmgras', 'stuifscherm']);
   const [round, setRound] = useState(0);
   const [phase, setPhase] = useState<Phase>('ask');

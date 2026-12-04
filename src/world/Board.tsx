@@ -2,7 +2,7 @@ import './Board.css';
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from 'react';
 import { keepsHalfway } from '../state/halfway';
 import { fmt, useT } from '../i18n';
-import { isles as NL } from '../i18n/nl-isles';
+import { iceText } from './isles/text';
 import { play } from '../lib/sound';
 import type { BoardSpec, StakeSpec } from './ice';
 
@@ -52,7 +52,7 @@ function Pole({ stripes, melt, glow, tags }: { stripes: number; melt: number; gl
 
 export function Board({ spec, onDone, debug }: Props) {
   const t = useT();
-  const b = (t.isles.ijs.ice ?? NL.ijs.ice!).board;
+  const b = iceText(t).board;
   const stakes = spec.stakes;
   /** The boxes: one per amount the ice went down, from little to much. */
   const boxes = useMemo(() => stakes.map(meltOf).sort((x, y) => x - y), [stakes]);

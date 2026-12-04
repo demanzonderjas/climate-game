@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react';
 import { Art } from '../../components/Art';
 import { fmt, useT } from '../../i18n';
-import { isles as NL } from '../../i18n/nl-isles';
+import { waterText } from '../isles/text';
 import { play } from '../../lib/sound';
 import type { P } from '../geo';
 import { over, useDrag, useRun } from '../sciDrag';
@@ -38,7 +38,7 @@ const bagFrom = (item: Item) => (item.startsWith('bag:') ? Number(item.slice(4))
 
 export function DrillPlan({ engine, debug, onClose }: ScreenProps) {
   const t = useT();
-  const s = (t.isles.water.water ?? NL.water.water!).parts.drill.plan;
+  const s = waterText(t).parts.drill.plan;
   const spec = useMemo<DrillPlanSpec>(() => engine.drill.planSpec(), [engine]);
   const grid = spec.grid;
   const low = useMemo(() => spec.doors.map((d, i) => (d.low ? i : -1)).filter((i) => i >= 0), [spec]);

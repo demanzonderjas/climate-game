@@ -1,5 +1,5 @@
 import { fmt, type Strings } from '../i18n';
-import { isles as NL } from '../i18n/nl-isles';
+import { need } from './isles/text';
 import { patience } from '../state/age';
 import { hold as holdSound, play, type Ground, type SoundName } from '../lib/sound';
 import { drawMill, ellipse, INK, mix } from './draw';
@@ -273,10 +273,7 @@ export class IceEngine extends IsleEngine {
   ) {
     super(canvas, t, style, onHud, onPlace, def, index);
     this.ice = def.ice!;
-    // A language that has no texts for the camp yet speaks Dutch here, rather than break.
-    const nl = NL[def.id];
-    this.txt = { ...nl, ...this.txt, jobs: { ...nl.jobs, ...this.txt.jobs }, ice: this.txt.ice ?? nl.ice };
-    this.it = this.txt.ice!;
+    this.it = need(this.txt.ice, `isles.${def.id}.ice`);
     const saved = this.st.ice as Partial<IceSave> | undefined;
     const v = saved?.v ?? 0;
     if (v < 1) {

@@ -3,7 +3,7 @@ import './css/mt.css';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { artUrl } from '../components/Art';
 import { fmt, useT } from '../i18n';
-import { isles as NL } from '../i18n/nl-isles';
+import { waterText } from './isles/text';
 import { play } from '../lib/sound';
 import { nearby } from '../lib/util';
 import type { MeterSpec } from './waterland';
@@ -22,7 +22,7 @@ const STEP = 5;
 
 export function Meter({ spec, onDone, debug }: Props) {
   const t = useT();
-  const all = (t.isles.water.water ?? NL.water.water!).meter;
+  const all = waterText(t).meter;
   const rain = spec.kind === 'rain';
   const s = rain ? all.rain : all.temp;
   const vars = { n: spec.value, usual: spec.usual };

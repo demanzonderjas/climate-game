@@ -71,10 +71,15 @@ export function changeLocale(locale: Locale, onBeforeSwitch?: () => void) {
   window.location.reload();
 }
 
-/** Returns all texts for the active language. */
-export function useT(): Strings {
+/** All texts for the active language (outside a component; inside one, `useT`). */
+export function getT(): Strings {
   if (!texts) throw new Error('initLocale() has not finished');
   return texts;
+}
+
+/** Returns all texts for the active language. */
+export function useT(): Strings {
+  return getT();
 }
 
 /** Fills `{name}` placeholders in a text. */

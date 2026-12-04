@@ -2,7 +2,7 @@ import './Albedo.css';
 import { useRef, useState } from "react";
 import { Art } from "../components/Art";
 import { useT } from "../i18n";
-import { isles as NL } from "../i18n/nl-isles";
+import { iceText } from './isles/text';
 import { play } from "../lib/sound";
 import type { AgainSpec } from "./ice";
 import { over, useDrag, useRun } from "./sciDrag";
@@ -44,7 +44,7 @@ const MELTS: Record<Cloth, number> = { black: 0.85, white: 0.2 };
 
 export function Albedo({ onDone, debug }: Props) {
   const t = useT();
-  const a = (t.isles.ijs.ice ?? NL.ijs.ice!).albedo;
+  const a = iceText(t).albedo;
   const [step, setStep] = useState<Step>("cover");
   const [say, setSay] = useState(a.lay);
   const [bad, setBad] = useState(false);

@@ -2,7 +2,7 @@ import './css/li.css';
 import { useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { artUrl } from '../components/Art';
 import { fmt, useT } from '../i18n';
-import { isles as NL } from '../i18n/nl-isles';
+import { iceText } from './isles/text';
 import { play } from '../lib/sound';
 import { nearby } from '../lib/util';
 import type { LakeSpec } from './ice';
@@ -52,7 +52,7 @@ const BUBBLES: [number, number, number][] = [[0.08, 0.3, 3], [0.2, 0.72, 2.2], [
 
 export function LakeIce({ spec, onDone, debug }: Props) {
   const t = useT();
-  const l = (t.isles.ijs.ice ?? NL.ijs.ice!).lake;
+  const l = iceText(t).lake;
   /** The first hole is by the bank, the second in the middle. Who measured before goes straight to the middle. */
   const [round, setRound] = useState(spec.again ? 1 : 0);
   const cm = round === 0 ? EDGE : spec.cm;

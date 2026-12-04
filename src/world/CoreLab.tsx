@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { Art, artUrl } from '../components/Art';
 import { fmt, useT } from '../i18n';
-import { isles as NL } from '../i18n/nl-isles';
+import { iceText } from './isles/text';
 import { play } from '../lib/sound';
 import { GhostHand, mid, type Spot } from './GhostHand';
 import { over, useDrag, useRun } from './sciDrag';
@@ -80,7 +80,7 @@ const HINT_AFTER = 2;
 
 export function CoreLab({ core: coreNo, onDone, debug }: Props) {
   const t = useT();
-  const c = (t.isles.ijs.ice ?? NL.ijs.ice!).core;
+  const c = iceText(t).core;
   const core = Math.max(0, Math.min(coreNo, PPM.length - 1));
   const game = GAMES[core];
   const ppm = [...PPM[core], NOW];

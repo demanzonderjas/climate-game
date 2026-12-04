@@ -2,7 +2,7 @@ import './css/li.css';
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { artUrl } from '../components/Art';
 import { useT } from '../i18n';
-import { isles as NL } from '../i18n/nl-isles';
+import { iceText } from './isles/text';
 import { play } from '../lib/sound';
 import type { CoreSpec } from './ice';
 import { CoreLab } from './CoreLab';
@@ -42,7 +42,7 @@ export function IceCore({ spec, onDone, debug }: Props) {
 
 function IceDrill({ spec, onDone, debug }: Props) {
   const t = useT();
-  const c = (t.isles.ijs.ice ?? NL.ijs.ice!).core;
+  const c = iceText(t).core;
   const [step, setStep] = useState<'turn' | 'pull' | 'got'>('turn');
   const [say, setSay] = useState(c.turn);
   const [turned, setTurned] = useState(0);

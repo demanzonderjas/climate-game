@@ -3,7 +3,7 @@ import { useMemo, useRef, useState } from 'react';
 import { keepsHalfway } from '../state/halfway';
 import { Art } from '../components/Art';
 import { fmt, useT } from '../i18n';
-import { isles as NL } from '../i18n/nl-isles';
+import { iceText } from './isles/text';
 import { play } from '../lib/sound';
 import type { CaveSpec } from './ice';
 import { useDrag } from './sciDrag';
@@ -42,7 +42,7 @@ keepsHalfway(() => {
 
 export function IceCave({ spec, onDone, debug }: Props) {
   const t = useT();
-  const c = (t.isles.ijs.ice ?? NL.ijs.ice!).cave;
+  const c = iceText(t).cave;
   const words = useMemo(() => {
     const a = SPOTS.map((s) => s.key);
     for (let i = a.length - 1; i > 0; i--) {

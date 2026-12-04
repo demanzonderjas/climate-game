@@ -1,7 +1,7 @@
 import './css/sr.css';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { fmt, getLocale, useT } from '../i18n';
-import { isles as NL } from '../i18n/nl-isles';
+import { iceText } from './isles/text';
 import { play } from '../lib/sound';
 import { nearby } from '../lib/util';
 import type { StakeSpec } from './ice';
@@ -19,7 +19,7 @@ const BURIED = 2;
 
 export function StakeRead({ spec, onDone, debug }: Props) {
   const t = useT();
-  const s = (t.isles.ijs.ice ?? NL.ijs.ice!).stake;
+  const s = iceText(t).stake;
   const { n, now, before } = spec;
   const d = now - before;
   const vars = { n, now, before, d, m: (d / 2).toLocaleString(getLocale()) };
@@ -115,7 +115,7 @@ export function StakeRead({ spec, onDone, debug }: Props) {
             <div className="sr__melt" style={{ height: `calc(var(--sh) * ${d})` }} />
             <div className="sr__was" style={{ bottom: `calc(var(--ice) + var(--sh) * ${d})` }}>
               <span>
-                {t.isles.ijs.ice?.board.before ?? NL.ijs.ice!.board.before}: {before}
+                {iceText(t).board.before}: {before}
               </span>
             </div>
           </>

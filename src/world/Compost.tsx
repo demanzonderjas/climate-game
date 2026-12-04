@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { Art } from '../components/Art';
 import { fmt, useT } from '../i18n';
-import { isles as NL } from '../i18n/nl-isles';
+import { farmText } from './isles/text';
 import { play } from '../lib/sound';
 import { mid } from './GhostHand';
 import { HintButton, carryPic, move, spot, useDemo } from './useDemo';
@@ -43,7 +43,7 @@ const shuffle = <T,>(list: T[]) => {
 
 export function Compost({ onDone, debug }: Props) {
   const t = useT();
-  const c = (t.isles.boer.farm ?? NL.boer.farm!).compost;
+  const c = farmText(t).compost;
   const queue = useMemo(() => shuffle([...shuffle(ROTS).slice(0, SORT.yes), ...shuffle(NEVER).slice(0, SORT.no)]), []);
   /** Which thing about worms you learn this visit (picked by chance): told at the end, when there is time to read. */
   const wormFact = useMemo(() => Math.floor(Math.random() * 1000), []);

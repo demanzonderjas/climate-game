@@ -2,7 +2,7 @@ import './BeeHotel.css';
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { Art } from '../components/Art';
 import { fmt, useT } from '../i18n';
-import { isles as NL } from '../i18n/nl-isles';
+import { farmText } from './isles/text';
 import { play, type SoundName } from '../lib/sound';
 import { HintButton, move, spot, useDemo } from './useDemo';
 
@@ -40,7 +40,7 @@ const shuffle = <T,>(list: T[]) => {
 
 export function BeeHotel({ onDone }: Props) {
   const t = useT();
-  const h = (t.isles.boer.farm ?? NL.boer.farm!).hotel;
+  const h = farmText(t).hotel;
   const rooms = useMemo(() => shuffle(WHO), []);
   const [say, setSay] = useState(h.intro);
   /** How often each room was tapped: 0 is still dark. */

@@ -2,7 +2,7 @@ import './Truck.css';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from 'react';
 import { Art, artUrl } from '../components/Art';
 import { fmt, useT } from '../i18n';
-import { isles as NL } from '../i18n/nl-isles';
+import { farmText, need } from './isles/text';
 import { play } from '../lib/sound';
 import { H, HOME, TRIPS, W, type By, type P, type Trip } from './foodTrips';
 
@@ -65,7 +65,7 @@ type Ride = { art: string; t: number; x: number; y: number; left: boolean; done:
 
 export function Truck({ sold, debug, onDone }: Props) {
   const t = useT();
-  const k = (t.isles.boer.farm ?? NL.boer.farm!).truck ?? NL.boer.farm!.truck!;
+  const k = need(farmText(t).truck, 'isles.boer.farm.truck');
   const crates = useMemo(() => shuffle(TRIPS), []);
   const [say, setSay] = useState<{ text: string; bad?: boolean }>({ text: k.intro });
   /** Where each crate went: 'here', 'far', or still in the lorry. */

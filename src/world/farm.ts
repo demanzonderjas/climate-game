@@ -1,6 +1,6 @@
 import { fmt, type Strings } from '../i18n';
 import { grade, patience } from '../state/age';
-import { isles as NL } from '../i18n/nl-isles';
+import { need } from './isles/text';
 import { hold as hum, play, voice, type SoundName } from '../lib/sound';
 import { ellipse, INK, mix, type Look, type Pose } from './draw';
 import { dollTall, drawPerson, faceOf, rideHand } from './doll';
@@ -464,10 +464,7 @@ export class FarmEngine extends IsleEngine {
   ) {
     super(canvas, t, style, onHud, onPlace, def, index);
     this.fd = def.farm!;
-    // A language that has no farm texts yet speaks Dutch here, rather than break.
-    const nl = NL[def.id];
-    this.txt = { ...nl, ...this.txt, jobs: { ...nl.jobs, ...this.txt.jobs }, farm: this.txt.farm ?? nl.farm };
-    this.ft = this.txt.farm!;
+    this.ft = need(this.txt.farm, `isles.${def.id}.farm`);
     const saved = this.st.farm as FarmSave | undefined;
     // A save from the old Boereneiland (before the farm) counted other jobs: start the farm afresh.
     if (!saved) this.st.jobs = def.jobs.map((job) => freshJob(job));

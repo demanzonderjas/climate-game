@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { Art, artUrl } from '../../components/Art';
 import { fmt, useT } from '../../i18n';
-import { isles as NL } from '../../i18n/nl-isles';
+import { waterText } from '../isles/text';
 import { play, step as footstep } from '../../lib/sound';
 import { grade } from '../../state/age';
 import { drawPerson, playerKid, useDollReady } from '../doll';
@@ -116,7 +116,7 @@ function CourseThumb({ n, coping }: { n: number; coping: number }) {
 
 export function JumpGame({ engine, debug, onClose }: ScreenProps) {
   const t = useT();
-  const tx = (t.isles.water.water ?? NL.water.water!).parts.jump.game;
+  const tx = waterText(t).parts.jump.game;
   useDollReady();
   const spec = useMemo(() => engine.jump.spec(), [engine]);
   const look: Look = spec.look;

@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { Art, artUrl } from '../../components/Art';
 import { useT } from '../../i18n';
-import NL from '../../i18n/water/nl-dike';
 import { play } from '../../lib/sound';
 import { useDrag } from '../sciDrag';
 import type { ScreenProps, Screens } from './kit';
 import './dike.css';
+import { waterText } from '../isles/text';
 
 // The learning screens of look after the dike: five weak spots, the sheep, building the dike in cross-section.
 // Each one is a component that gets { engine, debug, onClose } (see ./kit.ts) and is opened by the engine with
@@ -90,7 +90,7 @@ const slopeX = (foot: number, y: number) => CX - foot / 2 + (((foot - TOP) / 2) 
 
 function DikeBuild({ engine, debug, onClose }: ScreenProps) {
   const t = useT();
-  const s = (t.isles.water.water?.parts.dike ?? NL).build;
+  const s = waterText(t).parts.dike.build;
   const [spec] = useState(() => engine.dike.buildSpec());
   const [step, setStep] = useState<Step>('build');
   const [put, setPut] = useState<Record<Zone, Part | null>>({ core: null, coat: null, skin: null });

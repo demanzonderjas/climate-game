@@ -4,7 +4,7 @@ import './Market.css';
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { Art } from '../components/Art';
 import { fmt, useT } from '../i18n';
-import { isles as NL } from '../i18n/nl-isles';
+import { farmText } from './isles/text';
 import { play } from '../lib/sound';
 import { useWindowSize } from '../lib/useWindowSize';
 import { playerFace, useDollReady } from './doll';
@@ -37,7 +37,7 @@ function Coin({ value, small }: { value: number; small?: boolean }) {
 export function Market({ deal, onDone, debug }: Props) {
   useDollReady();
   const t = useT();
-  const m = (t.isles.boer.farm ?? NL.boer.farm!).market;
+  const m = farmText(t).market;
   const { vw, vh } = useWindowSize();
   const total = deal.items.reduce((s, it) => s + it.n * it.price, 0);
   const answer = deal.pays ? deal.pays - total : total;
@@ -244,7 +244,7 @@ export function Market({ deal, onDone, debug }: Props) {
  */
 function Missing({ deal, ask, thing, onDone }: { deal: Deal; ask: string; thing: string; onDone: (result: MarketResult) => void }) {
   const t = useT();
-  const m = (t.isles.boer.farm ?? NL.boer.farm!).market;
+  const m = farmText(t).market;
   const { vw, vh } = useWindowSize();
   const [answer, setAnswer] = useState<'yes' | 'no' | 'veg' | null>(null);
   const [tries, setTries] = useState(0);
