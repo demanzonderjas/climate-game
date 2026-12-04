@@ -15,6 +15,9 @@ xcuserdata
 # Raw model output for the art pipeline
 art-raw
 
+# Store screenshots (npx tsx scripts/store-shots.ts): uploaded to the stores, not kept here
+store-screens
+
 # Secrets
 .env
 .env.*
