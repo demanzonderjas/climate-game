@@ -3,7 +3,6 @@ import { fmt, type Strings } from '../i18n';
 import { hold, play, step, voice, type Ground, type Opt, type SoundName } from '../lib/sound';
 import { grade } from '../state/age';
 import { forgetHalfway } from '../state/halfway';
-import { scoped } from '../state/profiles';
 import { forgetSeen } from './houseKit';
 import {
   BOAT_SEAT, boatBob, boatBox, drawArrow, drawBoat, drawFish, drawMill, drawPier, drawSpot, drawStall, drawThirst, drawWheel, ellipse, INK, LOOKS, mix,
@@ -18,6 +17,10 @@ import { drawRelief, drawSnowTufts, glacierLift, hillRises } from './relief';
 import { drawRise, groundUnder, liftAt, ridgeLift, type Ridge, type Rise } from './rise';
 import * as M from './map';
 import { roomText, type Room, type RoomSpot } from './rooms';
+import { freshSave, loadSave, writeSave } from './save';
+
+// The save is kept by save.ts; these two are used from here all over.
+export { freshSave, loadSave };
 import { animalH, KID, plantH, SIZE } from './sizes';
 import { drawWeather, fadeOf, lasts, pickWeather, WX_DEFAULT, type Wx } from './weather';
 
@@ -34,7 +37,6 @@ type Fish = {
 // what stands where) sits in the methods marked "island". The other islands replace exactly
 // those: see isle.ts.
 
-const SAVE_KEY = 'klimaatkanjers.world.v5';
 /** How far the player can zoom, on top of the zoom that fits the screen; step 2 is the normal view. */
 const ZOOMS = [0.6, 0.78, 1, 1.25, 1.55];
 const ZOOM_KEY = 'kk-zoom';
@@ -354,6 +356,10 @@ const DIP_UP = 0.62;
 const DIP_BACK = 0.8;
 /** How long pouring water from the can takes. */
 export const POUR = 1.5;
+/**
+ * The game's save while it runs. Islands are known here by their place in the row (0 is Kanjereiland); in
+ * storage by their id. Loading, keeping and bringing older saves up to date: see save.ts.
+ */
 export type Save = {
   started: boolean;
   /** The island the player is on: 0 is Kanjereiland. */
@@ -420,16 +426,7 @@ export type Save = {
   deeds?: string[];
   /** How many deeds there were when the Doe-boek was last opened: more now means something new is in it. */
   bookSeen?: number;
-  /** Which row of islands the save counts in (see ROW): places in the row are kept in `at`, `gifts`, `dropped` and `deeds`. */
-  row?: number;
 };
-
-/**
- * The row of islands, as the saves know it. 2: Waterland came in at place 4, before the Koraalzee, so in
- * an older save everything kept by place from 4 on moves one place along.
- */
-const ROW = 2;
-const ROW_NEW_AT = 4;
 
 /**
  * A sum in pictures, to solve before picking something up: `a.n` of one thing plus (or minus) `b.n` of
@@ -489,54 +486,9 @@ export type Circle = { x: number; y: number; r: number };
 type Spark = { x: number; y: number; vx: number; vy: number; age: number; life: number; colour: string };
 type Puff = { x: number; y: number; vx: number; age: number; size: number };
 
-export function freshSave(): Save {
-  return {
-    started: false, at: 0, isles: {}, x: M.START.x, y: M.START.y, carry: null, picked: [], sorted: [], strays: [], strayNo: 0,
-    spots: M.SPOTS.map(() => 0), mills: M.MILLS.map(() => 0),
-    tools: false, lever: 0, factoryOff: false, animals: [], names: {},
-    points: 1, toldPoints: false, owned: [], gifts: [], found: [], wild: [], houses: M.HOUSES.map(() => 0), rooms: {},
-    row: ROW,
-    dropped: [{ carry: { kind: 'can', empty: true }, x: M.CAN.x, y: M.CAN.y, isle: 0 }],
-  };
-}
-
-/** Kanjereiland's shovel and watering can are real things: a save from before that gets them back. */
-function treeTools(s: Save) {
-  const has = (kind: 'shovel' | 'can') => s.carry?.kind === kind || (s.dropped ?? []).some((d) => d.isle === 0 && d.carry.kind === kind);
-  s.dropped ??= [];
-  if (!has('can')) s.dropped.push({ carry: { kind: 'can', empty: true }, x: M.CAN.x, y: M.CAN.y, isle: 0 });
-  if (s.tools && !has('shovel')) {
-    const sam = M.NPCS.find((n) => n.id === 'sam')!;
-    s.dropped.push({ carry: { kind: 'shovel' }, x: sam.x + 40, y: sam.y + 20, isle: 0 });
-  }
-}
-
 /** A planted flower is known by where it stands: no two share a place. */
 function giftKey(g: { x: number; y: number }): string {
   return `gift-${g.x}-${g.y}`;
-}
-
-export function loadSave(): Save {
-  try {
-    const raw = localStorage.getItem(scoped(SAVE_KEY));
-    if (raw) {
-      const kept = JSON.parse(raw) as Partial<Save>;
-      const s: Save = { ...freshSave(), ...kept };
-      if ((kept.row ?? 1) < ROW) {
-        const moved = (place: number) => (place >= ROW_NEW_AT ? place + 1 : place);
-        s.at = moved(s.at);
-        s.gifts = s.gifts.map((g) => (g.isle === undefined ? g : { ...g, isle: moved(g.isle) }));
-        s.dropped = s.dropped?.map((d) => ({ ...d, isle: moved(d.isle) }));
-        s.deeds = s.deeds?.map((d) => d.replace(/^\d+(?=:)/, (place) => String(moved(Number(place)))));
-        s.row = ROW;
-      }
-      treeTools(s);
-      return s;
-    }
-  } catch {
-    // Broken or blocked storage: just start a new game.
-  }
-  return freshSave();
 }
 
 /** A smooth closed shape through the middle of each pair of points. */
@@ -2749,11 +2701,7 @@ export class Engine {
   protected save() {
     // At sea there is no place on the island to remember.
     if (!this.voyage) this.storePlace();
-    try {
-      localStorage.setItem(scoped(SAVE_KEY), JSON.stringify(this.s));
-    } catch {
-      // Without storage the game still works; it just starts over next time.
-    }
+    writeSave(this.s);
   }
 
   // ---------- the world as it is right now ----------

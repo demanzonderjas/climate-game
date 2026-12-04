@@ -10,6 +10,7 @@
 import { createLogger, createServer } from 'vite';
 import { chromium, type Page } from 'playwright-core';
 import { ISLES } from '../src/world/isles';
+import { SAVE_V } from '../src/world/save';
 
 const args = process.argv.slice(2);
 const show = args.includes('--show');
@@ -34,17 +35,16 @@ const browser = await chromium.launch({ channel: 'chrome', headless: !show });
 async function open(at: number): Promise<{ page: Page; errors: string[]; warnings: string[] }> {
   // Dutch: the source language, and the robot reads some Dutch labels (`binnen` on a door).
   const context = await browser.newContext({ viewport: { width: 1280, height: 800 }, locale: 'nl-NL' });
-  await context.addInitScript((at) => {
+  await context.addInitScript(({ id, v }) => {
     if (sessionStorage.getItem('klimaatkanjers.player')) return; // set up once; a reload keeps the game going
     localStorage.clear();
     localStorage.setItem('klimaatkanjers.players', JSON.stringify({ ids: ['p1'], next: 2 }));
     localStorage.setItem('klimaatkanjers.age#p1', '8');
     localStorage.setItem('klimaatkanjers.progress.v1', JSON.stringify({ stars: {}, sound: false }));
-    // Past the title screen (and its wardrobe), on the island asked for. `row` is ROW in engine.ts: without it
-    // loadSave thinks this is a save from before Waterland and moves every island from 4 on one place along.
-    localStorage.setItem('klimaatkanjers.world.v5#p1', JSON.stringify({ at, started: true, row: 2 }));
+    // Past the title screen (and its wardrobe), on the island asked for: a save as save.ts keeps it.
+    localStorage.setItem('klimaatkanjers.world.v5#p1', JSON.stringify({ v, at: id, started: true }));
     sessionStorage.setItem('klimaatkanjers.player', 'p1');
-  }, at);
+  }, { id: names[at], v: SAVE_V });
   const page = await context.newPage();
   // A crash fails the island; what React or the game logs as an error is reported, but does not fail it.
   const errors: string[] = [];
@@ -74,6 +74,12 @@ for (const at of which) {
       const job = (window as any).__bot.engine().job?.();
       return job?.steps?.[0]?.text === 'Deze klus komt binnenkort' ? (job.title as string) : null;
     })) as string | null;
+    // Saved and loaded again: the island is as healthy as it was (save.ts keeps everything it needs).
+    await page.evaluate(() => (window as any).__bot.engine().saveNow());
+    await page.reload();
+    await page.waitForFunction(() => (window as any).__bot?.engine(), null, { timeout: 60_000 });
+    const reloaded = (await page.evaluate(() => (window as any).__bot.engine().health())) as number;
+    if (Math.round(reloaded) < Math.round(r.health)) errors.push(`after a reload the island is at ${Math.round(reloaded)}, not ${Math.round(r.health)}`);
     const ok = (r.health >= 100 || soon !== null) && !errors.length;
     if (!ok) failed++;
     const upTo = soon && r.health < 100 ? ` (up to the job still being built: "${soon}")` : '';

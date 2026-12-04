@@ -20,6 +20,15 @@
   engine function the screen's `onDone` calls. A new rule the player has to follow (like putting things
   down first) may need the robot taught too.
 
+## The save
+
+- `src/world/save.ts` loads and keeps the save. In storage islands are kept by id (`at: 'water'`,
+  deeds `water:jam`); while the game runs they are places in the row (0 is Kanjereiland), as before.
+- Changing what is kept in a way an older save would get wrong (renaming or moving a field, changing
+  what a value means): raise `SAVE_V` and add a step to `MIGRATIONS`, with a test in `save.test.ts`.
+  Never change a step that is already out. Adding a new field with a default in `freshSave` needs none.
+- A test save in the browser: `klimaatkanjers.world.v5#p1` = `{"v":3,"at":"water","started":true}`.
+
 ## Parallel sessions
 
 - Work in a session worktree (the desktop app's worktree option; they live in `.claude/worktrees`), not
