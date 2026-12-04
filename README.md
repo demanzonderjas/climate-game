@@ -37,12 +37,13 @@ en schrijft `public/art/<id>.webp`.
 Het spel is nu één wereld: je loopt als klimaatkanjer over Kanjereiland en maakt het eiland weer gezond.
 
 - `src/world/map.ts` – alles wat op het eiland staat (afval, plantplekken, windmolens, dieren, bloemen).
-- `src/world/engine.ts` – de spelregels, het lopen, de camera en het tekenen op het canvas.
+- `src/world/engine.ts` – wat elk eiland deelt: het lopen, dragen, de camera en het tekenen op het canvas.
+- `src/world/kanjer.ts` – de klussen en regels van Kanjereiland zelf.
 - `src/world/draw.ts` – zelf getekende onderdelen (het kind, de windmolens, de boot).
 - `src/world/World.tsx` – de knoppen en teksten boven op het canvas.
 - De teksten staan in `src/i18n/nl.ts` onder `world`.
 
-Met een muis (in de browser) heeft het spel een eigen cursor (`src/world/Cursor.tsx`): een pijl om te lopen, een handje op alles waar je op kunt drukken, en boven iets in de wereld een handje met het plaatje en de naam van wat je ermee gaat doen. Klik of tik je op zo'n ding, dan loopt je kanjer erheen en doet het meteen; onderweg houdt het ding een gele ring. Dat werkt met een vinger net zo (alleen de cursor zelf zie je dan niet). Tik je op de grond, dan loop je daar gewoon heen en doet de actieknop de rest. Na een klik of tik zoekt de kanjer zelf een weg om alles heen wat in de weg staat (`route` in `engine.ts`); tik je in zee, dan loopt hij tot aan de kust.
+Met een muis (in de browser) heeft het spel een eigen cursor (`src/world/Cursor.tsx`): een pijl om te lopen, een handje op alles waar je op kunt drukken, en boven iets in de wereld een handje met het plaatje en de naam van wat je ermee gaat doen. Klik of tik je op zo'n ding, dan loopt je kanjer erheen en doet het meteen; onderweg houdt het ding een gele ring. Dat werkt met een vinger net zo (alleen de cursor zelf zie je dan niet). Tik je op de grond, dan loop je daar gewoon heen en doet de actieknop de rest. Na een klik of tik zoekt de kanjer zelf een weg om alles heen wat in de weg staat (`src/world/sim/route.ts`); tik je in zee, dan loopt hij tot aan de kust.
 
 Er is geen rugzak: je draagt één ding tegelijk in je handen en brengt het naar zijn plek. De actieknop verschijnt naast het ding zelf.
 
@@ -67,7 +68,7 @@ Na Kanjereiland vaar je met de boot naar Stadseiland, Boereneiland, IJseiland en
 - Boereneiland is een echte boerderij (`src/world/farm.ts`, `farm` in `boer.ts`), net zo groot als Stadseiland. Alles op de boerderij gaat vanzelf door, zoals het verkeer in de stad: de bedden op de akker zijn hard en droog, geploegd, of geploegd met compost; wat je zaait groeit alleen als het water heeft (het droogt op, regen maakt het nat, een gieter uit de regenton ook), compost laat het sneller groeien, luizen en een vogel op de zaadjes remmen het. Je kiest zelf wat je zaait (wortels, sla, tomaten, aardappels, bonen, tarwe, pompoenen, aardbeien) en oogst wat je zelf gezaaid hebt; tarwe gaat naar de molen (meel), meel naar Anna (brood). Met de sleutel van Bram rijd je op de trekker (die ploegt de harde bedden). Kippen scharrelen en leggen eieren, schapen en (na de klus) koeien grazen in de wei, en koeien laten boeren: methaan, veel uit een volle stal met soja, een beetje uit de wei. De klussen (soort `farm`, die alleen tellen): ploegen, zaaien, compost maken, luizen weg met lieveheersbeestjes (gif mag niet), oogsten, de koeien naar de wei lokken met klaver, in Anna's keuken leren wat vlees en zuivel doen, en marktdag. Op marktdag (`src/world/Market.tsx`) komen klanten bij je kraam: je rekent uit wat ze moeten betalen en sleept zoveel muntjes op de toonbank; eerst één soort (tot 6), dan twee (tot 10), dan tot 20, en daarna wisselgeld teruggeven. Na de klus blijven er af en toe klanten komen.
 - `src/world/PuzzleRoom.tsx` – de puzzels in de gebouwen: kabels draaien, een route plannen, over ijs glijden, in de goede volgorde zetten, memory, uitzetten wat uit mag en de goede kiezen.
 - `src/i18n/nl-isles.ts` – alle teksten van deze eilanden.
-- `src/world/engine.ts` is het spel op Kanjereiland; lopen, dragen, de winkel en de dieren zijn op elk eiland hetzelfde en komen daar vandaan.
+- `src/world/engine.ts` is wat elk eiland deelt (lopen, dragen, de winkel en de dieren); Kanjereiland zelf staat in `kanjer.ts`. Elk eiland en zijn schermen worden pas geladen als je erheen gaat (`src/world/islands.ts`); hoe de code in elkaar zit staat in `CLAUDE.md`.
 
 Een eiland erbij of iets verplaatst? Controleer het daarna (staat alles op het land, niet op een pad, bereikbaar, zijn alle teksten en plaatjes er, is elke puzzel op te lossen):
 

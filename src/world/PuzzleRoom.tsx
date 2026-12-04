@@ -1230,7 +1230,7 @@ export function PuzzleRoom({ info, onDone, onClose, onLevel, debug }: Props) {
       board = <Green spec={spec} {...all} />;
       break;
     case 'lab':
-      // The lab talks in its own box, so the line at the top stays away (see styles.css).
+      // The lab talks in its own box, so the line at the top stays away (see .ws--lab in css/ws.css).
       board = <LabIsland onSolved={win} />;
       break;
   }

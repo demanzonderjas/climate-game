@@ -59,8 +59,8 @@ simplification, but it never claims a child can refreeze the Arctic by hand.
 ## The engine: `IceEngine` (`src/world/ice.ts`)
 
 Set up like `FarmEngine`: `class IceEngine extends IsleEngine`, a `def.ice: IceDef` with the
-places, and an `IceSave` in `st.ice`. `World.tsx` picks it the same way it picks `FarmEngine`
-(line ~152). Jobs use `kind: 'ice'` with an `IceTask`, like `FarmJob`.
+places, and an `IceSave` in `st.ice`. `src/world/islands.ts` (`makeEngine`) picks it the same way it picks `FarmEngine`,
+and its screens are in `IceScreens.tsx`. Jobs use `kind: 'ice'` with an `IceTask`, like `FarmJob`.
 
 ### Systems that run by themselves
 
