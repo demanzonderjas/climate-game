@@ -4665,6 +4665,7 @@ export abstract class Engine {
     // The yellow arrow: above the goal when it is on screen; when it is not, it circles the kid,
     // pointing the way (at the screen edge it would hide behind the menus and buttons).
     const goal = s.started && !this.dialog && !this.finished ? (this.droppedGoal() ?? this.target()) : null;
+    this.goalSeen = goal;
     if (goal && dist(this.p.x, this.p.y, goal.x, goal.y) > 95) drawGoalArrow(ctx, goal, this.p, { x: cam.x, y: cam.y, zoom: z, vw: this.vw, vh: this.vh }, t);
 
     // Screen space: smog over everything, then Bo's tip and the joystick.
@@ -4678,15 +4679,22 @@ export abstract class Engine {
     if (j && j.moved) drawJoystick(ctx, j);
   }
 
+  /** The goal the yellow arrow was last drawn for (see draw), for hudAvoid. */
+  private goalSeen: { x: number; y: number; h: number } | null = null;
+
   /**
    * What on the screen the panels over the game should stay clear of, in pixels from the canvas's
-   * top left: the kid (a box from the feet up), and the mouse while it is over the game.
+   * top left: the kid (a box from the feet up), the goal with its yellow arrow above it, and the
+   * mouse while it is over the game.
    */
-  hudAvoid(): { kid: { x: number; y: number; w: number; h: number }; mouse: { x: number; y: number } | null } {
+  hudAvoid(): { boxes: { x: number; y: number; w: number; h: number }[]; mouse: { x: number; y: number } | null } {
     const z = this.zoom;
-    const x = (this.p.x - this.cam.x) * z;
-    const y = (this.p.y - this.cam.y) * z;
-    return { kid: { x: x - 30 * z, y: y - (KID + 8) * z, w: 60 * z, h: (KID + 14) * z }, mouse: this.mouse };
+    const box = (x: number, top: number, bottom: number, half: number) =>
+      ({ x: (x - half - this.cam.x) * z, y: (top - this.cam.y) * z, w: half * 2 * z, h: (bottom - top) * z });
+    const boxes = [box(this.p.x, this.p.y - KID - 8, this.p.y + 6, 30)];
+    const g = this.goalSeen;
+    if (g) boxes.push(box(g.x, g.y - g.h - 70, g.y + 6, 34));
+    return { boxes, mouse: this.mouse };
   }
 
   /**

@@ -262,7 +262,7 @@ export function World({ onSwitch }: { onSwitch: () => void }) {
   useEffect(() => () => setAmbience(null), []);
 
   // The goal and its checklist sit in the top left, over the game. When the kid walks up to them (or
-  // the mouse goes there) they make way: see-through, and folded to the step at hand, so nothing on
+  // the yellow arrow and its goal are under them, or the mouse goes there) they make way: see-through, and folded to the step at hand, so nothing on
   // the map stays hidden under them. Measured against the panel's full size, so folding it does not
   // make it spring open again.
   const sideEl = useRef<HTMLDivElement>(null);
@@ -278,11 +278,11 @@ export function World({ onSwitch }: { onSwitch: () => void }) {
       const tucked = el.classList.contains('is-tucked');
       if (!tucked || !full) full = el.getBoundingClientRect();
       const box = c.getBoundingClientRect();
-      const { kid, mouse } = e.hudAvoid();
+      const { boxes, mouse } = e.hudAvoid();
       const air = 40;
       const r = { l: full.left - box.left - air, t: full.top - box.top - air, r: full.right - box.left + air, b: full.bottom - box.top + air };
       const near =
-        (kid.x < r.r && kid.x + kid.w > r.l && kid.y < r.b && kid.y + kid.h > r.t) ||
+        boxes.some((k) => k.x < r.r && k.x + k.w > r.l && k.y < r.b && k.y + k.h > r.t) ||
         (mouse !== null && mouse.x < r.r - air && mouse.y < r.b - air && mouse.x > r.l + air && mouse.y > r.t + air);
       if (near !== tucked) el.classList.toggle('is-tucked', near);
     };
