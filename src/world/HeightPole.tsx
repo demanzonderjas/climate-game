@@ -150,7 +150,8 @@ export function HeightPole({ spec, onDone, debug }: Props) {
           <i className="hp__level" />
           <span className="hp__name">{s.signs.dike}</span>
           <img className="hp__kid" src={spec.kid} alt="" draggable={false} />
-          <button className="hp__pole" onPointerDown={tapPole} disabled={!asking} aria-label={s.title}>
+          {/* While counting, the screen guide points at the pole to tap. */}
+          <button className="hp__pole" onPointerDown={tapPole} disabled={!asking} aria-label={s.title} data-use={asking ? 'pole' : undefined}>
             <i className="hp__cap" />
             {[...stripes].reverse().map((k) => {
               const n = numberOf(k);

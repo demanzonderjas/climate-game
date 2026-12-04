@@ -86,6 +86,8 @@ export function Board({ spec, onDone, debug }: Props) {
   const cols = useRef<(HTMLDivElement | null)[]>([]);
   const done = hung.every((h) => h >= 0);
   const fresh = !spec.posted;
+  /** The first note still in the tray: the screen guide points at it and shows it going to the board (not to its box). */
+  const firstLeft = drag || chosen !== null ? -1 : (order.find((i) => !hung.includes(i)) ?? -1);
 
   const hang = (note: number, box: number) => {
     if (hung.includes(note) || hung[box] >= 0) return;
@@ -182,7 +184,7 @@ export function Board({ spec, onDone, debug }: Props) {
         {say}
       </p>
 
-      <div className="mb__board">
+      <div className="mb__board" data-to={firstLeft >= 0 ? '' : undefined}>
         {boxes.map((m, i) => (
           <div
             key={i}
@@ -219,6 +221,7 @@ export function Board({ spec, onDone, debug }: Props) {
                 className={['mb__note', drag?.note === i && drag.moved && 'is-lifted', chosen === i && 'is-chosen'].filter(Boolean).join(' ')}
                 onPointerDown={grab(i)}
                 style={{ touchAction: 'none' }}
+                data-use={i === firstLeft ? 'note' : undefined}
               >
                 <Note i={i} glow={missed.includes(i)} />
               </button>

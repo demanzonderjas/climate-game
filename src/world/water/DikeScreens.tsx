@@ -398,7 +398,7 @@ function DikeBuild({ engine, debug, onClose }: ScreenProps) {
 
             {/* The knob at the foot: drag it to make the dike wider or narrower. */}
             {building && (
-              <g className={help === 'foot' ? 'wdike-knob is-help' : 'wdike-knob'} transform={`translate(${knobX} ${GROUND + 2})`} onPointerDown={pull} onPointerMove={pullOn} onPointerUp={pullEnd} onPointerCancel={pullEnd} onClick={(e) => e.stopPropagation()}>
+              <g className={help === 'foot' ? 'wdike-knob is-help' : 'wdike-knob'} transform={`translate(${knobX} ${GROUND + 2})`} data-use={full ? 'knob' : undefined} onPointerDown={pull} onPointerMove={pullOn} onPointerUp={pullEnd} onPointerCancel={pullEnd} onClick={(e) => e.stopPropagation()}>
                 <circle r="56" className="wdike-knob__room" />
                 <circle r="30" className="wdike-knob__face" />
                 <path d="M-19 0 l10 -9 v18 z M19 0 l-10 -9 v18 z" className="wdike-knob__arrows" />
@@ -412,8 +412,10 @@ function DikeBuild({ engine, debug, onClose }: ScreenProps) {
             <div className="wdike-tray" onClick={tapSide}>
               {PARTS.map((part) => {
                 const gone = where(part) !== null || (!!drag?.moved && drag.item === part);
+                /** The first part still at the side: where it goes is the child's to find, so only the part is marked. */
+                const next = picked === null && !drag && part === PARTS.find((p) => where(p) === null);
                 return (
-                  <button key={part} className={['wdike-part', gone && 'is-gone', picked === part && 'is-chosen', help === 'order' && !where(part) && 'is-help'].filter(Boolean).join(' ')} onPointerDown={gone ? undefined : grab(part)} aria-label={s.parts[part]} disabled={gone}>
+                  <button key={part} className={['wdike-part', gone && 'is-gone', picked === part && 'is-chosen', help === 'order' && !where(part) && 'is-help'].filter(Boolean).join(' ')} onPointerDown={gone ? undefined : grab(part)} aria-label={s.parts[part]} disabled={gone} data-use={next ? part : undefined} data-use-art={PART_ART[part]}>
                     <Art id={PART_ART[part]} />
                     <span>{s.parts[part]}</span>
                   </button>

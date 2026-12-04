@@ -119,7 +119,7 @@ export function Power({ spec, onDone }: Props) {
 
       <div className="pw__modes">
         {MODES.map((m) => (
-          <button key={m.key} className={['pw__mode', mode === m.key && 'is-on', tried.includes(m.key) && 'is-seen'].filter(Boolean).join(' ')} onClick={() => pick(m.key)}>
+          <button key={m.key} className={['pw__mode', mode === m.key && 'is-on', tried.includes(m.key) && 'is-seen'].filter(Boolean).join(' ')} onClick={() => pick(m.key)} data-use={mode === null && m.key === MODES[0].key ? 'mode' : undefined}>
             <span>
               {m.art.map((a) => (
                 <img key={a} src={artUrl(a)} alt="" draggable={false} />

@@ -235,6 +235,8 @@ export function BuildSnowman({ spec, onDone, debug }: Props) {
   const front = (p: Part, k: Kind): CSSProperties => ({ ...at(p.x, p.y, p.w, p.flip), ...(p.neck !== undefined && k.wrap !== undefined ? { clipPath: `inset(${k.wrap * 100}% 0 0 0)` } : {}) });
   const shown: (Part & { key: number | string; ghost?: boolean })[] = [...pieces.filter((p) => !(drag?.moved && drag.item === `p:${p.key}`)), ...(land ? [{ ...land, key: 'land', ghost: true }] : [])];
   const ballTop = ball.fy * box.h + ball.r * u * 0.8 > gy;
+  /** Nothing on the snowman yet: the screen guide points at the first thing in the tray and shows it going onto the belly. */
+  const firstDress = dressing && pieces.length === 0 && !chosen && !drag;
 
   return (
     <div className={dressing ? 'sci sci--glacier sm is-dress' : 'sci sci--glacier sm'}>
@@ -274,7 +276,7 @@ export function BuildSnowman({ spec, onDone, debug }: Props) {
           <div className="sm__man" style={{ left: cx, top: gy }}>
             <i className="sm__shade" style={{ width: (balls[0] ?? 0.9) * u * 2.3, height: (balls[0] ?? 0.9) * u * 0.5 }} />
             {balls.map((r, i) => [
-              <img key={`b${i}`} className={landed === i ? 'sm__ball is-new' : 'sm__ball'} src={artUrl(BALL)} alt="" draggable={false} style={at(0, cs[i], r * 2)} />,
+              <img key={`b${i}`} className={landed === i ? 'sm__ball is-new' : 'sm__ball'} src={artUrl(BALL)} alt="" draggable={false} style={at(0, cs[i], r * 2)} data-to={firstDress && i === 1 ? '' : undefined} />,
               ...shown.filter((p) => p.neck === i).map((p) => <img key={`n${p.key}`} className={p.ghost ? 'sm__back is-land' : 'sm__back'} src={artUrl(p.art)} alt="" draggable={false} style={at(p.x, p.y, p.w)} />),
             ])}
             {/* Where the ball you are rolling lands, and how big it is there. A tap on it puts the ball on the pile. */}
@@ -291,6 +293,8 @@ export function BuildSnowman({ spec, onDone, debug }: Props) {
                 style={{ ...at(0, nextY, ball.r * 2), height: ball.r * 2 * u }}
                 onClick={() => !rolling && stack()}
                 aria-label={s.spot}
+                // Big enough: the screen guide shows the ball going onto the pile (before that, a tap that grows it).
+                data-to={fits(ball.r) && !rolling ? '' : undefined}
               >
                 {balls.length === 0 && <span>{s.spot}</span>}
               </button>
@@ -327,6 +331,8 @@ export function BuildSnowman({ spec, onDone, debug }: Props) {
               style={{ left: ball.fx * box.w, top: ball.fy * box.h, width: ball.r * 2 * u, zIndex: ballTop ? 6 : 2, touchAction: 'none' }}
               onPointerDown={grabBall}
               aria-label={s.ball}
+              data-use={rolling ? undefined : 'ball'}
+              data-use-art={BALL}
             >
               <img src={artUrl(BALL)} alt="" draggable={false} style={{ transform: `rotate(${ball.turn}deg)` }} />
             </button>
@@ -354,6 +360,8 @@ export function BuildSnowman({ spec, onDone, debug }: Props) {
                     onPointerDown={grab(id)}
                     style={{ touchAction: 'none' }}
                     aria-label={s.names[k.id]}
+                    data-use={firstDress && k === KINDS[0] ? k.id : undefined}
+                    data-use-art={art}
                   >
                     <img src={artUrl(art)} alt="" draggable={false} />
                   </button>

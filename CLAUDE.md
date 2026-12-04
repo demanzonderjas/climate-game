@@ -20,6 +20,14 @@
   engine function the screen's `onDone` calls. A new rule the player has to follow (like putting things
   down first) may need the robot taught too.
 
+## Learning screens
+
+- Every learning screen sits in the shell `.sci` with `.cp__head` (title) and `.cp__say` (the question);
+  `src/question.css` makes that a card in the middle that pops in each time its text changes (key it on the text).
+- **Mark what the question asks the child to use**: `data-use` on the thing (plus `data-use-art="<art id>"` when
+  it is dragged), `data-to` on where it goes, both only while that step is at hand. `ScreenGuide.tsx` then puts
+  a bobbing arrow above it and the see-through hand shows the move. Never mark the right answer of a choice.
+
 ## The save
 
 - `src/world/save.ts` loads and keeps the save. In storage islands are kept by id (`at: 'water'`,

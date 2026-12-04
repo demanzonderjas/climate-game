@@ -291,6 +291,7 @@ export function HeatMapScreen({ engine, debug, onClose }: ScreenProps) {
             {step === 'all' ? (
               <button
                 className="btn btn--big btn--green btn--pulse"
+                data-use="goggles"
                 onClick={() => {
                   play('whoosh');
                   setStep('rest');

@@ -291,7 +291,7 @@ export function DuneWind({ engine, debug, onClose }: ScreenProps) {
 
       <div className="wdune-foot">
         {phase === 'picked' && (
-          <button className="btn btn--big btn--green btn--pulse" onClick={fanOn}>
+          <button className="btn btn--big btn--green btn--pulse" onClick={fanOn} data-use="fan">
             {s.fan}
           </button>
         )}

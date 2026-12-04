@@ -384,7 +384,7 @@ export function DroughtBudget({ engine, debug, onClose }: ScreenProps) {
         </button>
       )}
       {step === 'choose' && (
-        <button className={chosen.every((c) => c >= 0) ? 'btn btn--big btn--green btn--pulse sci__go' : 'btn btn--big btn--green sci__go'} onClick={openTap}>
+        <button className={chosen.every((c) => c >= 0) ? 'btn btn--big btn--green btn--pulse sci__go' : 'btn btn--big btn--green sci__go'} onClick={openTap} data-use={chosen.every((c) => c >= 0) && !fail ? 'tap' : undefined}>
           {s.test}
         </button>
       )}

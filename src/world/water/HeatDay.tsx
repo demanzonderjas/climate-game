@@ -185,6 +185,7 @@ export function HeatDay({ engine, debug, onClose }: ScreenProps) {
               }}
               className={['wheat-d__time', `is-t${i}`, shake === i && 'is-shake', help === i && 'is-hint', open && 'is-open'].filter(Boolean).join(' ')}
               onClick={() => tap(i)}
+              data-to={step === 'drink' && i === drunk.indexOf(false) ? '' : undefined}
             >
               <div className="wheat-d__sky">
                 <i className="wheat-d__sun" />
@@ -217,15 +218,22 @@ export function HeatDay({ engine, debug, onClose }: ScreenProps) {
 
       <div className="wheat-d__tray">
         {step === 'plan' &&
-          tray.map((a) => (
-            <button key={a.id} className={['wheat-d__act', chosen === a.id && 'is-chosen', drag?.moved && drag.item === a.id && 'is-lifted'].filter(Boolean).join(' ')} onPointerDown={grab(a.id)}>
+          tray.map((a, k) => (
+            <button
+              key={a.id}
+              className={['wheat-d__act', chosen === a.id && 'is-chosen', drag?.moved && drag.item === a.id && 'is-lifted'].filter(Boolean).join(' ')}
+              onPointerDown={grab(a.id)}
+              // The first one still in the tray: which time it goes to is the child's to find, so only the picture is marked.
+              data-use={k === 0 && chosen === null ? a.id : undefined}
+              data-use-art={a.art}
+            >
               <Art id={a.art} />
               <b>{s.acts[a.id].name}</b>
             </button>
           ))}
         {step === 'drink' && (
           <>
-            <button className={['wheat-d__act is-glass', chosen === GLASS && 'is-chosen', drag?.moved && drag.item === GLASS && 'is-lifted'].filter(Boolean).join(' ')} onPointerDown={grab(GLASS)}>
+            <button className={['wheat-d__act is-glass', chosen === GLASS && 'is-chosen', drag?.moved && drag.item === GLASS && 'is-lifted'].filter(Boolean).join(' ')} onPointerDown={grab(GLASS)} data-use="glass" data-use-art="dag-glas">
               <Art id="dag-glas" />
               <b>{s.glass}</b>
             </button>

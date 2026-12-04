@@ -128,6 +128,7 @@ export function StakeRead({ spec, onDone, debug }: Props) {
               onPointerDown={() => k >= 0 && tapStripe(k)}
               aria-label={k >= 0 ? String(k + 1) : undefined}
               disabled={k < 0}
+              data-use={step === 'count' && counted === 0 && k === 0 ? 'stripe' : undefined}
             >
               {k >= 0 && k < counted && <b>{k + 1}</b>}
             </button>

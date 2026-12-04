@@ -286,7 +286,7 @@ function IceDrill({ spec, onDone, debug }: Props) {
               )}
               {/* The core: it comes up out of the hole, striped like the layers it came through. */}
               {step !== 'turn' && !finished && (
-                <g style={{ transform: `translateY(${-lift * (goal - TOP) * 0.92}px)` }} className="ic__plug">
+                <g style={{ transform: `translateY(${-lift * (goal - TOP) * 0.92}px)` }} className="ic__plug" data-use={step === 'pull' ? 'core' : undefined}>
                   <g clipPath="url(#ic-core-clip)">
                     {ICE.map((fill, k) => (
                       <rect key={k} x={HX - CORE_W / 2} y={TOP + k * BAND} width={CORE_W} height={BAND + 1} fill={fill} />
@@ -305,7 +305,7 @@ function IceDrill({ spec, onDone, debug }: Props) {
               {/* Out of the hole, the core lies on the snow. */}
               {finished && <image href={artUrl('ijskern')} x="14" y={TOP - 70} width="170" height="96" className="ic__out" />}
               {step === 'pull' && (
-                <path className="ic__lift" d={`M${HX + 52} ${TOP + 64} l18 -20 l18 20 M${HX + 52} ${TOP + 40} l18 -20 l18 20`} />
+                <path className="ic__lift" data-to="" d={`M${HX + 52} ${TOP + 64} l18 -20 l18 20 M${HX + 52} ${TOP + 40} l18 -20 l18 20`} />
               )}
             </svg>
             {chips.map((ch) => (
@@ -324,6 +324,7 @@ function IceDrill({ spec, onDone, debug }: Props) {
                 onPointerCancel={dropWheel}
                 onClick={() => (dragged.current ? (dragged.current = false) : turn(TAP))}
                 style={{ touchAction: 'none' }}
+                data-use="wheel"
               >
                 <img src={artUrl('handwiel')} alt="" draggable={false} style={{ transform: `rotate(${angle}rad)` }} />
               </div>

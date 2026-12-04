@@ -247,7 +247,7 @@ export function Radio({ spec, onCall, onDone, debug }: Props) {
                 <img key={i} className="rd__done" src={artUrl(`map-${RADIO_ISLES[i]}`)} alt="" draggable={false} style={{ left: `${q}%` }} />
               ) : null,
             )}
-            <b className="rd__needle" style={{ left: `${f}%` }} />
+            <b className="rd__needle" style={{ left: `${f}%` }} data-use={!all && (phase === 'tune' || phase === 'reply') ? 'needle' : undefined} />
           </div>
           <div className="rd__controls">
             <span className="rd__knob" onPointerDown={knobPress} onPointerMove={knobMove} onPointerUp={knobLift} onPointerCancel={knobLift} onLostPointerCapture={knobLift} style={{ touchAction: 'none', transform: `rotate(${f * KNOB}deg)` }}>
@@ -255,7 +255,7 @@ export function Radio({ spec, onCall, onDone, debug }: Props) {
             </span>
             <i className={phase === 'sending' ? 'rd__lamp is-on' : phase === 'locked' ? 'rd__lamp is-ready' : 'rd__lamp'} aria-hidden />
             {phase === 'locked' && (
-              <button className="btn btn--big btn--green btn--pulse rd__send" onClick={send}>
+              <button className="btn btn--big btn--green btn--pulse rd__send" onClick={send} data-use="send">
                 <Art id="logboek" />
                 <span>{r.send}</span>
               </button>

@@ -179,7 +179,7 @@ export function WeatherBook({ spec, onDone, debug }: Props) {
             <div key={day} className={['wb__day', has && 'has-art', ticked && 'is-ticked'].filter(Boolean).join(' ')}>
               <small>{day + 1}</small>
               {has && (
-                <button className="wb__art" onClick={() => tick(key)} aria-label={`${text.name} ${day + 1}`} aria-pressed={ticked}>
+                <button className="wb__art" onClick={() => tick(key)} aria-label={`${text.name} ${day + 1}`} aria-pressed={ticked} data-use={step === 'count' && ticks.length === 0 && side === 'then' && day === data.then[0] ? 'tick' : undefined}>
                   <Art id={data.art} />
                 </button>
               )}

@@ -237,6 +237,7 @@ export function SandTable({ engine, debug, onClose }: ScreenProps) {
                 }}
                 onClick={() => tap(k)}
                 disabled={!pick}
+                data-to={step === 'pour' && !busy && k === order.find((o) => !poured(o)) ? '' : undefined}
                 aria-label={s.names[k]}
               >
                 <Tray kind={k} p={prog[k]} pouring={busy === k} mark={done} />
@@ -253,7 +254,7 @@ export function SandTable({ engine, debug, onClose }: ScreenProps) {
 
       <div className="wriver__bar">
         {step === 'guess' && (
-          <button className={`wriver__thing${lifted('flag')}`} onPointerDown={grab('flag')} aria-label={s.flag}>
+          <button className={`wriver__thing${lifted('flag')}`} onPointerDown={grab('flag')} aria-label={s.flag} data-use={guess ? undefined : 'flag'} data-use-art="rivier-vlag">
             <Art id="rivier-vlag" />
           </button>
         )}
@@ -263,7 +264,7 @@ export function SandTable({ engine, debug, onClose }: ScreenProps) {
           </button>
         )}
         {step === 'pour' && !allPoured && (
-          <button className={`wriver__thing${busy ? ' is-gone' : lifted('can')}`} onPointerDown={grab('can')} aria-label={s.can} disabled={!!busy}>
+          <button className={`wriver__thing${busy ? ' is-gone' : lifted('can')}`} onPointerDown={grab('can')} aria-label={s.can} disabled={!!busy} data-use={busy ? undefined : 'can'} data-use-art="rivier-gieter">
             <Art id="rivier-gieter" />
           </button>
         )}

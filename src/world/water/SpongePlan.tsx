@@ -270,18 +270,21 @@ export function SpongePlan({ spec, onDone, debug }: Props) {
                 className={['wsponge-plan__src', drag?.item === 'plant' && 'is-lifted', chosen === 'plant' && 'is-chosen', green.length === 0 && !drag && 'is-beckon'].filter(Boolean).join(' ')}
                 onPointerDown={grab('plant')}
                 aria-label={s.plants}
+                // Which tiles to swap is the child's own plan: only the crate is marked, not a place.
+                data-use={now.door && now.shed && !now.full ? 'plant' : undefined}
+                data-use-art="g-daisy"
               >
                 <Art id="plantenkrat" />
                 <span>{s.plants}</span>
               </button>
-              <button className={['wsponge-plan__src', drag?.item === 'tile' && 'is-lifted', chosen === 'tile' && 'is-chosen'].filter(Boolean).join(' ')} onPointerDown={grab('tile')} aria-label={s.tile}>
+              <button className={['wsponge-plan__src', drag?.item === 'tile' && 'is-lifted', chosen === 'tile' && 'is-chosen'].filter(Boolean).join(' ')} onPointerDown={grab('tile')} aria-label={s.tile} data-use={!now.door || !now.shed ? 'tile' : undefined} data-use-art="tuintegel">
                 <Art id="tegelstapel" />
                 <span>{s.tile}</span>
               </button>
             </>
           )}
           {step === 'plan' && ready && (
-            <button className="btn btn--big btn--green btn--pulse wsponge-plan__go" onClick={rain}>
+            <button className="btn btn--big btn--green btn--pulse wsponge-plan__go" onClick={rain} data-use="rain">
               {s.rain}
             </button>
           )}

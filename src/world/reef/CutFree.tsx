@@ -212,7 +212,7 @@ export function CutFree({ spec, text, onDone }: Props) {
           <Art key={i} id="netschaar-helft" className={i < used ? 'cut__snip is-used' : 'cut__snip'} />
         ))}
       </div>
-      <div ref={frame} className={free ? 'cut__frame is-free' : 'cut__frame'} onPointerDown={() => !free && !blunt && setNudge((n) => n + 1)}>
+      <div ref={frame} className={free ? 'cut__frame is-free' : 'cut__frame'} data-to={!free && !blunt && !held ? '' : undefined} onPointerDown={() => !free && !blunt && setNudge((n) => n + 1)}>
         <Art id={spec.art} className={used ? 'cut__animal is-tug' : 'cut__animal'} key={`a${used}`} />
         <svg className="cut__net" viewBox="0 0 100 100" preserveAspectRatio="none" key={`n${round}`}>
           {strands.map((s, i) => {
@@ -267,6 +267,7 @@ export function CutFree({ spec, text, onDone }: Props) {
               ['--open' as string]: `${open}deg`,
             }}
             onPointerDown={onDown}
+            data-use={!blunt && !held ? 'shears' : undefined}
             onPointerMove={onMove}
             onPointerUp={onUp}
             onPointerCancel={onUp}

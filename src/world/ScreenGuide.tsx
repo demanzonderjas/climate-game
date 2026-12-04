@@ -104,8 +104,11 @@ export function ScreenGuide() {
   }, [key]);
 
   if (!seen) return null;
-  // Too near the top (under the question)? The arrow points up at it from below.
-  const below = seen.box.top < 150;
+  // No room above it (the top of the screen, or the question card just above)? The arrow points up from below.
+  const tall = Math.min(90, Math.max(56, Math.min(window.innerWidth, window.innerHeight) * 0.1)) + 20;
+  const card = document.querySelector('.sci .cp__say')?.getBoundingClientRect();
+  const hitsCard = !!card && seen.box.x > card.left - 30 && seen.box.x < card.right + 30 && seen.box.top - tall < card.bottom + 16;
+  const below = seen.box.top < tall + 20 || hitsCard;
   const arrow = (
     <svg
       className={below ? 'sg__arrow is-below' : 'sg__arrow'}

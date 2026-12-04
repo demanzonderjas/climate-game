@@ -58,6 +58,15 @@
     qc-pop 0.45s cubic-bezier(0.3, 1.5, 0.5, 1) both,
     qc-glow 1.3s 0.4s ease-out 2;
 }
+/* Room for Bo, also on screens that set the card's own padding (doubled class: wins whatever loads later). */
+.sci > .cp__say.cp__say {
+  padding-left: 2.6em;
+}
+@media (max-width: 600px), (orientation: landscape) and (max-height: 500px) {
+  .sci > .cp__say.cp__say {
+    padding-left: 2em;
+  }
+}
 /* Bo asks: his face half over the card's left edge. */
 .sci > .cp__say::before {
   content: '';

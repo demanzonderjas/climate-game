@@ -280,7 +280,8 @@ export function LakeIce({ spec, onDone, debug }: Props) {
             )}
             {/* The top and the underside of the ice. */}
             <path d={`M-4 ${top} H${hole > 0 ? HOLE_L : W + 4} M${hole > 0 ? HOLE_R : W + 4} ${top} H${W + 4}`} stroke={INK} strokeWidth="3.5" strokeLinecap="round" />
-            <path d={`M-4 ${under} H${through ? HOLE_L : W + 4} M${through ? HOLE_R : W + 4} ${under} H${W + 4}`} stroke={INK} strokeWidth="3.5" strokeLinecap="round" />
+            {/* The underside: where the drill and the stick go down to (the screen guide's hand shows it). */}
+            <path d={`M-4 ${under} H${through ? HOLE_L : W + 4} M${through ? HOLE_R : W + 4} ${under} H${W + 4}`} stroke={INK} strokeWidth="3.5" strokeLinecap="round" data-to={live ? '' : undefined} />
             {/* Ice the drill has thrown up, in two small heaps beside the hole. */}
             {chips > 0 && (
               <g fill="#ffffff" stroke={INK} strokeWidth="2.5" strokeLinejoin="round">
@@ -307,7 +308,7 @@ export function LakeIce({ spec, onDone, debug }: Props) {
 
             {/* 1 The hand drill. Its point is where the hole ends. */}
             {step === 'drill' && (
-              <g className="li__drag is-live" transform={`translate(${cx} ${y(bit)})`} onPointerDown={grab} onPointerMove={move} onPointerUp={drop} onPointerCancel={drop}>
+              <g className="li__drag is-live" transform={`translate(${cx} ${y(bit)})`} data-use="drill" data-use-art="handboor" onPointerDown={grab} onPointerMove={move} onPointerUp={drop} onPointerCancel={drop}>
                 <rect x="-64" y={-DRILL} width="128" height={DRILL + 14} fill="transparent" />
                 <image href={artUrl('handboor')} x={-DRILL / 2} y={-DRILL * DRILL_TIP} width={DRILL} height={DRILL} className={turning ? 'li__bit is-turning' : 'li__bit'} />
               </g>
@@ -326,6 +327,7 @@ export function LakeIce({ spec, onDone, debug }: Props) {
               <g
                 className={['li__drag', step === 'lower' && 'is-live', out && 'is-caught'].filter(Boolean).join(' ')}
                 style={{ transform: `translate(${STICK_X}px, ${y(hook) - STICK * U}px)` }}
+                data-use={step === 'lower' ? 'stick' : undefined}
                 onPointerDown={grab}
                 onPointerMove={move}
                 onPointerUp={drop}

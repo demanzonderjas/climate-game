@@ -54,6 +54,9 @@ export function DroughtWeirs({ engine, debug, onClose }: ScreenProps) {
           ? s.notYet
           : text.ask;
 
+  /** The weir for the screen's guide (data-use): the one the help asks for; before any weir moved, the first. */
+  const asked = solved || held >= 0 ? -1 : misses >= 2 && advice ? advice.weir : crests.every((v, i) => v === round.start[i]) ? 0 : -1;
+
   const good = (list: number[]) => weirStates(round, list).filter((st) => st === 'ok').length;
 
   /** Where the picture stands on the screen: the bottom of its water (above the ditch bed) and one step of height. */
@@ -175,6 +178,7 @@ export function DroughtWeirs({ engine, debug, onClose }: ScreenProps) {
                 onPointerMove={move}
                 onPointerUp={release}
                 onPointerCancel={release}
+                data-use={asked === i ? 'weir' : undefined}
               >
                 <i className="wdr-w__rail" />
                 <i className="wdr-w__board" style={{ ...up(0), ...tall(crest) }} />
