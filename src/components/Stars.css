@@ -1,0 +1,19 @@
+/* Moved from styles.css: the star styles. Imported by every file that uses them, so they load with them. */
+
+.star path {
+  fill: #dbe3ec;
+  stroke: #dbe3ec;
+}
+
+.star--on path {
+  fill: #ffc71f;
+  stroke: #ffc71f;
+}
+
+.star--on {
+  filter: drop-shadow(0 2px 0 #d9930a);
+}
+
+.stars--big .star--on {
+  filter: drop-shadow(0 4px 0 #d9930a) drop-shadow(0 6px 8px rgba(217, 147, 10, 0.4));
+}

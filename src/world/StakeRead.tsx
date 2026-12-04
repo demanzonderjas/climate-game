@@ -1,3 +1,4 @@
+import './css/sr.css';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { fmt, getLocale, useT } from '../i18n';
 import { isles as NL } from '../i18n/nl-isles';

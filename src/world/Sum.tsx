@@ -1,3 +1,6 @@
+import './css/ws.css';
+import './css/pz.css';
+import './css/sum.css';
 import { useEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from 'react';
 import { Art } from '../components/Art';
 import { useT } from '../i18n';

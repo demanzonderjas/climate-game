@@ -1,3 +1,4 @@
+import './css/game.css';
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { Art, artUrl } from '../components/Art';
 import { fmt, useT } from '../i18n';

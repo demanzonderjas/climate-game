@@ -1,0 +1,254 @@
+/* Moved from styles.css: the mb styles. Imported by every file that uses them, so they load with them. */
+
+/* The measuring board: a box per amount the ice went down; the notes from the stakes go in them. */
+.mb__board {
+  flex: 0 1 auto;
+  min-height: 0;
+  margin: auto 0;
+  width: min(1100px, 100%);
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: clamp(6px, 1.4vw, 16px);
+  padding: clamp(8px, 1.6vw, 18px);
+  border-radius: 18px;
+  background: linear-gradient(#b97c45, #9a6234);
+  box-shadow: inset 0 0 0 6px #7b4a24, 0 8px 0 rgba(31, 51, 80, 0.2);
+}
+
+.mb__col {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  min-width: 0;
+  padding: 8px 4px;
+  border-radius: 10px;
+  background: #fbf5e8;
+  color: var(--ink);
+  transition: transform 0.15s, box-shadow 0.15s;
+}
+
+.mb__col.is-over {
+  transform: scale(1.04);
+  box-shadow: 0 0 0 5px #ffd23f;
+}
+
+.mb__col.is-open {
+  box-shadow: 0 0 0 4px rgba(255, 210, 63, 0.8);
+  cursor: pointer;
+}
+
+/* Above each box: a pole with that many stripes come out of the ice, as on the notes. */
+.mb__head {
+  display: block;
+  width: clamp(54px, 9vmin, 96px);
+}
+
+.mb__label {
+  font-weight: 900;
+  white-space: nowrap;
+  font-size: clamp(13px, 2vmin, 20px);
+}
+
+.mb__slot {
+  display: block;
+  width: 92%;
+  height: clamp(90px, 20vmin, 170px);
+  border: 3px dashed #c9b28f;
+  border-radius: 10px;
+}
+
+.mb__name {
+  font-weight: 900;
+  font-size: 0.8em;
+  white-space: nowrap;
+}
+
+/* A striped pole in the glacier: the ice of now at the bottom, last year's ice as a see-through layer over it.
+   --u is one stripe, --n the stripes above the ice now, --m the stripes the ice went down. */
+.mb__pole {
+  /* Whole pixels, so every stripe edge lands exactly on the dashed line and on the ice. */
+  --u: round(down, clamp(7px, min(2vmin, calc((100dvh - 440px) / 16)), 15px), 1px);
+  --ice: calc(var(--u) * 1.5);
+  position: relative;
+  display: block;
+  width: clamp(112px, 17vmin, 170px);
+  height: calc((var(--n) + 0.4) * var(--u) + var(--ice));
+}
+
+.mb__head .mb__pole,
+.mb__note.is-hung .mb__pole {
+  width: 100%;
+}
+
+.mb__stick {
+  position: absolute;
+  z-index: 1;
+  left: 16%;
+  /* One stripe more sits behind the ice: the pole goes on into it, and the stripe edges meet the ice's top. */
+  bottom: calc(var(--ice) - var(--u));
+  display: flex;
+  flex-direction: column;
+  width: clamp(12px, 2.4vmin, 20px);
+  border: 2px solid var(--ink);
+  border-bottom: 0;
+  border-radius: 5px 5px 0 0;
+}
+
+.mb__head .mb__stick {
+  left: 50%;
+  translate: -50% 0;
+}
+
+.mb__stick i {
+  display: block;
+  height: var(--u);
+  background: #fff;
+}
+
+.mb__stick i.is-red {
+  background: #ff5a4e;
+}
+
+/* Stripes that came out of the ice this year. */
+.mb__stick i.is-lit {
+  box-shadow: inset 0 0 0 2px #ffd23f, 0 0 0 3px #ffd23f;
+}
+
+/* The ice of now. */
+.mb__ice {
+  position: absolute;
+  z-index: 2;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: var(--ice);
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  padding: 0 6px;
+  border-top: 3px solid #1f5a8f;
+  border-radius: 3px 3px 8px 8px;
+  background: linear-gradient(#d9f1ff, #9fd0ec);
+  box-shadow: inset 0 -3px 0 rgba(47, 111, 168, 0.25);
+}
+
+/* Last year's ice: still see-through, its old top a dashed line. */
+.mb__was {
+  position: absolute;
+  left: 4%;
+  right: 4%;
+  bottom: var(--ice);
+  height: calc(var(--m) * var(--u));
+  border-radius: 4px 4px 0 0;
+  background: repeating-linear-gradient(-45deg, rgba(191, 227, 246, 0.65) 0 5px, rgba(255, 255, 255, 0.45) 5px 10px);
+}
+
+/* The dashed line: where the ice was last year. It runs over the pole, right on a stripe's edge. */
+.mb__line {
+  position: absolute;
+  z-index: 3;
+  left: 0;
+  right: 0;
+  bottom: calc(var(--ice) + var(--m) * var(--u) - 1.5px);
+  border-top: 3px dashed #1f5a8f;
+}
+
+.mb__was small {
+  position: absolute;
+  right: 2px;
+  bottom: 100%;
+}
+
+.mb__pole small {
+  font-size: clamp(9px, 1.4vmin, 13px);
+  font-weight: 800;
+  line-height: 1.3;
+  white-space: nowrap;
+  color: #1f5a8f;
+}
+
+.mb__tray {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: clamp(8px, 2vw, 20px);
+}
+
+.mb__note {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 10px;
+  border: 0;
+  border-radius: 6px;
+  background: #ffe27a;
+  color: var(--ink);
+  font: inherit;
+  box-shadow: 0 5px 0 rgba(31, 51, 80, 0.22);
+  transform: rotate(-2deg);
+  cursor: grab;
+}
+
+.mb__note:nth-child(even) {
+  transform: rotate(2deg);
+}
+
+.mb__note.is-chosen {
+  box-shadow: 0 0 0 5px #fff, 0 5px 0 rgba(31, 51, 80, 0.22);
+}
+
+.mb__note.is-lifted {
+  opacity: 0.3;
+}
+
+.mb__note.is-gone {
+  visibility: hidden;
+}
+
+.mb__note.is-hung {
+  width: 92%;
+  transform: none;
+  cursor: default;
+  font-size: 0.9em;
+}
+
+.mb__note.is-new {
+  animation: lab-fade 0.35s ease-out;
+}
+
+@media (orientation: portrait) and (min-width: 600px) {
+  .mb__board {
+    font-size: clamp(1rem, 2.4vw, 1.4rem);
+  }
+  .mb__head {
+    width: 13vw;
+  }
+  .mb__label {
+    font-size: 2.6vw;
+  }
+  .mb__slot {
+    height: 28vw;
+  }
+  .mb__pole {
+    --u: round(down, min(2.4vw, calc((100dvh - 540px) / 16)), 1px);
+    width: 22vw;
+  }
+  .mb__stick {
+    width: 2.6vw;
+  }
+  .mb__pole small {
+    font-size: 1.5vw;
+  }
+}
+
+.mb__ghost {
+  position: fixed;
+  z-index: 40;
+  pointer-events: none;
+  transform: translate(-50%, -50%) rotate(-4deg);
+  filter: drop-shadow(0 8px 6px rgba(0, 0, 0, 0.3));
+}

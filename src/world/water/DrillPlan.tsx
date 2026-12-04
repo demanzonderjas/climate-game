@@ -1,3 +1,4 @@
+import '../css/map.css';
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react';
 import { Art } from '../../components/Art';
 import { fmt, useT } from '../../i18n';

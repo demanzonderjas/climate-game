@@ -1,0 +1,249 @@
+/* Moved from styles.css: the li styles. Imported by every file that uses them, so they load with them. */
+
+/* ---- measuring the lake ice (LakeIce.tsx) ---- */
+.li__main {
+  flex: 1 1 auto;
+  min-height: 0;
+  width: min(900px, 100%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(16px, 5vw, 60px);
+}
+
+@media (orientation: portrait) {
+  .li__main {
+    flex-direction: column;
+  }
+}
+
+/* A slice through the lake: air, the ice slab with a hole, dark water under it. */
+.li__scene {
+  position: relative;
+  height: min(64dvh, 620px);
+  aspect-ratio: 3 / 4;
+  border-radius: 22px;
+  border: 4px solid var(--ink);
+  overflow: hidden;
+  background: #eaf7ff;
+  box-shadow: 0 8px 0 rgba(31, 51, 80, 0.22);
+  animation: li-in 0.45s cubic-bezier(0.3, 1.4, 0.5, 1) both;
+}
+
+/* Which hole this is, and where on the lake. */
+.li__where {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  display: flex;
+  flex-direction: column;
+  padding: 4px 12px 5px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.92);
+  border: 3px solid var(--ink);
+  font-weight: 700;
+  font-size: 0.82em;
+  line-height: 1.15;
+  pointer-events: none;
+}
+
+.li__where b {
+  font-family: var(--display);
+  font-size: 1.1em;
+}
+
+.li__svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.li__steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.li__steps li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 12px 4px 4px;
+  border-radius: 999px;
+  border: 3px solid rgba(31, 51, 80, 0.25);
+  background: rgba(255, 255, 255, 0.6);
+  color: rgba(31, 51, 80, 0.55);
+  font-weight: 800;
+}
+
+.li__steps b {
+  display: grid;
+  place-items: center;
+  width: 1.6em;
+  height: 1.6em;
+  border-radius: 50%;
+  background: rgba(31, 51, 80, 0.15);
+}
+
+.li__steps li.is-now {
+  border-color: var(--ink);
+  background: #ffd84a;
+  color: var(--ink);
+  transform: scale(1.06);
+}
+
+.li__steps li.is-now b {
+  background: var(--ink);
+  color: #ffd84a;
+}
+
+.li__steps li.is-done {
+  border-color: #46b05a;
+  background: #e3f6df;
+  color: #2d8a3e;
+}
+
+.li__steps li.is-done b {
+  background: #46b05a;
+  color: #fff;
+}
+
+.li__tag text {
+  font: 600 14px var(--display);
+  fill: var(--ink);
+}
+
+/* The drill twists while it is dragged down. */
+.li__bit.is-turning {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: li-turn 0.32s linear infinite;
+}
+
+.li__tag.is-water text {
+  fill: #fff;
+}
+
+.li__drag {
+  cursor: grab;
+  touch-action: none;
+  transition: transform 0.35s cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+
+.li__drag.is-live {
+  filter: drop-shadow(0 0 6px rgba(255, 216, 74, 0.95));
+  transition: none;
+}
+
+.li__num {
+  font: 600 12px var(--display);
+  fill: var(--ink);
+}
+
+.li__num.is-ten {
+  fill: #d9483b;
+  font-size: 15px;
+}
+
+/* Where to read the stick: a red dashed line at the top of the ice, with an arrow pointing at it. */
+.li__read line {
+  stroke: #e0402f;
+  stroke-width: 4;
+  stroke-dasharray: 9 7;
+  stroke-linecap: round;
+}
+
+.li__read path {
+  fill: #e0402f;
+  stroke: var(--ink);
+  stroke-width: 2.5;
+  stroke-linejoin: round;
+  animation: li-point 0.9s ease-in-out infinite;
+}
+
+.li__hint path {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.li__hint {
+  animation: li-blink 1s ease-in-out infinite;
+}
+
+.li__splash {
+  animation: li-splash 0.8s ease-out both;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.li__side {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+}
+
+.li__sign {
+  max-width: 240px;
+  padding: 12px 16px;
+  border-radius: 10px;
+  background: #fffaf0;
+  border: 4px solid #b5651d;
+  text-align: center;
+  box-shadow: 0 5px 0 rgba(31, 51, 80, 0.2);
+}
+
+/* The question is about the rule on the sign: it asks to be looked at. */
+.li__sign.is-asked {
+  animation: li-sign 1.1s ease-in-out infinite;
+}
+
+.li__choices {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px 18px;
+}
+
+.li__choices .btn {
+  white-space: nowrap;
+  min-width: 5.2em;
+}
+
+@media (orientation: landscape) and (max-height: 500px) {
+  .sci.li {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-rows: auto auto auto minmax(0, 1fr);
+    gap: 8px 18px;
+    justify-items: center;
+    align-items: start;
+  }
+.sci.li > .li__steps {
+    grid-column: 2;
+    width: 100%;
+  }
+  .sci.li > .li__main {
+    display: contents;
+  }
+  .sci.li .li__scene {
+    grid-column: 1;
+    grid-row: 2 / -1;
+    height: 100%;
+    min-height: 0;
+  }
+  .sci.li .li__scene {
+    width: auto;
+  }
+  .sci.li .li__side {
+    grid-column: 2;
+    align-self: center;
+  }
+}

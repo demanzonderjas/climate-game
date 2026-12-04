@@ -1,0 +1,328 @@
+/* Moved from styles.css: the sm styles. Imported by every file that uses them, so they load with them. */
+
+/* ---- Build your own snowman on IJseiland (BuildSnowman.tsx) ---- */
+.sm__body {
+  flex: 1 1 auto;
+  min-height: 0;
+  width: min(1500px, 100%);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+/* The snow field under a polar sky: everything in it is placed by the screen itself, from its size. */
+.sm__scene {
+  position: relative;
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  border-radius: 22px;
+  border: 4px solid var(--ink);
+  overflow: hidden;
+  background: linear-gradient(#8fd0f7, #d9f1ff 46%);
+  touch-action: none;
+}
+
+.sm__scene::before {
+  content: '';
+  position: absolute;
+  left: -12%;
+  right: -12%;
+  top: 43%;
+  bottom: -10%;
+  border-radius: 50% 50% 0 0 / 12% 12% 0 0;
+  background: linear-gradient(#ffffff, #f3f9fd 40%, #e3f0f9);
+  box-shadow: 0 -4px 0 #cfe6f5;
+}
+
+.sm__far {
+  position: absolute;
+  width: auto;
+  pointer-events: none;
+}
+
+.sm__far--berg {
+  left: 5%;
+  bottom: 50%;
+  height: 36%;
+}
+
+.sm__far--berg2 {
+  right: 9%;
+  bottom: 51%;
+  height: 30%;
+}
+
+.sm__far--den {
+  left: 1%;
+  bottom: 45%;
+  height: 24%;
+}
+
+.sm__far--den2 {
+  right: 17%;
+  bottom: 47%;
+  height: 17%;
+}
+
+.sm__far--den3 {
+  right: 1%;
+  bottom: 43%;
+  height: 26%;
+}
+
+.sm__tracks {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.sm__tracks line {
+  stroke: #d6e8f4;
+  stroke-linecap: round;
+}
+
+/* The snowman: a point on the ground; its balls and things are placed around it. */
+.sm__man {
+  position: absolute;
+  width: 0;
+  height: 0;
+  z-index: 3;
+}
+
+.sm__shade {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: rgba(60, 110, 150, 0.2);
+}
+
+.sm__ball,
+.sm__back {
+  position: absolute;
+  max-width: none;
+  pointer-events: none;
+}
+
+.sm__ball.is-new {
+  animation: sm-plop 0.4s ease-out;
+}
+
+.sm__part {
+  position: absolute;
+  padding: 0;
+  border: 0;
+  background: none;
+  max-width: none;
+  cursor: grab;
+}
+
+.sm__part > img {
+  display: block;
+  width: 100%;
+  pointer-events: none;
+}
+
+/* Small things (a lump of coal on a small head) keep room for a finger. */
+.sm__part::before {
+  content: '';
+  position: absolute;
+  inset: -7px;
+}
+
+.sm__part.is-picked {
+  filter: drop-shadow(0 0 3px #ffd23f) drop-shadow(0 0 7px #ffd23f);
+}
+
+.sm .is-land {
+  opacity: 0.82;
+  pointer-events: none;
+}
+
+/* Where the ball you are rolling will land, as big as it is now. */
+.sm__ring {
+  position: absolute;
+  padding: 0;
+  border: 4px dashed rgba(31, 51, 80, 0.4);
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.4);
+  font: inherit;
+  font-family: var(--display);
+  color: var(--ink);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  animation: sm-ring 1.5s ease-in-out infinite;
+}
+
+.sm__ring.is-fits {
+  border-style: solid;
+  border-color: var(--green-d);
+  background: rgba(63, 191, 99, 0.22);
+  animation: none;
+}
+
+.sm__ring.is-over {
+  border-color: var(--green-d);
+  background: rgba(63, 191, 99, 0.3);
+  animation: none;
+}
+
+.sm__ring.is-fits.is-over {
+  background: rgba(63, 191, 99, 0.45);
+}
+
+/* The sizer: the biggest this ball may be (a soft disc) and the smallest (a dotted circle). */
+.sm__aim {
+  position: absolute;
+  border-radius: 50%;
+  border: 3px solid rgba(47, 134, 238, 0.55);
+  background: rgba(47, 134, 238, 0.1);
+  pointer-events: none;
+}
+
+.sm__aim--lo {
+  border: 3px dotted rgba(47, 134, 238, 0.75);
+  background: none;
+}
+
+.sm__roll {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  aspect-ratio: 1;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: grab;
+}
+
+.sm__roll::before {
+  content: '';
+  position: absolute;
+  left: 8%;
+  right: 8%;
+  bottom: -4%;
+  height: 22%;
+  border-radius: 50%;
+  background: rgba(60, 110, 150, 0.22);
+}
+
+.sm__roll > img {
+  position: relative;
+  display: block;
+  width: 100%;
+  pointer-events: none;
+}
+
+.sm__roll:not(.is-rolling) > img {
+  animation: sm-nudge 1.3s ease-in-out infinite;
+}
+
+.sm__roll.is-rolling {
+  cursor: grabbing;
+}
+
+/* The tray with everything you can put on, the colours for the wool, and the buttons. */
+.sm__side {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+.sm__dots {
+  display: flex;
+  gap: 12px;
+}
+
+.sm__dot {
+  width: clamp(30px, 5.5vmin, 46px);
+  aspect-ratio: 1;
+  padding: 0;
+  border-radius: 50%;
+  border: 3px solid var(--ink);
+  box-shadow: 0 3px 0 rgba(31, 51, 80, 0.25);
+}
+
+.sm__dot.is-on {
+  outline: 4px solid #fff;
+  outline-offset: 2px;
+  transform: scale(1.12);
+}
+
+.sm__tray {
+  --ti: clamp(46px, min(16.5vw, 9.5vh), 92px);
+  display: grid;
+  grid-template-columns: repeat(5, var(--ti));
+  gap: 8px;
+}
+
+.sm__item {
+  width: var(--ti);
+  height: var(--ti);
+  padding: 12%;
+  border-radius: 16px;
+  background: var(--cream);
+  border: 3px solid var(--ink);
+  box-shadow: 0 4px 0 rgba(31, 51, 80, 0.2);
+  display: grid;
+  place-items: center;
+  cursor: grab;
+}
+
+.sm__item > img {
+  max-width: 100%;
+  max-height: 100%;
+  pointer-events: none;
+}
+
+.sm__foot {
+  display: flex;
+  gap: 12px;
+}
+
+.sm__foot .btn {
+  min-height: 52px;
+  white-space: nowrap;
+}
+
+.sm .sm__ghost {
+  transform: translate(-50%, -50%);
+}
+
+@media (orientation: landscape) {
+  .sm__body {
+    flex-direction: row;
+  }
+  .sm__side {
+    justify-content: center;
+  }
+  .sm__tray {
+    --ti: clamp(40px, calc((100dvh - 330px) / 5.6), 96px);
+    grid-template-columns: repeat(2, var(--ti));
+  }
+}
+
+@media (orientation: landscape) and (max-height: 500px) {
+  .sm__side {
+    gap: 6px;
+  }
+  .sm__tray {
+    --ti: clamp(36px, calc((100dvh - 232px) / 3.4), 60px);
+    grid-template-columns: repeat(4, var(--ti));
+    gap: 6px;
+  }
+  .sm__dot {
+    width: 26px;
+  }
+  .sm__foot .btn {
+    min-height: 0;
+    padding: 6px 14px;
+    font-size: 1rem;
+  }
+}

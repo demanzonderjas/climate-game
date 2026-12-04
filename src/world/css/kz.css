@@ -1,0 +1,878 @@
+/* Moved from styles.css: the kz styles. Imported by every file that uses them, so they load with them. */
+
+/* ---------- Inside the cheese dairy (Kaas.tsx) ---------- */
+.kz {
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: calc(env(safe-area-inset-top) + 12px) 12px calc(env(safe-area-inset-bottom) + 12px);
+  overflow: hidden;
+  font-size: clamp(16px, 2.4vmin, 24px);
+  /* A clean dairy: white and blue tiles on the wall, a red tiled floor. */
+  background:
+    linear-gradient(90deg, rgba(120, 160, 200, 0.25) 2px, transparent 2px) 0 0 / 56px 56px,
+    linear-gradient(rgba(120, 160, 200, 0.25) 2px, transparent 2px) 0 0 / 56px 56px,
+    linear-gradient(#f4f8fb 0 70%, #c2603e 70% 71%, #b5553a 71%);
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.kz__head {
+  width: min(1200px, 100%);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.kz__head h2 {
+  margin: 0;
+  font-family: var(--display);
+  font-weight: 600;
+  font-size: 1.5em;
+  color: var(--ink);
+}
+
+.kz__head .icon-btn {
+  font-size: 20px;
+  font-weight: 900;
+}
+
+.kz__steps {
+  display: flex;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.kz__steps li {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: rgba(31, 51, 80, 0.15);
+}
+
+.kz__steps li.is-done {
+  background: #ffd23f;
+}
+
+.kz__steps li.is-now {
+  background: #ffd23f;
+  box-shadow: 0 0 0 4px rgba(255, 210, 63, 0.4);
+}
+
+.kz__say {
+  margin: 0;
+  width: min(900px, 100%);
+  background: #fff;
+  color: var(--ink);
+  border-radius: 18px;
+  padding: 0.6em 1em;
+  font-weight: 700;
+  text-align: center;
+  line-height: 1.35;
+  box-shadow: 0 5px 0 rgba(31, 51, 80, 0.2);
+  animation: pop 0.3s ease-out;
+}
+
+.kz__say.is-bad {
+  background: var(--wrong-soft);
+  color: var(--wrong-ink);
+  box-shadow: inset 0 0 0 3px var(--wrong), 0 5px 0 rgba(179, 38, 30, 0.25);
+}
+
+.kz__say.is-learn {
+  background: #fff6cf;
+  box-shadow: 0 5px 0 rgba(160, 120, 0, 0.25);
+}
+
+/* What you just learned, in a little note. */
+.kz__learn {
+  margin: 0;
+  width: min(760px, 96%);
+  background: #fff6cf;
+  color: var(--ink);
+  border-radius: 14px;
+  padding: 0.4em 0.9em;
+  font-size: 0.85em;
+  font-weight: 700;
+  text-align: center;
+  box-shadow: 0 3px 0 rgba(160, 120, 0, 0.25);
+  animation: pop 0.3s ease-out;
+}
+
+.kz__stage {
+  width: min(1100px, 100%);
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(16px, 6vw, 90px);
+}
+
+.kz__vat,
+.kz__bath,
+.kz__mould {
+  position: relative;
+  display: grid;
+  place-items: center;
+  border-radius: 24px;
+  transition: transform 0.15s, background 0.15s;
+}
+
+.kz__vat {
+  width: clamp(200px, 42vmin, 420px);
+  aspect-ratio: 1;
+}
+
+.kz__mould {
+  width: clamp(140px, 28vmin, 280px);
+  aspect-ratio: 1;
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+}
+
+.kz__bath {
+  width: clamp(200px, 40vmin, 400px);
+  aspect-ratio: 1.3;
+}
+
+.kz__vat > .art,
+.kz__bath > .art,
+.kz__mould > .art {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  pointer-events: none;
+}
+
+.kz__vat.is-over,
+.kz__bath.is-over,
+.kz__mould.is-over,
+.kz__slot.is-over {
+  transform: scale(1.08);
+  background: rgba(255, 210, 63, 0.25);
+}
+
+.kz__count {
+  position: absolute;
+  bottom: -0.3em;
+  background: #2f7de1;
+  color: #fff;
+  font-weight: 800;
+  padding: 0.15em 0.8em;
+  border-radius: 999px;
+  white-space: nowrap;
+  box-shadow: 0 3px 0 rgba(0, 0, 0, 0.25);
+}
+
+.kz__count--pop {
+  animation: pop 0.35s ease-out;
+}
+
+.kz__squash {
+  animation: kz-squash 0.25s ease-out;
+}
+
+/* The fire under the vat: a flame that grows while you hold the button. */
+.kz__fire {
+  position: absolute;
+  bottom: -2%;
+  left: 50%;
+  width: 26%;
+  height: 16%;
+  transform: translateX(-50%) scale(0.5);
+  border-radius: 50% 50% 40% 40% / 70% 70% 30% 30%;
+  background: radial-gradient(ellipse at 50% 80%, #fff3a0 0 20%, #ffb030 45%, #ff5a2a 75%, transparent 76%);
+  opacity: 0.5;
+  transition: transform 0.2s, opacity 0.2s;
+  z-index: -1;
+}
+
+.kz__fire.is-on {
+  opacity: 1;
+  transform: translateX(-50%) scale(1.1);
+  animation: kz-flicker 0.25s ease-in-out infinite alternate;
+}
+
+.kz__thermo {
+  position: absolute;
+  left: -14%;
+  top: 10%;
+  width: 26px;
+  height: 64%;
+  border-radius: 999px;
+  background: #fff;
+  box-shadow: inset 0 0 0 3px var(--ink);
+  display: flex;
+  align-items: flex-end;
+  overflow: visible;
+}
+
+.kz__thermo i {
+  display: block;
+  width: 100%;
+  border-radius: 999px;
+  background: linear-gradient(#ff5a2a, #ffb030);
+  transition: height 0.1s;
+}
+
+.kz__thermo span {
+  position: absolute;
+  top: -1.6em;
+  left: 50%;
+  transform: translateX(-50%);
+  font-weight: 900;
+  color: var(--ink);
+}
+
+.kz__hold {
+  touch-action: none;
+  flex: 0 0 auto;
+  width: auto;
+  min-width: 9em;
+  padding: 0 1.2em;
+}
+
+/* Room for the thermometer beside the vat. */
+.kz__vat {
+  margin-left: 3.5em;
+}
+
+.kz__hold.is-on {
+  background: #ff7a3a;
+  color: #fff;
+  transform: translateY(3px);
+}
+
+.kz__tray {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+}
+
+.kz__tool {
+  width: clamp(100px, 20vmin, 190px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 0;
+  background: rgba(255, 255, 255, 0.9);
+  box-shadow: 0 6px 0 rgba(0, 0, 0, 0.2), inset 0 0 0 5px #ffd23f;
+  display: grid;
+  place-items: center;
+  cursor: grab;
+  animation: pop 0.35s ease-out, bob 2.4s ease-in-out 0.35s infinite;
+}
+
+.kz__tool .art {
+  width: 74%;
+  height: 74%;
+  object-fit: contain;
+  pointer-events: none;
+}
+
+.kz__tool.is-lifted {
+  opacity: 0.3;
+  animation: none;
+}
+
+/* A scoop of curd: soft and white. */
+.kz__curd {
+  display: block;
+  width: 62%;
+  aspect-ratio: 1.3;
+  border-radius: 48% 52% 44% 56% / 58% 50% 50% 42%;
+  background: radial-gradient(circle at 35% 30%, #fff 0 25%, #fbf6e4 60%, #efe4c0);
+  box-shadow: inset 0 0 0 4px var(--ink);
+  pointer-events: none;
+}
+
+.kz__ghost {
+  position: fixed;
+  z-index: 40;
+  width: clamp(90px, 18vmin, 170px);
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%) rotate(-6deg);
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+}
+
+.kz__ghost .art {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.kz__quiz {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 18px;
+}
+
+.kz__quiz-pic,
+.kz__done {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 1.4em;
+  color: var(--ink);
+}
+
+.kz__quiz-pic > .art,
+.kz__done > .art {
+  width: clamp(110px, 22vmin, 220px);
+  height: auto;
+}
+
+.kz__buckets {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+}
+
+.kz__buckets .art {
+  width: clamp(44px, 8vmin, 80px);
+}
+
+.kz__buckets.is-one {
+  grid-template-columns: 1fr;
+}
+
+.kz__buckets.is-small .art {
+  width: clamp(54px, 10vmin, 100px);
+}
+
+.kz__quiz-pic > .art.is-small {
+  width: clamp(80px, 15vmin, 150px);
+}
+
+/* Things with a label each stand side by side, so every label has room. */
+.kz__buckets:has(small) {
+  display: flex;
+  gap: 6px;
+}
+
+/* One thing in a picture with its label under it: "10 liter" under a bucket, "1 kilo" under a cheese. */
+.kz__thing {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.kz__thing small {
+  font-size: 0.6em;
+  font-weight: 900;
+  line-height: 1;
+  margin-top: -2px;
+  white-space: nowrap;
+}
+
+/* A question in two rows: the rule as an example on top, the question in the same layout below. */
+/* Rows of a question that share columns: the arrows of the example and the question sit under each other. */
+.kz__quiz-rows {
+  display: grid;
+  row-gap: 14px;
+}
+
+.kz__quiz-pic--row {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: subgrid;
+  justify-items: center;
+  column-gap: 14px;
+}
+
+.kz__buckets:has(small) .art {
+  width: clamp(54px, 9vmin, 96px);
+}
+
+@media (max-width: 640px) {
+  .kz__quiz-rows {
+    font-size: 0.72em;
+    max-width: 100%;
+  }
+  .kz__quiz-pic--row {
+    column-gap: 6px;
+  }
+  .kz__quiz-pic--row.is-example {
+    padding: 6px 10px;
+  }
+  .kz__buckets.is-many:has(small) {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .kz__buckets:has(small) .art,
+  .kz__buckets.is-small:has(small) .art,
+  .kz__quiz-pic--row.is-example > .art,
+  .kz__quiz-pic--row > .art.is-small {
+    width: 40px;
+  }
+  .kz__quiz-pic--row b {
+    white-space: nowrap;
+  }
+}
+
+.kz__quiz-pic--row.is-example {
+  padding: 6px 22px;
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.75);
+  border: 3px dashed #c9d2e0;
+}
+
+.kz__quiz-pic--row.is-example > .art {
+  width: clamp(70px, 12vmin, 120px);
+}
+
+.kz__arrow {
+  font-weight: 900;
+  font-size: 1.4em;
+}
+
+.kz__choices {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 14px;
+}
+
+.kz__choice {
+  min-width: 6em;
+}
+
+.kz__choice:disabled {
+  cursor: default;
+}
+
+/* A wrong answer: red, a shake, and it stays crossed out so you try another. */
+.kz__choice.is-wrong {
+  background: #e2574c;
+  box-shadow: 0 5px 0 #a8352c;
+  opacity: 0.75;
+  text-decoration: line-through;
+  text-decoration-thickness: 3px;
+  animation: shake 0.4s;
+}
+
+/* The right answer: green, a little bigger, with a check mark. */
+.kz__choice.is-right {
+  position: relative;
+  background: #43b85c;
+  box-shadow: 0 5px 0 #2a8a3f;
+  opacity: 1;
+  transform: scale(1.12);
+  animation: pop 0.35s ease-out;
+}
+
+.kz__choice.is-right::after {
+  content: '';
+  position: absolute;
+  top: -0.55em;
+  right: -0.55em;
+  width: 1.3em;
+  height: 1.3em;
+  border-radius: 50%;
+  background: #ffd23f;
+  box-shadow: 0 0 0 3px var(--ink);
+}
+
+.kz__choice.is-right::before {
+  content: '';
+  position: absolute;
+  z-index: 1;
+  top: -0.32em;
+  right: -0.06em;
+  width: 0.32em;
+  height: 0.62em;
+  border: solid var(--ink);
+  border-width: 0 0.16em 0.16em 0;
+  transform: rotate(40deg);
+}
+
+.kz__choice.is-out {
+  opacity: 0.35;
+}
+
+.kz__choice.is-right:disabled,
+.kz__choice.is-wrong:disabled {
+  filter: none;
+}
+
+.kz__choice.is-right:disabled {
+  opacity: 1;
+}
+
+.kz__shelfwrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 24px;
+}
+
+.kz__tray--row .kz__gap {
+  width: clamp(100px, 20vmin, 190px);
+}
+
+.kz__shelf {
+  display: flex;
+  gap: clamp(10px, 3vw, 30px);
+  padding: 0 18px 18px;
+  border-bottom: 18px solid #a5713f;
+  border-radius: 4px;
+  box-shadow: 0 6px 0 rgba(0, 0, 0, 0.2);
+}
+
+.kz__slot {
+  position: relative;
+  width: clamp(100px, 20vmin, 190px);
+  aspect-ratio: 1;
+  border-radius: 20px;
+  border: 4px dashed rgba(31, 51, 80, 0.3);
+  display: grid;
+  place-items: center;
+  transition: transform 0.15s, background 0.15s;
+}
+
+.kz__slot .art {
+  width: 86%;
+  height: 86%;
+  object-fit: contain;
+}
+
+.kz__slot span {
+  position: absolute;
+  bottom: -2.2em;
+  font-weight: 800;
+  color: #fff;
+  background: #7a4b25;
+  padding: 0.1em 0.7em;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.kz__back {
+  flex: none;
+  padding: 0 1.4em;
+  margin-bottom: 8px;
+}
+
+/* 'Verder', while you read what you learned: at the bottom, over the stage, so nothing jumps when it comes. */
+.kz__next {
+  position: absolute;
+  left: 50%;
+  bottom: calc(env(safe-area-inset-bottom) + 20px);
+  z-index: 5;
+  flex: none;
+  min-width: 7em;
+  padding: 0 1.6em;
+  /* Not `transform`: the pulse and the press of the button use that. */
+  translate: -50% 0;
+}
+
+.kz__debug {
+  position: absolute;
+  bottom: 12px;
+  left: 12px;
+}
+
+.kz .is-shake {
+  animation: shake 0.4s;
+}
+
+/* ---------- The cheese dairy: seeing what you do (Kaas.tsx) ---------- */
+.kz__vat .kz__layer {
+  position: absolute;
+  inset: 0;
+  transition: opacity 0.6s;
+}
+
+.kz__vat.is-source {
+  cursor: grab;
+}
+
+.kz__vat.is-source::after {
+  /* A glow on the curd: take it from here. */
+  content: '';
+  position: absolute;
+  left: 18%;
+  top: 17%;
+  width: 64%;
+  height: 18%;
+  border-radius: 50%;
+  box-shadow: 0 0 0 4px rgba(255, 210, 63, 0.9);
+  animation: pulse 1.1s ease-in-out infinite;
+  pointer-events: none;
+}
+
+.kz__milk {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.kz__set {
+  fill: #fbf3d6;
+  opacity: 0.85;
+}
+
+.kz__set.is-setting {
+  animation: kz-set 2.6s ease-in forwards;
+  transform-origin: 50% 26%;
+}
+
+.kz__ring {
+  fill: none;
+  stroke: rgba(31, 43, 77, 0.45);
+  stroke-width: 0.5;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: kz-ring 0.9s ease-out infinite;
+}
+
+.kz__steam {
+  position: absolute;
+  left: 30%;
+  top: -8%;
+  width: 40%;
+  height: 30%;
+  display: flex;
+  justify-content: space-around;
+  pointer-events: none;
+  transition: opacity 0.3s;
+}
+
+.kz__steam i {
+  width: 18%;
+  height: 100%;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at 50% 70%, rgba(255, 255, 255, 0.95), rgba(255, 255, 255, 0) 70%);
+  animation: kz-steam 1.6s ease-out infinite;
+}
+
+.kz__steam i:nth-child(2) {
+  animation-delay: 0.5s;
+}
+
+.kz__steam i:nth-child(3) {
+  animation-delay: 1s;
+}
+
+.kz__drops {
+  position: absolute;
+  width: 3%;
+  pointer-events: none;
+}
+
+.kz__drops i {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  aspect-ratio: 0.75;
+  border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%;
+  background: #e9f4ff;
+  box-shadow: 0 0 0 2px var(--ink);
+  animation: kz-drop 0.45s ease-in infinite;
+}
+
+.kz__pour {
+  position: absolute;
+  left: 25%;
+  bottom: -0.6em;
+  width: 50%;
+  height: 14px;
+  border-radius: 999px;
+  background: rgba(31, 51, 80, 0.15);
+  box-shadow: inset 0 0 0 3px var(--ink);
+  overflow: hidden;
+}
+
+.kz__pour i {
+  display: block;
+  height: 100%;
+  background: #8a5a33;
+}
+
+/* The bottle over the vat, tipped over: pouring. */
+.kz__ghost.is-pouring {
+  transform: translate(-50%, -50%) rotate(-125deg);
+  transition: left 0.15s, top 0.15s, transform 0.25s;
+}
+
+.kz__ghost--harp {
+  transform: translate(-50%, -70%) rotate(0deg);
+}
+
+/* The press: a wooden plunger resting on the curd in the mould. */
+.kz__press-wrap {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.kz__mould .kz__layer {
+  position: absolute;
+  inset: 0;
+  transition: opacity 0.2s;
+}
+
+.kz__plunger {
+  position: absolute;
+  z-index: 2;
+  left: 50%;
+  top: 0;
+  width: 80%;
+  aspect-ratio: 1;
+  cursor: grab;
+  user-select: none;
+  -webkit-user-drag: none;
+  transition: transform 0.25s cubic-bezier(0.3, 1.6, 0.5, 1);
+  filter: drop-shadow(0 4px 0 rgba(0, 0, 0, 0.15));
+}
+
+.kz__plunger.is-held {
+  cursor: grabbing;
+  transition: none;
+}
+
+.kz__plunger.is-hint {
+  filter: drop-shadow(0 0 10px rgba(255, 210, 63, 0.95)) drop-shadow(0 4px 0 rgba(0, 0, 0, 0.15));
+}
+
+/* A big arrow next to the press: push it down! */
+.kz__down {
+  position: absolute;
+  z-index: 3;
+  left: 92%;
+  top: -40%;
+  font-size: clamp(2.2rem, 7vmin, 3.6rem);
+  font-weight: 900;
+  color: #2f7de1;
+  text-shadow: 0 3px 0 #fff, 0 0 0 var(--ink);
+  pointer-events: none;
+  animation: kz-down 1s ease-in-out infinite;
+}
+
+.kz__mould .kz__curd--in {
+  position: absolute;
+  width: 34%;
+  aspect-ratio: 1.3;
+  animation: kz-plop 0.35s ease-out;
+}
+
+.kz__curd--0 {
+  left: 18%;
+  top: 22%;
+}
+
+.kz__curd--1 {
+  left: 46%;
+  top: 20%;
+}
+
+.kz__curd--2 {
+  left: 32%;
+  top: 8%;
+}
+
+.kz__whey {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.kz__whey i {
+  position: absolute;
+  top: 66%;
+  width: 4%;
+  aspect-ratio: 0.75;
+  border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%;
+  background: #f1eec4;
+  box-shadow: 0 0 0 2px var(--ink);
+  animation: kz-whey 0.7s ease-in forwards;
+}
+
+/* The cheese floating in the salty bath. */
+.kz__bath .kz__float {
+  position: absolute;
+  left: 35%;
+  top: 22%;
+  width: 30%;
+  /* Half under water: the bottom fades into the brine. */
+  -webkit-mask-image: linear-gradient(#000 62%, rgba(0, 0, 0, 0.35) 64%);
+  mask-image: linear-gradient(#000 62%, rgba(0, 0, 0, 0.35) 64%);
+  height: auto;
+  animation: kz-float 2s ease-in-out infinite;
+}
+
+.kz__salt {
+  position: absolute;
+  /* Only on the water in the tub. */
+  left: 22%;
+  top: 30%;
+  width: 56%;
+  height: 16%;
+  border-radius: 40%;
+  background:
+    radial-gradient(circle at 15% 40%, #fff 0 3px, transparent 4px),
+    radial-gradient(circle at 38% 70%, #fff 0 2px, transparent 3px),
+    radial-gradient(circle at 70% 30%, #fff 0 3px, transparent 4px),
+    radial-gradient(circle at 88% 65%, #fff 0 2px, transparent 3px);
+  opacity: 0.8;
+  animation: kz-sparkle 1.2s steps(2) infinite;
+  pointer-events: none;
+}
+
+/* A cheese cut in two (the sum about halves): the left and the right half, a little apart. */
+.kz__halves {
+  display: flex;
+  align-items: center;
+}
+
+.kz__halves .art {
+  width: clamp(90px, 18vmin, 180px);
+  height: auto;
+}
+
+.kz__half--l {
+  clip-path: inset(0 50% 0 0);
+}
+
+.kz__half--r {
+  clip-path: inset(0 0 0 50%);
+  margin-left: calc(clamp(90px, 18vmin, 180px) * -0.5 + 14px);
+}
+
+/* What Bo says: always three lines high, the text in the middle, so the orchard below never moves or resizes. */
+.sk .kz__say {
+  flex: none;
+  box-sizing: border-box;
+  height: calc(3 * 1.35em + 1.2em);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.sk__tray .kz__tool {
+  width: clamp(80px, 13vmin, 130px);
+}
+
+.kz__tool.is-picked {
+  box-shadow: 0 6px 0 rgba(0, 0, 0, 0.2), inset 0 0 0 6px #ff9f1c, 0 0 0 6px #ffd23f;
+}
+
+.kz__choice.is-wrong {
+  animation-name: shake-wrong !important;
+}

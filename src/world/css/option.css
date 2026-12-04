@@ -1,0 +1,156 @@
+/* Moved from styles.css: the after, option, options, question styles. Imported by every file that uses them, so they load with them. */
+
+.question {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: var(--cream);
+  border: 4px solid #fff;
+  border-radius: 26px;
+  padding: 10px 16px 10px 10px;
+  box-shadow: var(--lift);
+  font-family: var(--display);
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 1.25;
+  animation: rise 0.3s both;
+}
+
+.question__art {
+  width: 92px;
+  height: 92px;
+  flex: none;
+  filter: drop-shadow(0 4px 3px rgba(31, 51, 80, 0.22));
+}
+
+.options {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.option {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  text-align: left;
+  background: #fff;
+  border-radius: 22px;
+  padding: 8px 16px 8px 10px;
+  min-height: 76px;
+  border: 4px solid #fff;
+  box-shadow:
+    0 6px 0 rgba(31, 51, 80, 0.16),
+    0 12px 14px rgba(31, 51, 80, 0.12);
+  transition:
+    transform 0.06s,
+    opacity 0.2s;
+}
+
+.option:active:not(:disabled) {
+  transform: translateY(4px);
+}
+
+.option__art {
+  position: relative;
+  flex: none;
+  width: 68px;
+  height: 68px;
+}
+
+.option__art .art {
+  width: 100%;
+  height: 100%;
+}
+
+.option__count {
+  position: absolute;
+  right: -8px;
+  bottom: -4px;
+  background: var(--ink);
+  color: #fff;
+  font-family: var(--display);
+  font-weight: 600;
+  font-size: 15px;
+  padding: 0 8px 1px;
+  border-radius: 999px;
+  border: 2px solid #fff;
+}
+
+.option__body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding-left: 4px;
+}
+
+.option__label {
+  font-family: var(--display);
+  font-weight: 600;
+  font-size: 19px;
+  line-height: 1.2;
+}
+
+.option__clouds {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  font-size: 14.5px;
+  font-weight: 800;
+  color: #1c7a37;
+  animation: rise 0.3s both;
+}
+
+.option__clouds .art {
+  width: 24px;
+  height: 24px;
+}
+
+.option__best {
+  align-self: flex-start;
+  font-size: 12.5px;
+  font-weight: 900;
+  color: #fff;
+  background: var(--green);
+  border-radius: 999px;
+  padding: 0 10px 1px;
+}
+
+.option.is-best {
+  border-color: #3fbf63;
+  background: #e9fbee;
+  box-shadow: 0 6px 0 #2a9349;
+}
+
+.option.is-wrong {
+  border-color: #ff6b5e;
+  background: #ffeeeb;
+  box-shadow: 0 6px 0 #d44a3e;
+  animation: shake 0.4s;
+}
+
+.option.is-dim {
+  opacity: 0.8;
+}
+
+.after {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: auto;
+  animation: rise 0.3s both;
+}
+
+.after__explain {
+  text-align: center;
+  font-size: 16.5px;
+  background: rgba(255, 255, 255, 0.9);
+  border-radius: 18px;
+  padding: 8px 14px;
+  margin-bottom: 6px;
+}
+
+.option.is-wrong {
+  animation-name: shake-wrong !important;
+}

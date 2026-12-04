@@ -1,0 +1,208 @@
+/* Moved from styles.css: the mk-milk styles. Imported by every file that uses them, so they load with them. */
+
+/* ---------- Milking a cow (Melken.tsx) ---------- */
+.mk-milk {
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: calc(env(safe-area-inset-top) + 12px) 12px calc(env(safe-area-inset-bottom) + 12px);
+  overflow: hidden;
+  font-size: clamp(16px, 2.4vmin, 24px);
+  /* Out in the meadow: sky and grass. */
+  background: linear-gradient(#a7d6ef 0 55%, #7fd65a 55% 56%, #6cc447 56%);
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.mk-milk__stage {
+  width: min(1100px, 100%);
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(12px, 4vw, 60px);
+}
+
+.mk-milk__tray {
+  width: clamp(100px, 20vmin, 190px);
+  display: flex;
+  justify-content: center;
+}
+
+.mk-milk__cow {
+  position: relative;
+  height: min(90%, 78vw);
+  max-height: 680px;
+  aspect-ratio: 1;
+}
+
+.mk-milk__cow > .art {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  pointer-events: none;
+}
+
+.mk-milk__bump {
+  animation: mk-moo 0.5s ease-out;
+  transform-origin: 50% 90%;
+}
+
+.mk-milk__moo {
+  position: absolute;
+  left: 4%;
+  top: 2%;
+  background: #fff;
+  color: var(--ink);
+  font-weight: 900;
+  font-size: 1.3em;
+  padding: 0.2em 0.7em;
+  border-radius: 18px;
+  box-shadow: 0 4px 0 rgba(31, 51, 80, 0.2);
+  animation: pop 0.3s ease-out;
+}
+
+.mk-milk__dirt {
+  position: absolute;
+  border-radius: 40% 40% 50% 50%;
+  background:
+    radial-gradient(circle at 30% 40%, rgba(120, 80, 40, 0.7) 0 8%, transparent 9%),
+    radial-gradient(circle at 60% 30%, rgba(120, 80, 40, 0.6) 0 6%, transparent 7%),
+    radial-gradient(circle at 70% 65%, rgba(120, 80, 40, 0.7) 0 9%, transparent 10%),
+    radial-gradient(circle at 40% 75%, rgba(120, 80, 40, 0.5) 0 7%, transparent 8%);
+  pointer-events: none;
+  transition: opacity 0.2s;
+}
+
+.mk-milk__bubbles {
+  position: absolute;
+  width: 18%;
+  aspect-ratio: 1;
+  transform: translate(-50%, -30%);
+  background:
+    radial-gradient(circle at 20% 30%, #fff 0 10%, transparent 11%),
+    radial-gradient(circle at 60% 20%, #fff 0 8%, transparent 9%),
+    radial-gradient(circle at 75% 60%, #fff 0 12%, transparent 13%),
+    radial-gradient(circle at 35% 70%, #fff 0 9%, transparent 10%);
+  animation: mk-fizz 0.4s ease-in-out infinite alternate;
+  pointer-events: none;
+}
+
+.mk-milk__spot {
+  position: absolute;
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  border: 5px dashed rgba(255, 255, 255, 0.9);
+  animation: pulse 1.2s ease-in-out infinite;
+  pointer-events: none;
+}
+
+.mk-milk__cow.is-over .mk-milk__spot {
+  background: rgba(255, 210, 63, 0.4);
+}
+
+.mk-milk__bucket {
+  position: absolute;
+  aspect-ratio: 1;
+  translate: -50% -50%;
+  pointer-events: none;
+  animation: pop 0.3s ease-out;
+}
+
+.mk-milk__bucket .art {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.mk-milk__full {
+  transition: opacity 0.3s;
+}
+
+.mk-milk__teat {
+  position: absolute;
+  width: 4.4%;
+  aspect-ratio: 30 / 56;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: grab;
+  transform-origin: 50% 0;
+  transition: transform 0.12s;
+}
+
+/* The teat is drawn thin, but a finger is not: a bigger place to grab it, as wide as fits between the two (they are 9% of the cow apart). */
+.mk-milk__teat::before {
+  content: '';
+  position: absolute;
+  inset: -45% -52% -35%;
+}
+
+.mk-milk__teat svg {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: block;
+  overflow: visible;
+}
+
+.mk-milk__teat.is-ready::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 260%;
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  border: 3px solid rgba(255, 210, 63, 0.9);
+  animation: pulse 1s ease-in-out infinite;
+  pointer-events: none;
+}
+
+.mk-milk__squirt {
+  position: absolute;
+  width: 1.2%;
+  border-radius: 999px;
+  background: linear-gradient(#fff, #fff 60%, rgba(255, 255, 255, 0));
+  box-shadow: 0 0 0 2px rgba(31, 43, 77, 0.15);
+  transform-origin: 50% 0;
+  animation: mk-squirt 0.4s ease-out forwards;
+  pointer-events: none;
+}
+
+.mk-milk__meter {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  color: var(--ink);
+  font-size: 1.2em;
+}
+
+.mk-milk__jug {
+  width: 56px;
+  height: clamp(120px, 26vmin, 240px);
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.5);
+  box-shadow: inset 0 0 0 4px var(--ink);
+  display: flex;
+  align-items: flex-end;
+  overflow: hidden;
+  background-image: repeating-linear-gradient(transparent 0 calc(10% - 2px), rgba(31, 43, 77, 0.35) calc(10% - 2px) 10%);
+}
+
+.mk-milk__jug i {
+  display: block;
+  width: 100%;
+  background: #fff;
+  transition: height 0.3s;
+}

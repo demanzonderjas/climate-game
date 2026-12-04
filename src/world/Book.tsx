@@ -1,3 +1,4 @@
+import './Book.css';
 import { useState } from 'react';
 import { Art } from '../components/Art';
 import { fmt, useT } from '../i18n';

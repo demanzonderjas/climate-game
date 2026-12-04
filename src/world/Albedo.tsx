@@ -1,3 +1,4 @@
+import './Albedo.css';
 import { useRef, useState } from "react";
 import { Art } from "../components/Art";
 import { useT } from "../i18n";

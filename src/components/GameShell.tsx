@@ -1,3 +1,5 @@
+import '../world/css/game.css';
+import './GameShell.css';
 import { useMemo, useState, type CSSProperties } from 'react';
 import type { GameDef, GameResult } from '../games/types';
 import { useT } from '../i18n';

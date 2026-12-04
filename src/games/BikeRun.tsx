@@ -1,3 +1,6 @@
+import '../world/css/chip.css';
+import '../world/css/timebar.css';
+import './BikeRun.css';
 import { useEffect, useRef, useState, type PointerEvent } from 'react';
 import { fmt, useT } from '../i18n';
 import { play } from '../lib/sound';

@@ -1,0 +1,246 @@
+/* Moved from styles.css: the mk styles. Imported by every file that uses them, so they load with them. */
+
+.mk {
+  width: min(620px, calc(100vw - 20px));
+}
+
+.mk__customer {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.mk__face {
+  width: 3.6em;
+  height: 3.6em;
+  border-radius: 50%;
+  background: #fff6dd;
+  border: 3px solid var(--ink);
+  flex: none;
+}
+
+.mk__ask {
+  margin: 0;
+  flex: 1;
+  background: #fff;
+  border: 3px solid var(--ink);
+  border-radius: 18px;
+  padding: 10px 14px;
+  font-size: 1.1em;
+}
+
+.mk__items {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+}
+
+.mk__item {
+  background: #fff6dd;
+  border: 3px solid var(--ink);
+  border-radius: 18px;
+  padding: 8px 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.mk__pics {
+  display: flex;
+  gap: 2px;
+}
+
+.mk__item--wish {
+  border-style: dashed;
+}
+
+.mk__stall {
+  background: #f3e2c0;
+  border: 3px solid var(--ink);
+  border-radius: 18px;
+  padding: 8px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.mk__stall.is-shake {
+  animation: shake 0.3s 2;
+}
+
+.mk__stallHead {
+  font-weight: 600;
+}
+
+.mk__stock {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-height: 2.4em;
+}
+
+.mk__have {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.mk__have .art {
+  width: 2.2em;
+  height: 2.2em;
+}
+
+.mk__choice {
+  display: flex;
+  gap: 12px;
+  justify-content: center;
+  flex-wrap: wrap;
+}
+
+.mk__pics .art {
+  width: 2.8em;
+  height: 2.8em;
+}
+
+.mk__price {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: 800;
+  font-size: 1.15em;
+}
+
+.mk__pays {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 700;
+}
+
+.mk__coin {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  width: 3.1em;
+  height: 3.1em;
+  flex: none;
+}
+
+.mk__coin .art {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.mk__coin b {
+  position: relative;
+  font-family: var(--display);
+  font-size: 1.35em;
+  color: var(--ink);
+  text-shadow: 0 0 4px #fff, 0 0 2px #fff;
+}
+
+.mk__coin--big {
+  width: 3.8em;
+  height: 3.8em;
+}
+
+.mk__coin--small {
+  width: 2em;
+  height: 2em;
+}
+
+.mk__coin--small b {
+  font-size: 1em;
+}
+
+.mk__counter {
+  width: 100%;
+  min-height: 5.2em;
+  background: #c98a52;
+  border: 3px solid var(--ink);
+  border-radius: 18px;
+  box-shadow: inset 0 -6px 0 rgba(0, 0, 0, 0.12);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 8px;
+  transition: background 0.15s, transform 0.15s;
+}
+
+.mk__counter.is-over {
+  background: #dca06a;
+  transform: scale(1.02);
+}
+
+.mk__counter.is-right {
+  background: #7fd65a;
+}
+
+/* A wrong check: the counter shakes its head. */
+.mk__counter.is-shake {
+  animation: shake 0.4s;
+}
+
+/* After a wrong check: how much lies on the counter now. */
+.mk__sum {
+  margin-left: 6px;
+  font-family: var(--display);
+  font-size: 1.8em;
+  font-weight: 700;
+  color: #fff;
+  text-shadow: 0 2px 0 rgba(31, 51, 80, 0.45);
+  white-space: nowrap;
+  animation: pop 0.25s ease-out both;
+}
+
+.mk__empty {
+  color: #fff6dd;
+  font-weight: 700;
+}
+
+.mk__placed,
+.mk__source {
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: grab;
+  animation: pop 0.25s ease-out both;
+}
+
+.mk__placed.is-lifted {
+  opacity: 0.3;
+}
+
+.mk__tray {
+  display: flex;
+  gap: 14px;
+  justify-content: center;
+  padding: 6px 12px;
+  background: #fff;
+  border: 3px dashed var(--ink-soft);
+  border-radius: 18px;
+}
+
+.mk__source:hover {
+  transform: translateY(-3px);
+}
+
+.mk__ghost {
+  position: fixed;
+  z-index: 60;
+  transform: translate(-50%, -60%) scale(1.15);
+  pointer-events: none;
+  filter: drop-shadow(0 10px 8px rgba(31, 51, 80, 0.3));
+  font-size: 20px;
+}
+
+.mk__ghost.is-away {
+  opacity: 0.45;
+}

@@ -1,3 +1,6 @@
+import './css/ws.css';
+import './css/pz.css';
+import './PuzzleRoom.css';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { LabIsland } from '../games/Lab';
 import { createPortal } from 'react-dom';

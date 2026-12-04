@@ -1,3 +1,7 @@
+import '../world/css/chip.css';
+import '../world/css/feedback.css';
+import './Travel.css';
+import '../world/css/option.css';
 import { useMemo, useRef, useState } from 'react';
 import { Art } from '../components/Art';
 import { IconCheck } from '../components/Icons';

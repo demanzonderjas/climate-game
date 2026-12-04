@@ -1,3 +1,4 @@
+import './Thermo.css';
 import { useState } from 'react';
 import { artUrl } from '../components/Art';
 import { fmt, useT } from '../i18n';

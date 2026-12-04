@@ -1,3 +1,5 @@
+import './css/sr.css';
+import './HeightPole.css';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Art } from '../components/Art';
 import { fmt, useT } from '../i18n';

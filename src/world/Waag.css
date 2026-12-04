@@ -1,0 +1,228 @@
+/* Moved from styles.css: the wg styles. Imported by every file that uses them, so they load with them. */
+
+/* ---------- De Waag: weigh what plant food and meat cost the earth (Waag.tsx) ---------- */
+.wg {
+  align-items: center;
+  gap: 14px;
+}
+
+.wg__chip {
+  width: 1.6em;
+  height: 1.6em;
+}
+
+.wg__ask {
+  margin: 0;
+  text-align: center;
+  font-weight: 700;
+  max-width: 34em;
+}
+
+.wg__scale {
+  /* The parts are placed in cqw (Waag.tsx, Scale): hundredths of this box's width. */
+  container-type: inline-size;
+  position: relative;
+  width: min(640px, 100%, 70vh);
+  aspect-ratio: 100 / 72;
+  margin: 0 auto 4px;
+}
+
+.wg__stand {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  height: 64.4cqw;
+  width: auto;
+  transform: translateX(-50%);
+  filter: drop-shadow(0 1.2cqw 0 rgba(31, 42, 68, 0.12));
+}
+
+.wg__beam {
+  position: absolute;
+  left: 10cqw;
+  top: 2cqw;
+  width: 80cqw;
+  height: auto;
+  z-index: 1;
+  transform-origin: 50% 41%;
+  transition: transform 0.9s cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+
+.wg__pan {
+  position: absolute;
+  z-index: 2;
+  width: 30cqw;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1cqw;
+  padding: 0;
+  background: none;
+  border: none;
+  font: inherit;
+  color: var(--ink);
+  cursor: pointer;
+  transition: left 0.9s cubic-bezier(0.3, 1.6, 0.5, 1), top 0.9s cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+
+.wg__pan:disabled {
+  cursor: default;
+}
+
+.wg__dish {
+  position: relative;
+  display: block;
+  width: 30cqw;
+  height: 32cqw;
+  transform-origin: 50% 0;
+  transition: transform 0.2s, filter 0.2s;
+}
+
+.wg__dish .wg__bowl {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+/* What lies on the pan stands in the dish, just behind its front rim. */
+.wg__dish .wg__on {
+  position: absolute;
+  left: 50%;
+  bottom: 25%;
+  width: 17cqw;
+  height: 17cqw;
+  transform: translateX(-50%);
+  object-fit: contain;
+}
+
+.wg__pan:not(:disabled):hover .wg__dish {
+  transform: rotate(-2deg);
+}
+
+.wg__pan.is-over .wg__dish {
+  transform: scale(1.06);
+  filter: drop-shadow(0 0 12px #ffd23f);
+}
+
+.wg__pan.is-right .wg__label {
+  background: #7fd65a;
+}
+
+.wg__pan.is-wrong .wg__label {
+  background: #ffb3a8;
+}
+
+.wg__label {
+  padding: 3px 14px;
+  border-radius: 999px;
+  background: #fff;
+  border: 3px solid var(--ink);
+  box-shadow: 0 3px 0 var(--ink);
+  font-weight: 700;
+  font-size: clamp(0.7em, 2.6cqw, 0.9em);
+  white-space: nowrap;
+  transition: background 0.2s;
+}
+
+.wg__load {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  animation: pop 0.4s ease-out both;
+}
+
+.wg__load b {
+  font-family: var(--display);
+  font-size: 1.6em;
+}
+
+.wg__weight {
+  width: 92px;
+  height: 92px;
+  padding: 8px;
+  background: #fff;
+  border: 4px dashed var(--ink-soft);
+  border-radius: 50%;
+  cursor: grab;
+  animation: wg-bob 1.4s ease-in-out infinite alternate;
+}
+
+.wg__weight .art {
+  width: 100%;
+  height: 100%;
+}
+
+.wg__weight.is-lifted {
+  opacity: 0.3;
+  animation: none;
+}
+
+.wg__ghost {
+  position: fixed;
+  z-index: 100;
+  pointer-events: none;
+  transform: translate(-50%, -50%) scale(1.1);
+  display: grid;
+  place-items: center;
+  width: 2.6em;
+  height: 2.6em;
+  font-family: var(--display);
+  font-size: 1.6em;
+  font-weight: 700;
+  color: var(--ink);
+  background: #ffd23f;
+  border: 4px solid var(--ink);
+  border-radius: 18px;
+  box-shadow: 0 10px 18px rgba(31, 51, 80, 0.3);
+}
+
+.wg__ghost .art {
+  width: 80%;
+  height: 80%;
+}
+
+.wg__ghost.is-over {
+  transform: translate(-50%, -50%) scale(1.25);
+}
+
+.wg__sum {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+}
+
+.wg__rows {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.wg__row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.wg__food {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 7.5em;
+  font-weight: 700;
+  font-size: 0.85em;
+  text-align: center;
+}
+
+.wg__food .art {
+  width: 72px;
+  height: 72px;
+}
+
+.wg__unit {
+  width: 2.2em;
+  height: 2.2em;
+}

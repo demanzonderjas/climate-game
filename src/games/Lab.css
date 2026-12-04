@@ -1,0 +1,371 @@
+/* Moved from styles.css: the lab styles. Imported by every file that uses them, so they load with them. */
+
+.lab--quiz {
+  overflow-y: auto;
+}
+
+.lab--quiz > * {
+  flex: none;
+}
+
+/* ---------- lab: the island in a glass case ---------- */
+
+.lab {
+  width: min(1100px, 100%);
+  margin-inline: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px !important;
+  overflow-y: auto;
+  /* Room for the button shadows and focus rings, which the scrolling box would cut off. */
+  padding: 4px 6px 16px;
+}
+
+.lab > * {
+  flex: none;
+}
+
+.lab__view {
+  aspect-ratio: 640 / 340;
+  max-height: min(46dvh, 560px);
+  border: 5px solid #fff;
+  border-radius: 28px;
+  overflow: hidden;
+  box-shadow: var(--lift);
+  background: #9fd6ff;
+}
+
+.lab__scene {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.lab__scene image,
+.lab__sea,
+.lab__drift {
+  pointer-events: none;
+}
+
+.lab__slot {
+  fill: rgba(255, 255, 255, 0.45);
+  stroke: #fff;
+  stroke-width: 3;
+  stroke-dasharray: 7 6;
+  animation: lab-breathe 1.6s ease-in-out infinite;
+}
+
+.lab__thing {
+  cursor: grab;
+  touch-action: none;
+}
+
+.lab__thing.is-lifted {
+  opacity: 0.25;
+}
+
+.lab__thing.is-over .lab__pop {
+  filter: drop-shadow(0 0 8px #ffd23f) drop-shadow(0 0 4px #ffd23f);
+}
+
+.lab__slot.is-over {
+  fill: rgba(255, 210, 63, 0.75);
+  stroke: #ffd23f;
+  animation: none;
+}
+
+/* The thing under the finger while dragging. Off the island it turns see-through: let go and it is gone. */
+.lab__ghost {
+  position: fixed;
+  z-index: 60;
+  width: 92px;
+  height: 92px;
+  transform: translate(-50%, -60%) scale(1.08);
+  pointer-events: none;
+  filter: drop-shadow(0 10px 8px rgba(31, 51, 80, 0.3));
+  transition: opacity 0.15s;
+}
+
+.lab__ghost .art {
+  width: 100%;
+  height: 100%;
+}
+
+.lab__ghost.is-away {
+  opacity: 0.45;
+}
+
+.lab__thing:hover .lab__pop {
+  filter: drop-shadow(0 0 6px #fff);
+}
+
+.lab__pop {
+  animation: pop 0.35s ease-out both;
+}
+
+.lab__puff {
+  animation: lab-puff 2.4s ease-out infinite;
+  transform-box: fill-box;
+  transform-origin: center bottom;
+}
+
+.lab__puff--small {
+  animation-duration: 1.8s;
+}
+
+.lab__smog {
+  animation: pop 0.5s ease-out both;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.lab__drift {
+  animation: lab-drift 9s ease-in-out infinite;
+  transition: opacity 0.6s;
+}
+
+.lab__drift--slow {
+  animation-duration: 13s;
+}
+
+.lab__sun {
+  animation: lab-spin 30s linear infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.lab__glare,
+.lab__mercury,
+.lab__sea rect,
+.lab__sea path,
+.lab__floe,
+.lab__bear,
+.lab__scene ellipse {
+  transition: all 0.8s ease;
+}
+
+.lab__sea {
+  animation: lab-wave 3s ease-in-out infinite;
+}
+
+.lab__bear {
+  animation: bob 3s ease-in-out infinite;
+}
+
+.lab__bear--warm {
+  animation: shake 1.4s ease-in-out infinite;
+}
+
+.lab__bear--hot {
+  animation: lab-wilt 2s ease-in-out infinite;
+  transform-box: fill-box;
+  transform-origin: center bottom;
+}
+
+.lab__bear--happy {
+  animation: lab-hop 0.7s ease-in-out infinite;
+}
+
+.lab__say {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 16px 12px;
+  font-size: 16px;
+  line-height: 1.35;
+  background: #fff;
+  border-radius: 22px;
+  border-left: 10px solid #6dbdf5;
+  box-shadow: 0 5px 0 rgba(31, 51, 80, 0.1);
+  animation: lab-fade 0.35s ease-out;
+  min-height: 84px;
+}
+
+.lab__say strong {
+  font-family: var(--display);
+  font-weight: 600;
+  font-size: 21px;
+}
+
+.lab__say--good {
+  border-left-color: var(--green);
+}
+
+.lab__say--warm {
+  border-left-color: #ffb020;
+}
+
+.lab__say--hot {
+  border-left-color: var(--wrong);
+  background: var(--wrong-soft);
+  color: var(--wrong-ink);
+}
+
+.lab__needs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: center;
+}
+
+.lab__tray {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+}
+
+.lab__pick {
+  position: relative;
+  width: 104px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 8px 6px 8px;
+  border: 0;
+  border-radius: 22px;
+  background: #fff;
+  box-shadow: 0 6px 0 rgba(31, 51, 80, 0.16);
+  font: inherit;
+  font-weight: 900;
+  font-size: 14px;
+  color: var(--ink);
+  cursor: grab;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  transition: transform 0.12s, box-shadow 0.12s, opacity 0.12s;
+}
+
+.lab__pick.is-lifted {
+  opacity: 0.5;
+}
+
+.lab__pick-art {
+  pointer-events: none;
+}
+
+.lab__pick:not(:disabled):hover {
+  transform: translateY(-3px);
+}
+
+.lab__pick:not(:disabled):active {
+  transform: translateY(4px);
+  box-shadow: 0 2px 0 rgba(31, 51, 80, 0.16);
+}
+
+.lab__pick-art {
+  width: 62px;
+  height: 62px;
+}
+
+.lab__pick.is-locked {
+  background: rgba(255, 255, 255, 0.55);
+  cursor: default;
+}
+
+.lab__pick.is-locked .lab__pick-art,
+.lab__pick.is-locked .lab__pick-name {
+  opacity: 0.35;
+  filter: grayscale(0.8);
+}
+
+.lab__pick-lock {
+  position: absolute;
+  top: 18px;
+  width: 38px;
+  height: 38px;
+}
+
+.lab__next {
+  align-self: center;
+  min-width: min(360px, 100%);
+  animation: pop 0.4s ease-out;
+}
+
+.ws--lab .lab {
+  width: 100%;
+}
+
+@media (max-width: 560px) {
+  .lab__tray {
+    gap: 8px;
+  }
+  .lab__pick {
+    width: 72px;
+    font-size: 11px;
+    padding: 6px 4px;
+  }
+  .lab__pick-art {
+    width: 46px;
+    height: 46px;
+  }
+  .lab__pick-lock {
+    top: 12px;
+    width: 30px;
+    height: 30px;
+  }
+  .lab__say {
+    font-size: 14.5px;
+  }
+  .lab__say strong {
+    font-size: 18px;
+  }
+}
+
+/* Lab puzzle: how many of each thing are left, and what each one gives (lamps, children, smoke). */
+.lab__pick-count {
+  position: absolute;
+  top: 6px;
+  right: 8px;
+  font-size: 13px;
+  color: var(--ink-soft);
+}
+
+.lab__pick.is-empty {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.lab__pick-gives {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px;
+  min-height: 18px;
+}
+
+.lab__pips {
+  display: inline-flex;
+  gap: 1px;
+}
+
+.lab__pips .art,
+.lab__needs .chip .lab__pips .art {
+  width: 18px;
+  height: 18px;
+}
+
+.lab__pip.is-empty {
+  opacity: 0.25;
+  filter: grayscale(1);
+}
+
+.lab__pips--smoke .art {
+  filter: grayscale(0.6) brightness(0.8);
+}
+
+@media (max-width: 560px) {
+  .lab__pips .art,
+  .lab__needs .chip .lab__pips .art {
+    width: 13px;
+    height: 13px;
+  }
+  .lab__pick-count {
+    top: 3px;
+    right: 5px;
+    font-size: 11px;
+  }
+}

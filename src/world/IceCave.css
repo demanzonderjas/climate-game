@@ -1,0 +1,115 @@
+/* Moved from styles.css: the cv styles. Imported by every file that uses them, so they load with them. */
+
+/* ---- the ice cave (IceCave.tsx) ---- */
+.cv__pic {
+  position: relative;
+  flex: none;
+  width: min(900px, 100%, calc((100dvh - 290px) * 1080 / 806));
+  aspect-ratio: 1080 / 806;
+  border-radius: 20px;
+  overflow: hidden;
+  border: 4px solid var(--ink);
+}
+
+@media (orientation: landscape) and (max-height: 500px) {
+  .cv__pic {
+    width: min(900px, 100%, calc((100dvh - 170px) * 1080 / 806));
+  }
+}
+
+.cv__pic > img {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.cv__stream {
+  position: absolute;
+  left: 8%;
+  right: 0;
+  bottom: 2%;
+  height: 12%;
+  background: repeating-linear-gradient(100deg, transparent 0 40px, rgba(255, 255, 255, 0.55) 40px 46px, transparent 46px 90px);
+  background-size: 90px 100%;
+  animation: cv-run var(--run) linear infinite;
+  pointer-events: none;
+}
+
+.cv__drop {
+  position: absolute;
+  width: 7px;
+  height: 10px;
+  margin-left: -3px;
+  border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%;
+  background: #e9f8ff;
+  border: 1.5px solid #3f86b8;
+  animation: cv-drop 1.6s ease-in infinite;
+  pointer-events: none;
+}
+
+.cv__spot {
+  position: absolute;
+  width: 15%;
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  border: 4px dashed rgba(255, 255, 255, 0.9);
+  background: rgba(31, 51, 80, 0.12);
+  padding: 0;
+  display: grid;
+  place-items: center;
+}
+
+.cv__spot.is-open {
+  border-color: var(--sun);
+  cursor: pointer;
+}
+
+.cv__spot.is-on {
+  border: 0;
+  background: none;
+}
+
+/* Near the edge of the picture the name tag grows inwards, so it is never cut off. */
+.cv__spot.is-end .cv__tag {
+  position: absolute;
+  right: 0;
+}
+
+.cv__spot.is-start .cv__tag {
+  position: absolute;
+  left: 0;
+}
+
+.cv__tag {
+  padding: 4px 12px;
+  font-size: clamp(0.8rem, 3.4vw, 1rem);
+  border-radius: 12px;
+  background: var(--cream);
+  border: 3px solid var(--ink);
+  font-weight: 800;
+  white-space: nowrap;
+  color: var(--ink);
+  box-shadow: 0 4px 0 rgba(31, 51, 80, 0.2);
+}
+
+.cv__tray {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.cv__word {
+  padding: 8px 16px;
+  border-radius: 14px;
+  background: var(--cream);
+  border: 3px solid var(--ink);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 800;
+  cursor: grab;
+  box-shadow: 0 4px 0 rgba(31, 51, 80, 0.2);
+  white-space: nowrap;
+}

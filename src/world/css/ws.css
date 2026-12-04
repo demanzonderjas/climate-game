@@ -1,0 +1,335 @@
+/* Moved from styles.css: the ws styles. Imported by every file that uses them, so they load with them. */
+
+/* The lab as the klimaatlab's job (a puzzle room): wide, and it talks in its own box. */
+.ws--lab .ws__room {
+  width: min(1100px, calc(100vw - 20px));
+}
+
+/* Inside the workshop: the windmill puzzle */
+.ws {
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  display: grid;
+  place-items: center;
+  padding: calc(env(safe-area-inset-top) + 10px) 10px calc(env(safe-area-inset-bottom) + 10px);
+  background: repeating-linear-gradient(90deg, #b9824e 0 46px, #ad7643 46px 50px), #b9824e;
+}
+
+.ws__room {
+  /* The width and the text size are set from the window size (see Workshop.tsx). */
+  max-width: 100%;
+  max-height: 100%;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  background: var(--cream);
+  border: 4px solid #fff;
+  border-radius: 28px;
+  padding: 16px 14px 18px;
+  box-shadow: var(--lift);
+}
+
+.ws__head {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.ws__head h2 {
+  font-family: var(--display);
+  font-weight: 600;
+  font-size: 1.5em;
+  margin: 0;
+}
+
+.ws__head .icon-btn {
+  font-size: 20px;
+  font-weight: 900;
+}
+
+.ws__say {
+  margin: 0;
+  width: 100%;
+  background: #fff;
+  border-radius: 16px;
+  padding: 10px 14px;
+  font-weight: 800;
+  font-size: 1em;
+  line-height: 1.25;
+  text-align: center;
+}
+
+.ws__say--wrong {
+  background: var(--coral);
+  color: #fff;
+}
+
+.ws__say--told {
+  background: var(--green);
+  color: #fff;
+}
+
+.ws__plan {
+  display: flex;
+  gap: 10px;
+}
+
+.ws__slot {
+  /* An empty place (from 8 years old) is as tall as a full one. */
+  min-height: calc(var(--slot, 92px) * 1.3);
+  width: var(--slot, 92px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  border: 3px dashed rgba(31, 51, 80, 0.4);
+  border-radius: 18px;
+  padding: 8px 4px 6px;
+  font-family: var(--display);
+  font-weight: 600;
+  font-size: 0.95em;
+  color: rgba(31, 51, 80, 0.55);
+  text-align: center;
+  line-height: 1.1;
+}
+
+/* A few words under the name, for a word a child may not know ("dynamo"). */
+.ws__slot small {
+  font-size: 0.72em;
+  font-weight: 700;
+}
+
+.ws__slot .art {
+  width: 68%;
+  height: auto;
+  aspect-ratio: 1;
+  filter: brightness(0) opacity(0.14);
+}
+
+.ws__slot--full {
+  border-style: solid;
+  border-color: var(--green);
+  background: #fff;
+  color: var(--ink);
+}
+
+.ws__slot--full .art {
+  filter: none;
+  animation: pop 0.3s both;
+}
+
+.ws__shelf {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+  background: #c98b4e;
+  border: 3px solid var(--ink);
+  border-radius: 20px;
+  padding: 12px;
+}
+
+.ws__thing {
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  background: #fff3d6;
+  border: 3px solid var(--ink);
+  border-radius: 16px;
+  box-shadow: 0 4px 0 rgba(31, 51, 80, 0.25);
+}
+
+.ws__thing:active {
+  transform: translateY(3px);
+  box-shadow: none;
+}
+
+.ws__thing .art {
+  width: 78%;
+  height: 78%;
+}
+
+.ws__thing--lifted {
+  opacity: 0.3;
+}
+
+.ws__ghost {
+  position: fixed;
+  z-index: 40;
+  pointer-events: none;
+  transform: translate(-50%, -50%) rotate(-4deg);
+  filter: drop-shadow(0 8px 6px rgba(0, 0, 0, 0.3));
+}
+
+.ws__slot--over {
+  border-color: var(--green);
+  background: rgba(63, 191, 99, 0.16);
+}
+
+.ws__slot--ready {
+  cursor: pointer;
+  border-color: var(--green);
+  animation: pulse 1s infinite alternate;
+}
+
+.ws__thing--chosen {
+  outline: 5px solid var(--green);
+  outline-offset: 2px;
+}
+
+.ws__thing--wrong {
+  animation: shake 0.35s;
+  background: var(--wrong-soft);
+  box-shadow: inset 0 0 0 3px var(--wrong);
+}
+
+.ws__board {
+  display: grid;
+  gap: 0;
+  align-items: center;
+  justify-items: center;
+  background: #2c4467;
+  border: 4px solid var(--ink);
+  border-radius: 22px;
+  padding: 10px 4px;
+}
+
+.ws__tile {
+  width: 100%;
+  height: 100%;
+  padding: 2px;
+  background: none;
+}
+
+.ws__tile svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: #3b5682;
+  border-radius: 12px;
+  transition: transform 0.16s ease-out;
+}
+
+.ws__tile line {
+  stroke: #8fa0bb;
+  stroke-width: 20;
+  stroke-linecap: round;
+}
+
+.ws__tile circle {
+  fill: #8fa0bb;
+}
+
+.ws__tile--live line {
+  stroke: var(--sun);
+}
+
+.ws__tile--live circle {
+  fill: var(--sun);
+}
+
+.ws__tile--live svg {
+  background: #46649a;
+}
+
+/* A tip: turn this one. */
+.ws__tile--tip {
+  position: relative;
+  z-index: 1;
+  animation: ws-tip 0.8s ease-in-out infinite;
+}
+
+.ws__tile--tip svg {
+  box-shadow: 0 0 0 4px var(--sun), 0 0 14px 4px var(--sun);
+}
+
+.ws__end .art {
+  width: var(--end, 42px);
+  height: var(--end, 42px);
+}
+
+.ws__end--dark .art {
+  filter: grayscale(1) brightness(0.55);
+}
+
+.ws__end--lit .art {
+  filter: drop-shadow(0 0 10px #ffe680);
+  animation: pop 0.35s both;
+}
+
+.ws__take {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 1.25em;
+}
+
+.ws__take .art {
+  width: 40px;
+  height: 40px;
+}
+
+/* ---------- inside a house (House.tsx) ---------- */
+
+/* Wallpaper with little dots, a wooden floor along the bottom. */
+.ws--house {
+  background:
+    linear-gradient(180deg, transparent 78%, #c98d55 78%, #c98d55 79%, #b87a44 79%),
+    radial-gradient(circle at 12px 12px, rgba(255, 255, 255, 0.45) 3px, transparent 4px) 0 0 / 36px 36px,
+    #f2c27a;
+}
+
+.hs__bo .ws__say {
+  text-align: left;
+}
+
+/* ---------- market day on Boereneiland (Market.tsx) ---------- */
+.ws--market {
+  background: repeating-linear-gradient(90deg, #3fae5c 0 60px, #f4f7ef 60px 120px), #3fae5c;
+}
+
+/* ---------- a sum before picking something up (Sum.tsx) ---------- */
+.ws--sum {
+  background: repeating-linear-gradient(45deg, #fff1c9 0 40px, #ffe6a3 40px 80px), #fff1c9;
+}
+
+.ws--sum .btn .art {
+  width: 1.6em;
+  height: 1.6em;
+}
+
+/* Opening: the yellow grows as a circle out of the thing you tried to pick up, the card flies out of it
+   and the pictures pop in one by one. Closing runs it backwards, into the thing again. */
+.ws--sum {
+  animation: sum-open 0.45s cubic-bezier(0.3, 0.7, 0.3, 1) both;
+}
+
+.ws--sum > .ws__room {
+  animation: sum-card 0.5s 0.08s cubic-bezier(0.25, 1.4, 0.45, 1) both;
+}
+
+.ws--sum.is-leaving {
+  animation: sum-close 0.42s cubic-bezier(0.6, 0, 0.8, 0.4) both;
+  pointer-events: none;
+}
+
+.ws--sum.is-leaving > .ws__room {
+  animation: sum-card-back 0.36s cubic-bezier(0.6, 0, 0.8, 0.4) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ws--sum,
+.ws--sum > .ws__room,
+.ws--sum.is-leaving,
+.ws--sum.is-leaving > .ws__room {
+    animation: none;
+  }
+}
+
+.ws__thing--wrong {
+  animation-name: shake-wrong !important;
+}

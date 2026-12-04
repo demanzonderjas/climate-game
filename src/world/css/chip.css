@@ -1,0 +1,39 @@
+/* Moved from styles.css: the chip styles. Imported by every file that uses them, so they load with them. */
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: #fff;
+  border-radius: 999px;
+  padding: 6px 14px;
+  font-weight: 900;
+  font-size: 15px;
+  box-shadow: 0 4px 0 rgba(31, 51, 80, 0.12);
+  white-space: nowrap;
+}
+
+.chip .art {
+  width: 22px;
+  height: 22px;
+}
+
+.chip--good {
+  background: #dff8e5;
+  color: #1c7a37;
+}
+
+.chip--todo {
+  color: var(--ink-soft);
+}
+
+.lab__needs .chip {
+  font-size: 14px;
+  padding: 4px 12px 4px 6px;
+  gap: 5px;
+}
+
+.lab__needs .chip .art {
+  width: 22px;
+  height: 22px;
+}

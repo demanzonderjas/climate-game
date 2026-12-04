@@ -1,3 +1,6 @@
+import './css/ws.css';
+import './css/pz.css';
+import './Market.css';
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { Art } from '../components/Art';
 import { fmt, useT } from '../i18n';

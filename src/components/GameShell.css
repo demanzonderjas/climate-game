@@ -1,0 +1,205 @@
+/* Moved from styles.css: the burst, fact, panel, ribbon, sign, steps styles. Imported by every file that uses them, so they load with them. */
+
+.panel {
+  flex: 1;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  padding: 8px 18px calc(24px + env(safe-area-inset-bottom));
+  position: relative;
+  animation: rise 0.3s both;
+}
+
+.panel > * {
+  flex: none;
+  width: 100%;
+}
+
+.panel > .btn,
+.panel > .btn-row {
+  margin-top: auto;
+  /* Always reachable, also on small phones where the panel scrolls. */
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+}
+
+.sign {
+  position: relative;
+  margin-top: 78px;
+  padding: 78px 18px 20px;
+  background: var(--cream);
+  border: 5px solid #fff;
+  border-radius: 30px;
+  box-shadow: var(--lift);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  text-align: center;
+}
+
+.sign__art {
+  position: absolute;
+  top: -82px;
+  left: 50%;
+  margin-left: -76px;
+  width: 152px;
+  height: 152px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: radial-gradient(circle at 32% 24%, color-mix(in srgb, var(--c) 45%, #fff) 0, var(--c) 64%);
+  border: 7px solid #fff;
+  box-shadow:
+    0 8px 0 color-mix(in srgb, var(--c) 62%, #10243f),
+    0 18px 22px rgba(31, 51, 80, 0.28);
+  animation: bob 3s ease-in-out infinite;
+}
+
+.sign__art > .art {
+  width: 88%;
+  height: 88%;
+  filter: drop-shadow(0 4px 2px rgba(31, 51, 80, 0.28));
+}
+
+.sign--result {
+  margin-top: 96px;
+  padding-top: 70px;
+}
+
+.sign__art--bo {
+  background: none;
+  border: 0;
+  box-shadow: none;
+  top: -106px;
+  width: 170px;
+  height: 170px;
+  margin-left: -85px;
+}
+
+.sign__art--bo > .art {
+  width: 100%;
+  height: 100%;
+  position: relative;
+  filter: drop-shadow(0 8px 6px rgba(31, 51, 80, 0.25));
+}
+
+.burst {
+  position: absolute;
+  inset: -46px;
+  border-radius: 50%;
+  background: repeating-conic-gradient(rgba(255, 199, 31, 0.75) 0 12deg, transparent 12deg 24deg);
+  -webkit-mask: radial-gradient(circle, #000 28%, transparent 68%);
+  mask: radial-gradient(circle, #000 28%, transparent 68%);
+  animation: spin 16s linear infinite;
+}
+
+.ribbon {
+  font-family: var(--display);
+  font-weight: 700;
+  font-size: 27px;
+  line-height: 1.1;
+  color: #fff;
+  background: var(--c);
+  padding: 7px 26px 9px;
+  border-radius: 16px;
+  text-shadow: 0 2px 0 rgba(0, 0, 0, 0.16);
+  box-shadow:
+    inset 0 3px 0 rgba(255, 255, 255, 0.3),
+    0 6px 0 color-mix(in srgb, var(--c) 62%, #10243f);
+  transform: rotate(-1.5deg);
+  margin-bottom: 6px;
+}
+
+.sign__short {
+  color: var(--ink-soft);
+  font-size: 16.5px;
+}
+
+.sign__score {
+  font-family: var(--display);
+  font-weight: 600;
+  font-size: 20px;
+}
+
+.sign__best {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 800;
+  font-size: 15px;
+  color: var(--ink-soft);
+}
+
+.steps {
+  width: 100%;
+  padding: 0;
+  list-style: none;
+  counter-reset: step;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  text-align: left;
+  margin-top: 4px;
+}
+
+.steps li {
+  counter-increment: step;
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  background: #fff;
+  border-radius: 18px;
+  padding: 10px 14px 10px 10px;
+  font-size: 16.5px;
+  line-height: 1.3;
+  box-shadow: 0 3px 0 rgba(31, 51, 80, 0.08);
+}
+
+.steps li::before {
+  content: counter(step);
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--c);
+  color: #fff;
+  font-family: var(--display);
+  font-weight: 700;
+  font-size: 20px;
+  display: grid;
+  place-items: center;
+  box-shadow: 0 3px 0 color-mix(in srgb, var(--c) 62%, #10243f);
+}
+
+.fact {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: #fff6cf;
+  border: 4px solid #fff;
+  border-radius: 24px;
+  padding: 12px 16px 12px 10px;
+  box-shadow: 0 5px 0 rgba(31, 51, 80, 0.12);
+  text-align: left;
+  font-size: 16px;
+}
+
+.fact--tip {
+  background: #dff8e5;
+}
+
+.fact .art {
+  width: 62px;
+  height: 62px;
+  flex: none;
+}
+
+.fact h3 {
+  font-family: var(--display);
+  font-weight: 600;
+  font-size: 19px;
+}

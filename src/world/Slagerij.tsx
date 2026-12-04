@@ -1,3 +1,5 @@
+import './css/sum.css';
+import './css/kz.css';
 import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { Art } from '../components/Art';
 import { fmt, useT } from '../i18n';

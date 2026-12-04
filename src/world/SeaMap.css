@@ -1,0 +1,157 @@
+/* Moved from styles.css: the sea styles. Imported by every file that uses them, so they load with them. */
+
+/* The sea map: choosing an island and watching the boat sail there */
+.sea {
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: calc(env(safe-area-inset-top) + 10px) 10px calc(env(safe-area-inset-bottom) + 10px);
+  background: linear-gradient(#49bdf2, #2f9fe0);
+}
+
+.sea__head {
+  width: 100%;
+  max-width: 900px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 48px;
+}
+
+.sea__head h2 {
+  margin: 0;
+  color: #fff;
+  font-family: var(--display);
+  font-weight: 600;
+  font-size: clamp(22px, 3.4vmin, 34px);
+  text-shadow: 0 3px 0 rgba(31, 51, 80, 0.25);
+}
+
+.sea__say {
+  margin: 0;
+  max-width: 900px;
+  color: #fff;
+  font-weight: 800;
+  font-size: clamp(15px, 2.2vmin, 21px);
+  text-align: center;
+  text-shadow: 0 2px 0 rgba(31, 51, 80, 0.2);
+}
+
+/* A locked island: what is still missing, in red. */
+.sea__say.is-bad {
+  background: var(--wrong-soft);
+  color: var(--wrong-ink);
+  box-shadow: inset 0 0 0 3px var(--wrong), 0 5px 0 rgba(179, 38, 30, 0.25);
+  text-shadow: none;
+  border-radius: 16px;
+  padding: 0.35em 0.9em;
+}
+
+.sea__map {
+  position: relative;
+  display: block;
+  max-width: 100%;
+  flex: none;
+}
+
+.sea__water,
+.sea__deck {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.sea__water {
+  filter: drop-shadow(0 calc(var(--u) * 8) 0 rgba(13, 79, 140, 0.25));
+}
+
+.sea__deck {
+  pointer-events: none;
+  z-index: 3;
+}
+
+.sea__wave {
+  fill: none;
+  stroke: rgba(255, 255, 255, 0.35);
+  stroke-width: 4;
+  stroke-linecap: round;
+  animation: sea-wave 4.5s ease-in-out infinite;
+}
+
+.sea__fish {
+  stroke: #1f3350;
+  stroke-width: 2;
+  stroke-linejoin: round;
+  opacity: 0;
+  animation: sea-fish 6s linear infinite;
+}
+
+.sea__splash {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 3;
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: sea-splash-out 6s ease-out infinite;
+}
+
+.sea__splash--in {
+  animation-name: sea-splash-in;
+}
+
+/* The route: a soft band with white dashes that run towards the goal */
+.sea__routeset {
+  animation: sea-route-in 0.35s ease-out;
+}
+
+.sea__route-bed {
+  fill: none;
+  stroke: rgba(13, 79, 140, 0.18);
+  stroke-width: 16;
+  stroke-linecap: round;
+}
+
+.sea__route {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 6;
+  stroke-linecap: round;
+  stroke-dasharray: 2 18;
+  animation: sea-route 0.8s linear infinite;
+}
+
+.sea__target {
+  fill: none;
+  stroke: var(--sun);
+  stroke-width: 5;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: sea-target 1.2s ease-out infinite;
+}
+
+/* The boat bobs at the pier while you choose, and rocks while it sails */
+.sea__boat--rest {
+  animation: sea-boat 2.6s ease-in-out infinite;
+}
+
+.sea__wake {
+  fill: rgba(255, 255, 255, 0.45);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sea__wave,
+.sea__fish,
+.sea__splash,
+.sea__route,
+.sea__target,
+.sea__boat--rest { animation: none !important; }
+}

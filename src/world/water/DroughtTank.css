@@ -1,0 +1,5 @@
+/* Moved from styles.css: the wdr-b styles. Imported by every file that uses them, so they load with them. */
+
+.wdr-b__slot.is-wrong {
+  animation-name: shake-wrong !important;
+}

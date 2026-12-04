@@ -1,3 +1,4 @@
+import './Scenery.css';
 import { artUrl } from './Art';
 
 /** The illustrated landscape behind every screen. Purely decorative. */

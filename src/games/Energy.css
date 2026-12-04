@@ -1,0 +1,96 @@
+/* Moved from styles.css: the energy, room styles. Imported by every file that uses them, so they load with them. */
+
+/* ---------- energy ---------- */
+
+.energy__house {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  filter: drop-shadow(0 12px 10px rgba(31, 51, 80, 0.25));
+}
+
+.energy__roof {
+  position: relative;
+  height: 62px;
+  margin: 0 -6px -1px;
+  background: repeating-linear-gradient(#f0584a 0 12px, #dc4638 12px 14px);
+  clip-path: polygon(50% 0, 100% 100%, 0 100%);
+}
+
+.energy__grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+  padding: 12px;
+  background: #ffe3b0;
+  border: 4px solid #fff;
+  border-top: 0;
+  border-radius: 0 0 22px 22px;
+}
+
+.room {
+  aspect-ratio: 1;
+  border-radius: 16px;
+  background: linear-gradient(#34466b, #26355a);
+  border: 4px solid #fff;
+  position: relative;
+  transition: background 0.2s;
+}
+
+.room--on {
+  background: radial-gradient(circle, #fff8cf 0 40%, #ffd23f 100%);
+  box-shadow:
+    0 0 0 4px #ffb81c,
+    0 0 22px 6px rgba(255, 210, 63, 0.95);
+}
+
+.room--on.room--used {
+  background: linear-gradient(#e6f5ff, #c5e6ff);
+  box-shadow: 0 0 0 4px #7cc4f5;
+}
+
+.room--missed,
+.room--oops {
+  background: #ffb9b0;
+  animation: shake 0.4s;
+}
+
+.room__content {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  animation: pop 0.25s both;
+  pointer-events: none;
+}
+
+.room__device {
+  width: 80%;
+  height: 80%;
+  filter: drop-shadow(0 3px 2px rgba(31, 51, 80, 0.25));
+}
+
+.room--used .room__device {
+  transform: translate(-16%, -14%) scale(0.74);
+}
+
+.room__person {
+  position: absolute;
+  right: -3%;
+  bottom: -3%;
+  width: 62%;
+  height: 62%;
+  filter: drop-shadow(0 2px 1px rgba(31, 51, 80, 0.25));
+}
+
+.room__check {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: #fff;
+  background: rgba(63, 191, 99, 0.9);
+  border-radius: 12px;
+}

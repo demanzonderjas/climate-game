@@ -1,0 +1,663 @@
+/* Moved from styles.css: the hg styles. Imported by every file that uses them, so they load with them. */
+
+/* ---------- more games inside the buildings (HouseGames.tsx) ---------- */
+
+.hg__num {
+  position: absolute;
+  top: 2px;
+  left: 4px;
+  font-style: normal;
+  font-family: var(--display);
+  font-size: 0.42em;
+  font-weight: 600;
+  line-height: 1;
+  color: var(--ink-soft);
+}
+
+/* Kriskras */
+.hg__kk {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+}
+
+.hg__kk--wide {
+  flex-direction: row;
+  align-items: flex-start;
+  justify-content: center;
+}
+
+.hg__cross {
+  display: grid;
+  gap: 3px;
+  padding: 10px;
+  background: #fff;
+  border: 4px solid var(--ink);
+  border-radius: 18px;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.hg__sq {
+  position: relative;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 3px solid var(--ink);
+  border-radius: 8px;
+  background: #fff3d6;
+  font-family: var(--display);
+  font-weight: 600;
+  color: var(--ink);
+  cursor: pointer;
+  transition: background 0.15s, transform 0.15s;
+}
+
+.hg__sq--hint {
+  background: #fff7a8;
+  animation: pulse 1.2s ease-in-out infinite;
+}
+
+.hg__sq--full {
+  background: #dff5e3;
+  border-color: var(--green-d);
+  animation: pop 0.35s ease-out;
+}
+
+.hg__bank {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 8px;
+  width: 100%;
+}
+
+.hg__kk--wide .hg__bank {
+  grid-template-columns: 1fr;
+  width: 240px;
+}
+
+.hg__chip {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 6px 10px;
+  background: #fff;
+  border: 3px solid rgba(31, 51, 80, 0.2);
+  border-radius: 14px;
+  font-family: var(--display);
+  font-weight: 600;
+  font-size: 1.05em;
+  letter-spacing: 0.06em;
+  color: var(--ink);
+  cursor: grab;
+  touch-action: none;
+}
+
+.hg__chip .art {
+  width: 2em;
+  height: 2em;
+  flex: none;
+}
+
+.hg__num--chip {
+  top: 50%;
+  left: 7px;
+  transform: translateY(-50%);
+  font-size: 0.75em;
+}
+
+.hg__chip--on {
+  border-color: var(--blue);
+  background: #e3f1ff;
+  transform: scale(1.03);
+}
+
+.hg__chip--done {
+  border-color: var(--green);
+  background: #dff5e3;
+  cursor: default;
+}
+
+.hg__chip--done span {
+  text-decoration: line-through;
+  text-decoration-thickness: 3px;
+  opacity: 0.7;
+}
+
+.hg__ghost {
+  position: fixed;
+  z-index: 50;
+  transform: translate(-50%, -120%);
+  padding: 6px 12px;
+  background: var(--blue);
+  color: #fff;
+  border: 3px solid #fff;
+  border-radius: 12px;
+  font-family: var(--display);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  pointer-events: none;
+  box-shadow: var(--lift);
+}
+
+/* Woordmix and Smeltend ijsje */
+.hg__pic {
+  width: 6em;
+  height: 6em;
+}
+
+/* Woordmix keeps the picture's place until a tip shows it, so nothing jumps. */
+.hg__pic--hidden {
+  display: grid;
+  place-items: center;
+  border: 3px dashed rgba(31, 51, 80, 0.25);
+  border-radius: 20px;
+  color: rgba(31, 51, 80, 0.3);
+  font-family: var(--display);
+  font-size: 2.6em;
+  width: calc(6em / 2.6);
+  height: calc(6em / 2.6);
+}
+
+.hg__pic--shown {
+  animation: pop 0.35s ease-out;
+}
+
+.hg__slots {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  font-family: var(--display);
+  font-weight: 600;
+}
+
+/* Only after a real miss (not when a new word starts). */
+.hg__slots--miss {
+  animation: shake 0.4s;
+}
+
+.hg__slots--right .hg__slot {
+  background: #dff5e3;
+  border-color: var(--green-d);
+}
+
+.hg__slot {
+  display: grid;
+  place-items: center;
+  padding: 0;
+  background: #fff;
+  border: 3px dashed rgba(31, 51, 80, 0.35);
+  border-radius: 12px;
+  font: inherit;
+  color: var(--ink);
+}
+
+.hg__slot--full {
+  border-style: solid;
+  border-color: var(--ink);
+  background: #fff3d6;
+}
+
+.hg__tiles,
+.hg__keys {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  max-width: 640px;
+}
+
+.hg__tile,
+.hg__key {
+  display: grid;
+  place-items: center;
+  padding: 0;
+  background: var(--blue);
+  color: #fff;
+  border: 3px solid #fff;
+  border-radius: 12px;
+  box-shadow: 0 4px 0 #1f6fc0;
+  font-family: var(--display);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.hg__tile:disabled {
+  background: rgba(31, 51, 80, 0.08);
+  box-shadow: none;
+  border-style: dashed;
+  border-color: rgba(31, 51, 80, 0.2);
+}
+
+.hg__key {
+  font-size: 1.15em;
+}
+
+.hg__key--right {
+  background: var(--green);
+  box-shadow: 0 4px 0 var(--green-d);
+}
+
+.hg__key--wrong {
+  background: #f08b80;
+  box-shadow: none;
+  color: #fff;
+}
+
+.hg__ice {
+  position: relative;
+  width: 19em;
+  max-width: 100%;
+  height: 7em;
+  margin-bottom: 0.7em;
+  display: grid;
+  place-items: end center;
+}
+
+.hg__cube {
+  width: 6em;
+  height: 6em;
+  transform-origin: 50% 100%;
+  transition: transform 0.6s ease, opacity 0.6s ease;
+  position: relative;
+  z-index: 1;
+}
+
+.hg__cube .art {
+  width: 100%;
+  height: 100%;
+}
+
+.hg__puddle {
+  position: absolute;
+  bottom: -0.4em;
+  left: 50%;
+  width: 6em;
+  height: 1.1em;
+  margin-left: -3em;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at 40% 40%, #bfe8ff, #6cc4f4);
+  border: 3px solid #fff;
+  transition: transform 0.6s ease, opacity 0.6s ease;
+}
+
+.hg__hint {
+  position: absolute;
+  /* Beside the cube, well clear of it, level with its middle. */
+  top: 1.9em;
+  left: min(calc(50% + 5em), calc(100% - 3.8em));
+  width: 3.6em;
+  height: 3.6em;
+  padding: 0.3em;
+  background: #fff;
+  border: 3px solid var(--ink);
+  border-radius: 16px;
+  animation: pop 0.35s ease-out;
+}
+
+/* Wat hoort waar? */
+.hg__sort {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  width: 100%;
+}
+
+.hg__side {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  width: 9em;
+  padding: 12px 8px;
+  background: #fff;
+  border: 4px solid var(--ink);
+  border-radius: 20px;
+  font-family: var(--display);
+  font-weight: 600;
+  font-size: 1em;
+  color: var(--ink);
+  cursor: pointer;
+  transition: transform 0.15s;
+}
+
+.hg__side:not(:disabled):hover {
+  transform: translateY(-3px);
+}
+
+.hg__side .art {
+  width: 3.6em;
+  height: 3.6em;
+}
+
+.hg__side--right {
+  background: #dff5e3;
+  border-color: var(--green-d);
+}
+
+.hg__side--wrong {
+  background: #ffe1dc;
+  border-color: var(--coral);
+  animation: shake 0.4s;
+}
+
+.hg__card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  width: 11em;
+  padding: 14px 10px;
+  background: #fff3d6;
+  border: 4px solid #fff;
+  border-radius: 20px;
+  box-shadow: var(--lift);
+  font-weight: 800;
+  text-align: center;
+  animation: pop 0.3s ease-out;
+  transition: transform 0.35s ease, opacity 0.35s ease;
+}
+
+.hg__card .art {
+  width: 5em;
+  height: 5em;
+}
+
+.hg__card--to0 {
+  transform: translateX(-12px) rotate(-4deg) scale(0.94);
+}
+
+.hg__card--to1 {
+  transform: translateX(12px) rotate(4deg) scale(0.94);
+}
+
+/* Op volgorde */
+.hg__row,
+.hg__pile {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+}
+
+.hg__pile {
+  padding-top: 10px;
+  border-top: 3px dashed rgba(31, 51, 80, 0.2);
+}
+
+.hg__step {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 4px;
+  padding: 18px 6px 8px;
+  background: #fff;
+  border: 3px solid var(--ink);
+  border-radius: 16px;
+  font-weight: 800;
+  font-size: 0.85em;
+  line-height: 1.15;
+  color: var(--ink);
+  cursor: pointer;
+  animation: pop 0.3s ease-out;
+}
+
+.hg__step .art {
+  width: 60%;
+  aspect-ratio: 1;
+  height: auto;
+}
+
+.hg__step .hg__num {
+  top: 4px;
+  left: 8px;
+  font-size: 1.2em;
+}
+
+.hg__step--empty {
+  border-style: dashed;
+  border-color: rgba(31, 51, 80, 0.3);
+  background: rgba(255, 255, 255, 0.5);
+  animation: none;
+}
+
+.hg__step--right {
+  background: #dff5e3;
+  border-color: var(--green-d);
+  cursor: default;
+}
+
+.hg__step--wrong {
+  background: #ffe1dc;
+  border-color: var(--coral);
+  animation: shake 0.4s;
+}
+
+/* Woordmix: letters can be dragged too. */
+.hg__tile,
+.hg__slot--full {
+  touch-action: none;
+  cursor: grab;
+}
+
+.hg__slot--target {
+  border-color: var(--blue);
+}
+
+.hg__slot--lifted {
+  border-style: dashed;
+  background: #fff;
+}
+
+.hg__ghost--letter {
+  display: grid;
+  place-items: center;
+  padding: 0;
+  transform: translate(-50%, -60%) scale(1.1);
+  border-radius: 12px;
+}
+
+/* Kriskras: while dragging, the word shows faintly where it would land. */
+.hg__ghost--word {
+  transform: translate(-50%, -50%);
+}
+
+.hg__sq--preview {
+  background: #e3f1ff;
+  border-color: var(--blue);
+  color: rgba(31, 51, 80, 0.55);
+}
+
+.hg__sq--nofit {
+  background: #ffe1dc;
+  border-color: var(--coral);
+  color: rgba(31, 51, 80, 0.45);
+}
+
+.hg__cross {
+  touch-action: none;
+}
+
+/* Kriskras: a word in the wrong place is red, with a button to take it back. */
+.hg__cross {
+  position: relative;
+}
+
+.hg__sq--wrong {
+  background: #ffe1dc;
+  border-color: var(--coral);
+  color: #c2412f;
+  animation: pop 0.35s ease-out;
+}
+
+.hg__undo {
+  position: absolute;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  background: var(--coral);
+  color: #fff;
+  border: 3px solid #fff;
+  border-radius: 50%;
+  box-shadow: 0 3px 0 #c2412f, 0 6px 10px rgba(31, 51, 80, 0.25);
+  cursor: pointer;
+  animation: pop 0.35s ease-out;
+}
+
+.hg__undo:hover {
+  transform: scale(1.08);
+}
+
+.hg__chip--laid {
+  border-color: var(--coral);
+  background: #fff4f2;
+}
+
+/* Wat hoort waar?: the card can be dragged onto a group. */
+.hg__card--grab {
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.hg__card--held {
+  /* The pointer looks through the card in your hand, to the group under it. */
+  pointer-events: none;
+  cursor: grabbing;
+  transition: none;
+  position: relative;
+  z-index: 3;
+  box-shadow: 0 16px 28px rgba(31, 51, 80, 0.3);
+}
+
+.hg__side--over {
+  border-color: var(--blue);
+  background: #e3f1ff;
+  transform: scale(1.06);
+}
+
+/* A card dropped on a group slides in behind it: the group (green or red) stays in sight. */
+.hg__side {
+  position: relative;
+  z-index: 1;
+}
+
+/* ---------- Wat hoort waar? (HouseGames.tsx): two big zones, left and right, with the card in the middle ---------- */
+.hg__sort {
+  display: grid;
+  /* The middle column keeps its width, also while no card is there, so the zones never shift. */
+  grid-template-columns: 1fr clamp(8em, 24vw, 14em) 1fr;
+  align-items: stretch;
+  gap: clamp(10px, 2vw, 24px);
+  width: 100%;
+}
+
+.hg__sort > .hg__card {
+  align-self: center;
+  justify-self: center;
+  width: 100%;
+  padding: clamp(12px, 2vw, 20px) 12px;
+  font-size: clamp(1em, 1.6vw, 1.15em);
+}
+
+.hg__sort > .hg__card .art {
+  width: clamp(5em, 13vw, 8em);
+  height: clamp(5em, 13vw, 8em);
+}
+
+.hg__side {
+  position: relative;
+  z-index: 1;
+  width: auto;
+  min-height: clamp(13em, 46vh, 24em);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+  padding: 14px 10px;
+  border-radius: 28px;
+  border-width: 4px;
+  font-size: 1.15em;
+  background: #fff;
+}
+
+.hg__side .art {
+  width: clamp(3.2em, 8vw, 5em);
+  height: clamp(3.2em, 8vw, 5em);
+}
+
+.hg__side:not(:disabled):hover {
+  transform: none;
+}
+
+.hg__side--over {
+  transform: scale(1.02);
+}
+
+/* The cards already sorted: pictures in their zone, bigger when there is room; red edge while in the wrong zone. */
+.hg__filed {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-content: flex-start;
+  gap: clamp(6px, 1vw, 10px);
+  margin-top: 6px;
+  width: 100%;
+}
+
+.hg__filed .art {
+  width: clamp(2.2em, 6.5vw, 4.4em);
+  height: clamp(2.2em, 6.5vw, 4.4em);
+  padding: clamp(3px, 0.5vw, 6px);
+  background: #fff3d6;
+  border-radius: 14px;
+  animation: pop 0.3s ease-out;
+}
+
+.hg__filed .hg__mini--wrong {
+  background: #ffe1dc;
+  box-shadow: 0 0 0 3px var(--coral);
+}
+
+/* ---------- Op volgorde: pictures can be dragged to a place in the row ---------- */
+.hg__step--grab {
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.hg__step--over {
+  border-color: var(--blue) !important;
+  background: #e3f1ff !important;
+  transform: scale(1.04);
+}
+
+.hg__slots--miss,
+.hg__side--wrong,
+.hg__step--wrong {
+  animation-name: shake-wrong !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+.hg__slots--miss {
+    animation-name: glow-wrong !important;
+  }
+}

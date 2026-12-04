@@ -1,3 +1,7 @@
+import '../world/css/chip.css';
+import '../world/css/feedback.css';
+import '../world/css/timebar.css';
+import './Energy.css';
 import { useEffect, useRef, useState } from 'react';
 import { fmt, useT } from '../i18n';
 import { play } from '../lib/sound';

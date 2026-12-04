@@ -49,6 +49,23 @@
   Pulling a rule out of the engine into `sim/` so it can be tested is the preferred way to change it.
 - `npx tsx scripts/bench-route.ts` times the way finder on a maze.
 
+## Screens, styles and loading
+
+- The game starts with only what Kanjereiland and the HUD need; the rest loads when it is used (each its
+  own chunk). An island's engine is made in `src/world/islands.ts` (`makeEngine`); its screens are one
+  module per island (`FarmScreens`, `IceScreens`, `WaterlandScreens`, `ReefPanel`), opened by World for
+  the panels listed in `ISLE_PANELS`. A new screen for one of those islands: a `case` in its module and its
+  panel id in `ISLE_PANELS`, not a block in World.tsx. Shared screens (Book, House, Sum, ...) are
+  `lazyNamed(...)` in World.tsx. Only the player's language is loaded (`initLocale` in `src/i18n`).
+- `src/styles.css` holds what is on screen from the start (the shell, the HUD, the island) and the screen
+  base every learning screen shares (`cp`, `sci`, which `question.css` builds on). A screen's own styles go
+  in a CSS file imported by the component(s) that use those classes: `<Screen>.css` beside it, or
+  `src/world/css/<block>.css` for classes several screens share (`kz`, `ws`, `pz`, ...). Put CSS imports at
+  the top of the file, before the other imports, so shared styles come before a screen's own.
+- Moving CSS around: `npx tsx scripts/compare-styles.ts <old dist> <new dist>` opens every island and
+  screen in both builds (made with `NODE_ENV=development npx vite build --mode development --outDir ...`)
+  and compares every element's computed style.
+
 ## Waterland's jobs
 
 - Each job is a feature (`src/world/water/<job>.ts`, class `<Job>Feature implements WaterFeature`), not a

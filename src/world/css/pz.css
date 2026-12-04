@@ -1,0 +1,792 @@
+/* Moved from styles.css: the pz styles. Imported by every file that uses them, so they load with them. */
+
+.ws--lab .pz__say {
+  display: none;
+}
+
+/* Puzzles inside buildings on the later islands (the room itself uses the workshop's styles) */
+.pz {
+  width: fit-content;
+}
+
+.pz__say {
+  /* Long text must not make the room wider than the board. */
+  width: 0;
+  min-width: 100%;
+}
+
+.pz__bar {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.pz__chip {
+  background: var(--ink);
+  color: #fff;
+  font-family: var(--display);
+  font-weight: 600;
+  padding: 6px 14px;
+  border-radius: 999px;
+}
+
+.pz__chip--low {
+  background: var(--coral);
+}
+
+.pz__again {
+  /* Big enough for a small finger. */
+  min-height: 44px;
+  background: #fff;
+  border: 3px solid var(--ink);
+  border-radius: 999px;
+  padding: 5px 14px;
+  font-weight: 800;
+  font-size: 0.9em;
+}
+
+.pz__grid {
+  position: relative;
+  display: grid;
+  gap: 0;
+  background: #cfe8b8;
+  border: 4px solid var(--ink);
+  border-radius: 20px;
+  padding: 6px;
+}
+
+.ws--route .pz__grid {
+  background: #b9c2cc;
+}
+
+.pz__cell {
+  position: relative;
+  display: grid;
+  place-items: center;
+  margin: 3px;
+  background: rgba(255, 255, 255, 0.55);
+  border-radius: 14px;
+}
+
+.pz__cell .art {
+  width: 78%;
+  height: 78%;
+}
+
+.pz__cell--wall {
+  background: rgba(31, 51, 80, 0.12);
+}
+
+.pz__cell--on {
+  background: var(--sun);
+}
+
+.pz__cell--here {
+  background: #fff;
+  box-shadow: 0 0 0 4px var(--sun);
+  z-index: 1;
+}
+
+.pz__mover {
+  animation: pop 0.2s both;
+}
+
+.pz__got {
+  width: 44%;
+  height: 44%;
+  border-radius: 50%;
+  background: var(--green);
+  border: 3px solid #fff;
+  position: relative;
+}
+
+.pz__got::after {
+  content: '';
+  position: absolute;
+  left: 34%;
+  top: 16%;
+  width: 24%;
+  height: 46%;
+  border: solid #fff;
+  border-width: 0 3px 3px 0;
+  transform: rotate(40deg);
+}
+
+/* route: a little town where the bus drives over the road it lays */
+.ws--route .pz__grid--route {
+  background: #9fd48a;
+}
+
+.pz__grid--route .pz__cell {
+  background: rgba(255, 255, 255, 0.3);
+  /* A finger can slide over the squares to drive (see Route in PuzzleRoom.tsx). */
+  touch-action: none;
+}
+
+.pz__grid--route {
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* The pictures stand on top of the road. */
+.pz__grid--route .pz__cell .art {
+  position: relative;
+  z-index: 2;
+}
+
+.pz__grid--route .pz__cell--wall {
+  background: rgba(31, 51, 80, 0.1);
+}
+
+.pz__grid--route .pz__cell--next::before {
+  content: '';
+  position: absolute;
+  z-index: 2;
+  inset: 18%;
+  border-radius: 50%;
+  border: 4px dashed rgba(255, 255, 255, 0.95);
+  animation: pz-next 1.4s ease-in-out infinite;
+}
+
+.pz__road {
+  position: absolute;
+  left: 0;
+  top: 0;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.pz__road polyline {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.pz__road-base {
+  stroke: #5b6573;
+}
+
+.pz__road-line {
+  stroke: #fff;
+  stroke-dasharray: 8 10;
+}
+
+.pz__driver {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 3;
+  pointer-events: none;
+  display: grid;
+  place-items: center;
+  transition: transform 0.32s cubic-bezier(0.45, 0.05, 0.35, 1.1);
+}
+
+.pz__driver > div,
+.pz__wobble {
+  width: 100%;
+  height: 100%;
+  display: grid;
+  place-items: center;
+}
+
+.pz__wobble {
+  animation: pz-drive 0.34s ease-out;
+}
+
+.pz__bump {
+  animation: shake 0.3s;
+}
+
+.pz__driver .pz__mover {
+  width: 82%;
+  height: 82%;
+  object-fit: contain;
+  filter: drop-shadow(0 5px 3px rgba(31, 51, 80, 0.3));
+  transition: transform 0.2s;
+  animation: none;
+}
+
+.pz__driver .pz__mover--right {
+  transform: scaleX(-1);
+}
+
+/* A child waits by the road. When the bus stops there it jumps for joy, waves, and climbs in. */
+.pz__grid--route .pz__kid {
+  animation: bob 1.6s ease-in-out infinite;
+}
+
+.pz__grid--route .pz__kid--in {
+  z-index: 4;
+  animation: pz-board 1.3s ease-in-out forwards;
+}
+
+/* Rubbed out: the child steps back out of the bus. */
+.pz__grid--route .pz__kid--out {
+  animation: pop 0.45s 0.15s both, bob 1.6s 0.6s ease-in-out infinite;
+}
+
+.pz__wobble--board {
+  animation: pz-drive 0.34s ease-out, pz-squash 0.4s 1.15s ease-out;
+}
+
+.pz__road-gone {
+  fill: none;
+  stroke: #5b6573;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  animation: pz-gone 0.6s ease-out forwards;
+}
+
+/* The square you came from: tap it (or the back button) to drive back. */
+.pz__backmark {
+  position: absolute;
+  z-index: 2;
+  width: 42%;
+  height: 42%;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--coral);
+  color: #fff;
+  border: 3px solid #fff;
+  box-shadow: 0 3px 0 rgba(31, 51, 80, 0.25);
+  animation: pz-beckon 1.4s ease-in-out infinite;
+}
+
+.pz__tools {
+  display: flex;
+  gap: 6px;
+}
+
+.pz__back {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: var(--coral);
+  border-color: var(--coral);
+  color: #fff;
+}
+
+.pz__again:disabled {
+  opacity: 0.35;
+}
+
+.pz__goal {
+  transition: transform 0.3s;
+}
+
+.pz__goal--yes {
+  animation: bob 0.6s ease-in-out infinite;
+}
+
+.pz__sign {
+  position: absolute;
+  bottom: 4%;
+  left: 50%;
+  transform: translateX(-50%);
+  background: var(--ink);
+  color: #fff;
+  font-family: var(--display);
+  font-weight: 700;
+  font-size: clamp(11px, 0.8em, 18px);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  padding: 2px 10px;
+  border-radius: 8px;
+  border: 2px solid #fff;
+  white-space: nowrap;
+  z-index: 2;
+}
+
+.pz__seats {
+  display: flex;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: #fff;
+  border: 3px solid var(--ink);
+}
+
+.pz__seat {
+  width: 1.7em;
+  height: 1.7em;
+  border-radius: 50%;
+  border: 3px dashed #b9c2cc;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+}
+
+.pz__seat--full {
+  position: relative;
+  border: 3px solid var(--green);
+  background: #e6f7e9;
+  animation: pop 0.4s 1.15s both, pz-shine 0.8s 1.15s ease-out;
+}
+
+.pz__seat .art {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: top;
+}
+
+.pz__levels {
+  display: flex;
+  gap: 8px;
+  justify-content: center;
+  flex-wrap: wrap;
+}
+
+.pz__level {
+  min-width: max(2.2em, 44px);
+  height: max(2.2em, 44px);
+  border-radius: 999px;
+  border: 3px solid var(--ink);
+  background: #fff;
+  font-family: var(--display);
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.pz__level--done {
+  background: var(--green);
+  color: #fff;
+}
+
+.pz__level--now {
+  background: var(--sun);
+  transform: scale(1.12);
+}
+
+.pz__level--done.pz__level--now {
+  background: var(--green);
+  box-shadow: 0 0 0 3px var(--sun);
+}
+
+/* At school the bus drives in, so the school is in view again. */
+.pz__driver--home > div {
+  transition: transform 0.45s 0.35s ease-in, opacity 0.3s 0.6s;
+  transform: scale(0.35) translateY(-20%);
+  opacity: 0;
+}
+
+.pz__level:disabled:not(.pz__level--now) {
+  opacity: 0.4;
+}
+
+/* ice */
+.pz__grid--ice {
+  background: #d9f1fb;
+}
+
+.pz__grid--ice .pz__cell {
+  background: rgba(255, 255, 255, 0.75);
+}
+
+.pz__grid--ice .pz__cell--block {
+  background: rgba(255, 255, 255, 0.2);
+}
+
+.pz__slider {
+  position: absolute;
+  left: 6px;
+  top: 6px;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  transition: transform 0.28s cubic-bezier(0.3, 0, 0.5, 1);
+}
+
+.pz__slider .art {
+  width: 84%;
+  height: 84%;
+}
+
+.pz__pad {
+  display: grid;
+  grid-template-areas: '. up .' 'left . right' '. down .';
+  gap: 2px;
+}
+
+.pz__arrow {
+  width: 2.7em;
+  height: 2.7em;
+  display: grid;
+  place-items: center;
+  background: var(--blue);
+  color: #fff;
+  border-radius: 14px;
+  border: 3px solid #fff;
+  box-shadow: 0 4px 0 rgba(31, 51, 80, 0.25);
+}
+
+.pz__arrow:active {
+  transform: translateY(3px);
+  box-shadow: none;
+}
+
+.pz__arrow svg {
+  width: 62%;
+  height: 62%;
+}
+
+.pz__arrow--0 {
+  grid-area: up;
+}
+
+.pz__arrow--1 {
+  grid-area: right;
+}
+
+.pz__arrow--2 {
+  grid-area: down;
+}
+
+.pz__arrow--3 {
+  grid-area: left;
+}
+
+/* cards: memory, switch off, choose */
+.pz__grid--cards {
+  background: #c98b4e;
+}
+
+.pz__flip,
+.pz__thing,
+.pz__card,
+.pz__slot {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  margin: 4px;
+  background: #fff3d6;
+  border: 3px solid var(--ink);
+  border-radius: 16px;
+  box-shadow: 0 4px 0 rgba(31, 51, 80, 0.25);
+  font-weight: 800;
+  font-size: 0.72em;
+  line-height: 1.1;
+  color: var(--ink);
+  overflow: hidden;
+}
+
+.pz__flip .art,
+.pz__thing .art {
+  width: 72%;
+  height: 72%;
+}
+
+.pz__flip:not(.pz__flip--open) {
+  background: var(--blue);
+}
+
+.pz__back {
+  width: 46% !important;
+  height: 46% !important;
+  opacity: 0.9;
+}
+
+.pz__flip--open .art {
+  animation: pop 0.25s both;
+}
+
+.pz__flip--found {
+  background: #dff5d8;
+  border-color: var(--green);
+}
+
+.pz__thing .art {
+  height: 62%;
+}
+
+.pz__thing--on {
+  background: #fff7c2;
+  box-shadow: 0 4px 0 rgba(31, 51, 80, 0.25), 0 0 0 4px var(--sun);
+}
+
+.pz__thing--off {
+  background: #d9dee6;
+}
+
+.pz__thing--off .art {
+  filter: grayscale(1) brightness(0.8);
+}
+
+.pz__thing--good {
+  background: #dff5d8;
+  border-color: var(--green);
+}
+
+.pz__thing--bad {
+  background: var(--wrong-soft);
+  box-shadow: inset 0 0 0 3px var(--wrong);
+  animation: shake 0.35s;
+}
+
+.pz__thing .pz__got {
+  position: absolute;
+  right: 6%;
+  top: 6%;
+  width: 26%;
+  height: 26%;
+}
+
+.pz__meter {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 800;
+  font-size: 0.85em;
+}
+
+.pz__meter div {
+  flex: 1;
+  height: 16px;
+  background: #fff;
+  border: 3px solid var(--ink);
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.pz__meter i {
+  display: block;
+  height: 100%;
+  background: var(--coral);
+  transition: width 0.25s;
+}
+
+/* order */
+.pz__row {
+  display: grid;
+  gap: 0;
+}
+
+.pz__row--pool {
+  background: #c98b4e;
+  border: 3px solid var(--ink);
+  border-radius: 18px;
+  padding: 4px;
+}
+
+.pz__slot,
+.pz__card {
+  aspect-ratio: 1;
+}
+
+.pz__slot {
+  background: #fff;
+  border-style: dashed;
+  box-shadow: none;
+}
+
+.pz__slot b {
+  position: absolute;
+  left: 6px;
+  top: 3px;
+  font-family: var(--display);
+  font-size: 1.1em;
+  color: rgba(31, 51, 80, 0.45);
+}
+
+.pz__slot--full {
+  border-style: solid;
+}
+
+/* Checked and right: it stays there. */
+.pz__slot--right {
+  border-color: var(--green);
+  background: #dff5d8;
+}
+
+.pz__slot--wrong {
+  border-color: var(--coral);
+  background: #ffe6e2;
+  animation: shake 0.35s;
+}
+
+/* Cards that can be dragged to a place in the row (tapping still works). */
+.pz__grab {
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.pz__slot--over {
+  border-color: var(--blue) !important;
+  background: #e3f1ff !important;
+  transform: scale(1.04);
+}
+
+.pz__slot .art,
+.pz__card .art {
+  width: 58%;
+  height: 58%;
+}
+
+.pz__slot em {
+  font-style: normal;
+  font-family: var(--display);
+  color: #c43a2d;
+}
+
+.pz__card:disabled {
+  opacity: 0.25;
+}
+
+/* route: speech bubbles on the board, at the bus */
+.pz__bubble {
+  position: absolute;
+  z-index: 6;
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  /* Near the right edge an absolute box would shrink; it keeps its own width instead. */
+  width: max-content;
+  max-width: 260px;
+  padding: 6px 12px;
+  background: #fff;
+  color: var(--ink);
+  border: 3px solid var(--ink);
+  border-radius: 999px;
+  box-shadow: 0 4px 0 rgba(31, 51, 80, 0.2);
+  font-size: 0.85em;
+  line-height: 1.15;
+  white-space: nowrap;
+  animation: pz-bubble 0.3s cubic-bezier(0.3, 1.6, 0.5, 1) both;
+}
+
+.pz__bubble b {
+  font-family: var(--display);
+  font-weight: 700;
+}
+
+.pz__bubble--nope {
+  background: #fff1ee;
+  border-color: var(--coral);
+  color: #b23b25;
+}
+
+.pz__bubble-faces {
+  display: flex;
+  gap: 4px;
+}
+
+.pz__bubble-faces .art {
+  width: 1.9em;
+  height: 1.9em;
+  object-fit: cover;
+  object-position: top;
+  border-radius: 50%;
+  background: #fde8e3;
+  border: 2px solid var(--coral);
+}
+
+/* A red cross on the square you can't go to. */
+.pz__nope {
+  position: absolute;
+  z-index: 5;
+  inset: 22%;
+  pointer-events: none;
+  animation: pz-nope 1.2s ease-out forwards;
+}
+
+.pz__nope::before,
+.pz__nope::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 0;
+  width: 16%;
+  height: 100%;
+  margin-left: -8%;
+  border-radius: 999px;
+  background: var(--coral);
+  box-shadow: 0 0 0 3px #fff;
+  transform: rotate(45deg);
+}
+
+.pz__nope::after {
+  transform: rotate(-45deg);
+}
+
+/* At school too early: the children still waiting call out, and their seats flash. */
+.pz__grid--route .pz__kid--missed {
+  animation: pz-call 0.7s ease-in-out infinite;
+  filter: drop-shadow(0 0 6px var(--coral)) drop-shadow(0 0 2px var(--coral));
+}
+
+.pz__seat--missing {
+  border-color: var(--coral);
+  background: #fde8e3;
+  animation: pz-next 0.9s ease-in-out infinite;
+}
+
+/* route: the tip */
+.pz__tools {
+  flex-wrap: nowrap;
+  margin-left: auto;
+}
+
+.pz__bar {
+  flex-wrap: wrap;
+  row-gap: 8px;
+}
+
+.pz__tip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: var(--sun);
+}
+
+.pz__grid--route .pz__cell--tip {
+  background: rgba(255, 216, 77, 0.55);
+  box-shadow: inset 0 0 0 4px var(--sun);
+}
+
+.pz__tipmark {
+  position: absolute;
+  z-index: 3;
+  width: 46%;
+  height: 46%;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--sun);
+  color: var(--ink);
+  border: 3px solid #fff;
+  box-shadow: 0 3px 0 rgba(31, 51, 80, 0.25);
+  pointer-events: none;
+}
+
+.pz__bubble--tip {
+  background: #fff8d6;
+  border-color: #e0a800;
+}
+
+.pz__back--tip,
+.pz__backmark--tip {
+  box-shadow: 0 0 0 4px var(--sun), 0 0 14px 4px var(--sun);
+  animation: pz-beckon 0.7s ease-in-out infinite;
+}
+
+/* A bar with one thing in it (the counter of "tap the good ones"): in the middle. */
+.pz__bar--mid {
+  justify-content: center;
+}
+
+.pz__thing--bad,
+.pz__slot--wrong {
+  animation-name: shake-wrong !important;
+}

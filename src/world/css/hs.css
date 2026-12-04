@@ -1,0 +1,359 @@
+/* Moved from styles.css: the hs styles. Imported by every file that uses them, so they load with them. */
+
+/* The questions speak for themselves: no welcome from Bo above them. */
+.hs:has(.lab--quiz) .hs__bo {
+  display: none;
+}
+
+.hs {
+  gap: 14px;
+}
+
+.hs__bo {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.hs__bo > .art {
+  width: 3.6em;
+  height: 3.6em;
+  flex: none;
+}
+
+.hs__say--good {
+  background: #dff5e3;
+  border: 3px solid var(--green);
+}
+
+/* Word search */
+.hs__search {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+}
+
+.hs__search--wide {
+  flex-direction: row;
+  align-items: flex-start;
+}
+
+.hs__grid {
+  display: grid;
+  gap: 3px;
+  padding: 8px;
+  background: #fff;
+  border: 4px solid var(--ink);
+  border-radius: 18px;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.hs__cell {
+  display: grid;
+  place-items: center;
+  border-radius: 10px;
+  background: #fff3d6;
+  font-family: var(--display);
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s, transform 0.15s;
+}
+
+.hs__cell--on {
+  background: var(--blue) !important;
+  color: #fff;
+  transform: scale(1.06);
+}
+
+/* A tip: here a word starts. */
+.hs__cell--tip {
+  background: var(--sun) !important;
+  box-shadow: 0 0 0 3px var(--ink);
+  position: relative;
+  z-index: 1;
+  animation: hs-tip 0.7s ease-in-out infinite;
+}
+
+/* Under the word list (and the word bank of Kriskras): the tip button, or the green button when all is found. */
+.hs__more {
+  grid-column: 1 / -1;
+  display: flex;
+  justify-content: center;
+  padding-top: 4px;
+}
+
+.hs__more .btn {
+  flex: none;
+  min-width: 160px;
+}
+
+.hs__words {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(128px, 1fr));
+  gap: 8px;
+  width: 100%;
+}
+
+.hs__search--wide .hs__words {
+  grid-template-columns: 1fr;
+  width: 220px;
+}
+
+.hs__word {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  background: #fff;
+  border: 3px solid rgba(31, 51, 80, 0.2);
+  border-radius: 14px;
+  font-family: var(--display);
+  font-weight: 600;
+  font-size: 1.1em;
+  letter-spacing: 0.06em;
+}
+
+.hs__word .art {
+  width: 2em;
+  height: 2em;
+}
+
+.hs__word--found {
+  border-color: var(--green);
+  background: #dff5e3;
+}
+
+.hs__word--found span {
+  text-decoration: line-through;
+  text-decoration-thickness: 3px;
+  opacity: 0.7;
+}
+
+/* Picture quiz and true or not true */
+.hs__start {
+  display: flex;
+  justify-content: center;
+  padding: 1.5em 0;
+}
+
+/* Nothing to say: Bo steps aside, so the question sits right under the title. */
+.hs__bo--quiet {
+  display: none;
+}
+
+.hs__quiz {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+}
+
+.hs__count {
+  margin: 0;
+  color: var(--ink-soft);
+  font-weight: 800;
+}
+
+.hs__q {
+  margin: 0;
+  font-family: var(--display);
+  font-weight: 600;
+  font-size: 1.5em;
+  text-align: center;
+}
+
+.hs__options {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+}
+
+.hs__option {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 8px;
+  background: #fff3d6;
+  border: 4px solid var(--ink);
+  border-radius: 20px;
+  box-shadow: 0 5px 0 rgba(31, 51, 80, 0.25);
+  font: inherit;
+  font-weight: 800;
+  color: var(--ink);
+  cursor: pointer;
+  transition: transform 0.15s;
+}
+
+.hs__option:not(:disabled):hover {
+  transform: translateY(-3px);
+}
+
+.hs__option .art {
+  width: 78%;
+  flex: 1;
+  min-height: 0;
+  object-fit: contain;
+}
+
+.hs__option--right {
+  background: #c9f0d1;
+  border-color: var(--green-d);
+  animation: hs-right 0.35s ease-out both;
+}
+
+.hs__option--wrong {
+  background: #ffd2cd;
+  border-color: var(--coral-d);
+  animation: shake 0.4s both;
+}
+
+.hs__option:disabled:not(.hs__option--right):not(.hs__option--wrong) {
+  opacity: 0.5;
+}
+
+.hs__card {
+  width: 100%;
+  max-width: 640px;
+  padding: 22px 20px;
+  background: #fff;
+  border: 4px solid var(--ink);
+  border-radius: 22px;
+  box-shadow: 0 6px 0 rgba(31, 51, 80, 0.2);
+  font-family: var(--display);
+  font-weight: 600;
+  font-size: 1.45em;
+  line-height: 1.3;
+  text-align: center;
+  animation: pop 0.3s both;
+}
+
+.hs__tf {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  min-width: 9em;
+  padding: 14px 20px;
+  border: 4px solid var(--ink);
+  border-radius: 22px;
+  box-shadow: 0 5px 0 rgba(31, 51, 80, 0.3);
+  font: inherit;
+  font-family: var(--display);
+  font-weight: 600;
+  font-size: 1.3em;
+  color: #fff;
+  cursor: pointer;
+}
+
+.hs__tf--yes {
+  background: var(--green);
+}
+
+.hs__tf--no {
+  background: var(--coral);
+}
+
+.hs__tf--right {
+  outline: 6px solid var(--sun);
+  animation: hs-right 0.35s ease-out both;
+}
+
+.hs__tf--wrong {
+  animation: shake 0.4s both;
+}
+
+.hs__tf--dim {
+  opacity: 0.45;
+}
+
+/* The end */
+.hs__result {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 0 4px;
+}
+
+.hs__score {
+  margin: 0;
+  font-family: var(--display);
+  font-weight: 600;
+  font-size: 1.6em;
+}
+
+.hs__stars {
+  display: flex;
+  gap: 8px;
+  font-size: 3em;
+  line-height: 1;
+}
+
+.hs__star {
+  color: rgba(31, 51, 80, 0.15);
+}
+
+.hs__star--on {
+  color: var(--sun);
+  -webkit-text-stroke: 2px var(--ink);
+  animation: pop 0.4s both;
+}
+
+.hs__star--on:nth-child(2) {
+  animation-delay: 0.15s;
+}
+
+.hs__star--on:nth-child(3) {
+  animation-delay: 0.3s;
+}
+
+.hs__reward {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-weight: 800;
+}
+
+.hs__reward .leaf {
+  width: 1.8em;
+  height: 1.8em;
+}
+
+/* The earlier mini-games inside a building: they bring their own layout. */
+.hs__legacy {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.wg .hs__count {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.hs__option--wrong,
+.hs__tf--wrong {
+  animation-name: shake-wrong !important;
+}
+
+/* A ? beside a game's header line (the house games). */
+.hs__count--hint {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+}

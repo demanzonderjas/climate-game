@@ -1,0 +1,17 @@
+/* Moved from styles.css: the timebar styles. Imported by every file that uses them, so they load with them. */
+
+.timebar {
+  flex: 1;
+  height: 20px;
+  border-radius: 999px;
+  background: #fff;
+  padding: 4px;
+  box-shadow: 0 4px 0 rgba(31, 51, 80, 0.12);
+}
+
+.timebar__fill {
+  height: 100%;
+  background: linear-gradient(90deg, #ffd23f, #ff9a3d);
+  border-radius: 999px;
+  transition: width 0.1s linear;
+}

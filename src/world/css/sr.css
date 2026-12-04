@@ -1,0 +1,152 @@
+/* Moved from styles.css: the sr styles. Imported by every file that uses them, so they load with them. */
+
+/* A melt stake: red and white stripes, each --sh tall. The ice covers its bottom. */
+.sr__scene {
+  --sh: clamp(26px, min(7vmin, calc((100dvh - 330px) / var(--rows))), 64px);
+  --ice: calc(var(--sh) * 2.4);
+  position: relative;
+  flex: none;
+  width: min(560px, 92vw);
+  height: calc(var(--sh) * var(--rows));
+}
+
+.sr__ice,
+.sr__front {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: var(--ice);
+  border-radius: 50% 50% 18px 18px / 26px 26px 18px 18px;
+}
+
+.sr__ice {
+  background: linear-gradient(#f4fbff, #b9e0f4);
+  box-shadow: 0 6px 0 rgba(31, 51, 80, 0.15);
+}
+
+/* The ice in front of the pole: you see the buried stripes through it, faintly. */
+.sr__front {
+  z-index: 2;
+  pointer-events: none;
+  background: linear-gradient(rgba(236, 248, 255, 0.72), rgba(170, 214, 238, 0.82));
+  box-shadow: inset 0 4px 0 rgba(255, 255, 255, 0.9);
+}
+
+.sr__pole {
+  position: absolute;
+  z-index: 1;
+  left: 50%;
+  bottom: calc(var(--ice) - var(--sh) * 2);
+  width: calc(var(--sh) * 0.9);
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+}
+
+.sr__cap {
+  display: block;
+  height: calc(var(--sh) * 0.3);
+  background: #ff5a4e;
+  border: 3px solid var(--ink);
+  border-bottom: 0;
+  border-radius: 999px 999px 0 0;
+}
+
+.sr__stripe {
+  position: relative;
+  height: var(--sh);
+  padding: 0;
+  border: 3px solid var(--ink);
+  border-top: 0;
+  background: #fff;
+  cursor: pointer;
+}
+
+/* The pole is thin: a tap beside a stripe counts for it too. */
+.sr__stripe::before {
+  content: '';
+  position: absolute;
+  inset: 0 calc(var(--sh) * -1.1);
+}
+
+.sr__stripe.is-red {
+  background: #ff5a4e;
+}
+
+.sr__stripe.is-under {
+  cursor: default;
+}
+
+.sr__stripe.is-counted {
+  box-shadow: inset 0 0 0 4px #ffd23f;
+}
+
+.sr__stripe b {
+  position: absolute;
+  right: calc(100% + 10px);
+  top: 50%;
+  translate: 0 -50%;
+  min-width: 1.7em;
+  padding: 0.1em 0.35em;
+  border-radius: 999px;
+  background: #ffd23f;
+  color: var(--ink);
+  font-size: 1.1em;
+  font-weight: 900;
+  animation: pop 0.25s ease-out;
+}
+
+/* Where the ice was a year ago, and the ice that melted since. */
+.sr__melt {
+  position: absolute;
+  z-index: 0;
+  left: 12%;
+  right: 12%;
+  bottom: var(--ice);
+  background: repeating-linear-gradient(-45deg, rgba(120, 190, 230, 0.35) 0 8px, rgba(255, 255, 255, 0.35) 8px 16px);
+  border-radius: 8px 8px 0 0;
+  transform-origin: bottom;
+  animation: sr-melt 1.4s ease-out;
+}
+
+.sr__was {
+  position: absolute;
+  z-index: 3;
+  left: 2%;
+  right: 2%;
+  border-top: 4px dashed #2f6fa8;
+  animation: lab-fade 0.6s ease-out;
+}
+
+.sr__was span {
+  position: absolute;
+  left: 0;
+  bottom: 4px;
+  padding: 0.1em 0.5em;
+  border-radius: 8px;
+  background: #2f6fa8;
+  color: #fff;
+  font-weight: 800;
+  font-size: 0.85em;
+}
+
+.sr__choices {
+  display: flex;
+  gap: clamp(12px, 4vw, 32px);
+  margin-top: 6px;
+}
+
+.sr__choice {
+  width: clamp(64px, 12vmin, 104px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 0;
+  background: #fff;
+  color: var(--ink);
+  font-family: var(--display);
+  font-size: clamp(28px, 5.5vmin, 48px);
+  font-weight: 700;
+  box-shadow: 0 6px 0 rgba(31, 51, 80, 0.25), inset 0 0 0 5px #ffd23f;
+  cursor: pointer;
+}

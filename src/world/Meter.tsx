@@ -1,3 +1,5 @@
+import './css/sr.css';
+import './css/mt.css';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { artUrl } from '../components/Art';
 import { fmt, useT } from '../i18n';

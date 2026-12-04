@@ -1,3 +1,5 @@
+import '../world/css/chip.css';
+import './Memory.css';
 import { useMemo, useRef, useState } from 'react';
 import { fmt, useT, type Strings } from '../i18n';
 import { play } from '../lib/sound';

@@ -1,3 +1,6 @@
+import './css/stars.css';
+import './css/hs.css';
+import './css/ws.css';
 import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { Art } from '../components/Art';
 import { IconBulb, IconCheck, IconClose } from '../components/Icons';

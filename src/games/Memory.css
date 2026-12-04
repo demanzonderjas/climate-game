@@ -1,0 +1,117 @@
+/* Moved from styles.css: the mcard, memory styles. Imported by every file that uses them, so they load with them. */
+
+/* ---------- memory ---------- */
+
+.memory__grid {
+  flex: 1;
+  min-height: 0;
+  display: grid !important;
+  grid-template-columns: repeat(3, 1fr);
+  grid-template-rows: repeat(4, 1fr);
+  gap: 10px;
+  perspective: 900px;
+  max-height: 580px;
+}
+
+.mcard {
+  min-height: 0;
+}
+
+.mcard__inner {
+  display: block;
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transform-style: preserve-3d;
+  transition: transform 0.35s;
+}
+
+.mcard.is-open .mcard__inner {
+  transform: rotateY(180deg);
+}
+
+.mcard__back,
+.mcard__front {
+  position: absolute;
+  inset: 0;
+  border-radius: 20px;
+  border: 4px solid #fff;
+  display: grid;
+  place-items: center;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+.mcard__back {
+  background:
+    radial-gradient(circle at 50% 50%, rgba(255, 255, 255, 0.28) 0 34%, transparent 35%),
+    repeating-linear-gradient(45deg, #ff6f91 0 12px, #ff85a2 12px 24px);
+  box-shadow: 0 6px 0 #c9486b;
+}
+
+.mcard__back .art {
+  width: 46%;
+  height: 46%;
+  filter: drop-shadow(0 3px 1px rgba(31, 51, 80, 0.25));
+}
+
+.mcard__front {
+  background: var(--cream);
+  transform: rotateY(180deg);
+  box-shadow: 0 6px 0 rgba(31, 51, 80, 0.16);
+}
+
+.mcard__front .art {
+  /* Room around the picture, so it stays inside the card with its border and shadow. */
+  width: 62%;
+  height: 62%;
+}
+
+.mcard.is-matched .mcard__front {
+  background: #dff8e5;
+  border-color: #3fbf63;
+  box-shadow: 0 6px 0 #2a9349;
+}
+
+.memory__fact {
+  flex: none !important;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  min-height: 84px;
+  background: var(--cream);
+  border: 4px solid #fff;
+  border-radius: 24px;
+  padding: 8px 16px 8px 10px;
+  box-shadow: 0 5px 0 rgba(31, 51, 80, 0.12);
+  font-size: 15.5px;
+  line-height: 1.3;
+}
+
+.memory__fact.is-visible {
+  background: #fff6cf;
+  animation: rise 0.3s both;
+}
+
+.memory__fact .art {
+  width: 58px;
+  height: 58px;
+  flex: none;
+}
+
+.memory__fact strong {
+  display: block;
+  font-family: var(--display);
+  font-weight: 600;
+  font-size: 19px;
+}
+
+/* Memory sizes itself to its frame; in a building it gets a frame of its own. */
+.hs__legacy .memory {
+  width: min(520px, 100%);
+  height: min(640px, 68vh);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}

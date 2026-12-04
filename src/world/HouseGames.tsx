@@ -1,3 +1,5 @@
+import './css/hs.css';
+import './HouseGames.css';
 import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { Art } from '../components/Art';
 import { IconBack, IconCheck } from '../components/Icons';

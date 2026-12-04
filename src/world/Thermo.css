@@ -1,0 +1,300 @@
+/* Moved from styles.css: the th styles. Imported by every file that uses them, so they load with them. */
+
+/* ---- The thermometer by IJseiland's station (Thermo.tsx) ---- */
+.th__scene {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  width: min(760px, 100%);
+  display: flex;
+  align-items: stretch;
+  justify-content: center;
+  /* Room for the year flags that hang on the board's side. */
+  gap: clamp(76px, 12vw, 120px);
+  padding: 4px 0 8px;
+  --bulb: clamp(46px, 8vmin, 76px);
+}
+
+/* The thermometer hangs on a white board, like the one on the station's wall. */
+.th__board {
+  position: relative;
+  flex-shrink: 0;
+  width: calc(var(--bulb) * 3);
+  max-height: 580px;
+  align-self: center;
+  height: 100%;
+  border: 4px solid var(--ink);
+  border-radius: 26px;
+  background: linear-gradient(#fff, #eef6fb);
+  box-shadow: 0 8px 0 rgba(31, 51, 80, 0.2);
+  animation: li-in 0.35s ease-out;
+}
+
+/* The part that measures: from the lowest number up to the highest. */
+.th__scale {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 24px;
+  bottom: calc(var(--bulb) + 16px);
+}
+
+.th__glass {
+  position: absolute;
+  left: 60%;
+  top: -12px;
+  bottom: -10px;
+  width: calc(var(--bulb) * 0.4);
+  transform: translateX(-50%);
+  border: 4px solid var(--ink);
+  border-bottom: 0;
+  border-radius: 999px 999px 0 0;
+  background: linear-gradient(90deg, #fff, #e6eef4);
+}
+
+.th__red {
+  position: absolute;
+  left: 60%;
+  bottom: -8px;
+  width: calc(var(--bulb) * 0.4 - 14px);
+  transform: translateX(-50%);
+  border-radius: 999px 999px 0 0;
+  background: linear-gradient(90deg, #ff6b5e, #ff9c92 45%, #e8483c);
+  transition: height 1.6s cubic-bezier(0.3, 1.4, 0.5, 1);
+}
+
+.th__bulb {
+  position: absolute;
+  left: 60%;
+  bottom: 10px;
+  width: var(--bulb);
+  height: var(--bulb);
+  transform: translateX(-50%);
+  border-radius: 50%;
+  border: 4px solid var(--ink);
+  background: radial-gradient(circle at 35% 35%, #ffc4bd 0 12%, #ff6b5e 40%, #e0412f);
+}
+
+.th__line {
+  position: absolute;
+  right: calc(40% + var(--bulb) * 0.2 + 5px);
+  width: 7px;
+  height: 2px;
+  border-radius: 2px;
+  background: #a9bdcd;
+  transform: translateY(50%);
+}
+
+.th__line.is-five {
+  width: 15px;
+  height: 3px;
+  background: var(--ink);
+}
+
+.th__tick {
+  position: absolute;
+  right: calc(40% + var(--bulb) * 0.2 + 25px);
+  transform: translateY(50%);
+  font: 600 clamp(14px, 2.5vmin, 21px) / 1 var(--display);
+  color: #4a6a88;
+  white-space: nowrap;
+}
+
+.th__tick.is-zero {
+  color: var(--ink);
+  font-size: clamp(16px, 2.9vmin, 24px);
+}
+
+/* A flag on the side of the board for every time you looked at. */
+.th__mark {
+  position: absolute;
+  left: calc(100% + 12px);
+  translate: 0 50%;
+  padding: 0.2em 0.6em;
+  border-radius: 8px 999px 999px 8px;
+  font: 600 clamp(14px, 2.4vmin, 19px) / 1.1 var(--display);
+  color: #fff;
+  background: #2f7fc1;
+  box-shadow: 0 3px 0 rgba(31, 51, 80, 0.25);
+  animation: pop 0.35s ease-out;
+  white-space: nowrap;
+}
+
+.th__mark::before {
+  content: '';
+  position: absolute;
+  right: 100%;
+  top: 50%;
+  width: calc(var(--bulb) * 1 + 10px);
+  height: 3px;
+  margin-top: -1.5px;
+  border-radius: 2px;
+  background: inherit;
+  opacity: 0.55;
+}
+
+.th__mark.is-mama {
+  background: #f29b38;
+}
+
+.th__mark.is-nu {
+  background: #e0412f;
+}
+
+.th__mark.is-now {
+  outline: 3px solid #fff;
+  z-index: 1;
+}
+
+/* How far the line climbed between grandpa's time and now. */
+.th__diff {
+  position: absolute;
+  left: calc(60% + var(--bulb) * 0.2 + 5px);
+  width: 9px;
+  border: 3px solid #e0412f;
+  border-left: 0;
+  border-radius: 0 9px 9px 0;
+  animation: pop 0.4s ease-out;
+  z-index: 1;
+}
+
+.th__diff b {
+  position: absolute;
+  left: 11px;
+  top: 50%;
+  transform: translateY(-50%);
+  padding: 0 0.2em;
+  border-radius: 8px;
+  background: #fff;
+  font: 600 calc(var(--bulb) * 0.3) / 1.2 var(--display);
+  color: #e0412f;
+  white-space: nowrap;
+}
+
+.th__side {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  min-width: 0;
+}
+
+/* What the thermometer says, big enough to read from the other side of the room. */
+.th__read {
+  padding: 0.05em 0.4em;
+  border: 4px solid var(--ink);
+  border-radius: 22px;
+  background: #fff;
+  font: 600 clamp(34px, 9vmin, 76px) / 1.15 var(--display);
+  color: #2f7fc1;
+  box-shadow: 0 5px 0 rgba(31, 51, 80, 0.2);
+  animation: pop 0.35s ease-out;
+}
+
+.th__read.is-mama {
+  color: #e2831a;
+}
+
+.th__read.is-nu {
+  color: #e0412f;
+}
+
+.th__bear {
+  flex: 0 1 auto;
+  min-height: 0;
+  height: clamp(90px, 32vmin, 270px);
+  max-width: 100%;
+  object-fit: contain;
+}
+
+.th__fact {
+  display: block;
+  margin-top: 0.3em;
+  color: #c93a2b;
+}
+
+.th__eras {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.th__era {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 0.5em 1em;
+  border: 3px solid var(--ink);
+  border-radius: 18px;
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+  box-shadow: 0 5px 0 rgba(31, 51, 80, 0.25);
+  cursor: pointer;
+  transition: transform 0.15s;
+}
+
+.th__era:active {
+  transform: translateY(3px);
+}
+
+.th__era span {
+  font-weight: 800;
+  color: #5d7690;
+  font-size: 0.85em;
+}
+
+.th__era.is-on {
+  background: #fff3c4;
+  transform: translateY(-3px);
+}
+
+.th__era.is-seen:not(.is-on) {
+  background: #eef6fb;
+}
+
+@media (orientation: landscape) and (max-height: 500px) {
+.sci.th {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-rows: auto auto auto minmax(0, 1fr);
+    gap: 8px 18px;
+    justify-items: center;
+    align-items: start;
+  }
+.sci.th > .th__scene {
+    grid-column: 1;
+    grid-row: 2 / -1;
+    height: 100%;
+    min-height: 0;
+  }
+  .sci.th > .th__scene {
+    width: auto;
+    padding: 0;
+    gap: 70px;
+    --bulb: 40px;
+  }
+  .sci.th .th__scale {
+    top: 16px;
+  }
+  .sci.th .th__read {
+    font-size: 30px;
+  }
+  .sci.th .th__bear {
+    height: 96px;
+  }
+  .sci.th > .th__eras,
+  .sci.th > .btn {
+    grid-column: 2;
+  }
+  .sci.th .th__era {
+    padding: 0.3em 0.7em;
+  }
+  .sci.th .th__fact {
+    font-size: 0.92em;
+  }
+}

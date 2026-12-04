@@ -1,3 +1,6 @@
+import '../world/css/chip.css';
+import '../world/css/feedback.css';
+import './Sorting.css';
 import { useMemo, useRef, useState, type PointerEvent } from 'react';
 import { fmt, useT, type Strings } from '../i18n';
 import { play } from '../lib/sound';

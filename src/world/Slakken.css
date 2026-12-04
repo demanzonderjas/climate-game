@@ -1,0 +1,321 @@
+/* Moved from styles.css: the sk, sk-cycle styles. Imported by every file that uses them, so they load with them. */
+
+/* ---------- The slug hunt in the orchard (Slakken.tsx) ---------- */
+.sk {
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: calc(env(safe-area-inset-top) + 12px) 12px calc(env(safe-area-inset-bottom) + 12px);
+  overflow: hidden;
+  font-size: clamp(16px, 2.4vmin, 24px);
+  background: #6cc447;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* The orchard picture, as big as fits: everything on it is placed in parts of its width and height. */
+.sk__stage {
+  position: relative;
+  flex: none;
+  width: min(100%, calc((100dvh - 14em) * 16 / 9));
+  aspect-ratio: 16 / 9;
+  border-radius: 22px;
+  overflow: hidden;
+  box-shadow: 0 6px 0 rgba(31, 51, 80, 0.25), inset 0 0 0 4px var(--ink);
+  touch-action: none;
+}
+
+.sk__bg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  pointer-events: none;
+}
+
+.sk__stage.is-dim .sk__bg {
+  filter: brightness(0.75) saturate(0.8);
+}
+
+.sk__spot {
+  position: absolute;
+  width: 11%;
+  aspect-ratio: 1.6;
+  transform: translate(-50%, -50%);
+  border: 4px dashed rgba(255, 255, 255, 0.9);
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.12);
+  cursor: pointer;
+  animation: sk-breathe 1.6s ease-in-out infinite;
+}
+
+.sk__spot.is-found {
+  border-color: #ffd23f;
+  border-style: solid;
+  animation: none;
+  background: transparent;
+}
+
+.sk__hiders {
+  position: absolute;
+  width: 10%;
+  /* Placed with translate, so the animation (a transform) does not move it off its spot. */
+  translate: -50% -100%;
+  display: flex;
+  pointer-events: none;
+  transform-origin: 50% 100%;
+  animation: sk-peek 0.6s ease-out both;
+}
+
+.sk__slug {
+  width: 50%;
+}
+
+.sk__slug.is-snail {
+  margin-left: -8%;
+}
+
+.sk__crawler {
+  position: absolute;
+  width: 5.5%;
+  pointer-events: none;
+  transition: opacity 0.3s;
+}
+
+.sk__crawler .art {
+  width: 100%;
+  display: block;
+  animation: sk-crawl 0.9s ease-in-out infinite;
+  transform-origin: 50% 100%;
+}
+
+.sk__crawler.is-eating .art {
+  animation: sk-munch 0.35s ease-in-out infinite;
+}
+
+.sk__crawler.is-gone {
+  opacity: 0;
+}
+
+.sk__duck {
+  position: absolute;
+  width: 11%;
+  padding: 0;
+  border: 0;
+  background: none;
+  transform: translate(-50%, -94%);
+  cursor: grab;
+  touch-action: none;
+}
+
+.sk__duck .art {
+  width: 100%;
+  display: block;
+  pointer-events: none;
+  animation: sk-waddle 0.5s ease-in-out infinite;
+  transform-origin: 50% 100%;
+}
+
+.sk__duck .art.is-flip {
+  scale: -1 1;
+}
+
+.sk__duck.is-chosen .art {
+  filter: drop-shadow(0 0 6px #ffd23f) drop-shadow(0 0 3px #ffd23f);
+}
+
+.sk__duck.is-lifted {
+  opacity: 0.35;
+}
+
+.sk__poop {
+  position: absolute;
+  width: 5%;
+  padding: 0;
+  border: 0;
+  background: none;
+  translate: -50% -80%;
+  z-index: 2;
+}
+
+.sk__poop .art {
+  width: 100%;
+  display: block;
+  pointer-events: none;
+}
+
+.sk__poop.is-ready {
+  cursor: grab;
+  animation: bob 1.4s ease-in-out infinite;
+  filter: drop-shadow(0 0 5px #fff);
+}
+
+.sk__poop.is-lifted {
+  opacity: 0.3;
+}
+
+/* A tree that just got manure: a soft golden glow that grows and fades. */
+.sk__glow {
+  position: absolute;
+  width: 20%;
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 236, 140, 0.85), rgba(255, 236, 140, 0) 65%);
+  pointer-events: none;
+  animation: sk-glow 1.6s ease-out forwards;
+}
+
+.sk__count {
+  position: absolute;
+  top: 3%;
+  right: 2%;
+  z-index: 200;
+  background: #fff;
+  color: var(--ink);
+  font-weight: 800;
+  border-radius: 999px;
+  padding: 0.25em 0.8em;
+  box-shadow: 0 4px 0 rgba(31, 51, 80, 0.2);
+}
+
+/* Rain still dripping after the shower. */
+.sk__rain {
+  position: absolute;
+  inset: 0;
+  z-index: 150;
+  pointer-events: none;
+  background-image: repeating-linear-gradient(105deg, rgba(255, 255, 255, 0.35) 0 2px, transparent 2px 26px);
+  background-size: 100% 300%;
+  animation: sk-rain 1.4s linear infinite;
+  opacity: 0.5;
+}
+
+.sk-cycle {
+  position: absolute;
+  top: 1%;
+  left: 50%;
+  height: 98%;
+  aspect-ratio: 1;
+  transform: translateX(-50%);
+  z-index: 300;
+}
+
+.sk-cycle__ring {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.sk-cycle__slot {
+  position: absolute;
+  width: 21%;
+  aspect-ratio: 1;
+  translate: -50% -50%;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.85);
+  border: 4px dashed var(--ink);
+  display: grid;
+  place-items: center;
+}
+
+.sk-cycle__slot.is-full {
+  border-style: solid;
+  background: #fff;
+  animation: pop 0.35s ease-out;
+}
+
+.sk-cycle__slot.is-open {
+  box-shadow: 0 0 0 6px #ffd23f;
+  cursor: pointer;
+}
+
+.sk-cycle__slot .art {
+  width: 78%;
+  height: 78%;
+  object-fit: contain;
+}
+
+.sk-cycle__slot small {
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  transform: translate(-50%, 2px);
+  width: max-content;
+  max-width: 11em;
+  text-align: center;
+  font-size: 0.7em;
+  font-weight: 800;
+  line-height: 1.15;
+  color: var(--ink);
+  background: #fff6cf;
+  border-radius: 10px;
+  padding: 0.15em 0.5em;
+}
+
+.sk__shake {
+  animation: shake 0.4s;
+}
+
+/* Poop: the ring at the foot of a tree to bring droppings to, with how many it has. */
+.sk__ring {
+  position: absolute;
+  width: 17%;
+  aspect-ratio: 2.4;
+  transform: translate(-50%, -50%);
+  border: 4px dashed rgba(255, 255, 255, 0.95);
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.12);
+  pointer-events: none;
+  z-index: 1;
+  animation: sk-breathe 1.6s ease-in-out infinite;
+  transition: background 0.15s, border-color 0.15s;
+}
+
+.sk__ring b {
+  position: absolute;
+  left: 50%;
+  top: 100%;
+  transform: translate(-50%, 4px);
+  background: #fff;
+  color: var(--ink);
+  font-weight: 800;
+  font-size: 0.85em;
+  border-radius: 999px;
+  padding: 0.1em 0.6em;
+  box-shadow: 0 3px 0 rgba(31, 51, 80, 0.2);
+}
+
+.sk__ring.is-over {
+  border-color: #ffd23f;
+  border-style: solid;
+  background: rgba(255, 210, 63, 0.35);
+}
+
+.sk__ring.is-full {
+  border-color: #7ddc4a;
+  border-style: solid;
+  background: rgba(125, 220, 74, 0.25);
+  animation: none;
+}
+
+.sk__ring.is-full b {
+  background: #7ddc4a;
+  color: #fff;
+}
+
+.sk__poop.is-given {
+  pointer-events: none;
+  animation: pop 0.35s ease-out;
+}
+
+.sk__poop.is-held {
+  filter: drop-shadow(0 0 6px #ffd23f) drop-shadow(0 0 3px #ffd23f);
+  scale: 1.2;
+}

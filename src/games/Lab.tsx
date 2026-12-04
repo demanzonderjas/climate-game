@@ -1,3 +1,7 @@
+import '../world/css/chip.css';
+import '../world/css/feedback.css';
+import './Lab.css';
+import '../world/css/option.css';
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type RefObject } from 'react';
 import { Art, artUrl } from '../components/Art';
 import { IconCheck } from '../components/Icons';

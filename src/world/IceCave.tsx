@@ -1,3 +1,4 @@
+import './IceCave.css';
 import { useMemo, useRef, useState } from 'react';
 import { keepsHalfway } from '../state/halfway';
 import { Art } from '../components/Art';

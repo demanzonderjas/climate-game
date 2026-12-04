@@ -1,3 +1,5 @@
+import './Stars.css';
+import '../world/css/stars.css';
 import { useEffect } from 'react';
 import { play } from '../lib/sound';
 

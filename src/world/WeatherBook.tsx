@@ -1,3 +1,4 @@
+import './WeatherBook.css';
 import { useEffect, useState } from 'react';
 import { Art, artUrl } from '../components/Art';
 import { fmt, useT } from '../i18n';

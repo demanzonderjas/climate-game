@@ -1,0 +1,24 @@
+/* Moved from styles.css: the feedback styles. Imported by every file that uses them, so they load with them. */
+
+.feedback {
+  align-self: center;
+  min-height: 34px;
+  padding: 4px 16px;
+  border-radius: 999px;
+  font-family: var(--display);
+  font-weight: 600;
+  font-size: 18px;
+  text-align: center;
+}
+
+.feedback--ok {
+  background: #dff8e5;
+  color: #1c7a37;
+  box-shadow: 0 4px 0 rgba(28, 122, 55, 0.18);
+}
+
+.feedback--wrong {
+  background: #ffe6e2;
+  color: #c43a2d;
+  box-shadow: 0 4px 0 rgba(196, 58, 45, 0.18);
+}

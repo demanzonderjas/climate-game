@@ -1,0 +1,537 @@
+/* Moved from styles.css: the pz-gr, sp styles. Imported by every file that uses them, so they load with them. */
+
+/* ---------- Splitsen (zonnewinkel, Stadseiland) ---------- */
+.sp__devices {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 18px 44px;
+  padding: 0 14px;
+}
+
+.sp__device {
+  cursor: pointer;
+  /* Houses side by side are equally tall, however many chips are in one. */
+  display: flex;
+}
+
+.sp__house {
+  flex: 1;
+  display: grid;
+  grid-template-rows: auto 1fr;
+  justify-items: center;
+  transition: filter 0.2s, transform 0.15s;
+}
+
+/* The chosen device glows all round: roof and walls together. */
+.sp__device--sel .sp__house {
+  filter: drop-shadow(0 0 3px var(--sun)) drop-shadow(0 0 3px var(--sun)) drop-shadow(0 0 8px var(--sun));
+}
+
+.sp__device--over .sp__house {
+  filter: drop-shadow(0 0 4px var(--sun)) drop-shadow(0 0 4px var(--sun)) drop-shadow(0 0 16px var(--sun));
+  transform: scale(1.05);
+}
+
+.sp__house--no {
+  animation: sp-no 0.45s;
+}
+
+/* The roof of the number house: wider than the walls, with what the device needs in it. */
+.sp__roof {
+  position: relative;
+  width: calc(100% + 26px);
+  aspect-ratio: 100 / 44;
+  margin-bottom: -5px;
+  z-index: 1;
+}
+
+.sp__roof svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.sp__roof polygon {
+  fill: var(--coral);
+  stroke: var(--ink);
+  stroke-width: 4px;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+  transition: fill 0.4s;
+}
+
+.sp__device--on .sp__roof polygon {
+  fill: var(--green);
+}
+
+.sp__roof b {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 16%;
+  text-align: center;
+  font-family: var(--display);
+  font-size: 1.75em;
+  line-height: 1;
+  color: #fff;
+  text-shadow: 0 2px 0 rgba(31, 51, 80, 0.35);
+}
+
+.sp__body {
+  width: 100%;
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 4px;
+  padding: 10px 8px 10px;
+  background: #fff;
+  border: 4px solid var(--ink);
+  border-radius: 0 0 18px 18px;
+  transition: box-shadow 0.2s, background 0.3s, transform 0.15s;
+}
+
+.sp__device--on {
+  cursor: default;
+}
+
+.sp__device--on .sp__body {
+  background: #e6f8dc;
+}
+
+.sp__glow {
+  --got: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+}
+
+.sp__art {
+  object-fit: contain;
+  filter: grayscale(calc(1 - var(--got))) brightness(calc(0.75 + 0.25 * var(--got)));
+  transition: filter 0.5s;
+}
+
+.sp__device--on .sp__art {
+  filter: drop-shadow(0 0 14px var(--sun));
+}
+
+.sp__glow--zap {
+  animation: sp-zap 0.55s ease-out;
+}
+
+.sp__name {
+  font-weight: 800;
+  font-size: 0.85em;
+}
+
+.sp__floor {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 4px;
+  min-height: 34px;
+}
+
+.sp__chip {
+  min-width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  border-radius: 10px;
+  font-family: var(--display);
+  font-size: 1.1em;
+}
+
+.sp__chip {
+  background: var(--sun);
+  border: 3px solid var(--ink);
+  animation: pop 0.25s both;
+}
+
+.sp__chip + .sp__chip::before {
+  /* The plus sits right in the middle of the gap between two chips (.sp__floor's gap, 14px, plus the border). */
+  content: '+';
+  position: absolute;
+  left: -10px;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  line-height: 1;
+  color: var(--ink);
+  font-size: 0.8em;
+}
+
+.sp__chip {
+  position: relative;
+}
+
+.sp__floor {
+  gap: 14px;
+}
+
+.sp__pile {
+  display: grid;
+  gap: 14px;
+  justify-content: center;
+  /* Room between the panels and the houses, so you can see the power flow across. */
+  margin-top: clamp(48px, 8vh, 110px);
+}
+
+.sp__panel,
+.sp__ghost {
+  position: relative;
+  display: grid;
+  place-items: center;
+  background: #dff1ff;
+  border: 3px solid var(--ink);
+  border-radius: 14px;
+}
+
+.sp__panel {
+  touch-action: none;
+  cursor: grab;
+  transition: transform 0.15s, opacity 0.25s;
+}
+
+.sp__panel:not(:disabled):hover {
+  transform: translateY(-3px);
+}
+
+.sp__panel:disabled {
+  cursor: default;
+}
+
+.sp__panel--lifted {
+  opacity: 0.3;
+}
+
+.sp__panel .art,
+.sp__ghost .art {
+  width: 80%;
+  height: 80%;
+  object-fit: contain;
+}
+
+.sp__panel b,
+.sp__ghost b {
+  position: absolute;
+  right: -6px;
+  top: -8px;
+  min-width: 1.7em;
+  height: 1.7em;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--sun);
+  border: 3px solid var(--ink);
+  font-family: var(--display);
+  font-size: 1.15em;
+}
+
+/* The panel under the finger while it is dragged. */
+.sp__ghost {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 1001;
+  pointer-events: none;
+  cursor: grabbing;
+  box-shadow: 0 14px 26px rgba(31, 51, 80, 0.35);
+  rotate: -6deg;
+  scale: 1.08;
+}
+
+/* The cables: a dark wire, sunlight that is drawn along it when the power is sent, and sparks that keep running to the device. */
+.sp__board {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  width: 100%;
+}
+
+.sp__devices,
+.sp__pile {
+  position: relative;
+  z-index: 1;
+}
+
+.sp__wires {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.sp__wires path {
+  fill: none;
+  stroke-linecap: round;
+}
+
+.sp__wire-base {
+  stroke: var(--ink);
+  stroke-width: 14;
+}
+
+.sp__wire-sun {
+  stroke: #ffd23f;
+  stroke-width: 8;
+  filter: drop-shadow(0 0 6px #ffb703);
+}
+
+.sp__wire-sparks {
+  stroke: #fff;
+  stroke-width: 4;
+  stroke-dasharray: 0.015 0.045;
+  animation: sp-run 0.9s linear infinite;
+}
+
+/* Just sent: the wire and the sunlight are drawn from the panel to the device. */
+.sp__wire--new .sp__wire-base,
+.sp__wire--new .sp__wire-sun {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: sp-draw 1.1s ease-in-out forwards;
+}
+
+.sp__wire--new .sp__wire-sparks {
+  opacity: 0;
+}
+
+/* A panel that is wired up: lit, and a tap unplugs it. */
+.sp__panel--wired {
+  background: #fff6cc;
+  box-shadow: 0 0 0 4px var(--sun), 0 0 16px var(--sun);
+}
+
+/* Stuck: tap one of these to take it back. */
+.sp__panel--hint {
+  animation: pz-beckon 0.9s ease-in-out infinite;
+}
+
+/* ---------- the traffic light puzzle (PuzzleRoom Green) ---------- */
+.pz-gr {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  max-width: calc(var(--v) * 9);
+}
+
+.pz-gr__lane {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+  padding: 4px 6px 6px 10px;
+  border: 0;
+  border-radius: 14px;
+  background: #6f747c;
+  box-shadow: inset 0 -5px 0 #5c6168, 0 4px 0 rgba(31, 51, 80, 0.25);
+  overflow: hidden;
+  cursor: pointer;
+}
+
+/* The dashes down the middle of the road. */
+.pz-gr__lane::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: calc(var(--v) * 0.6);
+  top: 52%;
+  height: 4px;
+  background: repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.75) 0 18px, transparent 18px 36px);
+}
+
+.pz-gr__lane:hover:not(.pz-gr__lane--go) {
+  box-shadow: inset 0 -5px 0 #5c6168, 0 4px 0 rgba(31, 51, 80, 0.25), 0 0 0 4px var(--sun);
+}
+
+.pz-gr__lane--bad {
+  animation: shake 0.35s;
+  box-shadow: inset 0 -5px 0 #5c6168, 0 0 0 4px var(--red, #ff6b5e);
+}
+
+.pz-gr__lane--go {
+  cursor: default;
+}
+
+.pz-gr__road {
+  position: relative;
+  flex: 1;
+  display: flex;
+  justify-content: flex-end;
+  align-items: flex-end;
+  min-height: calc(var(--v) * 0.8);
+}
+
+.pz-gr__car {
+  position: relative;
+  flex: none;
+  width: var(--v);
+  height: calc(var(--v) * 0.8);
+  margin-left: calc(var(--v) * -0.28);
+  transition: transform 1.2s cubic-bezier(0.5, 0, 0.9, 0.6), opacity 1.2s;
+}
+
+.pz-gr__car:first-child {
+  margin-left: 0;
+}
+
+.pz-gr__car--long {
+  width: calc(var(--v) * 1.5);
+  height: calc(var(--v) * 1.1);
+  margin-left: calc(var(--v) * -0.2);
+}
+
+.pz-gr__car .art {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.pz-gr__lane--go .pz-gr__car {
+  transform: translateX(calc(var(--v) * 12));
+  opacity: 0;
+}
+
+/* How many people are in it: a white bubble on top. */
+.pz-gr__riders {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  transform: translate(-50%, -10%);
+  min-width: calc(var(--v) * 0.3);
+  padding: 0 6px;
+  border-radius: 999px;
+  background: #fff;
+  color: var(--ink, #1f3350);
+  font-style: normal;
+  font-weight: 900;
+  font-size: max(15px, calc(var(--v) * 0.2));
+  line-height: 1.35;
+  box-shadow: 0 2px 0 rgba(31, 51, 80, 0.3);
+}
+
+.pz-gr__light {
+  position: relative;
+  flex: none;
+  width: calc(var(--v) * 0.55);
+  height: calc(var(--v) * 0.9);
+  margin-top: 4px;
+}
+
+.pz-gr__light .art {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+/* Which turn this lane got green. */
+.pz-gr__turn {
+  position: absolute;
+  right: -2px;
+  top: 2px;
+  width: 1.5em;
+  height: 1.5em;
+  border-radius: 50%;
+  background: var(--green);
+  color: #fff;
+  font-size: 0.8em;
+  line-height: 1.5em;
+  animation: pop 0.25s both;
+}
+
+/* Three stars: how hard this level is. */
+.pz-gr__stars {
+  display: inline-flex;
+  gap: 4px;
+  margin-left: 8px;
+  vertical-align: middle;
+}
+
+.pz-gr__star {
+  width: 22px;
+  height: 22px;
+  background: #d9dee6;
+  clip-path: polygon(50% 0, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%);
+}
+
+.pz-gr__star--on {
+  background: var(--sun);
+}
+
+/* Solved: the empty lanes fold up, so the button to go on is in sight. */
+.pz-gr--done .pz-gr__road {
+  min-height: 0;
+  height: calc(var(--v) * 0.35);
+}
+
+.pz-gr--done .pz-gr__light {
+  height: calc(var(--v) * 0.45);
+}
+
+.pz-gr--done .pz-gr__car {
+  display: none;
+}
+
+/* The order so far, above the lanes. */
+.pz-gr__order {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-weight: 800;
+}
+
+.pz-gr__orderlabel {
+  margin-right: 4px;
+}
+
+.pz-gr__slot {
+  display: grid;
+  place-items: center;
+  width: calc(var(--v) * 0.62);
+  height: calc(var(--v) * 0.5);
+  min-width: 46px;
+  min-height: 38px;
+  border: 3px dashed #b8c0cc;
+  border-radius: 12px;
+  color: #8a94a3;
+}
+
+.pz-gr__slot b {
+  font-size: 0.95em;
+}
+
+.pz-gr__slot .art {
+  width: 90%;
+  height: 90%;
+  object-fit: contain;
+  animation: pop 0.25s both;
+}
+
+.pz-gr__slot--full {
+  border: 3px solid var(--green);
+  background: #dff5d8;
+}
+
+.pz-gr__slot--next {
+  border-color: var(--sun);
+  color: var(--ink);
+  background: #fff7c2;
+  animation: gr-beckon 1.1s ease-in-out infinite;
+}
+
+.sp__house--no {
+  animation-name: shake-wrong !important;
+}
+
+.pz-gr__lane--bad {
+  animation-name: shake-wrong !important;
+}

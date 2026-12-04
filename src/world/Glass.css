@@ -1,0 +1,234 @@
+/* Moved from styles.css: the gl styles. Imported by every file that uses them, so they load with them. */
+
+.gl__tray {
+  display: flex;
+  gap: clamp(16px, 5vw, 50px);
+  padding: 8px 0 12px;
+  flex-shrink: 0;
+}
+
+/* ---- the ice cube test (Glass.tsx) ---- */
+.gl__bench {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  width: min(760px, 100%);
+  display: flex;
+  justify-content: center;
+  align-items: flex-end;
+  gap: clamp(30px, 10vw, 120px);
+  padding-bottom: 8px;
+}
+
+.gl__lamp {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: clamp(90px, 18vmin, 160px);
+  transform: translateX(-50%);
+}
+
+.gl__lamp img {
+  width: 100%;
+}
+
+.gl__stand {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  font-weight: 800;
+}
+
+.gl__glass {
+  position: relative;
+  width: clamp(120px, 24vmin, 220px);
+  height: clamp(160px, 34vmin, 300px);
+  border: 5px solid var(--ink);
+  border-top: 0;
+  border-radius: 0 0 26px 26px;
+  /* Glass: you see the wall behind it a little, with a shine down one side. */
+  background:
+    linear-gradient(90deg, transparent 8%, rgba(255, 255, 255, 0.55) 8% 13%, transparent 13%),
+    rgba(240, 248, 255, 0.72);
+  overflow: hidden;
+}
+
+.gl__glass.is-open {
+  box-shadow: 0 0 0 5px var(--sun);
+  cursor: pointer;
+}
+
+.gl__water {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: linear-gradient(rgba(95, 179, 228, 0.5), rgba(47, 130, 196, 0.62));
+  border-top: 3px solid #2f82c4;
+  transition: height 0.2s linear;
+}
+
+/* In the land glass the water lies over the foot of the stone, so the stone stands in it. */
+.gl__glass .gl__water {
+  z-index: 1;
+}
+
+.gl__glass .gl__mark {
+  z-index: 2;
+}
+
+/* The stone: its own shape (not stretched), lying on the bottom and sticking out above the water. */
+.gl__stone {
+  position: absolute;
+  left: 50%;
+  bottom: -2px;
+  width: 90%;
+  aspect-ratio: 220 / 213;
+  transform: translateX(-50%);
+}
+
+.gl__stone img {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.gl__cube {
+  position: absolute;
+  left: 50%;
+  width: 46%;
+  transform-origin: 50% 100%;
+}
+
+.gl__cube--land {
+  width: 44%;
+}
+
+.gl__cube img {
+  width: 100%;
+  display: block;
+}
+
+.gl__trickle {
+  position: absolute;
+  left: 22%;
+  top: 14%;
+  width: 5px;
+  height: 40%;
+  border-radius: 3px;
+  background: repeating-linear-gradient(#8fd0f5 0 8px, transparent 8px 14px);
+  animation: gl-trickle 0.5s linear infinite;
+}
+
+.gl__mark {
+  position: absolute;
+  left: -2px;
+  right: -2px;
+  height: 4px;
+  background: #e1574a;
+}
+
+.gl__chip {
+  width: clamp(64px, 12vmin, 100px);
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: grab;
+}
+
+.gl__chip img {
+  width: 100%;
+  pointer-events: none;
+}
+
+.gl__map {
+  position: relative;
+  flex: none;
+  width: min(820px, 100%, calc((100dvh - 250px) * 1080 / 725));
+  aspect-ratio: 1080 / 725;
+  margin: auto 0;
+  border-radius: 20px;
+  overflow: hidden;
+  border: 4px solid var(--ink);
+}
+
+.gl__map > img {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+/* An answer on the map: only its picture (the glacier, the floe) and its label take taps. */
+.gl__spot {
+  position: absolute;
+  inset: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  pointer-events: none;
+}
+
+.gl__area,
+.gl__label {
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+.gl__area {
+  position: absolute;
+  transition: background-color 0.15s ease-out;
+}
+
+.gl__spot--glacier .gl__area {
+  inset: 0;
+  clip-path: polygon(17% 21%, 31% 26%, 31% 41%, 56% 46%, 59% 58%, 58% 77%, 42% 81%, 34% 77%, 30% 59%, 23% 46%, 20% 32%);
+}
+
+.gl__spot--floe .gl__area {
+  left: 67.5%;
+  top: 64%;
+  width: 26%;
+  height: 21.5%;
+  border-radius: 50%;
+}
+
+.gl__label {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  white-space: nowrap;
+  padding: 6px 14px;
+  border-radius: 14px;
+  border: 3px solid var(--ink);
+  background: #fffaf0;
+  color: var(--ink);
+  font-weight: 800;
+  font-size: clamp(15px, 2.6vmin, 24px);
+  box-shadow: 0 4px 0 rgba(31, 51, 80, 0.2);
+  transition: transform 0.15s ease-out, background-color 0.15s ease-out;
+}
+
+.gl__spot--glacier .gl__label {
+  left: 50%;
+  top: 29%;
+}
+
+.gl__spot--floe .gl__label {
+  left: 80.5%;
+  top: 55%;
+}
+
+/* Under the mouse: the thing lights up and its label grows a little. */
+.gl__spot.is-hover .gl__area {
+  background-color: rgba(255, 210, 63, 0.35);
+}
+
+.gl__spot.is-hover .gl__label {
+  background: var(--sun);
+  transform: translate(-50%, -50%) scale(1.08);
+}
+
+.gl__spot.is-shake .gl__label {
+  animation: gl-shake 0.4s;
+}

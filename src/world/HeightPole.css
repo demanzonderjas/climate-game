@@ -1,0 +1,253 @@
+/* Moved from styles.css: the hp styles. Imported by every file that uses them, so they load with them. */
+
+/* The height pole: a picture of the land cut through, with you and the striped pole laid over it. */
+.hp__frame {
+  /* The height of the whole picture: as big as the screen allows. A strip of sky at the top and of earth at
+     the bottom stay out of sight (--cut), so you and the pole are as big as can be. */
+  --cut: 0.78;
+  --ph: min(70.5vw, calc((100dvh - 290px) / var(--cut)), 900px);
+  --sh: calc(var(--ph) * var(--unit));
+  --ground: calc(var(--ph) * var(--street));
+  position: relative;
+  flex: none;
+  width: calc(var(--ph) * 4 / 3);
+  height: calc(var(--ph) * var(--cut));
+  overflow: hidden;
+  border: 5px solid #fff;
+  border-radius: 24px;
+  box-shadow: 0 6px 0 rgba(31, 51, 80, 0.25);
+  background: #9fdcf7;
+}
+
+.hp__pic {
+  position: absolute;
+  top: calc(var(--ph) * -0.12);
+  left: 0;
+  height: var(--ph);
+  aspect-ratio: 4 / 3;
+}
+
+@media (max-aspect-ratio: 4/5) {
+  .hp__frame {
+    --ph: min(94vw - 10px, calc((100dvh - 330px) / var(--cut)));
+    width: var(--ph);
+  }
+  .hp__pic {
+    left: calc(var(--ph) * -0.11);
+  }
+}
+
+.hp__bg.art {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.hp__bg--flood.art {
+  opacity: 0;
+  transition: opacity 1.4s ease-in-out;
+}
+
+.hp__frame.is-flood .hp__bg--flood {
+  opacity: 1;
+}
+
+.hp__kid {
+  position: absolute;
+  left: calc(var(--kid-x) * 100%);
+  bottom: calc(var(--ground) - var(--sh) * 0.1);
+  /* The picture has some air above the head: this much taller makes the head itself reach the stripe. */
+  height: calc(var(--sh) * var(--head) * 1.27);
+  translate: -50% 0;
+  pointer-events: none;
+  transition: bottom 1.6s ease-in-out;
+}
+
+/* Without the dike you float: up with the water, your legs under it. */
+.hp__frame.is-flood .hp__kid {
+  bottom: calc(var(--ground) + var(--sh) * (var(--sea) - 1.55));
+  -webkit-mask-image: linear-gradient(#000 0 58%, rgba(0, 0, 0, 0.3) 64%);
+  mask-image: linear-gradient(#000 0 58%, rgba(0, 0, 0, 0.3) 64%);
+  animation: hp-bob 2.4s ease-in-out 1.6s infinite;
+}
+
+.hp__pole {
+  position: absolute;
+  z-index: 2;
+  left: calc(var(--pole-x) * 100%);
+  bottom: var(--ground);
+  width: calc(var(--sh) * 0.85);
+  translate: -50% 0;
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: var(--ink);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.hp__pole:disabled {
+  cursor: default;
+}
+
+/* The pole is thin: a tap beside it counts too. */
+.hp__pole::before {
+  content: '';
+  position: absolute;
+  inset: calc(var(--sh) * -0.6) calc(var(--sh) * -1.6) 0;
+}
+
+/* While you count, the pole asks to be tapped. */
+.hp__frame.is-me .hp__pole,
+.hp__frame.is-sea .hp__pole {
+  animation: hp-nudge 2.6s ease-in-out infinite;
+}
+
+.hp__cap {
+  display: block;
+  height: calc(var(--sh) * 0.32);
+  background: #ffd23f;
+  border: 3px solid var(--ink);
+  border-bottom: 0;
+  border-radius: 999px 999px 0 0;
+}
+
+.hp__stripe {
+  position: relative;
+  display: block;
+  height: var(--sh);
+  border: 3px solid var(--ink);
+  border-top: 0;
+  /* A round pole: light on the left, shade on the right. */
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0.5) 0 22%, transparent 22% 70%, rgba(31, 51, 80, 0.16) 70%), #fff;
+}
+
+.hp__stripe:first-of-type {
+  border-top: 3px solid var(--ink);
+}
+
+.hp__stripe.is-red {
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0.35) 0 22%, transparent 22% 70%, rgba(31, 51, 80, 0.2) 70%), #ff5a4e;
+}
+
+/* Your own stripes, once you know how tall you are: they stay marked while you count on from your head. */
+.hp__stripe.is-mine {
+  filter: saturate(0.5) brightness(1.1);
+}
+
+.hp__stripe.is-counted {
+  box-shadow: inset 0 0 0 clamp(2px, calc(var(--sh) * 0.14), 6px) #ffd23f;
+}
+
+.hp__stripe b {
+  position: absolute;
+  left: calc(100% + 8px);
+  top: 50%;
+  translate: 0 -50%;
+  min-width: 1.7em;
+  padding: 0.1em 0.35em;
+  border: 2px solid var(--ink);
+  border-radius: 999px;
+  background: #ffd23f;
+  color: var(--ink);
+  font-family: var(--display);
+  font-size: clamp(12px, calc(var(--sh) * 0.58), 1.3em);
+  line-height: 1.1;
+  text-align: center;
+  animation: pop 0.25s ease-out;
+}
+
+/* Under water: the stripes below the sea go blue with it. */
+.hp__frame.is-flood .hp__stripe.is-low {
+  opacity: 0.62;
+  transition: opacity 1.4s;
+}
+
+.hp__frame.is-flood .hp__stripe b {
+  opacity: 0;
+}
+
+/* The blue sign: this high stands the sea. */
+.hp__sign {
+  position: absolute;
+  right: calc(100% + 5px);
+  bottom: calc(var(--sh) * var(--sea));
+  translate: 0 50%;
+  display: flex;
+  align-items: center;
+  gap: 0.35em;
+  padding: 0.15em 0.6em;
+  border: 3px solid var(--ink);
+  border-radius: 10px 4px 4px 10px;
+  background: #3f8fd6;
+  color: #fff;
+  font-weight: 800;
+  font-size: clamp(11px, calc(var(--sh) * 0.5), 1.05em);
+  white-space: nowrap;
+  transition: opacity 0.5s;
+}
+
+/* Under water the sea itself shows how high it is. */
+.hp__frame.is-flood .hp__sign {
+  opacity: 0;
+}
+
+.hp__sign i {
+  width: 1.3em;
+  height: 0.55em;
+  background:
+    radial-gradient(circle at 25% 100%, transparent 0.24em, #fff 0.25em 0.36em, transparent 0.37em),
+    radial-gradient(circle at 75% 100%, transparent 0.24em, #fff 0.25em 0.36em, transparent 0.37em);
+}
+
+/* As high as the sea: a dashed line from the water to the sign, once the sea is what you count to. */
+.hp__level {
+  position: absolute;
+  left: 0;
+  width: calc(var(--pole-x) * 100%);
+  bottom: calc(var(--ground) + var(--sh) * var(--sea));
+  height: 0;
+  border-top: 4px dashed rgba(255, 255, 255, 0.95);
+  filter: drop-shadow(0 1px 0 rgba(31, 51, 80, 0.45));
+  opacity: 0;
+  transition: opacity 0.6s;
+  pointer-events: none;
+}
+
+.hp__frame.is-sea .hp__level,
+.hp__frame.is-ready .hp__level,
+.hp__frame.is-dike .hp__level {
+  opacity: 1;
+}
+
+/* The dike gets its name when it has done its work. */
+.hp__name {
+  position: absolute;
+  z-index: 1;
+  left: 40.5%;
+  bottom: 62.5%;
+  translate: -50% 0;
+  padding: 0.15em 0.7em;
+  border: 3px solid var(--ink);
+  border-radius: 999px;
+  background: #fff;
+  color: var(--ink);
+  font-weight: 800;
+  font-size: clamp(12px, calc(var(--sh) * 0.5), 1.05em);
+  white-space: nowrap;
+  opacity: 0;
+  scale: 0.6;
+  transition:
+    opacity 0.4s 1.2s,
+    scale 0.4s 1.2s;
+}
+
+.hp__frame.is-dike .hp__name {
+  opacity: 1;
+  scale: 1;
+}

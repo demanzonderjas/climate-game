@@ -1,3 +1,4 @@
+import './css/li.css';
 import { useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { artUrl } from '../components/Art';
 import { fmt, useT } from '../i18n';

@@ -1,3 +1,6 @@
+import './css/hs.css';
+import './css/sum.css';
+import './Waag.css';
 import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { Art } from '../components/Art';
 import { fmt } from '../i18n';

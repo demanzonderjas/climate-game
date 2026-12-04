@@ -1,3 +1,4 @@
+import './Power.css';
 import { useState } from 'react';
 import { artUrl } from '../components/Art';
 import { useT } from '../i18n';

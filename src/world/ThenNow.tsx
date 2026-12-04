@@ -1,3 +1,4 @@
+import './ThenNow.css';
 import {
   useState,
   type CSSProperties,

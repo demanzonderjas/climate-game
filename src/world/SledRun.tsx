@@ -1,3 +1,4 @@
+import './css/stars.css';
 import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { Art, artUrl } from '../components/Art';
 import { fmt, getLocale } from '../i18n';

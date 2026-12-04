@@ -1,0 +1,23 @@
+/* Moved from styles.css: the stars styles. Imported by every file that uses them, so they load with them. */
+
+.stars {
+  display: inline-flex;
+  gap: 1px;
+}
+
+.stars__slot {
+  display: grid;
+}
+
+.stars--big {
+  gap: 4px;
+  align-items: flex-end;
+}
+
+.stars--big .stars__slot {
+  animation: pop 0.5s both;
+}
+
+.stars--big .stars__slot:nth-child(2) {
+  margin-bottom: 14px;
+}

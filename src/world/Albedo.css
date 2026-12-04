@@ -1,0 +1,302 @@
+/* Moved from styles.css: the al styles. Imported by every file that uses them, so they load with them. */
+
+/* ---- the blanket test (Albedo.tsx) ---- */
+.al__lab {
+  flex: 1 1 auto;
+  min-height: 0;
+  width: min(860px, 100%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+.al__rig {
+  --lamp: clamp(120px, 24vmin, 220px);
+  position: relative;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.al__lamp {
+  position: relative;
+  width: var(--lamp);
+  margin-bottom: calc(var(--lamp) * -0.12);
+  z-index: 2;
+}
+
+.al__lamp img {
+  width: 100%;
+  display: block;
+}
+
+/* The light falls from the lamp over both heaps. */
+.al__beam {
+  position: absolute;
+  top: calc(var(--lamp) * 0.5);
+  bottom: 30px;
+  left: 50%;
+  width: 96%;
+  transform: translateX(-50%);
+  clip-path: polygon(43% 0, 55% 0, 100% 100%, 0 100%);
+  background: linear-gradient(rgba(255, 216, 74, 0.6), rgba(255, 216, 74, 0.15));
+  pointer-events: none;
+  z-index: 1;
+  animation: al-beam 1.6s ease-in-out infinite;
+}
+
+/* The lab bench: a wooden top seen a little from above, with its front edge. */
+.al__bench {
+  position: relative;
+  width: 100%;
+  display: flex;
+  justify-content: space-around;
+  align-items: flex-end;
+  padding: 0 4% clamp(28px, 6vmin, 50px);
+  border-radius: 16px 16px 6px 6px;
+  background: linear-gradient(#d9a46b 0 calc(100% - 26px), #a8713f calc(100% - 26px));
+  box-shadow: 0 8px 0 rgba(31, 51, 80, 0.18), inset 0 3px 0 rgba(255, 255, 255, 0.35);
+}
+
+.al__heap {
+  position: relative;
+  z-index: 2;
+  width: clamp(130px, 26vmin, 230px);
+  aspect-ratio: 1.15;
+  margin-top: clamp(16px, 4vmin, 40px);
+}
+
+.al__heap.is-open {
+  outline: 4px dashed rgba(31, 51, 80, 0.35);
+  outline-offset: 6px;
+  border-radius: 20px;
+}
+
+.al__heap.is-ready {
+  outline-color: var(--sun);
+  cursor: pointer;
+}
+
+.al__heap.is-pick {
+  cursor: pointer;
+  animation: al-pick 1.6s ease-in-out infinite;
+}
+
+/* While you pick, only the drawn blanket answers the mouse, not the empty corners of the heap's box. */
+.al__heap {
+  transition: transform 0.18s ease-out, opacity 0.18s ease-out;
+}
+
+.al__heap.is-pick {
+  pointer-events: none;
+}
+
+.al__heap.is-pick .al__blanket,
+.al__heap.is-pick .al__name {
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+/* The heap under the mouse rises and gets a sunny outline; the other one steps back. */
+.al__heap.is-hover {
+  animation: none;
+  transform: translateY(-8px) scale(1.05);
+}
+
+.al__heap.is-hover .al__blanket {
+  box-shadow: 0 0 0 5px var(--sun), 0 12px 16px rgba(31, 51, 80, 0.3);
+}
+
+.al__heap.is-other {
+  animation: none;
+  opacity: 0.6;
+}
+
+.al__heap.is-hover .al__name {
+  transform: translateX(-50%) scale(1.25);
+}
+
+.al__name {
+  transition: transform 0.18s ease-out;
+}
+
+/* Before lifting: the blanket under the mouse peeks up at one corner. */
+.al__blanket {
+  transform-origin: 0% 100%;
+  transition: height 0.3s linear, transform 0.2s ease-out;
+}
+
+.al__heap.is-lift.is-hover .al__blanket {
+  transform: translateY(-6%) rotate(-5deg);
+  animation: al-peek 0.9s ease-in-out infinite;
+}
+
+/* The little question above the heap under the mouse. */
+.al__tip {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 18px);
+  transform: translateX(-50%);
+  white-space: nowrap;
+  padding: 8px 16px;
+  border-radius: 16px;
+  border: 3px solid var(--ink);
+  background: #fff;
+  color: var(--ink);
+  font-weight: 800;
+  font-size: clamp(16px, 2.4vmin, 22px);
+  box-shadow: 0 4px 0 rgba(31, 51, 80, 0.2);
+  pointer-events: none;
+  z-index: 3;
+  animation: al-tip 0.2s ease-out;
+}
+
+.al__tip::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 100%;
+  width: 14px;
+  height: 14px;
+  background: #fff;
+  border: 3px solid var(--ink);
+  border-top: 0;
+  border-left: 0;
+  transform: translate(-50%, -50%) rotate(45deg);
+}
+
+.al__cube {
+  position: absolute;
+  width: 32%;
+  transform-origin: 50% 100%;
+}
+
+.al__cube img {
+  width: 100%;
+  display: block;
+  pointer-events: none;
+}
+
+.al__puddle {
+  position: absolute;
+  left: 50%;
+  bottom: -8%;
+  width: 120%;
+  height: 26%;
+  border-radius: 50%;
+  background: radial-gradient(ellipse, rgba(143, 208, 245, 0.95), rgba(95, 179, 228, 0.85));
+  border: 2px solid rgba(47, 130, 196, 0.6);
+  transform-origin: 50% 50%;
+}
+
+/* A blanket draped over the heap: round on top, spread out at the foot, with soft folds. */
+.al__blanket {
+  position: absolute;
+  left: -10%;
+  right: -10%;
+  bottom: -4%;
+  border-radius: 48% 48% 10% 10% / 70% 70% 14% 14%;
+  border: 4px solid var(--ink);
+  overflow: hidden;
+}
+
+.al__blanket i {
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(100deg, transparent 0 22%, rgba(255, 255, 255, 0.14) 22% 25%, transparent 25% 40%);
+}
+
+.al__blanket--black {
+  /* See-through, so the cubes melting underneath stay visible. */
+  background: radial-gradient(ellipse at 40% 25%, rgba(74, 77, 85, 0.55), rgba(28, 29, 34, 0.68) 70%);
+}
+
+.al__blanket--white {
+  background: radial-gradient(ellipse at 40% 25%, rgba(255, 255, 255, 0.55), rgba(223, 231, 238, 0.68) 75%);
+}
+
+.al__blanket--white i {
+  background: repeating-linear-gradient(100deg, transparent 0 22%, rgba(31, 51, 80, 0.08) 22% 25%, transparent 25% 40%);
+}
+
+.al__name {
+  position: absolute;
+  left: 50%;
+  bottom: calc(-1 * clamp(26px, 5.5vmin, 44px));
+  transform: translateX(-50%);
+  font-weight: 800;
+  color: #fff;
+  text-shadow: 0 2px 0 rgba(31, 51, 80, 0.5);
+}
+
+/* The folded blankets waiting in the tray: a picture of each, its name under it. */
+.al__fold {
+  position: relative;
+  width: clamp(120px, 22vmin, 190px);
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-weight: 800;
+  color: var(--ink);
+  cursor: grab;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  transition: transform 0.15s ease-out;
+}
+
+.al__fold img {
+  width: 100%;
+  display: block;
+  pointer-events: none;
+  filter: drop-shadow(0 6px 0 rgba(31, 51, 80, 0.18));
+}
+
+.al__fold > span {
+  margin-top: -4px;
+  font-size: clamp(16px, 2.6vmin, 22px);
+}
+
+.al__fold.is-gone {
+  visibility: hidden;
+}
+
+@media (hover: hover) {
+  .al__fold:not(.is-gone):hover {
+    transform: translateY(-6px) rotate(-3deg);
+  }
+}
+
+.sci .al__fold.is-chosen {
+  outline: none;
+}
+
+.al__fold.is-chosen img {
+  filter: drop-shadow(0 0 0 var(--sun)) drop-shadow(0 0 6px var(--sun));
+}
+
+.al__tray {
+  display: flex;
+  gap: clamp(16px, 5vw, 50px);
+  padding: 8px 0 12px;
+  flex-shrink: 0;
+}
+
+@media (orientation: landscape) and (max-height: 500px) {
+  .al__rig {
+    --lamp: 20vh;
+  }
+  .al__heap {
+    width: 28vh;
+    margin-top: 2vh;
+  }
+  .al__bench {
+    padding-bottom: 18px;
+  }
+  .al__fold {
+    width: 96px;
+  }
+}

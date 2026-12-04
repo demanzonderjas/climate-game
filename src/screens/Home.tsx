@@ -1,3 +1,5 @@
+import './Home.css';
+import '../world/css/map.css';
 import { useState, type CSSProperties } from 'react';
 import { Art } from '../components/Art';
 import { Bo } from '../components/Bo';

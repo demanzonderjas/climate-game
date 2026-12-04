@@ -1,0 +1,192 @@
+/* Moved from styles.css: the sum styles. Imported by every file that uses them, so they load with them. */
+
+.sum {
+  width: min(720px, calc(100vw - 20px));
+}
+
+.sum__pics {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: 12px;
+  background: #fff;
+  border: 3px solid var(--ink);
+  border-radius: 20px;
+  width: 100%;
+}
+
+/* One group of a times sum: a dotted ring around it. */
+.sum__bunch {
+  padding: 6px;
+  border: 3px dashed #b9c8da;
+  border-radius: 16px;
+}
+
+.sum__group {
+  display: grid;
+  gap: 6px;
+}
+
+.sum__pic {
+  position: relative;
+  display: grid;
+  place-items: center;
+}
+
+.sum__pic .art {
+  width: 100%;
+  height: 100%;
+}
+
+.sum__pic b {
+  position: absolute;
+  bottom: -10px;
+  left: 50%;
+  translate: -50% 0;
+  min-width: 1.4em;
+  padding: 0 4px;
+  border-radius: 10px;
+  background: var(--ink);
+  color: #fff;
+  font-size: 0.72em;
+  text-align: center;
+  animation: pop 0.3s ease-out both;
+}
+
+.sum__pic.is-gone .art {
+  opacity: 0.35;
+}
+
+.sum__pic.is-gone::after {
+  content: '';
+  position: absolute;
+  inset: 8%;
+  background:
+    linear-gradient(45deg, transparent 44%, #e8473b 44% 56%, transparent 56%),
+    linear-gradient(-45deg, transparent 44%, #e8473b 44% 56%, transparent 56%);
+}
+
+.sum__op {
+  font-family: var(--display);
+  font-size: 2em;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.sum__line {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.sum__num {
+  font-family: var(--display);
+  font-size: 2.2em;
+  font-weight: 700;
+}
+
+.sum__slot {
+  width: 2.4em;
+  height: 2.4em;
+  display: grid;
+  place-items: center;
+  font-family: var(--display);
+  font-size: 1.6em;
+  font-weight: 700;
+  border: 4px dashed var(--ink-soft);
+  border-radius: 18px;
+  background: #fff;
+  transition: transform 0.15s, background 0.15s;
+}
+
+.sum__slot.is-over {
+  transform: scale(1.12);
+  background: #fff6dd;
+  border-style: solid;
+}
+
+.sum__slot.is-right {
+  background: #7fd65a;
+  border: 4px solid var(--ink);
+  animation: pop 0.35s ease-out both;
+}
+
+.sum__slot.is-wrong {
+  background: #ffb3a8;
+  animation: shake 0.4s;
+}
+
+.sum__choices {
+  display: flex;
+  gap: 16px;
+}
+
+.sum__choice {
+  width: 2.6em;
+  height: 2.6em;
+  font-family: var(--display);
+  font-size: 1.6em;
+  font-weight: 700;
+  color: var(--ink);
+  background: #ffd23f;
+  border: 4px solid var(--ink);
+  border-radius: 18px;
+  box-shadow: 0 5px 0 rgba(31, 51, 80, 0.35);
+  cursor: grab;
+}
+
+.sum__choice:hover {
+  transform: translateY(-3px);
+}
+
+.sum__choice.is-lifted {
+  opacity: 0.3;
+}
+
+.sum__ghost {
+  position: fixed;
+  z-index: 60;
+  width: 64px;
+  height: 64px;
+  display: grid;
+  place-items: center;
+  transform: translate(-50%, -60%) scale(1.1);
+  pointer-events: none;
+  font-family: var(--display);
+  font-size: 34px;
+  font-weight: 700;
+  color: var(--ink);
+  background: #ffd23f;
+  border: 4px solid var(--ink);
+  border-radius: 18px;
+  filter: drop-shadow(0 10px 8px rgba(31, 51, 80, 0.3));
+}
+
+.ws--sum .sum__pic,
+.ws--sum .sum__pics > .sum__op {
+  animation: pop 0.32s ease-out both;
+}
+
+/* After a wrong answer the numbers rest a moment. */
+.sum__choices.is-resting .sum__choice {
+  opacity: 0.45;
+  transform: scale(0.92);
+  cursor: default;
+}
+
+.sum__choice {
+  transition: opacity 0.2s, transform 0.2s;
+}
+
+@media (prefers-reduced-motion: reduce) {
+.ws--sum .sum__pic,
+.ws--sum .sum__pics > .sum__op {
+    animation: none;
+  }
+}
+
+.sum__slot.is-wrong {
+  animation-name: shake-wrong !important;
+}

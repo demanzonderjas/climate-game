@@ -1,3 +1,4 @@
+import './Board.css';
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from 'react';
 import { keepsHalfway } from '../state/halfway';
 import { fmt, useT } from '../i18n';

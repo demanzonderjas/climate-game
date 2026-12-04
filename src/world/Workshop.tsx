@@ -1,3 +1,4 @@
+import './css/ws.css';
 import { useMemo, useRef, useState } from "react";
 import { Art } from "../components/Art";
 import { IconBulb } from "../components/Icons";

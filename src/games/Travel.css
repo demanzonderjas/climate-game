@@ -1,0 +1,11 @@
+/* Moved from styles.css: the travel styles. Imported by every file that uses them, so they load with them. */
+
+/* ---------- travel (and the lab questions) ---------- */
+
+.travel {
+  overflow-y: auto;
+}
+
+.travel > * {
+  flex: none;
+}
