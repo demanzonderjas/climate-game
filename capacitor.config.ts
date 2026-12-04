@@ -5,7 +5,7 @@ import type { CapacitorConfig } from '@capacitor/cli';
 const SKY = '#bfe8ff'; // behind the game while it starts (index.html's theme colour)
 
 const config: CapacitorConfig = {
-  appId: 'nl.klimaatkanjers.app',
+  appId: 'org.puzzel.klimaatkanjers',
   appName: 'Klimaatkanjers',
   webDir: 'dist',
   backgroundColor: SKY,

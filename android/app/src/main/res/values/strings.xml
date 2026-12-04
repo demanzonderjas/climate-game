@@ -2,6 +2,6 @@
 <resources>
     <string name="app_name">Klimaatkanjers</string>
     <string name="title_activity_main">Klimaatkanjers</string>
-    <string name="package_name">nl.klimaatkanjers.app</string>
-    <string name="custom_url_scheme">nl.klimaatkanjers.app</string>
+    <string name="package_name">org.puzzel.klimaatkanjers</string>
+    <string name="custom_url_scheme">org.puzzel.klimaatkanjers</string>
 </resources>

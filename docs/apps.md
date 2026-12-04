@@ -50,7 +50,7 @@ sources into `resources/` and runs `@capacitor/assets` for iOS and Android. Neve
 
 ## Sending it to the stores
 
-- **Apple:** the team is `8SKCX47WYD` (set in the Xcode project), the bundle id `nl.klimaatkanjers.app`. In Xcode:
+- **Apple:** the team is `8SKCX47WYD` (set in the Xcode project), the bundle id `org.puzzel.klimaatkanjers`. In Xcode:
   Product → Archive → Distribute App → App Store Connect. Testers first through **TestFlight**.
 - **Google:** the Puzzel.org organization account (no closed test with 12 testers needed). The release bundle:
   `npm run app:bundle` makes `android/app/build/outputs/bundle/release/app-release.aab`, signed with the upload

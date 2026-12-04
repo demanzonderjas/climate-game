@@ -11,7 +11,7 @@ android {
     namespace = "nl.klimaatkanjers.app"
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
-        applicationId "nl.klimaatkanjers.app"
+        applicationId "org.puzzel.klimaatkanjers"
         minSdkVersion rootProject.ext.minSdkVersion
         versionCode 1
         versionName "1.0"
