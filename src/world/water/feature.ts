@@ -1,5 +1,6 @@
 import type { Ground, SoundName } from '../../lib/sound';
-import type { Carry, Circle, Held, Inter, IsleAct, Offer } from '../engine';
+import type { Carry, Circle, Held, Inter, IsleAct, Offer, Poke } from '../engine';
+import type { Look } from '../draw';
 import type { WaterBase } from '../waterland';
 
 // One job of Waterland, as a part of its own: the base (waterland.ts) runs the island and the punt, and asks each
@@ -15,6 +16,7 @@ export type Target = { x: number; y: number; h: number; wide?: boolean };
 export type InView = (x: number, y: number, pad?: number) => boolean;
 export type Add = (x: number, y: number, draw: () => void) => void;
 export type SeeThrough = (x: number, y: number, size: number) => number;
+export type Passer = { name: string; look: Look; kind: 'kid' | 'adult' | 'old'; walker?: number };
 
 export interface WaterFeature {
   /** What can be done in the world now (an `isle` offer with this feature's ops). */
@@ -55,6 +57,10 @@ export interface WaterFeature {
   speed?(): number;
   /** What the child walks on (for the steps); undefined: not this feature's ground. */
   ground?(): Ground | undefined;
+  /** Things to tap on that only tell something (marram grass). */
+  scenery?(poke: (p: Poke, range?: number) => void): void;
+  /** Somebody walking about that this feature knows (by 'id'); undefined: not one of its own. */
+  passerby?(who: string): Passer | null | undefined;
   /** How high the dike is at `x`, given how high it would be (`full`): the dike job changes one stretch. */
   dikeHeight?(x: number, full: number): number;
 }
@@ -71,5 +77,5 @@ export type WaterKit = Pick<
   | 'save' | 'score' | 'setWeather' | 'solidsOf' | 'sprite' | 'task' | 'time' | 'toast' | 'wob' | 'wt' | 'wx' | 'act'
   | 'flights' | 'g' | 'hands' | 'hopAt' | 'anim' | 'catching' | 'drawTick' | 'putDown' | 'sparks' | 'stream' | 'wxWait'
   | 'appeared' | 'call' | 'canal' | 'carried' | 'deed' | 'dikeRidge' | 'fill' | 'finished' | 'groundLift' | 'landing' | 'paused'
-  | 'say' | 'shown' | 'waters' | 'wd' | 'dikeHeight' | 'sfx' | 'hears' | 'nextStep' | 'pool' | 'wading'
+  | 'say' | 'shown' | 'waters' | 'wd' | 'dikeHeight' | 'sfx' | 'hears' | 'nextStep' | 'pool' | 'wading' | 'carried' | 'chattingWith' | 'droppedGoal' | 'offerChat' | 'riverPath' | 'sand' | 't'
 >;

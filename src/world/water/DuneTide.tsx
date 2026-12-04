@@ -291,7 +291,7 @@ type Phase = 'intro' | 'ask' | 'run' | 'result';
 export function DuneTide({ engine, debug, onClose }: ScreenProps) {
   const t = useT();
   const s = (t.isles.water.water ?? NL.water.water!).parts.dune.tide;
-  const [spec] = useState(() => engine.duneTideSpec());
+  const [spec] = useState(() => engine.dune.tideSpec());
   const art = useArt(['huis-a', 'house', 'vis', 'punter']);
   const [round, setRound] = useState(0);
   const [phase, setPhase] = useState<Phase>('intro');
@@ -354,7 +354,7 @@ export function DuneTide({ engine, debug, onClose }: ScreenProps) {
     setPhase('ask');
   };
   const close = (ok: boolean) => {
-    engine.duneTideDone(ok);
+    engine.dune.tideDone(ok);
     onClose();
   };
 

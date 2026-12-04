@@ -142,7 +142,7 @@ export class DrillEngine extends DroughtEngine {
    * water for a dry spell, the sheep grazing by the river).
    */
   private drillApply(on: boolean) {
-    this.duneSetGate(on);
+    this.dune.setGate(on);
     this.droughtSetWeirs(on);
     this.river.sheepToMound(on);
   }
@@ -407,7 +407,7 @@ export class DrillEngine extends DroughtEngine {
       // Nobody opens the gate or shuts the weirs in the middle of it.
       if (this.time > this.drillChecked) {
         this.drillChecked = this.time + 2;
-        if (!this.duneGateShut() || !this.droughtWeirsOpen()) this.drillApply(true);
+        if (!this.dune.gateShut() || !this.droughtWeirsOpen()) this.drillApply(true);
       }
     }
     // The pump hums and splutters when you are near.

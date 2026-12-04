@@ -6,9 +6,8 @@ import type { Circle, Inter, Offer, Poke } from '../engine';
 import type { P } from '../geo';
 import { randomLook } from '../walkers';
 import { poseOf, walkPose } from '../wander';
-import { clamp } from '../waterland';
+import { clamp, WaterBase } from '../waterland';
 import { fadeOf, type Wx } from '../weather';
-import { DuneEngine } from './dune';
 import {
   HEAT_ART, HEAT_BANDS, HEAT_BOARD, HEAT_BOARD_H, HEAT_BOWL_H, HEAT_BOWLS, HEAT_CART, HEAT_CART_H, HEAT_DARK_HOUSE, HEAT_KIDS,
   HEAT_NEED, HEAT_OLD_TREE, HEAT_PLACE_IDS, HEAT_PLAYGROUND, HEAT_POST_H, HEAT_POSTS, HEAT_READS, HEAT_SLIDE, HEAT_SLIDE_H, HEAT_SPARROWS, HEAT_SPOTS, HEAT_STAND,
@@ -122,7 +121,7 @@ type Shade = { x: number; y: number; rx: number; ry: number };
 
 const far = (ax: number, ay: number, bx: number, by: number) => Math.hypot(ax - bx, ay - by);
 
-export class HeatEngine extends DuneEngine {
+export class HeatEngine extends WaterBase {
   protected heatText: HeatText;
   private heatSv: HeatSave;
   /** The hot-day temperature of every cell, and what the island looked like when it was worked out. */
@@ -144,7 +143,7 @@ export class HeatEngine extends DuneEngine {
   private heatAt0 = new Map<string, number>();
   private heatFolk: Folk[] = [];
 
-  constructor(...args: ConstructorParameters<typeof DuneEngine>) {
+  constructor(...args: ConstructorParameters<typeof WaterBase>) {
     super(...args);
     this.heatText = this.wt.parts.heat;
     this.load(HEAT_ART);
@@ -424,7 +423,7 @@ export class HeatEngine extends DuneEngine {
     if (on) this.look = { ...this.look, hat: undefined, cap: undefined };
   }
 
-  override setStyle(style: Parameters<DuneEngine['setStyle']>[0]) {
+  override setStyle(style: Parameters<WaterBase['setStyle']>[0]) {
     this.heatHat = null;
     super.setStyle(style);
   }
@@ -756,7 +755,7 @@ export class HeatEngine extends DuneEngine {
 
   // ---------- the job card and the arrow ----------
 
-  protected override job(): ReturnType<DuneEngine['job']> {
+  protected override job(): ReturnType<WaterBase['job']> {
     const base = super.job();
     if (this.task() !== 'heat' || this.s.carry?.kind === 'seed') return base;
     const text = this.heatText.job.steps;
@@ -818,7 +817,7 @@ export class HeatEngine extends DuneEngine {
   }
 
   /** A young tree is a good armful. */
-  protected override heldSize(item: Parameters<DuneEngine['heldSize']>[0]): number {
+  protected override heldSize(item: Parameters<WaterBase['heldSize']>[0]): number {
     if (item.kind === 'thing' && item.tag === tagOf('tree')) return 58;
     if (item.kind === 'thing' && item.tag === tagOf('bowl')) return 24;
     return super.heldSize(item);
@@ -964,7 +963,7 @@ export class HeatEngine extends DuneEngine {
   }
 
   /** On a hot day the island's own animals look for shade too, when there is some near them. */
-  protected override roamNext(...args: Parameters<DuneEngine['roamNext']>): ReturnType<DuneEngine['roamNext']> {
+  protected override roamNext(...args: Parameters<WaterBase['roamNext']>): ReturnType<WaterBase['roamNext']> {
     const [a, r, solids] = args;
     // Opa Koos's cat would rather have a drink: to a water bowl near her, and she stays by it.
     if (a.id === CAT && this.heatIsHot() && !r.then) {

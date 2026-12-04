@@ -10,8 +10,9 @@ import { IsleEngine } from './isle';
 import { count } from './isles/progress';
 import type { Basin, IsleDef, WaterDef, WaterTask, WaterText } from './isles/types';
 import type { Style } from './looks';
-import type { Target, WaterFeature } from './water/feature';
+import type { Passer, Target, WaterFeature } from './water/feature';
 import type { WaterThing } from './water/kit';
+import { DuneFeature } from './water/dune';
 import { DikeFeature } from './water/dike';
 import { RiverFeature } from './water/river';
 import { RainFeature } from './water/rain';
@@ -192,7 +193,7 @@ export class WaterBase extends IsleEngine {
   wd: WaterDef;
   waters: Waters;
   wt: WaterText;
-  protected riverPath = new Path2D();
+  riverPath = new Path2D();
   protected dikePath = new Path2D();
   /** The dike as raised ground: what stands on it stands higher (rise.ts). */
   dikeRidge!: Ridge;
@@ -249,6 +250,7 @@ export class WaterBase extends IsleEngine {
   /** Job 5, the dike: weak spots, sheep and the low stretch (water/dike.ts). */
   readonly dike: DikeFeature;
   readonly river: RiverFeature;
+  readonly dune: DuneFeature;
 
   constructor(
     canvas: HTMLCanvasElement, t: Strings, style: Style, onHud: (hud: Hud) => void, onPlace: (place: Place, animal?: string) => void,
@@ -314,6 +316,7 @@ export class WaterBase extends IsleEngine {
     this.rain = this.feature(new RainFeature(this));
     this.dike = this.feature(new DikeFeature(this));
     this.river = this.feature(new RiverFeature(this));
+    this.dune = this.feature(new DuneFeature(this));
   }
 
   private feature<F extends WaterFeature>(f: F): F {
@@ -366,13 +369,13 @@ export class WaterBase extends IsleEngine {
    * Somebody of a job who is just about (a school child, a walker in the dunes): you can still have a chat, like
    * with the people walking about on Stadseiland. `id` is what `passerby` knows them by; drawn `scale` times as big.
    */
-  protected offerChat(offer: Offer, id: string, x: number, y: number, look: Look, scale = 1) {
+  offerChat(offer: Offer, id: string, x: number, y: number, look: Look, scale = 1) {
     if (this.s.carry || this.punting) return;
     offer('isle', x, y, 58, { isle: { op: 'chat', job: -1, id, label: this.t.world.actions.talk, art: faceOf(look), tall: (dollTall(look) + 6) * scale, person: true } });
   }
 
   /** Are you talking with this person (see `offerChat`), or on your way to? Then they stand still. */
-  protected chattingWith(id: string): boolean {
+  chattingWith(id: string): boolean {
     return (this.dialog?.who === id) || this.want?.split('|')[9] === id;
   }
 
@@ -1355,9 +1358,19 @@ export class WaterBase extends IsleEngine {
     this.save();
   }
 
+  /** People walking about that a job knows (the beach walkers of the dunes). */
+  protected override passerby(who: string): Passer | null {
+    for (const f of this.features) {
+      const p = f.passerby?.(who);
+      if (p !== undefined) return p;
+    }
+    return super.passerby(who);
+  }
+
   /** The gauge in the river tells how high the water stands. */
   protected override scenery(poke: (p: Poke, range?: number) => void) {
     super.scenery(poke);
+    for (const f of this.features) f.scenery?.(poke);
     const [x, y] = this.wd.gauge;
     const r = this.lv?.river ?? CALM.river;
     const say = r < 0.28 ? 'peil-laag' : r < 0.6 ? 'peil-gewoon' : r < 0.86 ? 'peil-hoog' : 'peil-vol';

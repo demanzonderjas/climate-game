@@ -656,7 +656,7 @@ const STRAY_TUMBLE = 1.6;
 
 export class Engine {
   protected canvas: HTMLCanvasElement;
-  protected t: Strings;
+  t: Strings;
   protected onHud: (hud: Hud) => void;
   protected onPlace: (place: Place, animal?: string) => void;
   /** The island: its shape, colours and animals. */
@@ -668,7 +668,7 @@ export class Engine {
   protected name: string; // what the characters call the player
   ctx: CanvasRenderingContext2D;
   protected probe: CanvasRenderingContext2D;
-  protected sand: Path2D;
+  sand: Path2D;
   protected grass: Path2D;
   protected imgs = new Map<string, HTMLImageElement>();
   protected tufts: [number, number][] = [];
@@ -2551,7 +2551,7 @@ export class Engine {
     return item.kind === 'shovel' || this.heldFlip(item);
   }
 
-  protected droppedGoal(): { x: number; y: number; h: number; wide?: boolean } | null {
+  droppedGoal(): { x: number; y: number; h: number; wide?: boolean } | null {
     if (this.s.carry) return null;
     // Tools you set down (shovel, watering can, the farm's can too) are not a goal: the job's own arrow says when you need them.
     const here = this.droppedHere().filter((d) => !(d.carry.kind === 'thing' && d.carry.tag === FOOD_TAG) && !this.isTool(d.carry));

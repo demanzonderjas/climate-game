@@ -251,7 +251,7 @@ export function DuneWind({ engine, debug, onClose }: ScreenProps) {
     setPhase('ask');
   };
   const close = (ok: boolean) => {
-    engine.duneWindDone(ok);
+    engine.dune.windDone(ok);
     onClose();
   };
 

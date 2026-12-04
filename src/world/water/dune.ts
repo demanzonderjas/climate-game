@@ -4,8 +4,8 @@ import { drawPerson } from '../doll';
 import { ellipse, INK, type Look } from '../draw';
 import type { Circle, Inter, Offer, Poke } from '../engine';
 import type { P } from '../geo';
-import type { IsleEngine } from '../isle';
-import { clamp, mix, rnd, WaterBase } from '../waterland';
+import { clamp, mix, rnd } from '../waterland';
+import type { Add, InView, JobCard, Passer, SeeThrough, Target, WaterFeature, WaterKit } from './feature';
 import { smooth } from '../waterGeo';
 import {
   DUNE_ART, DUNE_CRATE, DUNE_CRATE_H, DUNE_CUTS, DUNE_FAN, DUNE_FAN_H, DUNE_FENCE_H, DUNE_FENCE_SPOTS, DUNE_FENCES, DUNE_GATE, DUNE_GAUGE, DUNE_GAUGE_H,
@@ -16,9 +16,8 @@ import { s } from './spread';
 
 // Job 7: the coast: the fan test, marram grass, sand fences, the tide gate. See docs/waterland-plan.md.
 //
-// A layer of Waterland's engine: it extends the layer before it and overrides the hooks it needs, always
-// calling `super`. Everything it adds is named after its task (members `dune...`, ops 'dune.x', save
-// part 'dune'), so the layers never clash.
+// A feature of Waterland's engine (feature.ts): it keeps its own state and its part of the save ('dune'),
+// its ops are 'dune.x', and it reaches the game through its kit `k`. The engine has it as `dune`.
 //
 // The two dunes beside the gap are trampled bare: their sand blows away, and walkers cross them along three
 // short cuts. First the fan test shows why (DuneWind.tsx). Then, in any order: plant marram grass on every
@@ -89,256 +88,257 @@ const along = (line: P[], at: number): { x: number; y: number; dx: number; dy: n
 };
 const soft = (q: number) => q * q * (3 - 2 * q);
 
-export class DuneEngine extends WaterBase {
-  protected duneText: DuneText;
-  private dune: DuneSave;
+export class DuneFeature implements WaterFeature {
+  protected text: DuneText;
+  private sv: DuneSave;
   /** How far the gate's doors are shut (0 open, 1 shut): it swings towards what `dune.shut` says. */
-  private duneGateQ = 0;
+  private gateQ = 0;
   /** When each patch was planted, each fence set and each short cut closed (this visit): they pop in, and the track fades. */
-  private dunePlantedAt = new Map<number, number>();
-  private duneSetAt = new Map<number, number>();
-  private duneClosedAt = new Map<number, number>();
-  private duneWalkers: Walker[] = [];
-  private duneTracks: P[][] = DUNE_CUTS.map((c) => smooth(c.track, 6));
-  private dunePathLine: P[] = smooth(DUNE_PATH, 6);
-  private duneTrackPaths: Path2D[];
-  private dunePathPath: Path2D;
+  private plantedAt = new Map<number, number>();
+  private setAt = new Map<number, number>();
+  private closedAt = new Map<number, number>();
+  private walkers: Walker[] = [];
+  private tracks: P[][] = DUNE_CUTS.map((c) => smooth(c.track, 6));
+  private pathLine: P[] = smooth(DUNE_PATH, 6);
+  private trackPaths: Path2D[];
+  private pathPath: Path2D;
 
-  constructor(...args: ConstructorParameters<typeof WaterBase>) {
-    super(...args);
-    this.duneText = this.wt.parts.dune;
-    this.load(DUNE_ART);
-    const sv = (this.dune = this.part('dune', duneFresh()));
+  constructor(private readonly k: WaterKit) {
+    this.text = this.k.wt.parts.dune;
+    this.k.load(DUNE_ART);
+    const sv = (this.sv = this.k.part('dune', duneFresh()));
     // A save from a map with other numbers of patches, fences or short cuts.
     const fit = (list: boolean[] | undefined, n: number) => Array.from({ length: n }, (_, i) => !!list?.[i]);
     sv.planted = fit(sv.planted, DUNE_PATCHES.length);
     sv.fences = fit(sv.fences, DUNE_FENCE_SPOTS.length);
     sv.cuts = fit(sv.cuts, DUNE_CUTS.length);
     sv.seen = !!sv.seen;
-    this.duneGateQ = sv.shut ? 1 : 0;
+    this.gateQ = sv.shut ? 1 : 0;
     const trace = (line: P[]) => {
       const path = new Path2D();
       line.forEach(([x, y], i) => (i ? path.lineTo(x, y) : path.moveTo(x, y)));
       return path;
     };
-    this.duneTrackPaths = this.duneTracks.map(trace);
-    this.dunePathPath = trace(this.dunePathLine);
-    this.duneWalkers = WALKERS.map((look, i) => ({ look, route: this.dunePathLine, len: lengthOf(this.dunePathLine), at: 0, dir: 1, wait: 1.5 + i * 3.2, cut: -1, seen: 0 }));
+    this.trackPaths = this.tracks.map(trace);
+    this.pathPath = trace(this.pathLine);
+    this.walkers = WALKERS.map((look, i) => ({ look, route: this.pathLine, len: lengthOf(this.pathLine), at: 0, dir: 1, wait: 1.5 + i * 3.2, cut: -1, seen: 0 }));
   }
 
   // ---------- for the other layers ----------
 
   /** Is the tide gate shut now? */
-  duneGateShut(): boolean {
-    return this.dune.shut;
+  gateShut(): boolean {
+    return this.sv.shut;
   }
 
   /** Shuts or opens the tide gate (the storm drill does this from its plan). */
-  duneSetGate(shut: boolean) {
-    if (this.dune.shut === shut) return;
-    this.dune.shut = shut;
+  setGate(shut: boolean) {
+    if (this.sv.shut === shut) return;
+    this.sv.shut = shut;
     const mid = (DUNE_GATE.north + DUNE_GATE.south) / 2;
-    this.sfx('creak', DUNE_GATE.x, mid, 900, { dur: GATE_T });
-    this.sfx('thump', DUNE_GATE.x, mid, 900, { at: GATE_T, vol: 0.7 });
-    this.save();
+    this.k.sfx('creak', DUNE_GATE.x, mid, 900, { dur: GATE_T });
+    this.k.sfx('thump', DUNE_GATE.x, mid, 900, { at: GATE_T, vol: 0.7 });
+    this.k.save();
   }
 
   // ---------- how far the work is ----------
 
-  private duneCount(list: boolean[]): number {
+  private count(list: boolean[]): number {
     return list.filter(Boolean).length;
   }
 
-  private duneSlopeDone(): boolean {
-    return this.dune.planted.every(Boolean);
+  private slopeDone(): boolean {
+    return this.sv.planted.every(Boolean);
   }
 
-  private duneFencesDone(): boolean {
-    return this.dune.fences.every(Boolean);
+  private fencesDone(): boolean {
+    return this.sv.fences.every(Boolean);
   }
 
-  private duneCutsDone(): boolean {
-    return this.dune.cuts.every(Boolean);
+  private cutsDone(): boolean {
+    return this.sv.cuts.every(Boolean);
   }
 
-  private duneDunesDone(): boolean {
-    return this.duneSlopeDone() && this.duneFencesDone() && this.duneCutsDone();
+  private dunesDone(): boolean {
+    return this.slopeDone() && this.fencesDone() && this.cutsDone();
   }
 
   /** What of this job is in your hands: 'tray' (with how many plants are left in it), 'fence' or 'sign'. */
-  private duneHold(): { what: DuneHeld; n: number } | null {
-    const c = this.carried();
+  private hold(): { what: DuneHeld; n: number } | null {
+    const c = this.k.carried();
     if (c?.kind !== 'dune') return null;
     const [what, n] = c.id.split('-');
     return what in DUNE_HELD ? { what: what as DuneHeld, n: Number(n) || 0 } : null;
   }
 
-  private duneTake(what: DuneHeld, n: number, x: number, y: number) {
-    this.pickUp({ kind: 'thing', art: DUNE_HELD[what], tag: `dune:-1:${what}-${n}` }, x, y);
+  private take(what: DuneHeld, n: number, x: number, y: number) {
+    this.k.pickUp({ kind: 'thing', art: DUNE_HELD[what], tag: `dune:-1:${what}-${n}` }, x, y);
   }
 
   /** How many of these lie on the ground somewhere, put down. */
-  private duneLying(what: DuneHeld): number {
-    return this.droppedHere().filter((d) => d.carry.kind === 'thing' && d.carry.tag.startsWith(`dune:-1:${what}-`)).length;
+  private lying(what: DuneHeld): number {
+    return this.k.droppedHere().filter((d) => d.carry.kind === 'thing' && d.carry.tag.startsWith(`dune:-1:${what}-`)).length;
   }
 
   /** How many fences or signs still lie on their stack: the ones in your hands or put down somewhere are not there. */
-  private duneStack(what: 'fence' | 'sign'): number {
-    const list = what === 'fence' ? this.dune.fences : this.dune.cuts;
-    return list.length - this.duneCount(list) - (this.duneHold()?.what === what ? 1 : 0) - this.duneLying(what);
+  private stack(what: 'fence' | 'sign'): number {
+    const list = what === 'fence' ? this.sv.fences : this.sv.cuts;
+    return list.length - this.count(list) - (this.hold()?.what === what ? 1 : 0) - this.lying(what);
   }
 
   /** Takes these out of your hands and off the ground: there is nothing left to do with them. */
-  private duneClear(what?: DuneHeld) {
-    const s = this.s;
+  private clear(what?: DuneHeld) {
+    const s = this.k.s;
     const mine = (tag: string) => tag.startsWith(what ? `dune:-1:${what}-` : 'dune:-1:');
     if (s.carry?.kind === 'thing' && mine(s.carry.tag)) s.carry = null;
-    if (s.dropped) s.dropped = s.dropped.filter((d) => !(d.isle === this.isleIndex && d.carry.kind === 'thing' && mine(d.carry.tag)));
+    if (s.dropped) s.dropped = s.dropped.filter((d) => !(d.isle === this.k.isleIndex && d.carry.kind === 'thing' && mine(d.carry.tag)));
   }
 
   /** A step of the job is done. When all three of the dunes are: the wind comes, to show that the sand stays. */
-  private duneStep(x: number, y: number, said: string) {
-    const H = this.duneText.hints;
-    const sv = this.dune;
-    if (!this.score('dune', x, y)) this.save();
-    if (this.duneDunesDone() && !sv.windy) {
+  private step(x: number, y: number, said: string) {
+    const H = this.text.hints;
+    const sv = this.sv;
+    if (!this.k.score('dune', x, y)) this.k.save();
+    if (this.dunesDone() && !sv.windy) {
       sv.windy = true;
-      this.setWeather('wind');
-      this.note(H.windTest ?? '');
-      this.save();
-    } else this.note(said);
+      this.k.setWeather('wind');
+      this.k.note(H.windTest ?? '');
+      this.k.save();
+    } else this.k.note(said);
   }
 
   // ---------- what you can do ----------
 
-  protected override solids(): Circle[] {
-    const list = super.solids();
-    return this.punting ? list : [...list, ...this.solidsOf(DUNE_THINGS)];
+  solids(): Circle[] {
+    return this.k.punting ? [] : this.k.solidsOf(DUNE_THINGS);
   }
 
   /** Marram grass that grows (planted or always there): a tap tells again what it is good for. */
-  protected override scenery(poke: (p: Poke, range?: number) => void) {
-    super.scenery(poke);
+  scenery(poke: (p: Poke, range?: number) => void) {
     const grass = (key: string, x: number, y: number) =>
       poke({ key, x, y: y + 8, tall: TUFT_H + 6, art: 'helmgras', verb: 'look', how: 'shake', say: 'helmgras', colour: '#a9c48f', wide: 56 });
     DUNE_GROWN.forEach(([x, y], k) => grass(`helm:g${k}`, x, y));
-    DUNE_PATCHES.forEach(([x, y], i) => this.dune.planted[i] && grass(`helm:p${i}`, x, y));
+    DUNE_PATCHES.forEach(([x, y], i) => this.sv.planted[i] && grass(`helm:p${i}`, x, y));
   }
 
   /** The people walking to the beach: names and looks of their own. */
-  protected override passerby(who: string): { name: string; look: Look; kind: 'kid' | 'adult' | 'old'; walker?: number } | null {
-    if (!who.startsWith(DUNE_WALKER)) return super.passerby(who);
+  passerby(who: string): Passer | null | undefined {
+    if (!who.startsWith(DUNE_WALKER)) return undefined;
     const i = Number(who.slice(DUNE_WALKER.length));
-    const w = this.duneWalkers[i];
+    const w = this.walkers[i];
     if (!w) return null;
     const kind = w.look.body === 'adult' ? 'adult' : 'kid';
-    const names = this.t.world.chatter.names[kind];
+    const names = this.k.t.world.chatter.names[kind];
     return { name: names[(i * 7 + 3) % names.length], look: w.look, kind };
   }
 
-  protected override offers(offer: Offer) {
-    super.offers(offer);
+  offers(offer: Offer) {
     // The walkers on their way to the beach (not while they are still out of sight at the foot of the dunes).
-    this.duneWalkers.forEach((w, i) => {
+    this.walkers.forEach((w, i) => {
       if ((w.wait > 0 && w.at <= 0) || w.at < 30) return;
       const o = along(w.route, w.at);
-      this.offerChat(offer, `${DUNE_WALKER}${i}`, o.x, o.y, w.look);
+      this.k.offerChat(offer, `${DUNE_WALKER}${i}`, o.x, o.y, w.look);
     });
-    if (!this.reachedTask('dune')) return;
-    const L = this.duneText.labels;
-    const sv = this.dune;
-    const hold = this.duneHold()?.what;
+    if (!this.k.reachedTask('dune')) return;
+    const L = this.text.labels;
+    const sv = this.sv;
+    const hold = this.hold()?.what;
 
-    this.offerIsle(offer, DUNE_FAN[0], DUNE_FAN[1], 86, 'dune.fan', (sv.fan ? L.fanAgain : L.fan) ?? '', 'windproef', DUNE_FAN_H, { pic: { art: 'windproef', h: DUNE_FAN_H } });
+    this.k.offerIsle(offer, DUNE_FAN[0], DUNE_FAN[1], 86, 'dune.fan', (sv.fan ? L.fanAgain : L.fan) ?? '', 'windproef', DUNE_FAN_H, { pic: { art: 'windproef', h: DUNE_FAN_H } });
 
-    if (!this.duneSlopeDone()) {
-      if (hold !== 'tray') this.offerIsle(offer, DUNE_CRATE[0], DUNE_CRATE[1], 84, 'dune.tray', L.tray ?? '', 'helmgras-bak', DUNE_CRATE_H);
+    if (!this.slopeDone()) {
+      if (hold !== 'tray') this.k.offerIsle(offer, DUNE_CRATE[0], DUNE_CRATE[1], 84, 'dune.tray', L.tray ?? '', 'helmgras-bak', DUNE_CRATE_H);
       DUNE_PATCHES.forEach(([x, y], i) => {
         if (sv.planted[i]) return;
-        if (hold === 'tray') this.offerIsle(offer, x, y, DUNE_PATCH.reach, 'dune.plant', L.plant ?? '', 'helmgras', 24, { i });
-        else if (!this.s.carry) this.offerIsle(offer, x, y, 40, 'dune.bare', L.bare ?? '', 'helmgras', 24, { i });
+        if (hold === 'tray') this.k.offerIsle(offer, x, y, DUNE_PATCH.reach, 'dune.plant', L.plant ?? '', 'helmgras', 24, { i });
+        else if (!this.k.s.carry) this.k.offerIsle(offer, x, y, 40, 'dune.bare', L.bare ?? '', 'helmgras', 24, { i });
       });
     }
-    if (!this.duneFencesDone()) {
-      if (hold !== 'fence' && this.duneStack('fence') > 0) this.offerIsle(offer, DUNE_FENCES[0], DUNE_FENCES[1], 80, 'dune.fence', L.fence ?? '', 'stuifscherm', DUNE_FENCE_H);
+    if (!this.fencesDone()) {
+      if (hold !== 'fence' && this.stack('fence') > 0) this.k.offerIsle(offer, DUNE_FENCES[0], DUNE_FENCES[1], 80, 'dune.fence', L.fence ?? '', 'stuifscherm', DUNE_FENCE_H);
       DUNE_FENCE_SPOTS.forEach(([x, y], i) => {
-        if (sv.fences[i] || this.landing(`dune-fence-${i}`)) return;
-        if (hold === 'fence') this.offerIsle(offer, x, y, 66, 'dune.set', L.set ?? '', 'stuifscherm', 30, { i });
-        else if (!this.s.carry) this.offerIsle(offer, x, y, 40, 'dune.spot', L.spot ?? '', 'stuifscherm', 30, { i });
+        if (sv.fences[i] || this.k.landing(`dune-fence-${i}`)) return;
+        if (hold === 'fence') this.k.offerIsle(offer, x, y, 66, 'dune.set', L.set ?? '', 'stuifscherm', 30, { i });
+        else if (!this.k.s.carry) this.k.offerIsle(offer, x, y, 40, 'dune.spot', L.spot ?? '', 'stuifscherm', 30, { i });
       });
     }
-    if (!this.duneCutsDone()) {
-      if (hold !== 'sign' && this.duneStack('sign') > 0) this.offerIsle(offer, DUNE_SIGNS[0], DUNE_SIGNS[1], 78, 'dune.sign', L.sign ?? '', 'duinbord', DUNE_SIGN_H);
+    if (!this.cutsDone()) {
+      if (hold !== 'sign' && this.stack('sign') > 0) this.k.offerIsle(offer, DUNE_SIGNS[0], DUNE_SIGNS[1], 78, 'dune.sign', L.sign ?? '', 'duinbord', DUNE_SIGN_H);
       DUNE_CUTS.forEach((c, i) => {
-        if (sv.cuts[i] || this.landing(`dune-sign-${i}`)) return;
+        if (sv.cuts[i] || this.k.landing(`dune-sign-${i}`)) return;
         const [x, y] = c.sign;
-        if (hold === 'sign') this.offerIsle(offer, x, y, 66, 'dune.close', L.close ?? '', 'duinbord', 30, { i });
-        else if (!this.s.carry) this.offerIsle(offer, x, y, 40, 'dune.cut', L.cut ?? '', 'duinbord', 30, { i });
+        if (hold === 'sign') this.k.offerIsle(offer, x, y, 66, 'dune.close', L.close ?? '', 'duinbord', 30, { i });
+        else if (!this.k.s.carry) this.k.offerIsle(offer, x, y, 40, 'dune.cut', L.cut ?? '', 'duinbord', 30, { i });
       });
     }
     // The tide gate: the wheel that moves its doors, and the gauge in the water (read from the bank).
     const [wx, wy] = DUNE_WHEEL;
-    this.offerIsle(offer, wx, wy, 78, 'dune.wheel', (!sv.gate ? L.gate : sv.shut ? L.openIt : L.shutIt) ?? '', 'sluiswiel', DUNE_WHEEL_H);
+    this.k.offerIsle(offer, wx, wy, 78, 'dune.wheel', (!sv.gate ? L.gate : sv.shut ? L.openIt : L.shutIt) ?? '', 'sluiswiel', DUNE_WHEEL_H);
     const [gx, gy] = DUNE_GAUGE;
-    this.offerIsle(offer, gx, DUNE_GATE.north - 14, 52, 'dune.gauge', (!sv.gate ? L.gate : this.duneToLook() ? L.look : L.gateAgain) ?? '', 'peilpaal', 30, { hit: { x: gx, y: gy, tall: DUNE_GAUGE_H } });
+    this.k.offerIsle(offer, gx, DUNE_GATE.north - 14, 52, 'dune.gauge', (!sv.gate ? L.gate : this.toLook() ? L.look : L.gateAgain) ?? '', 'peilpaal', 30, { hit: { x: gx, y: gy, tall: DUNE_GAUGE_H } });
   }
 
   /** A tray of marram grass, a fence or a sign from the cart gets a sum first now and then (see Engine.sumGate). */
-  protected override pickupArt(a: Inter): string | null {
+  pickupArt(a: Inter): string | null | undefined {
     const op = a.isle?.op;
-    if (op !== 'dune.tray' && op !== 'dune.fence' && op !== 'dune.sign') return super.pickupArt(a);
-    if (this.s.carry || !this.dune.fan) return null;
+    if (op !== 'dune.tray' && op !== 'dune.fence' && op !== 'dune.sign') return undefined;
+    if (this.k.s.carry || !this.sv.fan) return null;
     return DUNE_HELD[op === 'dune.tray' ? 'tray' : op === 'dune.fence' ? 'fence' : 'sign'];
   }
 
-  protected override isleAct(a: Inter) {
+  act(a: Inter): boolean {
+    if (!a.isle!.op.startsWith('dune.')) return false;
+    this.doAct(a);
+    return true;
+  }
+
+  private doAct(a: Inter) {
     const act = a.isle!;
-    if (!act.op.startsWith('dune.')) return super.isleAct(a);
-    const sv = this.dune;
-    const H = this.duneText.hints;
-    const s = this.s;
+    const sv = this.sv;
+    const H = this.text.hints;
+    const s = this.k.s;
     const i = act.i ?? -1;
     switch (act.op) {
       case 'dune.fan':
-        this.face(DUNE_FAN[0], DUNE_FAN[1]);
-        return this.openScreen('dune.wind');
+        this.k.face(DUNE_FAN[0], DUNE_FAN[1]);
+        return this.k.openScreen('dune.wind');
 
       case 'dune.tray': {
         const [x, y] = DUNE_CRATE;
-        this.face(x, y);
-        if (!sv.fan) return this.hint(H.testFirst ?? '');
-        if (s.carry) return this.hint(this.handsFull());
-        this.poked.set('dune-cart', { t0: this.time, how: 'shake' });
-        this.duneTake('tray', Math.min(DUNE_TRAY, sv.planted.length - this.duneCount(sv.planted)), x, y - DUNE_CRATE_H * 0.7);
-        return this.note(H.trayTaken ?? '');
+        this.k.face(x, y);
+        if (!sv.fan) return this.k.hint(H.testFirst ?? '');
+        if (s.carry) return this.k.hint(this.k.handsFull());
+        this.k.poked.set('dune-cart', { t0: this.k.time, how: 'shake' });
+        this.take('tray', Math.min(DUNE_TRAY, sv.planted.length - this.count(sv.planted)), x, y - DUNE_CRATE_H * 0.7);
+        return this.k.note(H.trayTaken ?? '');
       }
       case 'dune.bare':
-        return this.hint((sv.fan ? H.needTray : H.testFirst) ?? '');
+        return this.k.hint((sv.fan ? H.needTray : H.testFirst) ?? '');
       case 'dune.plant': {
-        const hold = this.duneHold();
+        const hold = this.hold();
         if (hold?.what !== 'tray' || sv.planted[i]) return;
         const [x, y] = DUNE_PATCHES[i];
         const item = s.carry!;
-        this.face(x, y);
+        this.k.face(x, y);
         s.carry = null;
         play('dig');
-        this.act('shake', 0.55, item, () => {
+        this.k.act('shake', 0.55, item, () => {
           sv.planted[i] = true;
-          this.dunePlantedAt.set(i, this.time);
+          this.plantedAt.set(i, this.k.time);
           play('rustle');
           play('grow', { at: 0.1 });
-          this.burst(x, y - 16, 8, '#a9c48f');
-          const open = sv.planted.length - this.duneCount(sv.planted);
+          this.k.burst(x, y - 16, 8, '#a9c48f');
+          const open = sv.planted.length - this.count(sv.planted);
           const left = Math.min(hold.n - 1, open);
           if (left > 0) s.carry = { kind: 'thing', art: DUNE_HELD.tray, tag: `dune:-1:tray-${left}` };
           if (!open) {
             // Every tray goes back on the cart.
-            this.duneClear('tray');
-            return this.duneStep(x, y - 40, H.slopeDone ?? '');
+            this.clear('tray');
+            return this.step(x, y - 40, H.slopeDone ?? '');
           }
           play('good');
-          this.note(fmt((left > 0 ? H.planted : H.trayEmpty) ?? '', { n: open }));
-          this.save();
+          this.k.note(fmt((left > 0 ? H.planted : H.trayEmpty) ?? '', { n: open }));
+          this.k.save();
         });
         return;
       }
@@ -347,159 +347,158 @@ export class DuneEngine extends WaterBase {
       case 'dune.sign': {
         const fence = act.op === 'dune.fence';
         const [x, y] = fence ? DUNE_FENCES : DUNE_SIGNS;
-        this.face(x, y);
-        if (!sv.fan) return this.hint(H.testFirst ?? '');
-        if (s.carry) return this.hint(this.handsFull());
-        this.poked.set(fence ? 'dune-fences' : 'dune-signs', { t0: this.time, how: 'shake' });
-        this.duneTake(fence ? 'fence' : 'sign', 0, x, y - 30);
-        return this.note((fence ? H.fenceTaken : H.signTaken) ?? '');
+        this.k.face(x, y);
+        if (!sv.fan) return this.k.hint(H.testFirst ?? '');
+        if (s.carry) return this.k.hint(this.k.handsFull());
+        this.k.poked.set(fence ? 'dune-fences' : 'dune-signs', { t0: this.k.time, how: 'shake' });
+        this.take(fence ? 'fence' : 'sign', 0, x, y - 30);
+        return this.k.note((fence ? H.fenceTaken : H.signTaken) ?? '');
       }
       case 'dune.spot':
-        return this.hint((sv.fan ? H.needFence : H.testFirst) ?? '');
+        return this.k.hint((sv.fan ? H.needFence : H.testFirst) ?? '');
       case 'dune.cut':
-        return this.hint((sv.fan ? H.needSign : H.testFirst) ?? '');
+        return this.k.hint((sv.fan ? H.needSign : H.testFirst) ?? '');
       case 'dune.set': {
-        if (this.duneHold()?.what !== 'fence' || sv.fences[i]) return;
+        if (this.hold()?.what !== 'fence' || sv.fences[i]) return;
         const [x, y] = DUNE_FENCE_SPOTS[i];
-        this.face(x, y);
-        this.putDown(`dune-fence-${i}`, x, y - 14, () => {
+        this.k.face(x, y);
+        this.k.putDown(`dune-fence-${i}`, x, y - 14, () => {
           sv.fences[i] = true;
-          this.duneSetAt.set(i, this.time);
+          this.setAt.set(i, this.k.time);
           // Knocked into the sand.
           play('thud');
           play('hammer', { at: 0.12, vol: 0.7 });
-          this.burst(x, y - 8, 8, '#f6e2a8');
-          const open = sv.fences.length - this.duneCount(sv.fences);
-          if (!open) return this.duneStep(x, y - 50, H.fencesDone ?? '');
+          this.k.burst(x, y - 8, 8, '#f6e2a8');
+          const open = sv.fences.length - this.count(sv.fences);
+          if (!open) return this.step(x, y - 50, H.fencesDone ?? '');
           play('good');
-          this.note(fmt(H.fenceSet ?? '', { n: open }));
-          this.save();
+          this.k.note(fmt(H.fenceSet ?? '', { n: open }));
+          this.k.save();
         });
         return;
       }
       case 'dune.close': {
-        if (this.duneHold()?.what !== 'sign' || sv.cuts[i]) return;
+        if (this.hold()?.what !== 'sign' || sv.cuts[i]) return;
         const [x, y] = DUNE_CUTS[i].sign;
-        this.face(x, y);
-        this.putDown(`dune-sign-${i}`, x, y - 20, () => {
+        this.k.face(x, y);
+        this.k.putDown(`dune-sign-${i}`, x, y - 20, () => {
           sv.cuts[i] = true;
-          this.duneClosedAt.set(i, this.time);
+          this.closedAt.set(i, this.k.time);
           play('thud');
           play('hammer', { at: 0.12, vol: 0.7 });
-          this.burst(x, y - 8, 8, '#f6e2a8');
-          const open = sv.cuts.length - this.duneCount(sv.cuts);
-          if (!open) return this.duneStep(x, y - 60, H.cutsDone ?? '');
+          this.k.burst(x, y - 8, 8, '#f6e2a8');
+          const open = sv.cuts.length - this.count(sv.cuts);
+          if (!open) return this.step(x, y - 60, H.cutsDone ?? '');
           play('good');
-          this.note(fmt(H.signSet ?? '', { n: open }));
-          this.save();
+          this.k.note(fmt(H.signSet ?? '', { n: open }));
+          this.k.save();
         });
         return;
       }
 
       case 'dune.wheel': {
         const [x, y] = DUNE_WHEEL;
-        this.face(x, y);
+        this.k.face(x, y);
         if (!sv.gate) {
-          if (!this.duneDunesDone()) return this.hint(H.dunesFirst ?? '');
-          return this.openScreen('dune.tide');
+          if (!this.dunesDone()) return this.k.hint(H.dunesFirst ?? '');
+          return this.k.openScreen('dune.tide');
         }
         // Yours to open and shut from now on. A word about whether that suits the weather.
         const shut = !sv.shut;
-        this.poked.set('dune-wheel', { t0: this.time, how: 'spin' });
+        this.k.poked.set('dune-wheel', { t0: this.k.time, how: 'spin' });
         play('ratchet', { dur: 0.6 });
-        this.duneSetGate(shut);
-        const high = this.levels().sea > 0.6;
-        return this.note((shut ? (high ? H.gateShut : H.gateShutCalm) : high ? H.gateOpenStorm : H.gateOpen) ?? '');
+        this.setGate(shut);
+        const high = this.k.levels().sea > 0.6;
+        return this.k.note((shut ? (high ? H.gateShut : H.gateShutCalm) : high ? H.gateOpenStorm : H.gateOpen) ?? '');
       }
       case 'dune.gauge':
-        this.face(DUNE_GAUGE[0], DUNE_GAUGE[1]);
-        if (!sv.gate && !this.duneDunesDone()) return this.hint(H.dunesFirst ?? '');
-        if (this.duneToLook()) {
+        this.k.face(DUNE_GAUGE[0], DUNE_GAUGE[1]);
+        if (!sv.gate && !this.dunesDone()) return this.k.hint(H.dunesFirst ?? '');
+        if (this.toLook()) {
           // The last thing of the job: the storm is here, and the gauge shows what the gate does.
-          if (!sv.shut) return this.hint(H.shutFirst ?? '');
+          if (!sv.shut) return this.k.hint(H.shutFirst ?? '');
           sv.seen = true;
           play('good');
-          if (!this.score('dune', DUNE_GAUGE[0], DUNE_GAUGE[1] - DUNE_GAUGE_H)) {
-            this.note(H.held ?? '');
-            this.save();
+          if (!this.k.score('dune', DUNE_GAUGE[0], DUNE_GAUGE[1] - DUNE_GAUGE_H)) {
+            this.k.note(H.held ?? '');
+            this.k.save();
           }
           return;
         }
-        return this.openScreen('dune.tide');
+        return this.k.openScreen('dune.tide');
       default:
-        return super.isleAct(a);
+        return;
     }
   }
 
   // ---------- the learning screens ----------
 
-  duneWindSpec(): DuneScreenSpec {
-    return { again: this.dune.fan };
+  windSpec(): DuneScreenSpec {
+    return { again: this.sv.fan };
   }
 
   /** The fan test closed: `ok` when all three tests were seen. */
-  duneWindDone(ok: boolean) {
-    const sv = this.dune;
-    this.poked.set('dune-fan', { t0: this.time, how: 'bounce' });
+  windDone(ok: boolean) {
+    const sv = this.sv;
+    this.k.poked.set('dune-fan', { t0: this.k.time, how: 'bounce' });
     if (!ok || sv.fan) return;
     sv.fan = true;
-    if (!this.score('dune', DUNE_FAN[0], DUNE_FAN[1] - DUNE_FAN_H)) this.save();
+    if (!this.k.score('dune', DUNE_FAN[0], DUNE_FAN[1] - DUNE_FAN_H)) this.k.save();
   }
 
-  duneTideSpec(): DuneScreenSpec {
-    return { again: this.dune.gate };
+  tideSpec(): DuneScreenSpec {
+    return { again: this.sv.gate };
   }
 
   /** The tide gate is read and shut, and the storm it was shut for has not been looked at yet. */
-  private duneToLook(): boolean {
-    return this.dune.gate && !this.dune.seen && this.task() === 'dune';
+  private toLook(): boolean {
+    return this.sv.gate && !this.sv.seen && this.k.task() === 'dune';
   }
 
   /** The tide gate screen closed: `ok` when every round was read right. The first time the gate shuts for real, and the storm comes. */
-  duneTideDone(ok: boolean) {
-    const sv = this.dune;
-    this.poked.set('dune-wheel', { t0: this.time, how: 'spin' });
+  tideDone(ok: boolean) {
+    const sv = this.sv;
+    this.k.poked.set('dune-wheel', { t0: this.k.time, how: 'spin' });
     if (!ok || sv.gate) return;
     sv.gate = true;
-    this.duneSetGate(true);
-    if (this.task() === 'dune') this.setWeather('storm');
-    if (!this.score('dune', DUNE_WHEEL[0], DUNE_WHEEL[1] - DUNE_WHEEL_H)) this.save();
-    if (this.duneToLook()) this.note(this.duneText.hints.stormCome ?? '');
+    this.setGate(true);
+    if (this.k.task() === 'dune') this.k.setWeather('storm');
+    if (!this.k.score('dune', DUNE_WHEEL[0], DUNE_WHEEL[1] - DUNE_WHEEL_H)) this.k.save();
+    if (this.toLook()) this.k.note(this.text.hints.stormCome ?? '');
   }
 
   // ---------- the job card and the arrow ----------
 
-  protected override job(): ReturnType<IsleEngine['job']> {
-    const base = super.job();
-    if (this.task() !== 'dune' || this.s.carry?.kind === 'seed') return base;
-    const text = this.jt(this.def.jobs[this.active()]).steps;
-    const sv = this.dune;
+  job(base: JobCard): JobCard | undefined {
+    if (this.k.task() !== 'dune' || this.k.s.carry?.kind === 'seed') return base;
+    const text = this.k.jt(this.k.def.jobs[this.k.active()]).steps;
+    const sv = this.sv;
     const step = (k: number, list: boolean[] | boolean) =>
       typeof list === 'boolean'
         ? { text: text[k] ?? '', done: list }
-        : { text: fmt(text[k] ?? '', { n: this.duneCount(list), of: list.length }), done: list.every(Boolean) };
+        : { text: fmt(text[k] ?? '', { n: this.count(list), of: list.length }), done: list.every(Boolean) };
     return { ...base, steps: [step(0, sv.fan), step(1, sv.planted), step(2, sv.fences), step(3, sv.cuts), step(4, sv.gate), step(5, sv.seen)] };
   }
 
-  protected override target(): { x: number; y: number; h: number; wide?: boolean } | null {
-    if (this.task() !== 'dune' || this.s.carry?.kind === 'seed') return super.target();
-    const sv = this.dune;
+  target(): Target | null | undefined {
+    if (this.k.task() !== 'dune' || this.k.s.carry?.kind === 'seed') return undefined;
+    const sv = this.sv;
     const spot = ([x, y]: P, h: number) => ({ x, y, h });
     if (!sv.fan) return spot(DUNE_FAN, DUNE_FAN_H);
     const open = (list: boolean[], at: (i: number) => P) => {
-      const best = this.nearest(list.map((done, i) => ({ done, x: at(i)[0], y: at(i)[1] })).filter((o) => !o.done));
+      const best = this.k.nearest(list.map((done, i) => ({ done, x: at(i)[0], y: at(i)[1] })).filter((o) => !o.done));
       return best && { x: best.x, y: best.y, h: 24 };
     };
-    const hold = this.duneHold()?.what;
+    const hold = this.hold()?.what;
     if (hold === 'tray') return open(sv.planted, (i) => DUNE_PATCHES[i]);
     if (hold === 'fence') return open(sv.fences, (i) => DUNE_FENCE_SPOTS[i]);
     if (hold === 'sign') return open(sv.cuts, (i) => DUNE_CUTS[i].sign);
     // Something you put down comes first: you will need it.
-    const lies = this.droppedGoal();
+    const lies = this.k.droppedGoal();
     if (lies) return lies;
-    if (!this.duneSlopeDone()) return spot(DUNE_CRATE, DUNE_CRATE_H);
-    if (!this.duneFencesDone()) return spot(DUNE_FENCES, DUNE_FENCE_H);
-    if (!this.duneCutsDone()) return spot(DUNE_SIGNS, DUNE_SIGN_H);
+    if (!this.slopeDone()) return spot(DUNE_CRATE, DUNE_CRATE_H);
+    if (!this.fencesDone()) return spot(DUNE_FENCES, DUNE_FENCE_H);
+    if (!this.cutsDone()) return spot(DUNE_SIGNS, DUNE_SIGN_H);
     if (!sv.gate) return spot(DUNE_WHEEL, DUNE_WHEEL_H);
     if (!sv.seen) return spot(DUNE_GAUGE, DUNE_GAUGE_H);
     return null;
@@ -507,46 +506,43 @@ export class DuneEngine extends WaterBase {
 
   // ---------- testing ----------
 
-  override debugJob(to: number | 'points') {
-    super.debugJob(to);
-    if (to === 'points') return;
-    this.resetPart(this.dune, duneFresh(to > this.jobOf('dune')));
-    this.duneGateQ = 0;
-    this.dunePlantedAt.clear();
-    this.duneSetAt.clear();
-    this.duneClosedAt.clear();
-    this.duneClear();
-    this.save();
+  debugJob(to: number) {
+    this.k.resetPart(this.sv, duneFresh(to > this.k.jobOf('dune')));
+    this.gateQ = 0;
+    this.plantedAt.clear();
+    this.setAt.clear();
+    this.closedAt.clear();
+    this.clear();
+    this.k.save();
   }
 
   // ---------- what goes by itself ----------
 
-  protected override ambient(dt: number) {
-    super.ambient(dt);
-    const want = this.dune.shut ? 1 : 0;
-    this.duneGateQ += Math.sign(want - this.duneGateQ) * Math.min(Math.abs(want - this.duneGateQ), dt / GATE_T);
+  ambient(dt: number) {
+    const want = this.sv.shut ? 1 : 0;
+    this.gateQ += Math.sign(want - this.gateQ) * Math.min(Math.abs(want - this.gateQ), dt / GATE_T);
     // The storm the gate was shut for stays until you have looked at what the gate does.
-    if (this.duneToLook() && this.wx && !this.dialog) {
-      if (this.wx !== 'storm') this.setWeather('storm');
-      else this.wxWait = Math.max(this.wxWait, 6);
+    if (this.toLook() && this.k.wx && !this.k.dialog) {
+      if (this.k.wx !== 'storm') this.k.setWeather('storm');
+      else this.k.wxWait = Math.max(this.k.wxWait, 6);
     }
-    this.duneWalk(dt);
+    this.walk(dt);
   }
 
   /** How hard the wind blows over the dunes (0.35 on a quiet day, more in wind and storm). */
-  private duneWind(): number {
-    return this.wx === 'storm' ? 1.5 : this.wx === 'wind' ? 1.1 : 0.35;
+  private wind(): number {
+    return this.k.wx === 'storm' ? 1.5 : this.k.wx === 'wind' ? 1.1 : 0.35;
   }
 
   /**
    * The walkers: up a route to the beach, a while there, and back. While a short cut is open most of them take
    * one (and trample it); once all are closed everybody keeps to the path. In a storm nobody goes to the beach.
    */
-  private duneWalk(dt: number) {
-    const sv = this.dune;
-    for (const [i, w] of this.duneWalkers.entries()) {
+  private walk(dt: number) {
+    const sv = this.sv;
+    for (const [i, w] of this.walkers.entries()) {
       // Talking with you: they stand still for it.
-      if (this.chattingWith(`${DUNE_WALKER}${i}`)) continue;
+      if (this.k.chattingWith(`${DUNE_WALKER}${i}`)) continue;
       // A sign went up on the short cut this walker is on: turn round, and walk back to the foot.
       if (w.cut >= 0 && sv.cuts[w.cut] && w.at > 0 && (w.dir > 0 || w.wait > 0)) {
         w.dir = -1;
@@ -556,16 +552,16 @@ export class DuneEngine extends WaterBase {
         w.wait -= dt;
         if (w.wait > 0 || w.at > 0) continue;
         // Setting off again: which way?
-        if (this.wx === 'storm') {
+        if (this.k.wx === 'storm') {
           w.wait = 4;
           continue;
         }
         const open = sv.cuts.map((done, i) => (done ? -1 : i)).filter((i) => i >= 0);
         w.cut = open.length && Math.random() < 0.75 ? open[Math.floor(Math.random() * open.length)] : -1;
-        w.route = w.cut < 0 ? this.dunePathLine : this.duneTracks[w.cut];
+        w.route = w.cut < 0 ? this.pathLine : this.tracks[w.cut];
         w.len = lengthOf(w.route);
         w.dir = 1;
-        w.seen = this.time;
+        w.seen = this.k.time;
         continue;
       }
       w.at += w.dir * WALK_V * dt;
@@ -583,24 +579,23 @@ export class DuneEngine extends WaterBase {
 
   // ---------- drawing ----------
 
-  protected override drawFlat(inView: (x: number, y: number, pad?: number) => boolean, pulse: number) {
-    super.drawFlat(inView, pulse);
-    this.duneDrawSand(inView, pulse);
-    this.duneDrawGate(inView);
+  drawFlat(inView: InView, pulse: number) {
+    this.drawSand(inView, pulse);
+    this.drawGate(inView);
   }
 
   /** On the dunes: the one path, the short cuts, the green of what is planted, the places that wait, and the sand in the wind. */
-  private duneDrawSand(inView: (x: number, y: number, pad?: number) => boolean, pulse: number) {
+  private drawSand(inView: (x: number, y: number, pad?: number) => boolean, pulse: number) {
     if (!inView(s(1400), s(280), s(760))) return;
-    const ctx = this.ctx;
-    const t = this.time;
-    const sv = this.dune;
-    const h = this.coping();
-    const th = this.g.theme;
+    const ctx = this.k.ctx;
+    const t = this.k.time;
+    const sv = this.sv;
+    const h = this.k.coping();
+    const th = this.k.g.theme;
     const sand = mix(th.sand[0], th.sand[1], h);
     const green = mix(mix(th.grass[0], th.grass[1], h), '#9aa98c', 0.55);
-    const hold = this.reachedTask('dune') ? this.duneHold()?.what : undefined;
-    const wind = this.duneWind();
+    const hold = this.k.reachedTask('dune') ? this.hold()?.what : undefined;
+    const wind = this.wind();
     ctx.save();
     ctx.setLineDash([]);
     ctx.lineJoin = 'round';
@@ -620,7 +615,7 @@ export class DuneEngine extends WaterBase {
     DUNE_GROWN.forEach(([x, y], k) => inView(x, y, 90) && patch(x, y, k + 40, 1));
     DUNE_PATCHES.forEach(([x, y], i) => {
       if (!inView(x, y, 90)) return;
-      if (sv.planted[i]) return patch(x, y, i, this.pop(this.dunePlantedAt.get(i) ?? -9, 1.6));
+      if (sv.planted[i]) return patch(x, y, i, this.k.pop(this.plantedAt.get(i) ?? -9, 1.6));
       // Bare: ripples the wind leaves in loose sand.
       ctx.strokeStyle = mix(sand, '#8a744c', 0.3);
       ctx.lineWidth = 2;
@@ -642,21 +637,21 @@ export class DuneEngine extends WaterBase {
     for (const [width, colour] of [[42, mix(sand, '#8a744c', 0.42)], [33, mix(sand, '#ffffff', 0.5)]] as const) {
       ctx.lineWidth = width;
       ctx.strokeStyle = colour;
-      ctx.stroke(this.dunePathPath);
+      ctx.stroke(this.pathPath);
     }
 
     // The short cuts: trampled tracks with footprints. A closed one fades, and is gone once the grass is back.
-    const regrown = this.duneSlopeDone();
+    const regrown = this.slopeDone();
     DUNE_CUTS.forEach((_c, i) => {
-      const since = this.duneClosedAt.get(i);
+      const since = this.closedAt.get(i);
       const alpha = !sv.cuts[i] ? 1 : since === undefined ? (regrown ? 0 : 0.3) : Math.max(regrown ? 0 : 0.3, 1 - (t - since) / 4);
       if (alpha <= 0.01) return;
       ctx.globalAlpha = alpha;
       ctx.lineWidth = 24;
       ctx.strokeStyle = mix(sand, '#7a6240', 0.34);
-      ctx.stroke(this.duneTrackPaths[i]);
+      ctx.stroke(this.trackPaths[i]);
       ctx.fillStyle = mix(sand, '#5f4a2c', 0.5);
-      const line = this.duneTracks[i];
+      const line = this.tracks[i];
       const len = lengthOf(line);
       for (let d = 14, k = 0; d < len - 6; d += 17, k++) {
         const o = along(line, d);
@@ -674,7 +669,7 @@ export class DuneEngine extends WaterBase {
     // Where a fence goes: a dotted line across the wind. Behind a fence that stands, the sand piles up.
     DUNE_FENCE_SPOTS.forEach(([x, y], i) => {
       if (sv.fences[i]) {
-        const since = this.duneSetAt.get(i);
+        const since = this.setAt.get(i);
         const grown = since === undefined ? 1 : Math.min(1, 0.25 + (t - since) / 8);
         ctx.fillStyle = mix(sand, '#8a744c', 0.3);
         ellipse(ctx, x + 6, y + 13, 44 * grown, 12 * grown);
@@ -684,7 +679,7 @@ export class DuneEngine extends WaterBase {
         ctx.fill();
         return;
       }
-      if (!this.reachedTask('dune')) return;
+      if (!this.k.reachedTask('dune')) return;
       const lit = hold === 'fence';
       ctx.strokeStyle = `rgba(255,255,255,${lit ? 0.6 + pulse * 0.4 : 0.75})`;
       ctx.lineWidth = lit ? 5 : 3.5;
@@ -696,7 +691,7 @@ export class DuneEngine extends WaterBase {
       ctx.setLineDash([]);
     });
     // Where a sign goes: a dotted ring at the start of each open short cut.
-    if (this.reachedTask('dune')) {
+    if (this.k.reachedTask('dune')) {
       DUNE_CUTS.forEach((c, i) => {
         if (sv.cuts[i]) return;
         const lit = hold === 'sign';
@@ -729,18 +724,18 @@ export class DuneEngine extends WaterBase {
   }
 
   /** How high the sea stands at the gate, from 0 to 1. */
-  private duneSea(): number {
-    return clamp(this.levels().sea);
+  private sea(): number {
+    return clamp(this.k.levels().sea);
   }
 
   /** Where the two doors of the gate are now: each from its hinge on the bank to its tip. */
-  private duneDoors(): [P, P][] {
+  private doors(): [P, P][] {
     const { x, north, south } = DUNE_GATE;
     const half = (south - north) / 2;
     const long = Math.hypot(half, 20);
     // Shut, they meet in a point that faces the sea: the higher the sea, the tighter it presses them together.
     const shutAt = Math.atan2(half, -20);
-    const a = 0.05 + (shutAt - 0.05) * soft(this.duneGateQ);
+    const a = 0.05 + (shutAt - 0.05) * soft(this.gateQ);
     return [
       [[x, north], [x + Math.cos(a) * long, north + Math.sin(a) * long]],
       [[x, south], [x + Math.cos(a) * long, south - Math.sin(a) * long]],
@@ -748,34 +743,34 @@ export class DuneEngine extends WaterBase {
   }
 
   /** The tide gate, flat on the water: the sea's side of the river, the fish, and the two doors. */
-  private duneDrawGate(inView: (x: number, y: number, pad?: number) => boolean) {
+  private drawGate(inView: (x: number, y: number, pad?: number) => boolean) {
     const { x: gx, north, south } = DUNE_GATE;
     const mid = (north + south) / 2;
     if (!inView(gx - 60, mid, 320)) return;
-    const ctx = this.ctx;
-    const t = this.time;
-    const h = this.coping();
-    const th = this.g.theme;
-    const sea = this.duneSea();
-    const q = this.duneGateQ;
-    const rh = this.wd.river.half;
+    const ctx = this.k.ctx;
+    const t = this.k.time;
+    const h = this.k.coping();
+    const th = this.k.g.theme;
+    const sea = this.sea();
+    const q = this.gateQ;
+    const rh = this.k.wd.river.half;
     ctx.save();
     ctx.setLineDash([]);
     ctx.lineJoin = 'round';
 
     // West of the gate the river is the sea's: its water stands as high as the tide, whatever the river does.
     ctx.save();
-    ctx.clip(this.sand);
+    ctx.clip(this.k.sand);
     ctx.beginPath();
     ctx.rect(gx - 420, north - 60, 420, south - north + 120);
     ctx.clip();
     ctx.lineCap = 'butt';
     ctx.lineWidth = rh * 2;
     ctx.strokeStyle = mix('#857861', '#a58d68', h);
-    ctx.stroke(this.riverPath);
+    ctx.stroke(this.k.riverPath);
     ctx.lineWidth = rh * 2 * (0.52 + 0.48 * sea);
     ctx.strokeStyle = mix(mix(th.pond[0], th.pond[1], h), '#3f86c0', 0.3);
-    ctx.stroke(this.riverPath);
+    ctx.stroke(this.k.riverPath);
     // The swell rolls in.
     ctx.lineCap = 'round';
     ctx.strokeStyle = `rgba(255,255,255,${0.22 + 0.3 * sea})`;
@@ -818,7 +813,7 @@ export class DuneEngine extends WaterBase {
     }
 
     // The two doors: their shadow on the water, then the doors themselves, dark green with a pale walkway on top.
-    const doors = this.duneDoors();
+    const doors = this.doors();
     ctx.lineCap = 'round';
     for (const [width, colour, drop] of [[15, 'rgba(20,40,70,.22)', 7], [15, INK, 0], [10, '#2f7d5b', 0], [3, '#bfe3c9', -2]] as const) {
       ctx.lineWidth = width;
@@ -848,20 +843,15 @@ export class DuneEngine extends WaterBase {
     ctx.restore();
   }
 
-  protected override drawThings(
-    add: (x: number, y: number, draw: () => void) => void,
-    seeThrough: (x: number, y: number, size: number) => number,
-    pulse: number,
-  ) {
-    super.drawThings(add, seeThrough, pulse);
-    const ctx = this.ctx;
-    const sv = this.dune;
-    const t = this.time;
-    const mine = this.reachedTask('dune');
-    const sway = (k: number) => Math.sin(t * (1.3 + this.duneWind()) + k * 1.9) * 0.03 * (0.6 + this.duneWind());
+  drawThings(add: Add, _seeThrough: SeeThrough, _pulse: number) {
+    const ctx = this.k.ctx;
+    const sv = this.sv;
+    const t = this.k.time;
+    const mine = this.k.reachedTask('dune');
+    const sway = (k: number) => Math.sin(t * (1.3 + this.wind()) + k * 1.9) * 0.03 * (0.6 + this.wind());
 
-    this.drawThing(add, 'dune-fan', 'windproef', DUNE_FAN, DUNE_FAN_H, mine && sv.fan);
-    this.drawThing(add, 'dune-cart', 'helmgras-kar', DUNE_CRATE, DUNE_CRATE_H, mine && this.duneSlopeDone());
+    this.k.drawThing(add, 'dune-fan', 'windproef', DUNE_FAN, DUNE_FAN_H, mine && sv.fan);
+    this.k.drawThing(add, 'dune-cart', 'helmgras-kar', DUNE_CRATE, DUNE_CRATE_H, mine && this.slopeDone());
 
     // The marram grass: what always grew on the outer dunes, and what you planted.
     // (Tapped, a patch wobbles: see `scenery`.)
@@ -870,13 +860,13 @@ export class DuneEngine extends WaterBase {
         const tx = x + ox;
         const ty = y + oy;
         add(tx, ty, () => {
-          const w = this.wob(key);
-          this.sprite('helmgras', tx, ty, TUFT_H * (0.86 + 0.24 * rnd(k * 3 + n)), { rot: sway(k + n) + w.rot, lift: w.lift, scale: grow * w.scale, flip: (k + n) % 2 === 1 });
+          const w = this.k.wob(key);
+          this.k.sprite('helmgras', tx, ty, TUFT_H * (0.86 + 0.24 * rnd(k * 3 + n)), { rot: sway(k + n) + w.rot, lift: w.lift, scale: grow * w.scale, flip: (k + n) % 2 === 1 });
         });
       });
     };
     DUNE_GROWN.forEach(([x, y], k) => tufts(x, y, k + 40, 1, `helm:g${k}`));
-    DUNE_PATCHES.forEach(([x, y], i) => sv.planted[i] && tufts(x, y, i, this.pop(this.dunePlantedAt.get(i) ?? -9, 1.6), `helm:p${i}`));
+    DUNE_PATCHES.forEach(([x, y], i) => sv.planted[i] && tufts(x, y, i, this.k.pop(this.plantedAt.get(i) ?? -9, 1.6), `helm:p${i}`));
 
     // The stacks: a pallet, with as many fences or signs on it as are still to be fetched.
     const pallet = (x: number, y: number) => {
@@ -901,38 +891,38 @@ export class DuneEngine extends WaterBase {
     };
     const [fx, fy] = DUNE_FENCES;
     add(fx, fy, () => {
-      const w = this.wob('dune-fences');
+      const w = this.k.wob('dune-fences');
       pallet(fx, fy);
-      const n = this.duneStack('fence');
-      for (let k = 0; k < n; k++) this.sprite('stuifscherm', fx + (k - (n - 1) / 2) * 7, fy - 6 - k * 3, DUNE_FENCE_H, { shadow: false, rot: w.rot + (k - (n - 1) / 2) * 0.05, lift: w.lift });
-      if (mine && this.duneFencesDone()) this.drawTick(fx + 18, fy - 34, 0);
+      const n = this.stack('fence');
+      for (let k = 0; k < n; k++) this.k.sprite('stuifscherm', fx + (k - (n - 1) / 2) * 7, fy - 6 - k * 3, DUNE_FENCE_H, { shadow: false, rot: w.rot + (k - (n - 1) / 2) * 0.05, lift: w.lift });
+      if (mine && this.fencesDone()) this.k.drawTick(fx + 18, fy - 34, 0);
     });
     const [sx, sy] = DUNE_SIGNS;
     add(sx, sy, () => {
-      const w = this.wob('dune-signs');
+      const w = this.k.wob('dune-signs');
       pallet(sx, sy);
-      const n = this.duneStack('sign');
-      for (let k = 0; k < n; k++) this.sprite('duinbord', sx + (k - (n - 1) / 2) * 20, sy - 4, DUNE_SIGN_H * 0.86, { shadow: false, rot: w.rot + (k - (n - 1) / 2) * 0.16, lift: w.lift });
-      if (mine && this.duneCutsDone()) this.drawTick(sx + 18, sy - 34, 0);
+      const n = this.stack('sign');
+      for (let k = 0; k < n; k++) this.k.sprite('duinbord', sx + (k - (n - 1) / 2) * 20, sy - 4, DUNE_SIGN_H * 0.86, { shadow: false, rot: w.rot + (k - (n - 1) / 2) * 0.16, lift: w.lift });
+      if (mine && this.cutsDone()) this.k.drawTick(sx + 18, sy - 34, 0);
     });
     // The fences and the signs that stand.
     DUNE_FENCE_SPOTS.forEach(([x, y], i) => {
-      if (sv.fences[i]) add(x, y, () => this.sprite('stuifscherm', x, y + 4, FENCE_UP_H, { scale: this.pop(this.duneSetAt.get(i) ?? -9) }));
+      if (sv.fences[i]) add(x, y, () => this.k.sprite('stuifscherm', x, y + 4, FENCE_UP_H, { scale: this.k.pop(this.setAt.get(i) ?? -9) }));
     });
     DUNE_CUTS.forEach((c, i) => {
       const [x, y] = c.sign;
-      if (sv.cuts[i]) add(x, y, () => this.sprite('duinbord', x, y, DUNE_SIGN_H, { scale: this.pop(this.duneClosedAt.get(i) ?? -9) }));
+      if (sv.cuts[i]) add(x, y, () => this.k.sprite('duinbord', x, y, DUNE_SIGN_H, { scale: this.k.pop(this.closedAt.get(i) ?? -9) }));
     });
 
     // The walkers.
-    for (const w of this.duneWalkers) {
+    for (const w of this.walkers) {
       if (w.wait > 0 && w.at <= 0) continue;
       const o = along(w.route, w.at);
       const dx = o.dx * w.dir;
       const dy = o.dy * w.dir;
       const moving = w.wait <= 0;
       // They come out of nowhere at the foot of the dunes and go again there: softly.
-      const alpha = Math.min(1, w.at / 30, (this.time - w.seen) / 0.6);
+      const alpha = Math.min(1, w.at / 30, (this.k.time - w.seen) / 0.6);
       add(o.x, o.y, () => {
         ctx.save();
         ctx.globalAlpha = Math.max(0, alpha);
@@ -972,20 +962,20 @@ export class DuneEngine extends WaterBase {
     }
     add(DUNE_WHEEL[0], DUNE_WHEEL[1], () => {
       const [x, y] = DUNE_WHEEL;
-      const w = this.wob('dune-wheel');
-      this.sprite('sluiswiel', x, y, DUNE_WHEEL_H, { rot: w.rot + Math.sin(w.spin || 0) * 0.12, lift: w.lift, scale: w.scale });
+      const w = this.k.wob('dune-wheel');
+      this.k.sprite('sluiswiel', x, y, DUNE_WHEEL_H, { rot: w.rot + Math.sin(w.spin || 0) * 0.12, lift: w.lift, scale: w.scale });
       // (The tick only while this is the job: in a later job, the storm drill, the wheel may be something still to do.)
-      if (this.task() === 'dune' && sv.gate) this.drawTick(x + 20, y - DUNE_WHEEL_H - 2, 0);
+      if (this.k.task() === 'dune' && sv.gate) this.k.drawTick(x + 20, y - DUNE_WHEEL_H - 2, 0);
     });
     const [px, py] = DUNE_GAUGE;
-    add(px, py, () => this.duneDrawGauge(px, py));
+    add(px, py, () => this.drawGauge(px, py));
   }
 
   /** The tide gauge: a white pole with a mark for every step and a red band where the sea must not come. The water covers what is under it. */
-  private duneDrawGauge(x: number, y: number) {
-    const ctx = this.ctx;
+  private drawGauge(x: number, y: number) {
+    const ctx = this.k.ctx;
     const H = DUNE_GAUGE_H;
-    const under = 16 + (H - 34) * this.duneSea();
+    const under = 16 + (H - 34) * this.sea();
     ctx.save();
     ctx.translate(x, y);
     ctx.setLineDash([]);
@@ -1013,7 +1003,7 @@ export class DuneEngine extends WaterBase {
     ctx.fillRect(-9.5, -under, 19, under);
     ctx.strokeStyle = 'rgba(255,255,255,.8)';
     ctx.lineWidth = 2;
-    ellipse(ctx, 0, -under, 14 + Math.sin(this.time * 2.4) * 1.5, 4.5);
+    ellipse(ctx, 0, -under, 14 + Math.sin(this.k.time * 2.4) * 1.5, 4.5);
     ctx.stroke();
     ctx.restore();
   }
