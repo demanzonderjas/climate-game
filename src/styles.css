@@ -178,15 +178,6 @@ button {
   box-shadow: 0 1px 0 rgba(31, 51, 80, 0.2);
 }
 
-.heart path {
-  fill: #dbe3ec;
-  stroke: #dbe3ec;
-}
-.heart--on path {
-  fill: #ff5a6a;
-  stroke: #ff5a6a;
-}
-
 .hud {
   flex: none !important;
   display: flex;

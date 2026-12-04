@@ -63,13 +63,6 @@ export const IconCheck = (p: P) => (
   </Icon>
 );
 
-export const IconInfo = (p: P) => (
-  <Icon {...p}>
-    <path d="M12 11v7" />
-    <circle cx="12" cy="6" r="0.600" fill="currentColor" />
-  </Icon>
-);
-
 export const IconZoomIn = (p: P) => (
   <Icon {...p}>
     <path d="M12 5v14M5 12h14" />
@@ -94,20 +87,4 @@ export const IconSoundOff = (p: P) => (
     <path d="M4 9.500v5h3.500L12 19V5L7.500 9.500z" fill="currentColor" strokeWidth="2" />
     <path d="M16 9.500l5 5M21 9.500l-5 5" strokeWidth="2.400" />
   </Icon>
-);
-
-export const IconBolt = (p: P) => (
-  <Icon {...p}>
-    <path d="M13.500 2.500L5 13.500h6l-1 8 8.500-11h-6z" fill="currentColor" strokeWidth="1.500" />
-  </Icon>
-);
-
-export const IconHeart = ({ size = 24, on = true }: P & { on?: boolean }) => (
-  <svg className={on ? 'icon heart heart--on' : 'icon heart'} viewBox="0 0 24 24" width={size} height={size} aria-hidden>
-    <path
-      d="M12 20.500C6.500 16.800 3 13.600 3 9.600A4.600 4.600 0 0 1 12 8a4.600 4.600 0 0 1 9 1.600c0 4-3.500 7.200-9 10.900z"
-      strokeWidth="2"
-      strokeLinejoin="round"
-    />
-  </svg>
 );

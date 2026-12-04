@@ -90,21 +90,6 @@
   box-shadow: 0 5px 0 rgba(160, 120, 0, 0.25);
 }
 
-/* What you just learned, in a little note. */
-.kz__learn {
-  margin: 0;
-  width: min(760px, 96%);
-  background: #fff6cf;
-  color: var(--ink);
-  border-radius: 14px;
-  padding: 0.4em 0.9em;
-  font-size: 0.85em;
-  font-weight: 700;
-  text-align: center;
-  box-shadow: 0 3px 0 rgba(160, 120, 0, 0.25);
-  animation: pop 0.3s ease-out;
-}
-
 .kz__stage {
   width: min(1100px, 100%);
   flex: 1 1 auto;

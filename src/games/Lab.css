@@ -272,13 +272,6 @@
   filter: grayscale(0.8);
 }
 
-.lab__pick-lock {
-  position: absolute;
-  top: 18px;
-  width: 38px;
-  height: 38px;
-}
-
 .lab__next {
   align-self: center;
   min-width: min(360px, 100%);
@@ -302,11 +295,7 @@
     width: 46px;
     height: 46px;
   }
-  .lab__pick-lock {
-    top: 12px;
-    width: 30px;
-    height: 30px;
-  }
+  
   .lab__say {
     font-size: 14.5px;
   }

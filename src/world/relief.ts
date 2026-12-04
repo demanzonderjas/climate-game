@@ -98,13 +98,6 @@ export function glacierLift(gl: Glacier, x: number, y: number): number {
   return high * smoothstep((s - y) / wallAt(gl, x));
 }
 
-/** Where the foot of the glacier's front wall lies at `x` (on the map), or null where there is no glacier. */
-export function glacierFoot(gl: Glacier, x: number): number | null {
-  const c = columnsOf(gl);
-  const i = Math.round((x - c.x0) / c.step);
-  return i < 0 || i >= c.south.length || !Number.isFinite(c.south[i]) ? null : c.south[i];
-}
-
 export type Relief = {
   /** The glacier: an outline (smoothed), with crevasses as lines across it. */
   glacier?: Glacier;

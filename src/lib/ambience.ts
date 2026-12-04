@@ -387,5 +387,3 @@ export function setAmbience(next: Scene | null) {
   if (bus || !next) sync();
 }
 
-/** For the makers, in the browser console: what is playing now. */
-export const ambienceNow = () => ({ scene, mix, playing: wanted() && bus !== null });

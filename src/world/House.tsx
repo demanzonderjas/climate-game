@@ -1,4 +1,3 @@
-import './css/stars.css';
 import './css/hs.css';
 import './css/ws.css';
 import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';

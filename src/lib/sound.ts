@@ -846,8 +846,6 @@ export function renderSound(ac: BaseAudioContext, out: AudioNode, name: SoundNam
   }
 }
 
-export const soundNames = () => Object.keys(SOUNDS) as SoundName[];
-
 // ---------- feet ----------
 
 /** What the player walks on. */

@@ -123,7 +123,10 @@ for (const [isle, panels] of Object.entries(PANELS)) {
   for (const panel of panels) {
     const label = `${isle}/${panel ?? 'island'}`;
     if (only.length && !only.some((o) => label.startsWith(o))) continue;
-    const [a, b] = [await shot(5391, isle, panel), await shot(5392, isle, panel)];
+    let [a, b] = [await shot(5391, isle, panel), await shot(5392, isle, panel)];
+    // Some screens pick their game or words before the seed is reset: one more try before calling it a difference.
+    const keys = (s: Shot | string) => (typeof s === 'string' ? s : s.map((x) => x.key).join('\n'));
+    if (keys(a) !== keys(b)) [a, b] = [await shot(5391, isle, panel), await shot(5392, isle, panel)];
     if (a === 'none' && b === 'none') continue;
     if (typeof a === 'string' || typeof b === 'string') {
       console.log(`?    ${label}: ${typeof a === 'string' ? a : ''} ${typeof b === 'string' ? b : ''}`.slice(0, 200));

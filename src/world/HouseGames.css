@@ -106,13 +106,6 @@
   flex: none;
 }
 
-.hg__num--chip {
-  top: 50%;
-  left: 7px;
-  transform: translateY(-50%);
-  font-size: 0.75em;
-}
-
 .hg__chip--on {
   border-color: var(--blue);
   background: #e3f1ff;
@@ -370,14 +363,6 @@
 .hg__card .art {
   width: 5em;
   height: 5em;
-}
-
-.hg__card--to0 {
-  transform: translateX(-12px) rotate(-4deg) scale(0.94);
-}
-
-.hg__card--to1 {
-  transform: translateX(12px) rotate(4deg) scale(0.94);
 }
 
 /* Op volgorde */
