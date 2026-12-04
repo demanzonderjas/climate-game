@@ -11,13 +11,13 @@ import './sponge.css';
 
 /** The pour test in the school yard (SpongePour.tsx): predict where the puddle stays, then pour and look. */
 function Pour({ engine, debug, onClose }: ScreenProps) {
-  const spec = useMemo(() => engine.spongePourSpec(), [engine]);
+  const spec = useMemo(() => engine.sponge.pourSpec(), [engine]);
   return (
     <SpongePour
       spec={spec}
       debug={debug}
       onDone={(ok) => {
-        engine.spongePourDone(ok);
+        engine.sponge.pourDone(ok);
         onClose();
       }}
     />
@@ -26,13 +26,13 @@ function Pour({ engine, debug, onClose }: ScreenProps) {
 
 /** The garden planner (SpongePlan.tsx): keep a path to the door and the shed, plant the rest. */
 function Plan({ engine, debug, onClose }: ScreenProps) {
-  const spec = useMemo(() => engine.spongePlanSpec(), [engine]);
+  const spec = useMemo(() => engine.sponge.planSpec(), [engine]);
   return (
     <SpongePlan
       spec={spec}
       debug={debug}
       onDone={(ok) => {
-        engine.spongePlanDone(ok);
+        engine.sponge.planDone(ok);
         onClose();
       }}
     />
@@ -41,13 +41,13 @@ function Plan({ engine, debug, onClose }: ScreenProps) {
 
 /** The flower sudoku (SpongeFlowers.tsx): set out the plants for a place before the crate is full. */
 function Flowers({ engine, debug, onClose }: ScreenProps) {
-  const spec = useMemo(() => engine.spongeFlowersSpec(), [engine]);
+  const spec = useMemo(() => engine.sponge.flowersSpec(), [engine]);
   return (
     <SpongeFlowers
       spec={spec}
       debug={debug}
       onDone={(ok) => {
-        engine.spongeFlowersDone(ok);
+        engine.sponge.flowersDone(ok);
         onClose();
       }}
     />

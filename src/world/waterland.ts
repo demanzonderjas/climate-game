@@ -3,14 +3,16 @@ import { isles as NL } from '../i18n/nl-isles';
 import { play, type Ground } from '../lib/sound';
 import { dollTall, drawPerson, faceOf, playerKid } from './doll';
 import { drawPier, ellipse, INK, type Look } from './draw';
-import type { Circle, Hud, Inter, IsleAct, Offer, Place, Poke } from './engine';
+import type { Carry, Circle, Held, Hud, Inter, IsleAct, Offer, Place, Poke } from './engine';
 import type { P } from './geo';
 import { drawRidge, type Ridge } from './rise';
 import { IsleEngine } from './isle';
 import { count } from './isles/progress';
 import type { Basin, IsleDef, WaterDef, WaterTask, WaterText } from './isles/types';
 import type { Style } from './looks';
+import type { Target, WaterFeature } from './water/feature';
 import type { WaterThing } from './water/kit';
+import { SpongeFeature } from './water/sponge';
 import { toLine, watersOf, type Waters } from './waterGeo';
 import { fadeOf, type Wx } from './weather';
 
@@ -186,7 +188,7 @@ export const rnd = (i: number) => {
 export class WaterBase extends IsleEngine {
   protected wd: WaterDef;
   protected waters: Waters;
-  protected wt: WaterText;
+  wt: WaterText;
   protected riverPath = new Path2D();
   protected dikePath = new Path2D();
   /** The dike as raised ground: what stands on it stands higher (rise.ts). */
@@ -199,7 +201,7 @@ export class WaterBase extends IsleEngine {
   private reaches: Reach[] = [];
   protected sv: WaterSave;
   /** In the punt; the waterway it is on, how fast it goes along it, and which way it points (kept while it lies still). */
-  protected punting = false;
+  punting = false;
   /** While looking what the pointer is on: leave stepping out of it (see findHover). */
   private noMoor = false;
   private reach: Reach;
@@ -230,11 +232,15 @@ export class WaterBase extends IsleEngine {
   protected lv: Levels | null = null;
   /** How full each low place is (0-1), in the order of the island's basins. */
   protected fill: number[];
-  protected rings: Ring[] = [];
+  rings: Ring[] = [];
   /** The puddle the player wades through (its place in the basins), and which ones were explained already. */
   protected wading = -1;
   protected told = new Set<string>();
   protected nextStep = 0;
+  /** The jobs that are features of their own (water/feature.ts), in the order of the island's jobs. */
+  protected features: WaterFeature[] = [];
+  /** Job 3, the sponge town (water/sponge.ts). */
+  readonly sponge: SpongeFeature;
 
   constructor(
     canvas: HTMLCanvasElement, t: Strings, style: Style, onHud: (hud: Hud) => void, onPlace: (place: Place, animal?: string) => void,
@@ -296,6 +302,12 @@ export class WaterBase extends IsleEngine {
       this.p.x = this.st.x = def.geo.start.x;
       this.p.y = this.st.y = def.geo.start.y;
     }
+    this.sponge = this.feature(new SpongeFeature(this));
+  }
+
+  private feature<F extends WaterFeature>(f: F): F {
+    this.features.push(f);
+    return f;
   }
 
   // ---------- for the layers (./water) ----------
@@ -304,20 +316,20 @@ export class WaterBase extends IsleEngine {
    * A layer's own part of the save, by its task name: what is saved there before, over `fresh`. Call it once,
    * in the constructor, and keep the object: changing it and calling `save()` is all it takes.
    */
-  protected part<T extends object>(key: string, fresh: T): T {
+  part<T extends object>(key: string, fresh: T): T {
     const part = { ...fresh, ...(this.sv.parts[key] as Partial<T> | undefined) };
     this.sv.parts[key] = part;
     return part;
   }
 
   /** Forgets a layer's part of the save (the testing screen jumps back): the same object, as `fresh` again. */
-  protected resetPart<T extends object>(part: T, fresh: T): T {
+  resetPart<T extends object>(part: T, fresh: T): T {
     for (const k of Object.keys(part)) delete (part as Record<string, unknown>)[k];
     return Object.assign(part, structuredClone(fresh));
   }
 
   /** Opens a learning screen of a layer (its id in the layer's SCREENS, like 'sponge.pour'). */
-  protected openScreen(id: string) {
+  openScreen(id: string) {
     this.screen = id;
     play('tap');
     this.onPlace('water');
@@ -329,12 +341,12 @@ export class WaterBase extends IsleEngine {
   }
 
   /** Where the water stands now: river, ditches and sea from 0 to 1, how hard it rains, how dry the ground is. */
-  protected levels(): Levels {
+  levels(): Levels {
     return this.lv ?? CALM;
   }
 
   /** How healthy the island is, from 0 to 1: how well it copes. */
-  protected coping(): number {
+  coping(): number {
     return Math.min(1, this.shown / 100);
   }
 
@@ -353,12 +365,12 @@ export class WaterBase extends IsleEngine {
     return (this.dialog?.who === id) || this.want?.split('|')[9] === id;
   }
 
-  protected offerIsle(offer: Offer, x: number, y: number, range: number, op: string, label: string, art: string, tall: number, extra: Partial<IsleAct> = {}) {
+  offerIsle(offer: Offer, x: number, y: number, range: number, op: string, label: string, art: string, tall: number, extra: Partial<IsleAct> = {}) {
     offer('isle', x, y, range, { isle: { op, job: this.active(), label, art, tall, wide: this.artWide(art, tall), ...extra } });
   }
 
   /** Draws a thing of a job standing on the ground, wobbling when it was just used (`poked.set(key, ...)`), with a tick once it is done. */
-  protected drawThing(add: (x: number, y: number, draw: () => void) => void, key: string, art: string, at: P, h: number, done = false, base?: number) {
+  drawThing(add: (x: number, y: number, draw: () => void) => void, key: string, art: string, at: P, h: number, done = false, base?: number) {
     const [x, y] = at;
     add(x, y, () => {
       const w = this.wob(key);
@@ -368,30 +380,30 @@ export class WaterBase extends IsleEngine {
   }
 
   /** Things that stand in the way: a circle for each `solid` or `touch` thing of a layer's map. */
-  protected solidsOf(things: WaterThing[]): Circle[] {
+  solidsOf(things: WaterThing[]): Circle[] {
     return things.filter((t) => t.r > 0).map((t) => ({ x: t.at[0], y: t.at[1] - (t.kind === 'solid' ? Math.min(22, t.r / 2) : 4), r: t.r }));
   }
 
   // ---------- jobs ----------
 
-  protected jobOf(task: WaterTask): number {
+  jobOf(task: WaterTask): number {
     return this.def.jobs.findIndex((job) => job.kind === 'water' && job.task === task);
   }
 
-  protected task(): WaterTask | null {
+  task(): WaterTask | null {
     const job = this.def.jobs[this.active()];
     return job?.kind === 'water' ? job.task : null;
   }
 
   /** The job for this task is the one at hand, or done already. */
-  protected reachedTask(task: WaterTask): boolean {
+  reachedTask(task: WaterTask): boolean {
     const a = this.active();
     const k = this.jobOf(task);
     return k >= 0 && (a < 0 || a >= k);
   }
 
   /** Counts one more for the job of this task, if it is the one at hand. */
-  protected score(task: WaterTask, x: number, y: number): boolean {
+  score(task: WaterTask, x: number, y: number): boolean {
     const j = this.active();
     const job = this.def.jobs[j];
     if (job?.kind !== 'water' || job.task !== task) return false;
@@ -420,7 +432,7 @@ export class WaterBase extends IsleEngine {
   }
 
   /** How far the job for this task is (0 not begun, 1 done): what the island copes with grows along with it. */
-  protected guard(task: WaterTask): number {
+  guard(task: WaterTask): number {
     const j = this.jobOf(task);
     if (j < 0) return 0;
     const [n, total] = count(this.def.jobs[j], this.st.jobs[j]);
@@ -805,7 +817,25 @@ export class WaterBase extends IsleEngine {
     list.push({ x: wd.rainGauge[0], y: wd.rainGauge[1] - 4, r: 10 });
     list.push({ x: wd.hut[0], y: wd.hut[1] - 22, r: 48 });
     list.push({ x: wd.diary[0], y: wd.diary[1] - 6, r: 22 });
+    for (const f of this.features) if (f.solids) list.push(...f.solids());
     return list;
+  }
+
+  protected override isTool(item: Carry): boolean {
+    return this.features.some((f) => f.isTool?.(item)) || super.isTool(item);
+  }
+
+  protected override heldSize(item: Held): number {
+    for (const f of this.features) {
+      const size = f.heldSize?.(item);
+      if (size !== undefined) return size;
+    }
+    return super.heldSize(item);
+  }
+
+  protected override drawItem(item: Held, x: number, y: number, size = 1) {
+    for (const f of this.features) if (f.drawItem?.(item, x, y, size)) return;
+    super.drawItem(item, x, y, size);
   }
 
   // ---------- what you can do ----------
@@ -867,9 +897,11 @@ export class WaterBase extends IsleEngine {
       const [dx, dy] = wd.diary;
       isle(dx, dy, 74, 'diary', L.diary, 'weerdagboek', DIARY_H);
     }
+    for (const f of this.features) f.offers?.(offer);
   }
 
   protected override isleAct(a: Inter) {
+    for (const f of this.features) if (f.act?.(a)) return;
     const act = a.isle!;
     const sv = this.sv;
     const wd = this.wd;
@@ -1064,6 +1096,10 @@ export class WaterBase extends IsleEngine {
     const step = (k: number, done: boolean, vars: Record<string, string | number> = {}) => ({ text: fmt(text[k] ?? '', vars), done });
     if (task === 'punt') return { ...base, steps: [step(0, sv.jacket), step(1, sv.landed), step(2, sv.pole)] };
     if (task === 'weather') return { ...base, steps: [step(0, sv.rain), step(1, sv.temp), step(2, sv.charts >= BOOK_PAGES, { n: sv.charts, of: BOOK_PAGES })] };
+    for (const f of this.features) {
+      const card = f.job?.(base);
+      if (card) return card;
+    }
     return base;
   }
 
@@ -1085,7 +1121,11 @@ export class WaterBase extends IsleEngine {
       if (!sv.temp) return { x: wd.hut[0], y: wd.hut[1], h: HUT_H };
       return { x: wd.diary[0], y: wd.diary[1], h: DIARY_H };
     }
-    // The later jobs are not built yet.
+    for (const f of this.features) {
+      const to: Target | null | undefined = f.target?.();
+      if (to !== undefined) return to;
+    }
+    // A later job that is not built yet.
     return null;
   }
 
@@ -1121,6 +1161,7 @@ export class WaterBase extends IsleEngine {
       this.p.x = this.g.start.x;
       this.p.y = this.g.start.y;
     }
+    for (const f of this.features) f.debugJob?.(to);
     this.save();
   }
 
@@ -1252,6 +1293,7 @@ export class WaterBase extends IsleEngine {
     this.waterOn(dt);
     this.puntOn(dt);
     this.driftOn();
+    for (const f of this.features) f.ambient?.(dt);
   }
 
   /** How freely the water runs off through the waterways (0.5-1): branches that drifted in hold it up. */
@@ -1297,6 +1339,7 @@ export class WaterBase extends IsleEngine {
   }
 
   protected override drawFlat(inView: (x: number, y: number, pad?: number) => boolean, pulse: number) {
+    for (const f of this.features) f.drawUnder?.(inView, pulse);
     const ctx = this.ctx;
     const t = this.time;
     const h = Math.min(1, this.shown / 100);
@@ -1493,6 +1536,7 @@ export class WaterBase extends IsleEngine {
     }
     ctx.restore();
     super.drawFlat(inView, pulse);
+    for (const f of this.features) f.drawFlat?.(inView, pulse);
   }
 
   /** A plank bridge over a ditch: the boards lie across the way you walk. */
@@ -1799,6 +1843,7 @@ export class WaterBase extends IsleEngine {
   ) {
     super.drawThings(add, seeThrough, pulse);
     this.drawJobs(add);
+    for (const f of this.features) f.drawThings?.(add, seeThrough, pulse);
     const ctx = this.ctx;
     const [gx, gy] = this.wd.gauge;
     add(gx, gy, () => {

@@ -1,0 +1,58 @@
+import type { Carry, Circle, Held, Inter, Offer } from '../engine';
+import type { WaterBase } from '../waterland';
+
+// One job of Waterland, as a part of its own: the base (waterland.ts) runs the island and the punt, and asks each
+// job's feature what it adds. A feature keeps its own state and its own part of the save, and reaches the
+// game only through its kit: the base's helpers it may use, listed below (TypeScript checks them).
+//
+// Every hook is optional. Where the base asks for one answer (the job card, the arrow, an action), the first
+// feature that gives one wins: a feature answers only for its own task and its own ops ('sponge.x'), and
+// says `undefined` (or `false`) otherwise.
+
+export type JobCard = ReturnType<WaterBase['job']>;
+export type Target = { x: number; y: number; h: number; wide?: boolean };
+export type InView = (x: number, y: number, pad?: number) => boolean;
+export type Add = (x: number, y: number, draw: () => void) => void;
+export type SeeThrough = (x: number, y: number, size: number) => number;
+
+export interface WaterFeature {
+  /** What can be done in the world now (an `isle` offer with this feature's ops). */
+  offers?(offer: Offer): void;
+  /** Does an `isle` action of this feature's own; true when it was one. */
+  act?(a: Inter): boolean;
+  /** The job card while this feature's task is the one at hand; `base` is what the base would show. */
+  job?(base: JobCard): JobCard | undefined;
+  /** Where the arrow points while this feature's task is at hand (null: nowhere); undefined when not its task. */
+  target?(): Target | null | undefined;
+  /** What stands in the way on land. */
+  solids?(): Circle[];
+  /** Every frame. */
+  ambient?(dt: number): void;
+  /** On the ground, under the base's water (a puddle lies over it). */
+  drawUnder?(inView: InView, pulse: number): void;
+  /** On the ground, over the base's water. */
+  drawFlat?(inView: InView, pulse: number): void;
+  /** Standing things, sorted by depth with everything else. */
+  drawThings?(add: Add, seeThrough: SeeThrough, pulse: number): void;
+  /** The testing screen jumps to job `to`: this feature's state as if every job before it was done. */
+  debugJob?(to: number): void;
+  /** A carried thing of this feature's that is a tool (no goal of its own when put down). */
+  isTool?(item: Carry): boolean;
+  /** How big a carried thing of this feature's is drawn in the hands; undefined: not one of its own. */
+  heldSize?(item: Held): number | undefined;
+  /** Draws a carried thing of this feature's its own way; true when it did. */
+  drawItem?(item: Held, x: number, y: number, size: number): boolean;
+}
+
+/**
+ * What a feature may use of the game. Add a name here when a feature needs more; it has to be public on the
+ * engine (engine.ts, isle.ts, waterland.ts), so it is part of what those promise.
+ */
+export type WaterKit = Pick<
+  WaterBase,
+  | 'burst' | 'coping' | 'ctx' | 'def' | 'dialog' | 'drawThing' | 'droppedHere' | 'face' | 'guard' | 'handsFull' | 'hint'
+  | 'isleIndex' | 'jobOf' | 'jt' | 'active' | 'layDown' | 'levels' | 'load' | 'look' | 'nearest' | 'note' | 'offerIsle'
+  | 'openScreen' | 'p' | 'part' | 'pickUp' | 'poked' | 'pop' | 'punting' | 'reachedTask' | 'resetPart' | 'rings' | 's'
+  | 'save' | 'score' | 'setWeather' | 'solidsOf' | 'sprite' | 'task' | 'time' | 'toast' | 'wob' | 'wt' | 'wx' | 'act'
+  | 'flights' | 'g' | 'hands' | 'hopAt'
+>;

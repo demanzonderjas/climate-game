@@ -6,7 +6,8 @@ import { ellipse, INK } from '../draw';
 import type { Carry, Circle, Held, Inter, IsleAct, Offer } from '../engine';
 import type { P } from '../geo';
 import { plantH } from '../sizes';
-import { clamp, ease, mix, rnd, WaterBase } from '../waterland';
+import { clamp, ease, mix, rnd } from '../waterland';
+import type { Add, InView, JobCard, SeeThrough, Target, WaterFeature, WaterKit } from './feature';
 import {
   SPONGE_ART, SPONGE_BEDS, SPONGE_GARDEN_R, SPONGE_GARDENS, SPONGE_HEAP, SPONGE_LOAD, SPONGE_PLACES, SPONGE_PLANTS, SPONGE_TEST, SPONGE_THINGS, SPONGE_TOOLS,
   SPONGE_WADI, SPONGE_WADI_PARTS, SPONGE_WADI_R, type SpongeBed, type SpongeTool,
@@ -18,9 +19,8 @@ import type { SpongeText } from './spongeText';
 
 // Job 3: the sponge town: the pour test, tiles out and plants in (the garden planner), the wadi. See docs/waterland-plan.md.
 //
-// A layer of Waterland's engine: it extends the layer before it and overrides the hooks it needs, always
-// calling `super`. Everything it adds is named after its task (members `sponge...`, ops 'sponge.x', save
-// part 'sponge'), so the layers never clash.
+// A feature of Waterland's engine (feature.ts): it keeps its own state and its part of the save ('sponge'),
+// its ops are 'sponge.x', and it reaches the game through its kit `k`. The engine has it as `sponge`.
 //
 // What the child does: first the pour test at the table in the school yard (a learning screen: predict, pour,
 // look). Then the real work, in four places: the square and the three gardens. Each place has beds: patches
@@ -99,32 +99,31 @@ const WADI_DRAIN = 0.014;
 const WET_FILL = 0.09;
 const WET_DRAIN = 0.05;
 
-export class SpongeEngine extends WaterBase {
-  protected spongeText: SpongeText;
-  private spongeSv: SpongeSave;
+export class SpongeFeature implements WaterFeature {
+  protected text: SpongeText;
+  private sv: SpongeSave;
   /** The garden the planner is open for. */
-  private spongeGarden = 0;
+  private garden = 0;
   /** The place the plant crate is being filled for, and the bed that was asked for (planted once it is full). */
-  private spongeRound = { place: 0, bed: -1 };
+  private round = { place: 0, bed: -1 };
   /** The place the child worked on last (the checklist is about that one), or -1. */
-  private spongeAt = -1;
+  private at = -1;
   /** How full the wadi is, and how much water stands on each garden's paving (0-1). */
-  private spongeWadi = 0;
-  private spongeWet = SPONGE_GARDENS.map(() => 0);
+  private wadiFill = 0;
+  private wet = SPONGE_GARDENS.map(() => 0);
   /** When each bed was planted and each part of the wadi dug: they pop up. */
-  private spongeGrew = new Map<string, number>();
+  private grew = new Map<string, number>();
   /** The spots of the tray row that were taken from. */
-  private spongeTrayGone: number[] = [];
+  private trayGone: number[] = [];
 
-  constructor(...args: ConstructorParameters<typeof WaterBase>) {
-    super(...args);
-    this.spongeText = this.wt.parts.sponge;
-    this.load(SPONGE_ART);
-    this.spongeSv = this.part('sponge', fresh());
+  constructor(private readonly k: WaterKit) {
+    this.text = this.k.wt.parts.sponge;
+    this.k.load(SPONGE_ART);
+    this.sv = this.k.part('sponge', fresh());
     // A save from another version of the map: start the job afresh rather than guess.
-    const sp = this.spongeSv;
+    const sp = this.sv;
     if (sp.beds.length !== SPONGE_BEDS || sp.green.length !== SPONGE_BEDS || sp.scored.length !== SPONGE_PLACES.length || sp.wadi.length !== SPONGE_WADI_PARTS.length || sp.plans.length !== SPONGE_GARDENS.length) {
-      this.resetPart(sp, fresh(this.guard('sponge') >= 1));
+      this.k.resetPart(sp, fresh(this.k.guard('sponge') >= 1));
     }
     // A save from before the flower sudoku: a place that has plants already had its round.
     if (sp.rounds?.length !== SPONGE_PLACES.length) sp.rounds = SPONGE_PLACES.map((_, k) => sp.scored[k] || BEDS.some((b, n) => b.place === k && sp.green[n]));
@@ -133,119 +132,119 @@ export class SpongeEngine extends WaterBase {
   // ---------- for the other layers ----------
 
   /** Garden `i` (0-2, the order of SPONGE_GARDENS) has its tiles out and its plants in. */
-  spongeGardenDone(i: number): boolean {
-    return BEDS.every((b, n) => b.place !== i + 1 || (this.spongeSv.beds[n] >= LOADED && this.spongeSv.green[n]));
+  gardenDone(i: number): boolean {
+    return BEDS.every((b, n) => b.place !== i + 1 || (this.sv.beds[n] >= LOADED && this.sv.green[n]));
   }
 
   /** The wadi is dug. */
-  spongeWadiDug(): boolean {
-    return this.spongeSv.wadi.every(Boolean);
+  wadiDug(): boolean {
+    return this.sv.wadi.every(Boolean);
   }
 
   // ---------- the tools ----------
 
-  private spongeHolds(): SpongeTool | null {
-    return toolOf(this.s.carry);
+  private holds(): SpongeTool | null {
+    return toolOf(this.k.s.carry);
   }
 
   /** How many stacks of tiles are in the wheelbarrow. */
-  private spongeLoad(): number {
-    return this.spongeSv.beds.filter((b) => b === LOADED).length;
+  private load(): number {
+    return this.sv.beds.filter((b) => b === LOADED).length;
   }
 
-  private spongeToolArt(tool: SpongeTool): string {
-    return tool === 'barrow' && this.spongeLoad() > 0 ? 'kruiwagen-vol' : SPONGE_TOOLS[tool].art;
+  private toolArt(tool: SpongeTool): string {
+    return tool === 'barrow' && this.load() > 0 ? 'kruiwagen-vol' : SPONGE_TOOLS[tool].art;
   }
 
   /** Where a tool is: in your hands, where you put it down, or at its own place. */
-  private spongeToolAt(tool: SpongeTool): { at: P; home: boolean; held: boolean } {
-    if (this.spongeHolds() === tool) return { at: [this.p.x, this.p.y], home: false, held: true };
-    const lies = this.droppedHere().find((d) => toolOf(d.carry) === tool);
+  private toolAt(tool: SpongeTool): { at: P; home: boolean; held: boolean } {
+    if (this.holds() === tool) return { at: [this.k.p.x, this.k.p.y], home: false, held: true };
+    const lies = this.k.droppedHere().find((d) => toolOf(d.carry) === tool);
     return lies ? { at: [lies.x, lies.y], home: false, held: false } : { at: SPONGE_TOOLS[tool].at, home: true, held: false };
   }
 
   /** How many trays of plants are out: in your hands or put down somewhere. */
-  private spongeTraysOut(): number {
-    return (this.spongeHolds() === 'plants' ? 1 : 0) + this.droppedHere().filter((d) => toolOf(d.carry) === 'plants').length;
+  private traysOut(): number {
+    return (this.holds() === 'plants' ? 1 : 0) + this.k.droppedHere().filter((d) => toolOf(d.carry) === 'plants').length;
   }
 
   /** How many trays wait at their place: one for each bed still to plant at the place you work on, less the ones that are out. */
-  private spongeTraysHome(): number {
-    const place = this.spongePlace();
+  private traysHome(): number {
+    const place = this.place();
     if (place < 0) return 0;
-    const bare = BEDS.filter((b, n) => b.place === place && !this.spongeSv.green[n]).length;
-    return Math.min(TRAY_SLOTS.length, Math.max(0, bare - this.spongeTraysOut()));
+    const bare = BEDS.filter((b, n) => b.place === place && !this.sv.green[n]).length;
+    return Math.min(TRAY_SLOTS.length, Math.max(0, bare - this.traysOut()));
   }
 
   /** Where the waiting trays stand: a tray you take leaves its own spot empty, the others stay where they are. */
-  private spongeTraySpots(): { at: P; slot: number }[] {
-    const home = this.spongeTraysHome();
-    let free = TRAY_SLOTS.map((_, k) => k).filter((k) => !this.spongeTrayGone.includes(k));
+  private traySpots(): { at: P; slot: number }[] {
+    const home = this.traysHome();
+    let free = TRAY_SLOTS.map((_, k) => k).filter((k) => !this.trayGone.includes(k));
     // More trays than spots left: a new place's row (or a reload), all spots are free again.
     if (free.length < home) {
-      this.spongeTrayGone = [];
+      this.trayGone = [];
       free = TRAY_SLOTS.map((_, k) => k);
     }
     return free.slice(0, home).map((slot) => ({ at: TRAY_SLOTS[slot], slot }));
   }
 
   /** Takes a tool: with one of the job's tools in your hands, that one is put down beside you first. */
-  private spongeTake(tool: SpongeTool, from: P, lies?: object) {
-    const s = this.s;
+  private take(tool: SpongeTool, from: P, lies?: object) {
+    const s = this.k.s;
     const held = s.carry;
-    if (held && !toolOf(held)) return this.hint(this.handsFull());
+    if (held && !toolOf(held)) return this.k.hint(this.k.handsFull());
     if (lies && s.dropped) s.dropped = s.dropped.filter((d) => d !== lies);
     if (held) {
       s.carry = null;
-      const side = from[0] < this.p.x ? 26 : -26;
-      this.layDown(held, this.p.x + side, this.p.y + 6);
+      const side = from[0] < this.k.p.x ? 26 : -26;
+      this.k.layDown(held, this.k.p.x + side, this.k.p.y + 6);
     }
-    this.face(from[0], from[1]);
-    this.pickUp({ kind: 'thing', art: this.spongeToolArt(tool), tag: tagOf(tool) }, from[0], from[1] - 14);
-    this.save();
+    this.k.face(from[0], from[1]);
+    this.k.pickUp({ kind: 'thing', art: this.toolArt(tool), tag: tagOf(tool) }, from[0], from[1] - 14);
+    this.k.save();
   }
 
   /** The wheelbarrow shows what is in it. */
-  private spongeBarrowArt() {
-    const c = this.s.carry;
-    if (toolOf(c) === 'barrow' && c?.kind === 'thing') this.s.carry = { ...c, art: this.spongeToolArt('barrow') };
+  private barrowArt() {
+    const c = this.k.s.carry;
+    if (toolOf(c) === 'barrow' && c?.kind === 'thing') this.k.s.carry = { ...c, art: this.toolArt('barrow') };
   }
 
   /** The job's tools, put down, are no goal of their own: the job's arrow says which one you need next. */
-  protected override isTool(item: Carry): boolean {
-    return toolOf(item) !== null || super.isTool(item);
+  isTool(item: Carry): boolean {
+    return toolOf(item) !== null;
   }
 
-  protected override heldSize(item: Held): number {
+  heldSize(item: Held): number | undefined {
     const tool = toolOf(item);
-    return tool === 'barrow' ? 56 : tool === 'plants' ? 38 : super.heldSize(item);
+    return tool === 'barrow' ? 56 : tool === 'plants' ? 38 : undefined;
   }
 
   /** The wheelbarrow is not carried but wheeled: in your hands it stands on the ground in front of you. */
-  protected override drawItem(item: Held, x: number, y: number, size = 1) {
-    if (toolOf(item) !== 'barrow' || x !== 0 || y !== 0 || this.s.carry !== item) return super.drawItem(item, x, y, size);
-    const v = barrowView(this.p.facing, this.p.moving, this.time);
-    this.sprite(v.art((item as { art: string }).art), v.x, v.y, v.h, { shadow: false });
+  drawItem(item: Held, x: number, y: number): boolean {
+    if (toolOf(item) !== 'barrow' || x !== 0 || y !== 0 || this.k.s.carry !== item) return false;
+    const v = barrowView(this.k.p.facing, this.k.p.moving, this.k.time);
+    this.k.sprite(v.art((item as { art: string }).art), v.x, v.y, v.h, { shadow: false });
+    return true;
   }
 
   // ---------- what you can do ----------
 
   /** What a bed needs next, if anything. */
-  private spongeBedOp(n: number): BedOp | null {
-    const sp = this.spongeSv;
+  private bedOp(n: number): BedOp | null {
+    const sp = this.sv;
     const place = BEDS[n].place;
     if (place > 0 && !sp.plans[place - 1]) return null;
     return sp.beds[n] === PAVED ? 'lift' : sp.beds[n] === LOOSE ? 'load' : !sp.green[n] ? 'plant' : null;
   }
 
-  protected override offers(offer: Offer) {
-    super.offers(offer);
-    const sp = this.spongeSv;
-    if (!sp || !this.reachedTask('sponge')) return;
-    const L = this.spongeText.labels;
-    const busy = this.task() === 'sponge';
-    const hold = this.spongeHolds();
-    const isle = (at: P, range: number, op: string, label: string, art: string, tall: number, extra: Partial<IsleAct> = {}) => this.offerIsle(offer, at[0], at[1], range, `sponge.${op}`, label, art, tall, extra);
+  offers(offer: Offer) {
+    const sp = this.sv;
+    if (!this.k.reachedTask('sponge')) return;
+    const L = this.text.labels;
+    const busy = this.k.task() === 'sponge';
+    const hold = this.holds();
+    const isle = (at: P, range: number, op: string, label: string, art: string, tall: number, extra: Partial<IsleAct> = {}) => this.k.offerIsle(offer, at[0], at[1], range, `sponge.${op}`, label, art, tall, extra);
 
     // The pour test: open at all times once the job is there.
     isle(SPONGE_TEST, 74, 'test', L.test, 'gietproef', TEST_H, { pic: { art: 'gietproef', h: TEST_H } });
@@ -253,309 +252,313 @@ export class SpongeEngine extends WaterBase {
     SPONGE_GARDENS.forEach((at, g) => {
       const zone = { x: at[0], y: at[1], rx: SPONGE_GARDEN_R.rx, ry: SPONGE_GARDEN_R.ry };
       if (!sp.plans[g]) isle(at, 78, 'plan', L.plan, 'tuinhek', 24, { i: g, zone });
-      else if (this.spongeGardenDone(g)) isle([at[0], at[1] + SPONGE_GARDEN_R.ry - 6], 44, 'plan', L.planAgain, 'tuinhek', 24, { i: g });
+      else if (this.gardenDone(g)) isle([at[0], at[1] + SPONGE_GARDEN_R.ry - 6], 44, 'plan', L.planAgain, 'tuinhek', 24, { i: g });
     });
     if (!busy) return;
 
     // The tools: at their own place, or (with another tool in your hands) where you put them down.
     for (const tool of TOOLS) {
       if (tool === 'plants') continue;
-      const where = this.spongeToolAt(tool);
+      const where = this.toolAt(tool);
       if (where.held || (!where.home && !hold)) continue;
-      isle(where.at, 60, 'take', hold ? L.swap : L.take, this.spongeToolArt(tool), SPONGE_TOOLS[tool].tall, { id: tool, ...(where.home && { pic: { art: this.spongeToolArt(tool), h: SPONGE_TOOLS[tool].tall } }) });
+      isle(where.at, 60, 'take', hold ? L.swap : L.take, this.toolArt(tool), SPONGE_TOOLS[tool].tall, { id: tool, ...(where.home && { pic: { art: this.toolArt(tool), h: SPONGE_TOOLS[tool].tall } }) });
     }
     // The trays of plants: the ones waiting at their place, and (with another tool in your hands) the ones you put down. One at a time.
     if (hold !== 'plants') {
       // Each waiting tray on its own: you tap the tray you see.
-      for (const { at, slot } of this.spongeTraySpots()) isle(at, 60, 'take', hold ? L.swap : L.take, 'plantenkrat', TRAY_H, { id: `plants#${slot}`, pic: { art: 'plantenkrat', h: TRAY_H } });
-      if (hold) this.droppedHere().forEach((d, k) => {
+      for (const { at, slot } of this.traySpots()) isle(at, 60, 'take', hold ? L.swap : L.take, 'plantenkrat', TRAY_H, { id: `plants#${slot}`, pic: { art: 'plantenkrat', h: TRAY_H } });
+      if (hold) this.k.droppedHere().forEach((d, k) => {
         if (toolOf(d.carry) === 'plants') isle([d.x, d.y], 60, 'take', L.swap, 'plantenkrat', SPONGE_TOOLS.plants.tall, { id: `plants@${k}` });
       });
     }
     // The beds: lift, load, plant. With the right tool in your hands a bed reaches further than with another one.
     BEDS.forEach(({ bed }, n) => {
-      const op = this.spongeBedOp(n);
+      const op = this.bedOp(n);
       if (!op) return;
       const range = hold === OP_TOOL[op] ? 66 : hold ? 30 : 52;
       isle(bed.at, range, op, L[op], OP_ART[op], op === 'load' ? STACK_H : 20, { i: n, zone: { x: bed.at[0], y: bed.at[1], rx: bed.rx, ry: bed.ry } });
     });
     // The tile heap: tip the wheelbarrow.
-    if (hold === 'barrow' && this.spongeLoad() > 0) isle(SPONGE_HEAP, 96, 'tip', L.tip, this.spongeSkipArt(), HEAP_H, { done: 0, of: 1 });
+    if (hold === 'barrow' && this.load() > 0) isle(SPONGE_HEAP, 96, 'tip', L.tip, this.skipArt(), HEAP_H, { done: 0, of: 1 });
     // The wadi: the part nearest to you that is not dug yet.
     const parts = SPONGE_WADI_PARTS.map(([x, y], i) => ({ x, y, i })).filter((part) => !sp.wadi[part.i]);
-    const part = this.nearest(parts);
+    const part = this.k.nearest(parts);
     if (part) {
       const zone = { x: SPONGE_WADI[0], y: SPONGE_WADI[1], rx: SPONGE_WADI_R.rx, ry: SPONGE_WADI_R.ry };
       isle([part.x, part.y], hold === 'spade' ? 76 : 30, 'dig', L.dig, 'shovel', 20, { i: part.i, done: SPONGE_WADI_PARTS.length - parts.length, of: SPONGE_WADI_PARTS.length, zone });
     }
   }
 
-  protected override isleAct(a: Inter) {
+  act(a: Inter): boolean {
+    if (!a.isle!.op.startsWith('sponge.')) return false;
+    this.doAct(a);
+    return true;
+  }
+
+  private doAct(a: Inter) {
     const act = a.isle!;
-    if (!act.op.startsWith('sponge.')) return super.isleAct(a);
-    const sp = this.spongeSv;
-    const H = this.spongeText.hints;
-    const hold = this.spongeHolds();
+    const sp = this.sv;
+    const H = this.text.hints;
+    const hold = this.holds();
     const n = act.i ?? -1;
     switch (act.op) {
       case 'sponge.test':
-        this.face(SPONGE_TEST[0], SPONGE_TEST[1]);
-        return this.openScreen('sponge.pour');
+        this.k.face(SPONGE_TEST[0], SPONGE_TEST[1]);
+        return this.k.openScreen('sponge.pour');
       case 'sponge.plan': {
         const at = SPONGE_GARDENS[n];
         if (!at) return;
-        this.face(at[0], at[1]);
-        if (!sp.test) return this.hint(H.testFirst);
-        this.spongeGarden = n;
-        this.spongeAt = n + 1;
-        return this.openScreen('sponge.plan');
+        this.k.face(at[0], at[1]);
+        if (!sp.test) return this.k.hint(H.testFirst);
+        this.garden = n;
+        this.at = n + 1;
+        return this.k.openScreen('sponge.plan');
       }
       case 'sponge.take': {
-        if (!sp.test) return this.hint(H.testFirst);
+        if (!sp.test) return this.k.hint(H.testFirst);
         // A tray of plants: one of the row at its place, or one you put down.
         if (act.id?.startsWith('plants')) {
           if (hold === 'plants') return;
           const k = act.id.split('@')[1];
           if (k === undefined) {
-            const spot = this.spongeTraySpots().find((t) => `plants#${t.slot}` === act.id);
+            const spot = this.traySpots().find((t) => `plants#${t.slot}` === act.id);
             if (!spot) return;
-            this.spongeTrayGone.push(spot.slot);
-            return this.spongeTake('plants', spot.at);
+            this.trayGone.push(spot.slot);
+            return this.take('plants', spot.at);
           }
-          const lies = this.droppedHere()[Number(k)];
+          const lies = this.k.droppedHere()[Number(k)];
           if (!lies || toolOf(lies.carry) !== 'plants') return;
-          return this.spongeTake('plants', [lies.x, lies.y], lies);
+          return this.take('plants', [lies.x, lies.y], lies);
         }
         const tool = act.id as SpongeTool;
-        const where = this.spongeToolAt(tool);
+        const where = this.toolAt(tool);
         if (where.held) return;
-        const lies = where.home ? undefined : this.droppedHere().find((d) => toolOf(d.carry) === tool);
-        this.poked.set(`sponge-tool-${tool}`, { t0: this.time, how: 'hop' });
-        return this.spongeTake(tool, where.at, lies);
+        const lies = where.home ? undefined : this.k.droppedHere().find((d) => toolOf(d.carry) === tool);
+        this.k.poked.set(`sponge-tool-${tool}`, { t0: this.k.time, how: 'hop' });
+        return this.take(tool, where.at, lies);
       }
       case 'sponge.lift':
       case 'sponge.load':
       case 'sponge.plant': {
         const op = act.op.slice('sponge.'.length) as BedOp;
         const b = BEDS[n];
-        if (!b || this.spongeBedOp(n) !== op) return;
+        if (!b || this.bedOp(n) !== op) return;
         const [x, y] = b.bed.at;
-        this.face(x, y);
-        if (!sp.test) return this.hint(H.testFirst);
-        if (hold !== OP_TOOL[op]) return this.hint(H[OP_NEED[op]]);
-        this.spongeAt = b.place;
-        if (op === 'lift') return this.spongeLift(n);
-        if (op === 'load') return this.spongeLoadUp(n);
+        this.k.face(x, y);
+        if (!sp.test) return this.k.hint(H.testFirst);
+        if (hold !== OP_TOOL[op]) return this.k.hint(H[OP_NEED[op]]);
+        this.at = b.place;
+        if (op === 'lift') return this.lift(n);
+        if (op === 'load') return this.loadUp(n);
         // A new round of plants: first the crate is filled, with the flower sudoku.
         if (!sp.rounds[b.place]) {
-          this.spongeRound = { place: b.place, bed: n };
-          return this.openScreen('sponge.flowers');
+          this.round = { place: b.place, bed: n };
+          return this.k.openScreen('sponge.flowers');
         }
-        return this.spongePlant(n);
+        return this.plant(n);
       }
       case 'sponge.tip':
-        return this.spongeTip();
+        return this.tip();
       case 'sponge.dig': {
         const part = SPONGE_WADI_PARTS[n];
         if (!part || sp.wadi[n]) return;
-        this.face(part[0], part[1]);
-        if (!sp.test) return this.hint(H.testFirst);
-        if (hold !== 'spade') return this.hint(H.needSpade);
-        return this.spongeDig(n);
+        this.k.face(part[0], part[1]);
+        if (!sp.test) return this.k.hint(H.testFirst);
+        if (hold !== 'spade') return this.k.hint(H.needSpade);
+        return this.dig(n);
       }
     }
   }
 
   /** The crowbar under the tiles, and they come loose. */
-  private spongeLift(n: number) {
-    const sp = this.spongeSv;
+  private lift(n: number) {
+    const sp = this.sv;
     const [x, y] = BEDS[n].bed.at;
-    this.act('dig', 0.62, { kind: 'tool', art: 'koevoet' }, () => {
+    this.k.act('dig', 0.62, { kind: 'tool', art: 'koevoet' }, () => {
       if (sp.beds[n] !== PAVED) return;
       sp.beds[n] = LOOSE;
-      this.spongeGrew.set(`stack${n}`, this.time);
+      this.grew.set(`stack${n}`, this.k.time);
       play('clunk');
       play('thud', { at: 0.12, vol: 0.7 });
-      this.burst(x, y - 6, 8, '#cfcabd');
-      if (sp.beds.filter((b) => b !== PAVED).length === 1) this.note(this.spongeText.hints.lifted);
-      this.save();
+      this.k.burst(x, y - 6, 8, '#cfcabd');
+      if (sp.beds.filter((b) => b !== PAVED).length === 1) this.k.note(this.text.hints.lifted);
+      this.k.save();
     });
   }
 
   /** A loose stack goes into the wheelbarrow. */
-  private spongeLoadUp(n: number) {
-    const sp = this.spongeSv;
-    const H = this.spongeText.hints;
+  private loadUp(n: number) {
+    const sp = this.sv;
+    const H = this.text.hints;
     const [x, y] = BEDS[n].bed.at;
-    if (this.spongeLoad() >= SPONGE_LOAD) return this.hint(H.barrowFull);
+    if (this.load() >= SPONGE_LOAD) return this.k.hint(H.barrowFull);
     sp.beds[n] = LOADED;
-    this.hopAt = this.time;
+    this.k.hopAt = this.k.time;
     play('clank');
-    this.flights.push({ t0: this.time, dur: 0.36, from: { x, y: y - 10 }, to: () => ({ x: this.p.x + (this.p.flip ? -22 : 22), y: this.p.y - 18 }), item: { kind: 'thing', art: 'tegelstapel', tag: '' }, scale: 0.8, done: () => this.spongeBarrowArt() });
-    const load = this.spongeLoad();
+    this.k.flights.push({ t0: this.k.time, dur: 0.36, from: { x, y: y - 10 }, to: () => ({ x: this.k.p.x + (this.k.p.flip ? -22 : 22), y: this.k.p.y - 18 }), item: { kind: 'thing', art: 'tegelstapel', tag: '' }, scale: 0.8, done: () => this.barrowArt() });
+    const load = this.load();
     const loose = sp.beds.filter((b) => b === LOOSE).length;
-    if (load >= SPONGE_LOAD || !loose) this.note(load >= SPONGE_LOAD ? H.barrowFull : H.loaded);
-    this.save();
+    if (load >= SPONGE_LOAD || !loose) this.k.note(load >= SPONGE_LOAD ? H.barrowFull : H.loaded);
+    this.k.save();
   }
 
   /** The container for the tiles: empty, half full, or full once (nearly) all tiles are in it. */
-  private spongeSkipArt() {
-    const heaped = this.spongeSv.beds.filter((b) => b === HEAPED).length / SPONGE_BEDS;
+  private skipArt() {
+    const heaped = this.sv.beds.filter((b) => b === HEAPED).length / SPONGE_BEDS;
     return heaped <= 0 ? 'tegelcontainer' : heaped < 0.7 ? 'tegelcontainer-half' : 'tegelcontainer-vol';
   }
 
   /** The wheelbarrow is tipped into the container. */
-  private spongeTip() {
-    const sp = this.spongeSv;
+  private tip() {
+    const sp = this.sv;
     const [hx, hy] = SPONGE_HEAP;
-    if (this.spongeHolds() !== 'barrow') return;
-    this.face(hx, hy);
+    if (this.holds() !== 'barrow') return;
+    this.k.face(hx, hy);
     const places = new Set<number>();
     let k = 0;
     sp.beds.forEach((b, n) => {
       if (b !== LOADED) return;
       sp.beds[n] = HEAPED;
       places.add(BEDS[n].place);
-      this.flights.push({ t0: this.time + k * 0.12, dur: 0.4, from: this.hands(), to: () => ({ x: hx + (k % 2 ? 10 : -10), y: hy - HEAP_H * 0.6 }), item: { kind: 'thing', art: 'tegelstapel', tag: '' }, scale: 0.8 });
+      this.k.flights.push({ t0: this.k.time + k * 0.12, dur: 0.4, from: this.k.hands(), to: () => ({ x: hx + (k % 2 ? 10 : -10), y: hy - HEAP_H * 0.6 }), item: { kind: 'thing', art: 'tegelstapel', tag: '' }, scale: 0.8 });
       k += 1;
     });
     if (!k) return;
-    this.spongeBarrowArt();
-    this.hopAt = this.time;
-    this.poked.set('sponge-heap', { t0: this.time + 0.3, how: 'bounce' });
+    this.barrowArt();
+    this.k.hopAt = this.k.time;
+    this.k.poked.set('sponge-heap', { t0: this.k.time + 0.3, how: 'bounce' });
     play('clatter');
     play('thud', { at: 0.3 });
-    this.note(this.spongeText.hints.tipped);
-    for (const place of places) this.spongeCount(place);
-    this.save();
+    this.k.note(this.text.hints.tipped);
+    for (const place of places) this.count(place);
+    this.k.save();
   }
 
   /** Plants from the crate go into the open soil of a bed. */
-  private spongePlant(n: number) {
-    const sp = this.spongeSv;
+  private plant(n: number) {
+    const sp = this.sv;
     const { bed, place } = BEDS[n];
     const [x, y] = bed.at;
     sp.green[n] = true;
     // The tray is used up: it is gone, your hands are free for the next one.
-    if (this.spongeHolds() === 'plants') this.s.carry = null;
-    this.spongeGrew.set(`bed${n}`, this.time + 0.3);
-    this.hopAt = this.time;
-    this.spongePlantsOf(n).forEach((plant, k) => {
-      this.flights.push({ t0: this.time + k * 0.07, dur: 0.34, from: this.hands(), to: () => ({ x: plant.x, y: plant.y - 12 }), item: { kind: 'thing', art: plant.art, tag: '' }, scale: 0.7 });
+    if (this.holds() === 'plants') this.k.s.carry = null;
+    this.grew.set(`bed${n}`, this.k.time + 0.3);
+    this.k.hopAt = this.k.time;
+    this.plantsOf(n).forEach((plant, k) => {
+      this.k.flights.push({ t0: this.k.time + k * 0.07, dur: 0.34, from: this.k.hands(), to: () => ({ x: plant.x, y: plant.y - 12 }), item: { kind: 'thing', art: plant.art, tag: '' }, scale: 0.7 });
     });
     play('rustle');
     play('grow', { at: 0.3 });
-    this.burst(x, y - 8, 10, '#5cc46a');
-    if (!this.spongeCount(place) && sp.green.filter(Boolean).length === 1) this.note(this.spongeText.hints.planted);
-    this.save();
+    this.k.burst(x, y - 8, 10, '#5cc46a');
+    if (!this.count(place) && sp.green.filter(Boolean).length === 1) this.k.note(this.text.hints.planted);
+    this.k.save();
   }
 
   /** A spade deep, and one more part of the wadi is there. */
-  private spongeDig(n: number) {
-    const sp = this.spongeSv;
+  private dig(n: number) {
+    const sp = this.sv;
     const [x, y] = SPONGE_WADI_PARTS[n];
-    this.act('dig', 0.7, { kind: 'tool', art: 'shovel' }, () => {
+    this.k.act('dig', 0.7, { kind: 'tool', art: 'shovel' }, () => {
       if (sp.wadi[n]) return;
       sp.wadi[n] = true;
-      this.spongeGrew.set(`wadi${n}`, this.time);
-      this.burst(x, y - 4, 9, '#8a6238');
+      this.grew.set(`wadi${n}`, this.k.time);
+      this.k.burst(x, y - 4, 9, '#8a6238');
       play('thud', { vol: 0.6 });
-      const H = this.spongeText.hints;
-      if (this.spongeWadiDug()) {
-        this.note(H.wadiDug);
-        this.score('sponge', SPONGE_WADI[0], SPONGE_WADI[1] - 30);
-      } else if (sp.wadi.filter(Boolean).length === 1) this.note(H.dug);
-      this.save();
+      const H = this.text.hints;
+      if (this.wadiDug()) {
+        this.k.note(H.wadiDug);
+        this.k.score('sponge', SPONGE_WADI[0], SPONGE_WADI[1] - 30);
+      } else if (sp.wadi.filter(Boolean).length === 1) this.k.note(H.dug);
+      this.k.save();
     });
   }
 
   /** A place is done when every bed is planted and its tiles lie on the heap: then it counts. True when it just did. */
-  private spongeCount(place: number): boolean {
-    const sp = this.spongeSv;
+  private count(place: number): boolean {
+    const sp = this.sv;
     if (sp.scored[place] || !BEDS.every((b, n) => b.place !== place || (sp.beds[n] === HEAPED && sp.green[n]))) return false;
     sp.scored[place] = true;
     const [x, y] = SPONGE_PLACES[place].at;
-    this.note(this.spongeText.hints.placeDone);
-    this.score('sponge', x, y - 40);
+    this.k.note(this.text.hints.placeDone);
+    this.k.score('sponge', x, y - 40);
     return true;
   }
 
   // ---------- the learning screens ----------
 
-  spongePourSpec(): SpongePourSpec {
-    return { again: this.spongeSv.test };
+  pourSpec(): SpongePourSpec {
+    return { again: this.sv.test };
   }
 
   /** The pour test closed: `ok` when all of it was done. */
-  spongePourDone(ok: boolean) {
-    const sp = this.spongeSv;
+  pourDone(ok: boolean) {
+    const sp = this.sv;
     const [x, y] = SPONGE_TEST;
-    this.poked.set('sponge-test', { t0: this.time, how: 'bounce' });
+    this.k.poked.set('sponge-test', { t0: this.k.time, how: 'bounce' });
     if (!ok || sp.test) return;
     sp.test = true;
-    this.note(this.spongeText.hints.toSquare);
-    if (!this.score('sponge', x, y - TEST_H)) this.save();
+    this.k.note(this.text.hints.toSquare);
+    if (!this.k.score('sponge', x, y - TEST_H)) this.k.save();
   }
 
-  spongeFlowersSpec(): SpongeFlowersSpec {
+  flowersSpec(): SpongeFlowersSpec {
     // The puzzles get harder in the order you fill the crate, whichever place comes first.
     // And they fit the player's age.
-    const level = flowerLevel(grade(), this.spongeSv.rounds.filter(Boolean).length);
-    return { place: this.spongeRound.place, level };
+    const level = flowerLevel(grade(), this.sv.rounds.filter(Boolean).length);
+    return { place: this.round.place, level };
   }
 
   /** The flower sudoku closed: `ok` when it was solved. The crate is full, and the bed you asked for is planted. */
-  spongeFlowersDone(ok: boolean) {
-    const sp = this.spongeSv;
-    const { place, bed } = this.spongeRound;
+  flowersDone(ok: boolean) {
+    const sp = this.sv;
+    const { place, bed } = this.round;
     if (!ok || sp.rounds[place]) return;
     sp.rounds[place] = true;
     play('good');
-    if (bed >= 0 && this.spongeBedOp(bed) === 'plant' && this.spongeHolds() === 'plants') return this.spongePlant(bed);
-    this.note(this.spongeText.hints.crateFull);
-    this.save();
+    if (bed >= 0 && this.bedOp(bed) === 'plant' && this.holds() === 'plants') return this.plant(bed);
+    this.k.note(this.text.hints.crateFull);
+    this.k.save();
   }
 
-  spongePlanSpec(): SpongePlanSpec {
-    const sp = this.spongeSv;
-    const g = this.spongeGarden;
+  planSpec(): SpongePlanSpec {
+    const sp = this.sv;
+    const g = this.garden;
     const made = sp.plans[g];
     // The gardens get harder in the order you plan them, whichever house you start at.
     const level = made ? made - 1 : Math.min(PLAN_LEVELS.length - 1, sp.plans.filter(Boolean).length);
     // The picture of the player is asked for when it is shown: just after the game starts it may still be loading.
-    return { garden: g, level, again: made > 0, kid: () => playerKid(this.look) };
+    return { garden: g, level, again: made > 0, kid: () => playerKid(this.k.look) };
   }
 
   /** The garden planner closed: `ok` when the plan was made and tried in the rain. */
-  spongePlanDone(ok: boolean) {
-    const sp = this.spongeSv;
-    const g = this.spongeGarden;
+  planDone(ok: boolean) {
+    const sp = this.sv;
+    const g = this.garden;
     if (!ok || sp.plans[g]) return;
-    sp.plans[g] = this.spongePlanSpec().level + 1;
+    sp.plans[g] = this.planSpec().level + 1;
     const [x, y] = SPONGE_GARDENS[g];
     play('good');
-    this.burst(x, y - 10, 10, '#ffffff');
-    this.note(this.spongeText.hints.planned);
-    this.save();
+    this.k.burst(x, y - 10, 10, '#ffffff');
+    this.k.note(this.text.hints.planned);
+    this.k.save();
   }
 
   // ---------- the job card and the arrow ----------
 
   /** The place the checklist and the arrow are about: the one you are busy with, else the first that is not done. -1: all are. */
-  private spongePlace(): number {
-    const sp = this.spongeSv;
-    if (this.spongeAt >= 0 && !sp.scored[this.spongeAt]) return this.spongeAt;
+  private place(): number {
+    const sp = this.sv;
+    if (this.at >= 0 && !sp.scored[this.at]) return this.at;
     return sp.scored.findIndex((done) => !done);
   }
 
-  protected override job(): ReturnType<WaterBase['job']> {
-    const base = super.job();
-    const sp = this.spongeSv;
-    if (!sp || this.task() !== 'sponge' || this.s.carry?.kind === 'seed') return base;
-    const text = this.jt(this.def.jobs[this.active()]).steps;
+  job(base: JobCard): JobCard | undefined {
+    const sp = this.sv;
+    if (this.k.task() !== 'sponge' || this.k.s.carry?.kind === 'seed') return undefined;
+    const text = this.k.jt(this.k.def.jobs[this.k.active()]).steps;
     const step = (k: number, done: boolean, vars: Record<string, string | number> = {}) => ({ text: fmt(text[k] ?? '', vars), done });
     if (!sp.test) return { ...base, steps: [step(0, false)] };
-    const place = this.spongePlace();
+    const place = this.place();
     if (place < 0) {
       const dug = sp.wadi.filter(Boolean).length;
       return { ...base, steps: [step(5, dug >= sp.wadi.length, { n: dug, of: sp.wadi.length })] };
@@ -569,36 +572,36 @@ export class SpongeEngine extends WaterBase {
     return { ...base, steps: place > 0 ? [step(1, sp.plans[place - 1] > 0), ...steps] : steps };
   }
 
-  protected override target(): { x: number; y: number; h: number; wide?: boolean } | null {
-    const sp = this.spongeSv;
-    if (!sp || this.task() !== 'sponge' || this.s.carry?.kind === 'seed') return super.target();
+  target(): Target | null | undefined {
+    const sp = this.sv;
+    if (this.k.task() !== 'sponge' || this.k.s.carry?.kind === 'seed') return undefined;
     if (!sp.test) return { x: SPONGE_TEST[0], y: SPONGE_TEST[1], h: TEST_H };
-    const hold = this.spongeHolds();
+    const hold = this.holds();
     // To a tool: where it stands or lies. (In your hands: nothing to point at.)
     const toTray = () => {
-      const lies = this.nearest(this.droppedHere().filter((d) => toolOf(d.carry) === 'plants'));
+      const lies = this.k.nearest(this.k.droppedHere().filter((d) => toolOf(d.carry) === 'plants'));
       if (lies) return { x: lies.x, y: lies.y, h: SPONGE_TOOLS.plants.tall + 8 };
-      const home = this.nearest(this.spongeTraySpots().map(({ at }) => ({ x: at[0], y: at[1] })));
+      const home = this.k.nearest(this.traySpots().map(({ at }) => ({ x: at[0], y: at[1] })));
       return home && { x: home.x, y: home.y, h: TRAY_H + 12 };
     };
     const toTool = (tool: SpongeTool) => {
-      const where = this.spongeToolAt(tool);
+      const where = this.toolAt(tool);
       return where.held ? null : { x: where.at[0], y: where.at[1], h: SPONGE_TOOLS[tool].tall + 8 };
     };
-    const place = this.spongePlace();
+    const place = this.place();
     if (place < 0) {
       if (hold !== 'spade') return toTool('spade');
-      const part = this.nearest(SPONGE_WADI_PARTS.map(([x, y], i) => ({ x, y, i })).filter((k) => !sp.wadi[k.i]));
+      const part = this.k.nearest(SPONGE_WADI_PARTS.map(([x, y], i) => ({ x, y, i })).filter((k) => !sp.wadi[k.i]));
       return part && { x: part.x, y: part.y, h: 30 };
     }
     if (place > 0 && !sp.plans[place - 1]) return { x: SPONGE_GARDENS[place - 1][0], y: SPONGE_GARDENS[place - 1][1], h: 34 };
     const beds = BEDS.map((b, n) => ({ x: b.bed.at[0], y: b.bed.at[1], n, place: b.place })).filter((b) => b.place === place);
     const toBed = (list: typeof beds) => {
-      const bed = this.nearest(list);
+      const bed = this.k.nearest(list);
       return bed && { x: bed.x, y: bed.y, h: 30 };
     };
     const heap = { x: SPONGE_HEAP[0], y: SPONGE_HEAP[1], h: HEAP_H };
-    const load = this.spongeLoad();
+    const load = this.load();
     // A full wheelbarrow goes to the heap first, whatever else there is to do.
     if (hold === 'barrow' && load >= SPONGE_LOAD) return heap;
     const paved = beds.filter((b) => sp.beds[b.n] === PAVED);
@@ -617,64 +620,58 @@ export class SpongeEngine extends WaterBase {
 
   // ---------- the world ----------
 
-  protected override solids(): Circle[] {
-    const list = super.solids();
-    // Nothing stands in the canal (the base returns none while you are in the punt).
-    if (this.punting) return list;
-    return [...list, ...this.solidsOf(SPONGE_THINGS)];
+  /** (In the punt the base asks nobody: nothing stands in the canal.) */
+  solids(): Circle[] {
+    return this.k.solidsOf(SPONGE_THINGS);
   }
 
-  protected override ambient(dt: number) {
-    super.ambient(dt);
-    const sp = this.spongeSv;
-    if (!sp) return;
-    const rain = this.levels().rain;
+  ambient(dt: number) {
+    const sp = this.sv;
+    const rain = this.k.levels().rain;
     // The wadi fills in the rain and drains away slowly; a garden that is still paved gets a puddle of its own.
     const dug = sp.wadi.filter(Boolean).length / sp.wadi.length;
-    this.spongeWadi = ease(this.spongeWadi, rain > 0.05 ? dug * (0.35 + 0.65 * rain) : 0, WADI_FILL * dt, WADI_DRAIN * dt);
+    this.wadiFill = ease(this.wadiFill, rain > 0.05 ? dug * (0.35 + 0.65 * rain) : 0, WADI_FILL * dt, WADI_DRAIN * dt);
     SPONGE_GARDENS.forEach((_, g) => {
       const beds = BEDS.map((b, n) => ({ ...b, n })).filter((b) => b.place === g + 1);
       const open = beds.filter((b) => sp.green[b.n]).length / beds.length;
-      this.spongeWet[g] = ease(this.spongeWet[g], rain * (1 - open), WET_FILL * dt, WET_DRAIN * (1 + 2 * open) * dt);
+      this.wet[g] = ease(this.wet[g], rain * (1 - open), WET_FILL * dt, WET_DRAIN * (1 + 2 * open) * dt);
     });
     // Raindrops on the water in the wadi.
-    if (rain > 0.05 && this.spongeWadi > 0.12 && this.rings.length < 70 && Math.random() < rain * 0.3) {
+    if (rain > 0.05 && this.wadiFill > 0.12 && this.k.rings.length < 70 && Math.random() < rain * 0.3) {
       const a = Math.random() * Math.PI * 2;
-      const r = Math.sqrt(Math.random()) * 0.7 * this.spongeWadi;
-      this.rings.push({ x: SPONGE_WADI[0] + Math.cos(a) * SPONGE_WADI_R.rx * r, y: SPONGE_WADI[1] + 4 + Math.sin(a) * SPONGE_WADI_R.ry * r, t0: this.time, big: 0.6 });
+      const r = Math.sqrt(Math.random()) * 0.7 * this.wadiFill;
+      this.k.rings.push({ x: SPONGE_WADI[0] + Math.cos(a) * SPONGE_WADI_R.rx * r, y: SPONGE_WADI[1] + 4 + Math.sin(a) * SPONGE_WADI_R.ry * r, t0: this.k.time, big: 0.6 });
     }
     // The job is done and Bo has said so: here comes the rain, to show what it does now.
-    if (!sp.shower && this.wx && !this.dialog && this.jobOf('sponge') >= 0 && this.guard('sponge') >= 1) {
+    if (!sp.shower && this.k.wx && !this.k.dialog && this.k.jobOf('sponge') >= 0 && this.k.guard('sponge') >= 1) {
       sp.shower = true;
       // The tools are not needed any more: they go back to their own places, so your hands are free for the next job.
-      if (toolOf(this.s.carry)) this.s.carry = null;
-      if (this.s.dropped) this.s.dropped = this.s.dropped.filter((d) => d.isle !== this.isleIndex || !toolOf(d.carry));
-      if (this.wx !== 'rain' && this.wx !== 'storm') this.setWeather('rain');
-      this.note(this.spongeText.hints.shower);
-      this.toast!.until = this.time + 5;
-      this.save();
+      if (toolOf(this.k.s.carry)) this.k.s.carry = null;
+      if (this.k.s.dropped) this.k.s.dropped = this.k.s.dropped.filter((d) => d.isle !== this.k.isleIndex || !toolOf(d.carry));
+      if (this.k.wx !== 'rain' && this.k.wx !== 'storm') this.k.setWeather('rain');
+      this.k.note(this.text.hints.shower);
+      this.k.toast!.until = this.k.time + 5;
+      this.k.save();
     }
   }
 
   // ---------- testing ----------
 
-  override debugJob(to: number | 'points') {
-    super.debugJob(to);
-    if (to === 'points' || !this.spongeSv) return;
-    this.resetPart(this.spongeSv, fresh(to > this.jobOf('sponge')));
+  debugJob(to: number) {
+    this.k.resetPart(this.sv, fresh(to > this.k.jobOf('sponge')));
     // The tools go back to their own places.
-    if (this.s.dropped) this.s.dropped = this.s.dropped.filter((d) => d.isle !== this.isleIndex || !toolOf(d.carry));
-    this.spongeAt = -1;
-    this.spongeWadi = 0;
-    this.spongeWet = this.spongeWet.map(() => 0);
-    this.spongeGrew.clear();
-    this.save();
+    if (this.k.s.dropped) this.k.s.dropped = this.k.s.dropped.filter((d) => d.isle !== this.k.isleIndex || !toolOf(d.carry));
+    this.at = -1;
+    this.wadiFill = 0;
+    this.wet = this.wet.map(() => 0);
+    this.grew.clear();
+    this.k.save();
   }
 
   // ---------- drawing ----------
 
   /** The plants of a bed: where each stands and which it is. Always the same for the same bed. */
-  private spongePlantsOf(n: number): { x: number; y: number; art: string }[] {
+  private plantsOf(n: number): { x: number; y: number; art: string }[] {
     const { bed } = BEDS[n];
     const [x, y] = bed.at;
     const wide = bed.rx > 30;
@@ -682,24 +679,23 @@ export class SpongeEngine extends WaterBase {
     return spots.map(([dx, dy], k) => ({ x: x + dx * bed.rx, y: y + dy * bed.ry, art: SPONGE_PLANTS[(n * 2 + k * 5 + Math.floor(rnd(n * 7 + k) * 3)) % SPONGE_PLANTS.length] }));
   }
 
-  protected override drawFlat(inView: (x: number, y: number, pad?: number) => boolean, pulse: number) {
-    // Under the base's water: a puddle on the square lies over the beds.
-    if (this.spongeSv) this.spongeFlat(inView, pulse);
-    super.drawFlat(inView, pulse);
+  /** Under the base's water: a puddle on the square lies over the beds. */
+  drawUnder(inView: InView, pulse: number) {
+    this.flat(inView, pulse);
   }
 
-  private spongeFlat(inView: (x: number, y: number, pad?: number) => boolean, pulse: number) {
-    const ctx = this.ctx;
-    const sp = this.spongeSv;
-    const h = this.coping();
-    const t = this.time;
+  private flat(inView: (x: number, y: number, pad?: number) => boolean, pulse: number) {
+    const ctx = this.k.ctx;
+    const sp = this.sv;
+    const h = this.k.coping();
+    const t = this.k.time;
     const tone = (two: [string, string]) => mix(two[0], two[1], h);
     const stone = tone(STONE);
     const soil = tone(SOIL);
     const green = tone(GREEN);
-    const rain = this.levels().rain;
-    const busy = this.task() === 'sponge' && sp.test;
-    const hold = this.spongeHolds();
+    const rain = this.k.levels().rain;
+    const busy = this.k.task() === 'sponge' && sp.test;
+    const hold = this.holds();
     ctx.save();
     ctx.setLineDash([]);
     ctx.lineJoin = 'round';
@@ -735,7 +731,7 @@ export class SpongeEngine extends WaterBase {
       ctx.fillStyle = stone;
       ellipse(ctx, x, y, rx, ry);
       ctx.fill();
-      joints(x, y, rx, ry, this.spongeGardenDone(g) ? 1 : 0);
+      joints(x, y, rx, ry, this.gardenDone(g) ? 1 : 0);
     });
 
     // The beds, in the square and in the gardens.
@@ -743,7 +739,7 @@ export class SpongeEngine extends WaterBase {
       const [x, y] = bed.at;
       if (!inView(x, y, 60)) return;
       const tiles = sp.beds[n];
-      const op = this.spongeBedOp(n);
+      const op = this.bedOp(n);
       if (tiles === PAVED) {
         if (place === 0) joints(x, y, bed.rx, bed.ry, 0);
         // The chalk line around the tiles that are to come out.
@@ -765,7 +761,7 @@ export class SpongeEngine extends WaterBase {
         ctx.fill();
         if (sp.green[n]) {
           // Planted: green between the plants. It pops up after the plants landed.
-          const since = this.spongeGrew.get(`bed${n}`);
+          const since = this.grew.get(`bed${n}`);
           const q = since === undefined ? 1 : clamp((t - since) * 2.4);
           ctx.fillStyle = green;
           ellipse(ctx, x, y + 2, (bed.rx - 6) * q, (bed.ry - 5) * q);
@@ -804,10 +800,10 @@ export class SpongeEngine extends WaterBase {
 
     // The gardens' own puddles: on paving the rain stays, as on the square.
     SPONGE_GARDENS.forEach(([x, y], g) => {
-      const wet = this.spongeWet[g];
+      const wet = this.wet[g];
       if (wet < 0.03 || !inView(x, y, 90)) return;
       const k = Math.sqrt(wet);
-      const pond = tone(this.g.theme.pond);
+      const pond = tone(this.k.g.theme.pond);
       ctx.globalAlpha = 0.55 + 0.3 * wet;
       ctx.fillStyle = mix(pond, '#2f4f6e', 0.3);
       ellipse(ctx, x, y + 5, SPONGE_GARDEN_R.rx * 0.82 * k + 3, SPONGE_GARDEN_R.ry * 0.7 * k + 2);
@@ -818,22 +814,22 @@ export class SpongeEngine extends WaterBase {
       ctx.globalAlpha = 1;
     });
 
-    this.spongeWadiFlat(inView, pulse, busy && hold === 'spade');
+    this.wadiFlat(inView, pulse, busy && hold === 'spade');
     ctx.restore();
   }
 
   /** The wadi: a rope around the place where it comes, then part by part a dip; green once it is whole, with water in it when it rains. */
-  private spongeWadiFlat(inView: (x: number, y: number, pad?: number) => boolean, pulse: number, lit: boolean) {
-    const ctx = this.ctx;
-    const sp = this.spongeSv;
+  private wadiFlat(inView: (x: number, y: number, pad?: number) => boolean, pulse: number, lit: boolean) {
+    const ctx = this.k.ctx;
+    const sp = this.sv;
     const [wx, wy] = SPONGE_WADI;
     if (!inView(wx, wy, 100)) return;
-    const h = this.coping();
-    const t = this.time;
+    const h = this.k.coping();
+    const t = this.k.time;
     const tone = (two: [string, string]) => mix(two[0], two[1], h);
-    const whole = this.spongeWadiDug();
+    const whole = this.wadiDug();
     const any = sp.wadi.some(Boolean);
-    if (!whole && this.reachedTask('sponge')) {
+    if (!whole && this.k.reachedTask('sponge')) {
       ctx.setLineDash([9, 8]);
       ctx.strokeStyle = lit ? `rgba(255,255,255,${0.6 + pulse * 0.35})` : 'rgba(255,255,255,0.6)';
       ctx.lineWidth = lit ? 3.5 : 2.5;
@@ -843,7 +839,7 @@ export class SpongeEngine extends WaterBase {
     }
     if (!any) return;
     const parts = SPONGE_WADI_PARTS.map(([x, y], i) => {
-      const since = this.spongeGrew.get(`wadi${i}`);
+      const since = this.grew.get(`wadi${i}`);
       const q = !sp.wadi[i] ? 0 : since === undefined ? 1 : clamp((t - since) * 3);
       return { x, y, rx: WADI_PART_RX * q, ry: SPONGE_WADI_R.ry * WADI_PART_RY[i] * q };
     }).filter((p) => p.rx > 0.5);
@@ -864,10 +860,10 @@ export class SpongeEngine extends WaterBase {
     ctx.fillStyle = mix(ground, '#ffffff', whole ? 0.1 : 0.06);
     all(-1, 7, 0.72);
     // Water: as much as the rain brought and the ground has not taken yet.
-    const fill = this.spongeWadi;
+    const fill = this.wadiFill;
     if (fill > 0.03) {
       const k = 0.3 + 0.62 * Math.sqrt(fill);
-      const pond = tone(this.g.theme.pond);
+      const pond = tone(this.k.g.theme.pond);
       ctx.globalAlpha = 0.6 + 0.3 * fill;
       ctx.fillStyle = mix(pond, '#2f4f6e', 0.3);
       all(1, 6, k);
@@ -882,50 +878,44 @@ export class SpongeEngine extends WaterBase {
     }
   }
 
-  protected override drawThings(
-    add: (x: number, y: number, draw: () => void) => void,
-    seeThrough: (x: number, y: number, size: number) => number,
-    pulse: number,
-  ) {
-    super.drawThings(add, seeThrough, pulse);
-    const sp = this.spongeSv;
-    if (!sp) return;
-    const t = this.time;
-    const reached = this.reachedTask('sponge');
-    this.drawThing(add, 'sponge-test', 'gietproef', SPONGE_TEST, TEST_H, reached && sp.test);
+  drawThings(add: Add, _seeThrough: SeeThrough, _pulse: number) {
+    const sp = this.sv;
+    const t = this.k.time;
+    const reached = this.k.reachedTask('sponge');
+    this.k.drawThing(add, 'sponge-test', 'gietproef', SPONGE_TEST, TEST_H, reached && sp.test);
     // The container fills up with every wheelbarrow.
     const [hx, hy] = SPONGE_HEAP;
     add(hx, hy, () => {
-      const w = this.wob('sponge-heap');
-      this.sprite(this.spongeSkipArt(), hx, hy, HEAP_H, { rot: w.rot, lift: w.lift, scale: w.scale });
+      const w = this.k.wob('sponge-heap');
+      this.k.sprite(this.skipArt(), hx, hy, HEAP_H, { rot: w.rot, lift: w.lift, scale: w.scale });
     });
     // The tools that stand at their own place.
     for (const tool of TOOLS) {
       if (tool === 'plants') continue;
-      const where = this.spongeToolAt(tool);
+      const where = this.toolAt(tool);
       if (!where.home) continue;
       const [x, y] = where.at;
       add(x, y, () => {
-        const w = this.wob(`sponge-tool-${tool}`);
-        this.sprite(this.spongeToolArt(tool), x, y, SPONGE_TOOLS[tool].tall, { rot: w.rot, lift: w.lift, scale: w.scale });
+        const w = this.k.wob(`sponge-tool-${tool}`);
+        this.k.sprite(this.toolArt(tool), x, y, SPONGE_TOOLS[tool].tall, { rot: w.rot, lift: w.lift, scale: w.scale });
       });
     }
     // The trays of plants that wait in their row.
-    this.spongeTraySpots().forEach(({ at: [x, y] }) => add(x, y, () => this.sprite('plantenkrat', x, y, TRAY_H)));
+    this.traySpots().forEach(({ at: [x, y] }) => add(x, y, () => this.k.sprite('plantenkrat', x, y, TRAY_H)));
     BEDS.forEach(({ bed }, n) => {
       const [x, y] = bed.at;
       // Loose tiles lie on their bed until the wheelbarrow comes.
       if (sp.beds[n] === LOOSE) {
-        const since = this.spongeGrew.get(`stack${n}`);
-        add(x, y + 6, () => this.sprite('tegelstapel', x, y + 8, STACK_H, { scale: since === undefined ? 1 : this.pop(since, 3) }));
+        const since = this.grew.get(`stack${n}`);
+        add(x, y + 6, () => this.k.sprite('tegelstapel', x, y + 8, STACK_H, { scale: since === undefined ? 1 : this.k.pop(since, 3) }));
       }
       if (!sp.green[n]) return;
-      const since = this.spongeGrew.get(`bed${n}`);
-      this.spongePlantsOf(n).forEach((plant, k) => {
+      const since = this.grew.get(`bed${n}`);
+      this.plantsOf(n).forEach((plant, k) => {
         const from = since === undefined ? undefined : since + k * 0.07;
         if (from !== undefined && from > t) return;
         add(plant.x, plant.y, () =>
-          this.sprite(plant.art, plant.x, plant.y, plantH(plant.art, 40) * 0.82, { scale: from === undefined ? 1 : this.pop(from), rot: Math.sin(t * 1.5 + plant.x) * 0.05, shadow: false }),
+          this.k.sprite(plant.art, plant.x, plant.y, plantH(plant.art, 40) * 0.82, { scale: from === undefined ? 1 : this.k.pop(from), rot: Math.sin(t * 1.5 + plant.x) * 0.05, shadow: false }),
         );
       });
     });

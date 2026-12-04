@@ -119,9 +119,9 @@ export function installBot(engine: () => Engine | null, closePanel: () => void =
   let lastWhich: string | null = null;
   /** Waterland's learning screens, by id: what the engine is told when one is finished. */
   const waterScreens: Record<string, (g: any) => void> = {
-    'sponge.pour': (g) => g.spongePourDone(true),
-    'sponge.plan': (g) => g.spongePlanDone(true),
-    'sponge.flowers': (g) => g.spongeFlowersDone(true),
+    'sponge.pour': (g) => g.sponge.pourDone(true),
+    'sponge.plan': (g) => g.sponge.planDone(true),
+    'sponge.flowers': (g) => g.sponge.flowersDone(true),
     'rain.gutter': (g) => g.rainGutterDone(true),
     'dike.build': (g) => g.dikeBuildDone(true),
     'river.table': (g) => g.riverTableDone(true),
@@ -142,11 +142,42 @@ export function installBot(engine: () => Engine | null, closePanel: () => void =
   const reefScreens: Record<string, (g: any) => void> = {
     dive: (g) => {
       const spec = g.diveSpec();
-      g.diveDone({ found: spec.find ? true : undefined, tally: spec.count ? { ...spec.count } : undefined, freed: spec.nets?.length || undefined });
+      g.diveDone({
+        found: spec.find ? true : undefined,
+        tally: spec.count ? { ...spec.count } : undefined,
+        freed: spec.nets?.length || undefined,
+        planted: spec.plant?.n || undefined,
+        pieces: spec.pieces?.arts.length || undefined,
+      });
     },
     cut: (g) => g.cutDone(true),
     scale: (g) => g.scaleDone(true),
     'clear-test': (g) => g.clearTestDone(true),
+    // The later jobs' screens, each finished the way its own onDone finishes it.
+    'plastic-trail': (g) => g.plasticTrailDone(true),
+    'plastic-sieve': (g) => g.plasticDone('sieve', true),
+    'plastic-chain': (g) => g.plasticDone('chain', true),
+    'plastic-line': (g) => g.plasticDone('line', true),
+    'warm-buoy': (g) => g.warmDone('warm-buoy', true),
+    'warm-chart': (g) => g.warmDone('warm-chart', true),
+    'warm-close': (g) => g.warmDone('warm-close', true),
+    'warm-sour': (g) => g.warmDone('warm-sour', true),
+    'warm-shell': (g) => g.warmDone('warm-shell', true),
+    'warm-nursery': (g) => g.warmDone('warm-nursery', true),
+    'warm-fit': (g) => g.warmDone('warm-fit', true),
+    'coast-plant': (g) => g.coastPlantDone(true),
+    'coast-roots': (g) => g.coastRootsDone(true),
+    'coast-mud': (g) => g.coastMudDone(true),
+    'turtle-tide': (g) => g.turtleTideDone(true),
+    'turtle-count': (g) => g.nestCountDone(true),
+    'turtle-probe': (g) => g.turtleProbeDone(true),
+    'turtle-shade': (g) => g.turtleShadeDone(true),
+    'turtle-lamps': (g) => g.turtleLampsDone(true),
+    'jelly-swim': (g) => {
+      g.jellyDone({ stretch: 0, full: true, score: 10 });
+      g.jellyClose();
+    },
+    'ending-board': (g) => g.endingBoardDone(true),
   };
   const watchPlaces = (g: any) => {
     if (g.__botWatched) return;

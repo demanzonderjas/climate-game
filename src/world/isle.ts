@@ -56,7 +56,7 @@ const CHASE_BURST = 1.5;
 const FREE_BIKES = -1;
 
 export class IsleEngine extends Engine {
-  protected def: IsleDef;
+  def: IsleDef;
   protected st: IsleState;
   protected txt: IsleText;
   /** tend: the place the player worked on last, so the arrow stays with it. */
@@ -255,11 +255,11 @@ export class IsleEngine extends Engine {
 
   // ---------- helpers ----------
 
-  protected jt(job: Job): JobText {
+  jt(job: Job): JobText {
     return this.txt.jobs[job.id];
   }
 
-  protected active(): number {
+  active(): number {
     return activeJob(this.def, this.st);
   }
 

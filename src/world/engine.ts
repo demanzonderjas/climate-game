@@ -660,13 +660,13 @@ export class Engine {
   protected onHud: (hud: Hud) => void;
   protected onPlace: (place: Place, animal?: string) => void;
   /** The island: its shape, colours and animals. */
-  protected g: Geo;
+  g: Geo;
   /** Which island this is; 0 is Kanjereiland. */
-  protected isleIndex = 0;
-  protected look: Look;
+  isleIndex = 0;
+  look: Look;
   protected ui = 1;
   protected name: string; // what the characters call the player
-  protected ctx: CanvasRenderingContext2D;
+  ctx: CanvasRenderingContext2D;
   protected probe: CanvasRenderingContext2D;
   protected sand: Path2D;
   protected grass: Path2D;
@@ -678,7 +678,7 @@ export class Engine {
 
   protected raf = 0;
   protected last = 0;
-  protected time = 0;
+  time = 0;
   protected vw = 1;
   protected vh = 1;
   protected zoom = 1; // what the view uses now: glides towards baseZoom * ZOOMS[zoomStep]
@@ -687,8 +687,8 @@ export class Engine {
   protected wheel = 0; // scrolled so far towards the next zoom step
   protected cam = { x: 0, y: 0 };
 
-  protected s: Save;
-  protected p: Pose & { x: number; y: number };
+  s: Save;
+  p: Pose & { x: number; y: number };
   protected shown = 0; // the island's health as it is drawn (eases towards the real value)
   protected keys = new Set<string>();
   protected joy: { id: number; ox: number; oy: number; x: number; y: number; t0: number; moved: boolean } | null = null;
@@ -704,8 +704,8 @@ export class Engine {
   protected hoverWalk = false; // the mouse is over ground a click would walk to
   protected want: string | null = null; // the thing that was clicked: use it on arrival (see keyOf)
   protected paused = false;
-  protected dialog: { who: Speaker; lines: string[]; i: number; then?: () => void; chat?: boolean } | null = null;
-  protected toast: { text: string; until: number; good: boolean } | null = null;
+  dialog: { who: Speaker; lines: string[]; i: number; then?: () => void; chat?: boolean } | null = null;
+  toast: { text: string; until: number; good: boolean } | null = null;
   protected finished = false;
   protected near: Inter | null = null;
   /** How long the player has been standing still (walking into something counts as standing). */
@@ -736,7 +736,7 @@ export class Engine {
   protected puffTimer = 0;
   protected grown = new Map<number, number>(); // planting spot -> moment it was watered
   protected foot = new Map<string, number>(); // picture -> empty part under the drawing (0-1)
-  protected flights: Flight[] = [];
+  flights: Flight[] = [];
   /** Seconds of play until the wind blows in the next piece of litter. */
   protected strayWait = STRAY_WAIT;
   protected toldWind = false;
@@ -745,8 +745,8 @@ export class Engine {
   protected anim: Anim | null = null;
   protected leverShown = 0; // the lever as it is drawn; it moves smoothly to where it was pulled
   protected catching = 0; // until this moment the thing just picked up is still on its way to the hands
-  protected hopAt = -9; // moment of the last little jump
-  protected poked = new Map<string, { t0: number; how: Poke['how']; said?: number; spun?: number }>(); // poked thing -> when, and how it wobbles
+  hopAt = -9; // moment of the last little jump
+  poked = new Map<string, { t0: number; how: Poke['how']; said?: number; spun?: number }>(); // poked thing -> when, and how it wobbles
   protected pokeLine = new Map<string, number>(); // poked thing -> which of its lines comes next
   /** Fruit that fell out of a shaken tree: it drops from `top` onto the ground at (x, y). Not saved. */
   protected fruit: { id: string; tree: string; art: string; x: number; y: number; top: number; t0: number; claimed?: string }[] = [];
@@ -778,7 +778,7 @@ export class Engine {
   protected saveTimer = 0;
   protected hudJson = '';
   /** The weather now, the one it is fading in from, when it changed, and seconds until it changes again. */
-  protected wx: Wx | null = null;
+  wx: Wx | null = null;
   protected wxPrev: Wx | null = null;
   protected wxAt = -99;
   protected wxWait = 0;
@@ -1079,7 +1079,7 @@ export class Engine {
   }
 
   /** Fetches pictures so they can be drawn. */
-  protected load(ids: string[]) {
+  load(ids: string[]) {
     for (const id of new Set(ids)) {
       if (this.imgs.has(id)) continue;
       const img = new Image();
@@ -1875,7 +1875,7 @@ export class Engine {
     return this.s.spots.filter((n) => n >= WATERED).length;
   }
 
-  protected nearest<T extends { x: number; y: number }>(points: T[]): T | null {
+  nearest<T extends { x: number; y: number }>(points: T[]): T | null {
     const { x, y } = this.p;
     return points.reduce<T | null>((best, pt) => (!best || dist(x, y, pt.x, pt.y) < dist(x, y, best.x, best.y) ? pt : best), null);
   }
@@ -2041,13 +2041,13 @@ export class Engine {
     return Math.min(9, Math.max(2.6, 1.2 + 0.45 * text.trim().split(/\s+/).length));
   }
 
-  protected hint(text: string) {
+  hint(text: string) {
     play('hmm');
     this.toast = { text, until: this.time + this.readTime(text), good: false };
   }
 
   /** A short friendly note about what comes next. */
-  protected note(text: string) {
+  note(text: string) {
     this.toast = { text, until: this.time + this.readTime(text), good: true };
   }
 
@@ -2086,7 +2086,7 @@ export class Engine {
   /** Until when the "put down" button wiggles. */
   protected dropNudge = 0;
 
-  protected handsFull(): string {
+  handsFull(): string {
     const food = this.carriedFood();
     if (food) return this.bringLine(food);
     const h = this.t.world.hints;
@@ -2120,7 +2120,7 @@ export class Engine {
   }
 
   /** Turns the player towards the thing they are working on. */
-  protected face(x: number, y: number) {
+  face(x: number, y: number) {
     const p = this.p;
     const dx = x - p.x;
     const dy = y - p.y;
@@ -2133,7 +2133,7 @@ export class Engine {
   }
 
   /** Starts a little animation of the player's hands; `done` runs when it is over. */
-  protected act(kind: Anim['kind'], dur: number, item: Held, done?: () => void, at?: { x: number; y: number }) {
+  act(kind: Anim['kind'], dur: number, item: Held, done?: () => void, at?: { x: number; y: number }) {
     // A job that was still going is finished at once, so nothing gets lost.
     this.anim?.done?.();
     this.anim = { kind, t0: this.time, dur, item, done, at, fx: 0 };
@@ -2373,7 +2373,7 @@ export class Engine {
   }
 
   /** The thing hops from where it lies into the player's hands. */
-  protected pickUp(item: Carry, x: number, y: number) {
+  pickUp(item: Carry, x: number, y: number) {
     this.s.carry = item;
     play(this.carrySound(item));
     this.hopAt = this.time;
@@ -2522,7 +2522,7 @@ export class Engine {
   }
 
   /** Adds a thing to the ground of this island at (about) x, y; returns where it lies. */
-  protected layDown(item: Carry, x: number, y: number): Dropped {
+  layDown(item: Carry, x: number, y: number): Dropped {
     const s = this.s;
     s.dropped ??= [];
     // It lies the way it was held: a can keeps pointing its spout where it pointed in your hands.
@@ -2536,7 +2536,7 @@ export class Engine {
   }
 
   /** The things lying around on this island. */
-  protected droppedHere(): Dropped[] {
+  droppedHere(): Dropped[] {
     return (this.s.dropped ?? []).filter((d) => d.isle === this.isleIndex && !this.canNotYet(d));
   }
 
@@ -2561,7 +2561,7 @@ export class Engine {
   }
 
   /** Where the player's hands are. */
-  protected hands(): { x: number; y: number } {
+  hands(): { x: number; y: number } {
     const p = this.p;
     const side = (p.facing === 'side' ? 16 : p.facing === 'up' ? 17 : 0) * (p.flip ? -1 : 1);
     return { x: p.x + side, y: p.y - 27 };
@@ -2684,7 +2684,7 @@ export class Engine {
   }
   private healthStep = -1;
 
-  protected burst(x: number, y: number, n: number, colour: string) {
+  burst(x: number, y: number, n: number, colour: string) {
     for (let i = 0; i < n; i++) {
       const a = Math.random() * Math.PI * 2;
       const v = 60 + Math.random() * 120;
@@ -2698,7 +2698,7 @@ export class Engine {
     this.s.y = Math.round(this.p.y);
   }
 
-  protected save() {
+  save() {
     // At sea there is no place on the island to remember.
     if (!this.voyage) this.storePlace();
     writeSave(this.s);
@@ -3563,7 +3563,7 @@ export class Engine {
   }
 
   /** How a poked thing moves right now: a sway, a jump or a squash. `spin` is extra turning for a windmill. */
-  protected wob(key: string): { rot: number; lift: number; scale: number; spin: number } {
+  wob(key: string): { rot: number; lift: number; scale: number; spin: number } {
     const p = this.poked.get(key);
     const still = { rot: 0, lift: 0, scale: 1, spin: 0 };
     if (!p) return still;
@@ -5196,7 +5196,7 @@ export class Engine {
     ctx.restore();
   }
 
-  protected sprite(
+  sprite(
     id: string, x: number, y: number, h: number,
     o: {
       flip?: boolean; alpha?: number; rot?: number; scale?: number; shadow?: boolean; lift?: number; crop?: number;
@@ -5293,7 +5293,7 @@ export class Engine {
   }
 
   /** 0 → 1 with a little overshoot, for things that pop into the world. */
-  protected pop(since: number, speed = 2.2): number {
+  pop(since: number, speed = 2.2): number {
     const q = Math.min(1, Math.max(0, (this.time - since) * speed));
     return q < 1 ? q * (1 + 1.4 * (1 - q)) : 1;
   }

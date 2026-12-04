@@ -3645,7 +3645,7 @@ export class FarmEngine extends IsleEngine {
   }
 
   /** The wheelbarrow is too heavy to throw: you take hold of its handles where it stands (no turn in the air). */
-  protected override pickUp(item: Carry, x: number, y: number) {
+  override pickUp(item: Carry, x: number, y: number) {
     if (!this.isBarrow(item)) return super.pickUp(item, x, y);
     this.s.carry = item;
     play(this.carrySound(item));

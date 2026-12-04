@@ -227,7 +227,7 @@ export class HeatEngine extends DuneEngine {
     const gardens = (SPONGE as { SPONGE_GARDENS?: P[] }).SPONGE_GARDENS ?? [];
     const size = (SPONGE as { SPONGE_GARDEN_R?: { rx: number; ry: number } }).SPONGE_GARDEN_R ?? { rx: 58, ry: 32 };
     for (let i = 0; i < gardens.length; i++) {
-      if (inOval({ x: gardens[i][0], y: gardens[i][1], ...size })) return this.heatAsk<boolean>('spongeGardenDone', i) ? HOT.planted : HOT.tiles;
+      if (inOval({ x: gardens[i][0], y: gardens[i][1], ...size })) return this.sponge.gardenDone(i) ? HOT.planted : HOT.tiles;
     }
     // Stone: the square, the school yard and the brick paths.
     for (const patch of this.g.patches ?? []) if (patch.x === W_SQUARE.x && patch.y === W_SQUARE.y && inOval(patch)) return HOT.square;
@@ -260,7 +260,7 @@ export class HeatEngine extends DuneEngine {
   /** What changes the heat: seen from a short word, so it is only worked out again when that word changes. */
   private heatSigNow(): string {
     const sv = this.heatSv;
-    const gardens = ((SPONGE as { SPONGE_GARDENS?: P[] }).SPONGE_GARDENS ?? []).map((_, i) => (this.heatAsk<boolean>('spongeGardenDone', i) ? 1 : 0)).join('');
+    const gardens = ((SPONGE as { SPONGE_GARDENS?: P[] }).SPONGE_GARDENS ?? []).map((_, i) => (this.sponge.gardenDone(i) ? 1 : 0)).join('');
     return `${sv.trees.map(Number).join('')}|${sv.sail}|${this.heatRoofGreen()}|${gardens}`;
   }
 

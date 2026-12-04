@@ -3,8 +3,7 @@ import { play } from '../../lib/sound';
 import { ellipse, INK } from '../draw';
 import type { Carry, Circle, Inter, Offer } from '../engine';
 import type { P } from '../geo';
-import { clamp, rnd } from '../waterland';
-import { SpongeEngine } from './sponge';
+import { clamp, rnd, WaterBase } from '../waterland';
 import { RAIN_ART, RAIN_BARREL_H, RAIN_BARRELS, RAIN_EAVES, RAIN_MAT_COUNT, RAIN_MAT_H, RAIN_MATS, RAIN_SHED, RAIN_SHED_H, RAIN_SHED_R } from './rainMap';
 import type { RainText } from './rainText';
 import { SPONGE_GARDENS, SPONGE_GARDEN_R } from './spongeMap';
@@ -63,7 +62,7 @@ const ROOF = { size: 400, left: [10, 160] as P, front: [155, 240] as P, across: 
 const ZINC = '#aebbc4';
 const WATER = '#3aa0e6';
 
-export class RainEngine extends SpongeEngine {
+export class RainEngine extends WaterBase {
   protected rainText: RainText;
   private rainSv: RainSave;
   /** The house the gutter run is open for. */
@@ -82,7 +81,7 @@ export class RainEngine extends SpongeEngine {
   /** The first moment of this visit has been (see `rainOn`). */
   private rainBack = false;
 
-  constructor(...args: ConstructorParameters<typeof SpongeEngine>) {
+  constructor(...args: ConstructorParameters<typeof WaterBase>) {
     super(...args);
     this.rainText = this.wt.parts.rain;
     this.load(RAIN_ART);
@@ -407,7 +406,7 @@ export class RainEngine extends SpongeEngine {
 
   // ---------- the job card and the arrow ----------
 
-  protected override job(): ReturnType<SpongeEngine['job']> {
+  protected override job(): ReturnType<WaterBase['job']> {
     const base = super.job();
     if (this.task() !== 'rain' || this.s.carry?.kind === 'seed') return base;
     const text = this.jt(this.def.jobs[this.active()]).steps;
