@@ -206,6 +206,14 @@
   height: 100%;
   object-fit: contain;
 }
+/* The day's number stays readable: the picture sits a little to the lower right, the number above it. */
+.wb__day.has-art .wb__art {
+  inset: 16% 0 0 16%;
+}
+.wb__day small {
+  z-index: 1;
+  pointer-events: none;
+}
 
 /* The chart: a loose sheet of squared paper, held down with a strip of tape. */
 .wb__chart {

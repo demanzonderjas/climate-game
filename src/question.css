@@ -22,6 +22,15 @@
   right: 0;
   top: 0;
 }
+/* Two buttons in the corner (a hint and the cross, CoreLab): the pair sits there, side by side. */
+.sci > .cp__head .ic__btns {
+  position: absolute;
+  right: 0;
+  top: 0;
+}
+.sci > .cp__head .ic__btns .icon-btn {
+  position: static;
+}
 .sci > .cp__head h2 {
   position: relative;
   margin: 0 auto;

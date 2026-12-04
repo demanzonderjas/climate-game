@@ -354,7 +354,7 @@ export class DroughtFeature implements WaterFeature {
   // ---------- the job card and the arrow ----------
 
   job(base: JobCard): JobCard | undefined {
-    if (this.k.task() !== 'drought' || this.k.s.carry?.kind === 'seed') return base;
+    if (this.k.task() !== 'drought' || this.k.s.carry?.kind === 'seed') return undefined;
     const text = this.text.job.steps;
     const sv = this.sv;
     const step = (k: number, n: number, of: number) => ({ text: fmt(text[k] ?? '', { n, of }), done: n >= of });

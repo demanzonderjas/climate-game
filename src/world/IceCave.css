@@ -11,9 +11,10 @@
   border: 4px solid var(--ink);
 }
 
+/* A phone on its side: the title, the question card, the words and the count need about 240px together. */
 @media (orientation: landscape) and (max-height: 500px) {
   .cv__pic {
-    width: min(900px, 100%, calc((100dvh - 170px) * 1080 / 806));
+    width: min(900px, 100%, calc((100dvh - 240px) * 1080 / 806));
   }
 }
 

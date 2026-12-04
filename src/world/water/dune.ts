@@ -470,7 +470,7 @@ export class DuneFeature implements WaterFeature {
   // ---------- the job card and the arrow ----------
 
   job(base: JobCard): JobCard | undefined {
-    if (this.k.task() !== 'dune' || this.k.s.carry?.kind === 'seed') return base;
+    if (this.k.task() !== 'dune' || this.k.s.carry?.kind === 'seed') return undefined;
     const text = this.k.jt(this.k.def.jobs[this.k.active()]).steps;
     const sv = this.sv;
     const step = (k: number, list: boolean[] | boolean) =>

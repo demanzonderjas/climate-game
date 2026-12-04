@@ -41,6 +41,10 @@ emulator is slow at drawing; give a screen a few seconds before judging it.
 The WebView can be inspected from the Mac: in a debug build, `chrome://inspect` in Chrome (Android) or Safari's
 Develop menu (iOS simulator).
 
+**Before a release:** `npx tsx scripts/check-phone.ts <out dir>` (text over text at phone size), and the store
+pictures with `npx tsx scripts/store-shots.ts` (into `store-screens/`, every island and a learning screen, NL and EN,
+at each store size) and `npx tsx scripts/feature-graphic.ts` (Google's 1024×500 banner).
+
 **Icon and splash:** `ART_RAW=<folder with bo-happy.png> npm run art:icon` (default `art-raw/`). It writes the
 sources into `resources/` and runs `@capacitor/assets` for iOS and Android. Never add `--pwa`: that rewrites `public/`.
 

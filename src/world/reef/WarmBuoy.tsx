@@ -74,7 +74,9 @@ export function WarmTherm({ v, step, line, lineText }: { v: number; step: number
         })}
         {/* The coral's line: across the glass, and on past the numbers to its tag. */}
         <line x1={44} x2={66} y1={thermY(line)} y2={thermY(line)} className="wm-line" />
-        {lineText && <line x1={77} x2={80} y1={thermY(line)} y2={thermY(line)} className="wm-line" />}
+        {lineText && <line x1={77} x2={80} y1={thermY(line)} y2={thermY(line)} className="wm-line wm-line--right" />}
+        {/* Upright on a phone the tag hangs left of the tube (warm.css): the line leads there instead. */}
+        {lineText && <line x1={40} x2={44} y1={thermY(line)} y2={thermY(line)} className="wm-line wm-line--left" />}
       </svg>
       {lineText && (
         <span className="wm-therm__line-tag" style={{ top: `${thermY(line)}%` }}>

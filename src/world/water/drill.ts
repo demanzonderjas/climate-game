@@ -340,7 +340,7 @@ export class DrillFeature implements WaterFeature {
   // ---------- the job card and the arrow ----------
 
   job(base: JobCard): JobCard | undefined {
-    if (this.k.task() !== 'drill' || this.k.s.carry?.kind === 'seed') return base;
+    if (this.k.task() !== 'drill' || this.k.s.carry?.kind === 'seed') return undefined;
     const text = this.k.jt(this.k.def.jobs[this.k.active()]).steps;
     const d = this.sv;
     const seen = Math.min(DRILL_LOOKS, d.seen.length);
