@@ -139,7 +139,20 @@ Privacy: https://klimaatkanjers.puzzel.org/privacy.html#en
 
 ## Screenshots
 
-Made from the game itself (`docs/store-screens/`, see the end of `docs/apps.md` when they are there):
+Made from the game itself: `npx tsx scripts/store-shots.ts` writes `store-screens/<device>/<nl|en>/` (out of git;
+`iphone`, `ipad`, `android`, `tablet`), an island and one of its learning screens each. `npx tsx
+scripts/feature-graphic.ts` makes `store-screens/feature-graphic-{nl,en}.png`. Upload in this order (the first
+two or three are what people see in the search results):
+
+1. `0-kanjer-island`: the first island, the bins and the player
+2. `1-stad-island`: the town with the traffic lights and the houses
+3. `0-kanjer-screen`: a sum in pictures (counting what you pick up)
+4. `5-koraal-screen`: diving on the reef
+5. `1-stad-screen`: the bus route puzzle
+6. `4-water-island`: the sponge village in Waterland
+7. `2-boer-island`: the farm (optional; Apple takes up to 10, Google up to 8)
+
+The sizes the stores ask for:
 
 - Apple: iPhone 6.9" (1320 × 2868 or landscape 2868 × 1320) and iPad 13" (2064 × 2752 / 2752 × 2064) are
   required; smaller sizes are scaled from them.
