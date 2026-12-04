@@ -5,6 +5,7 @@ import { play } from '../../lib/sound';
 import { drawPerson, useDollReady } from '../doll';
 import type { DiveResult, DiveSpec } from './base';
 import { CutFree } from './CutFree';
+import { useDrag } from '../sciDrag';
 import type { CreatureText, CutText, DiveText } from './types';
 import './reef.css';
 
@@ -63,6 +64,41 @@ function makeSpecks(): Speck[] {
 
 type Fish = { art: string; x: number; y: number; vx: number; h: number; phase: number; counted: boolean; kind: 'count' | 'look' | 'find' | 'net'; free: number };
 type Coral = { art: string; x: number; h: number };
+type Puff = { x: number; y: number; vx: number; vy: number; t: number; life: number; r: number; kind: 'sand' | 'spark' };
+/** A piece of broken coral: lying on the sand, then (from `t`, the dive's time it was picked up) flying into the bag. */
+type Piece = { art: string; x: number; got: boolean; t: number; landed: boolean };
+/** How long a piece takes from the sand into the bag: the hop up, then the flight. */
+const HOP = 0.22;
+const FLY = 0.45;
+const PIECE_H = 74;
+/** Picking coral up takes swimming to it: down by the sand, right beside it. */
+const inReach = (s: { x: number; y: number }, p: Piece) => Math.abs(s.x - p.x) < 140 && s.y > FLOOR - 230;
+const ease = (u: number) => 1 - (1 - u) * (1 - u);
+/** Where the net bag hangs from you: at your belt (the body is drawn turned, head first, as in the loop). */
+function bagAt(s: { x: number; y: number; flip: boolean; tilt: number; time: number }) {
+  const a = (s.flip ? -1 : 1) * (Math.PI / 2 + s.tilt);
+  const belt = 4 * KID;
+  return { x: s.x - Math.sin(a) * belt, y: s.y + Math.sin(s.time * 2) * 4 + Math.cos(a) * belt };
+}
+/** Where a picked-up piece is now, how big, and how far it has turned; null once it is in the bag. */
+function pieceFlight(p: Piece, s: Parameters<typeof bagAt>[0]) {
+  const age = s.time - p.t;
+  if (p.landed || age >= HOP + FLY) return null;
+  if (age < HOP) {
+    // A hop up out of the sand, squashed a little as it comes free.
+    const u = age / HOP;
+    return { x: p.x, y: FLOOR + 30 - 70 * ease(u), h: PIECE_H * (1 + 0.15 * Math.sin(u * Math.PI)), rot: 1.25 - u * 0.6, u: 0 };
+  }
+  // Then in an arc into the bag, turning over, smaller as it goes in.
+  const u = (age - HOP) / FLY;
+  const e = u * u * (3 - 2 * u);
+  const to = bagAt(s);
+  const from = { x: p.x, y: FLOOR - 40 };
+  const mid = { x: (from.x + to.x) / 2, y: Math.min(from.y, to.y) - 50 };
+  const x = (1 - e) * (1 - e) * from.x + 2 * (1 - e) * e * mid.x + e * e * to.x;
+  const y = (1 - e) * (1 - e) * from.y + 2 * (1 - e) * e * mid.y + e * e * to.y;
+  return { x, y: y + PIECE_H * 0.5, h: PIECE_H * (1 - 0.55 * e), rot: 0.65 + e * Math.PI * 2.5, u };
+}
 
 const images = new Map<string, HTMLImageElement>();
 function pic(id: string): HTMLImageElement | null {
@@ -109,7 +145,7 @@ export function ReefDive({ spec, text, cut, creatures, onDone, debug }: Props) {
   useDollReady();
   const canvas = useRef<HTMLCanvasElement>(null);
   const h = Math.max(0, Math.min(100, spec.health));
-  const reef = useMemo(() => makeReef(spec.seed, h), [spec.seed, h]);
+  const reef = useMemo(() => (spec.flat ? [] : makeReef(spec.seed, h)), [spec.seed, spec.flat, h]);
   /** Everything that moves, kept out of React: the game loop changes it every frame. */
   const st = useRef({
     x: 260,
@@ -136,6 +172,13 @@ export function ReefDive({ spec, text, cut, creatures, onDone, debug }: Props) {
     /** Swimming up to end the dive (seconds since it began), or -1. You no longer steer then. */
     rising: -1,
     specks: makeSpecks(),
+    /** Sand stirred up and sparkles (picking up coral): they drift, sink or fade, and are gone after `life` seconds. */
+    puffs: [] as Puff[],
+    /** What is in your net bag (the coral pieces), and when the last one dropped in: the bag jumps then. */
+    bag: [] as string[],
+    jolt: -9,
+    /** The piece you tapped and are swimming to: picked up as soon as you reach it. */
+    want: null as Piece | null,
     /** A school of little fish far off, in the background: where it is across the screen (0..1+), or below 0 while away. */
     school: -0.4,
   });
@@ -149,6 +192,29 @@ export function ReefDive({ spec, text, cut, creatures, onDone, debug }: Props) {
   const [howShown, setHowShown] = useState(true);
   const done = useRef(false);
   const counted = useRef(false);
+  // Broken coral (spec.pieces, the nursery in warm.ts): pieces lying on the sand along the reef; swim near and tap
+  // one to put it in your bag.
+  const pieces = useMemo<Piece[]>(
+    () => (spec.pieces ? spec.pieces.arts.map((art, i) => ({ art, x: 560 + i * 620 + ((spec.seed * 37 + i * 211) % 200), got: false, t: 0, landed: false })) : []),
+    [spec.pieces, spec.seed],
+  );
+  /** The pieces in the bag, in the order they dropped in (the slate shows them). */
+  const [bagged, setBagged] = useState<string[]>([]);
+  const gotN = bagged.length;
+  /** A piece dropped into the bag (the loop calls it through landRef). */
+  const land = () => {
+    const s = st.current;
+    setBagged([...s.bag]);
+    if (spec.pieces && s.bag.length >= pieces.length) {
+      play('good', { at: 0.15 });
+      setSay(spec.pieces.done);
+    }
+  };
+  const landRef = useRef(land);
+  landRef.current = land;
+  useEffect(() => {
+    if (spec.pieces) setSay(spec.pieces.say);
+  }, [spec.pieces]);
 
   // The animals of this dive.
   useEffect(() => {
@@ -178,6 +244,58 @@ export function ReefDive({ spec, text, cut, creatures, onDone, debug }: Props) {
     st.current.fish = fish;
   }, [spec, reef, h]);
 
+  // Planting (spec.plant, the seagrass meadow): marked spots in the sand; drag a shoot from the tray onto one near
+  // you (or tap the tray, then the spot). When all are planted, the animal of the meadow comes back.
+  const plantSpots = useMemo(() => (spec.plant ? Array.from({ length: spec.plant.n }, (_, i) => 480 + i * Math.min(320, 1700 / Math.max(1, spec.plant!.n - 1))) : []), [spec.plant]);
+  /** Which spots are planted, and when (the dive's own time): they grow up from then. */
+  const plantedAt = useRef(new Map<number, number>(spec.plant?.grown ? plantSpots.map((_, i) => [i, -10] as [number, number]) : []));
+  const [plantedN, setPlantedN] = useState(plantedAt.current.size);
+  const plantBack = (animal: string, x: number) => {
+    st.current.fish.push({ art: animal, x: x - 260, y: FLOOR - 260, vx: 45, h: HEIGHTS[animal] ?? 90, phase: 0, counted: false, kind: 'look', free: 0 });
+  };
+  useEffect(() => {
+    const p = spec.plant;
+    if (!p) return;
+    setSay(p.grown ? p.done : p.say);
+    if (p.grown && p.animal) plantBack(p.animal, plantSpots[Math.floor(plantSpots.length / 2)] ?? 800);
+    // Once when the dive opens: the animals list was just made.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [spec]);
+  const plantAt = (at: { x: number; y: number }) => {
+    const p = spec.plant;
+    if (!p) return;
+    const s = st.current;
+    const done = plantedAt.current;
+    const spot = plantSpots
+      .map((x, i) => ({ x, i }))
+      .filter((o) => !done.has(o.i))
+      .sort((a, b) => Math.abs(a.x - at.x) - Math.abs(b.x - at.x))[0];
+    if (!spot || Math.abs(spot.x - at.x) > 150 || at.y < FLOOR - 300) {
+      play('hmm');
+      setSay(p.where);
+      return;
+    }
+    if (Math.abs(s.x - spot.x) > NEAR + 260) {
+      play('hmm');
+      setSay(text.closer);
+      return;
+    }
+    done.set(spot.i, s.time);
+    setPlantedN(done.size);
+    play('squish');
+    play('grow', { at: 0.15 });
+    if (done.size >= p.n) {
+      play('win', { at: 0.4 });
+      setSay(p.done);
+      if (p.animal) plantBack(p.animal, spot.x);
+    } else setSay(p.good);
+  };
+  const shoot = useDrag<string>((_, x, y) => {
+    const r = canvas.current!.getBoundingClientRect();
+    const s = st.current;
+    plantAt({ x: (x - r.left) / s.k + s.cam, y: (y - r.top) / s.k });
+  });
+
   const finish = () => {
     if (done.current) return;
     done.current = true;
@@ -187,6 +305,9 @@ export function ReefDive({ spec, text, cut, creatures, onDone, debug }: Props) {
     if (found) r.found = true;
     if (spec.count && all.length && all.every((f) => f.counted)) r.tally = { ...spec.count };
     if (freed) r.freed = freed;
+    if (spec.plant && plantedAt.current.size >= spec.plant.n) r.planted = plantedAt.current.size;
+    const got = pieces.filter((p) => p.got).length;
+    if (got) r.pieces = got;
     play('splash');
     onDone(r);
   };
@@ -214,7 +335,10 @@ export function ReefDive({ spec, text, cut, creatures, onDone, debug }: Props) {
       else if (key === 'arrowdown' || key === 's') k.d = on;
       else return;
       e.preventDefault();
-      if (on) st.current.moved = true;
+      if (on) {
+        st.current.moved = true;
+        st.current.want = null;
+      }
     };
     const down = (e: KeyboardEvent) => set(e, true);
     const up = (e: KeyboardEvent) => set(e, false);
@@ -319,6 +443,41 @@ export function ReefDive({ spec, text, cut, creatures, onDone, debug }: Props) {
           if (p.x > WORLD) p.x -= WORLD;
           if (p.x < 0) p.x += WORLD;
         }
+        // Swum all the way to the piece you tapped: now you take it.
+        if (s.want && !s.want.got && s.rising < 0 && inReach(s, s.want)) {
+          const p = s.want;
+          s.want = null;
+          s.aim = null;
+          grabRef.current(p);
+        }
+        // Coral on its way into the bag: a trail of sparkles, and a jump of the bag when it drops in.
+        for (const p of pieces) {
+          if (!p.got || p.landed) continue;
+          const f = pieceFlight(p, s);
+          if (!f) {
+            p.landed = true;
+            s.bag.push(p.art);
+            s.jolt = s.time;
+            const b = bagAt(s);
+            for (let i = 0; i < 10; i++) {
+              const a = (i / 10) * Math.PI * 2;
+              s.puffs.push({ x: b.x, y: b.y + 40, vx: Math.cos(a) * 160, vy: Math.sin(a) * 160 - 40, t: s.time, life: 0.6, r: 7 + Math.random() * 5, kind: 'spark' });
+            }
+            play('plop', { vol: 0.8 });
+            play('sparkle', { at: 0.05, vol: 0.4 });
+            landRef.current();
+          } else if (f.u > 0 && Math.random() < 0.6) {
+            s.puffs.push({ x: f.x + (Math.random() - 0.5) * 30, y: f.y - f.h * 0.5 + (Math.random() - 0.5) * 30, vx: 0, vy: -30, t: s.time, life: 0.5, r: 4 + Math.random() * 5, kind: 'spark' });
+          }
+        }
+        s.puffs = s.puffs.filter((p) => s.time - p.t < p.life);
+        for (const p of s.puffs) {
+          const drag = Math.exp(-dt * (p.kind === 'sand' ? 2.5 : 4));
+          p.vx *= drag;
+          p.vy = p.kind === 'sand' ? p.vy * drag + 90 * dt : p.vy * drag;
+          p.x += (p.vx + current(p.x, s.time) * 20) * dt;
+          p.y = Math.min(FLOOR + 40, p.y + p.vy * dt);
+        }
         // Now and then a school passes far away, with the current.
         s.school += dt * 0.045;
         if (s.school > 1.4) s.school = -0.6 - Math.random() * 0.8;
@@ -399,6 +558,21 @@ export function ReefDive({ spec, text, cut, creatures, onDone, debug }: Props) {
         ctx.drawImage(im, -w / 2, -hh, w, hh);
         ctx.restore();
       };
+      /** A little four-pointed glint. */
+      const star = (x: number, y: number, r: number, alpha: number) => {
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
+        ctx.fillStyle = '#fff8c8';
+        ctx.beginPath();
+        for (let i = 0; i < 8; i++) {
+          const a = (i / 8) * Math.PI * 2;
+          const d = i % 2 ? r * 0.3 : r;
+          ctx.lineTo(x + Math.sin(a) * d, y - Math.cos(a) * d);
+        }
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      };
       // What hides behind the coral goes first.
       for (const f of s.fish) {
         if (f.kind !== 'find') continue;
@@ -409,6 +583,42 @@ export function ReefDive({ spec, text, cut, creatures, onDone, debug }: Props) {
         const kind = c.art.replace(/-wit$/, '');
         const own = Math.sin(s.time * 1.6 + c.x * 0.013) * 0.35;
         sprite(c.art, c.x, FLOOR + 26, c.h, { bend: (BEND[kind] ?? 0.08) * (current(c.x, s.time) + own) });
+      }
+      // The meadow (spec.plant): the spots still bare, marked in the sand; the shoots planted, growing up and swaying.
+      if (spec.plant) {
+        const pl = spec.plant;
+        const all = plantedAt.current.size >= pl.n;
+        plantSpots.forEach((x, i) => {
+          const t0 = plantedAt.current.get(i);
+          if (t0 === undefined) {
+            const q = 0.5 + 0.5 * Math.sin(s.time * 3 + i);
+            ctx.strokeStyle = `rgba(255,255,255,${0.45 + q * 0.4})`;
+            ctx.lineWidth = 5;
+            ctx.setLineDash([14, 12]);
+            ctx.beginPath();
+            ctx.ellipse(x, FLOOR + 14, 62 + q * 6, 16, 0, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.setLineDash([]);
+            return;
+          }
+          const g = Math.min(1, (s.time - t0) / 1.2);
+          const bend = 0.14 * (current(x, s.time) + Math.sin(s.time * 1.4 + i) * 0.3);
+          sprite(pl.art, x, FLOOR + 30, 190 * (0.3 + 0.7 * g), { bend });
+          // Once the whole meadow is planted it fills in between, too.
+          if (all && i > 0) {
+            const mx = (x + plantSpots[i - 1]) / 2;
+            sprite(pl.art, mx, FLOOR + 34, 150 * Math.min(1, g * 0.8 + 0.2), { bend: bend * 1.1, flip: true });
+          }
+        });
+      }
+      // Broken coral lying on the sand (spec.pieces), rocking a little in the current.
+      for (const p of pieces) {
+        if (p.got) continue;
+        // Near enough to pick up: it gives a little wiggle and a glint, so you see it can be taken.
+        const near = !!spec.pieces && inReach(s, p);
+        const wig = near ? Math.sin(s.time * 9) * 0.06 : 0;
+        sprite(p.art, p.x, FLOOR + 30, PIECE_H, { rot: 1.25 + Math.sin(s.time * 1.3 + p.x) * 0.04 + wig });
+        if (near) star(p.x + 26, FLOOR - 40 + Math.sin(s.time * 3) * 6, 9 + Math.sin(s.time * 5) * 3, 0.9);
       }
       // Animals caught in nets on the coral, wriggling; and the swimmers.
       for (const f of s.fish) {
@@ -437,6 +647,66 @@ export function ReefDive({ spec, text, cut, creatures, onDone, debug }: Props) {
       }
       // You: lying in the water, head first, kicking your flippers.
       const dir = s.flip ? -1 : 1;
+      if (spec.pieces) {
+        // Your net bag, hanging from your belt (drawn first: it hangs on your far side): it swings behind you as you swim, and jumps when a piece drops in.
+        const b = bagAt(s);
+        const since = s.time - s.jolt;
+        const jump = since < 1.2 ? Math.sin(since * 16) * Math.exp(-since * 5) : 0;
+        // It trails behind you, toward your flippers, and sinks a little: never in front of your face, even head down.
+        const a = dir * (Math.PI / 2 + s.tilt);
+        const back = { x: -Math.sin(a) * 0.8, y: Math.cos(a) * 0.8 + 0.6 };
+        const swing = Math.atan2(-back.x, back.y) + Math.max(-0.3, Math.min(0.3, -s.vx / 900)) + Math.sin(s.time * 1.8) * 0.06 + jump * 0.35;
+        const grow = 1.3 + Math.min(4, s.bag.length) * 0.07 + Math.abs(jump) * 0.18;
+        ctx.save();
+        ctx.translate(b.x, b.y);
+        ctx.rotate(swing);
+        ctx.strokeStyle = '#1f3350';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(0, 18);
+        ctx.stroke();
+        ctx.translate(0, 18);
+        ctx.scale(grow, grow);
+        const sack = new Path2D();
+        sack.moveTo(-20, 0);
+        sack.bezierCurveTo(-34, 18, -36, 50, -14, 60);
+        sack.quadraticCurveTo(0, 66, 14, 60);
+        sack.bezierCurveTo(36, 50, 34, 18, 20, 0);
+        sack.closePath();
+        ctx.fillStyle = 'rgba(255, 168, 70, 0.28)';
+        ctx.fill(sack);
+        ctx.save();
+        ctx.clip(sack);
+        // What is in it, packed in from the bottom.
+        s.bag.forEach((art, i) => {
+          const col = i % 2 ? 1 : -1;
+          sprite(art, col * 9 - (i % 3) * 3, 66 - Math.floor(i / 2) * 14, 34, { rot: 1 + i * 0.9 });
+        });
+        // The mesh.
+        ctx.strokeStyle = 'rgba(232, 116, 44, 0.9)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        for (let d = -80; d <= 80; d += 13) {
+          ctx.moveTo(d, 0);
+          ctx.lineTo(d + 70, 70);
+          ctx.moveTo(d, 0);
+          ctx.lineTo(d - 70, 70);
+        }
+        ctx.stroke();
+        ctx.restore();
+        ctx.strokeStyle = '#e8742c';
+        ctx.lineWidth = 3.5;
+        ctx.stroke(sack);
+        // The rim with its drawstring.
+        ctx.strokeStyle = '#1f3350';
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.moveTo(-21, 1);
+        ctx.lineTo(21, 1);
+        ctx.stroke();
+        ctx.restore();
+      }
       // Turned around the middle of the body, so tilting does not swing you about.
       ctx.save();
       ctx.translate(s.x, s.y + Math.sin(s.time * 2) * 4);
@@ -444,6 +714,22 @@ export function ReefDive({ spec, text, cut, creatures, onDone, debug }: Props) {
       ctx.scale(KID, KID);
       drawPerson(ctx, 0, 40, spec.look, { facing: 'side', flip: s.flip, phase: s.phase, moving: Math.hypot(s.vx, s.vy) > 30, time: s.time });
       ctx.restore();
+      // Coral on its way into the bag, in front of everything.
+      for (const p of pieces) {
+        if (!p.got || p.landed) continue;
+        const f = pieceFlight(p, s);
+        if (f) sprite(p.art, f.x, f.y, f.h, { rot: f.rot });
+      }
+      // Stirred-up sand and sparkles.
+      for (const p of s.puffs) {
+        const u = (s.time - p.t) / p.life;
+        if (p.kind === 'sand') {
+          ctx.fillStyle = `rgba(214, 190, 136, ${0.8 * (1 - u)})`;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.r * (1 + u * 1.5), 0, Math.PI * 2);
+          ctx.fill();
+        } else star(p.x, p.y, p.r * (1 - u * 0.6), 1 - u);
+      }
       // Bubbles.
       ctx.strokeStyle = 'rgba(255,255,255,0.85)';
       ctx.lineWidth = 3;
@@ -487,6 +773,7 @@ export function ReefDive({ spec, text, cut, creatures, onDone, debug }: Props) {
       // A pointer the browser no longer knows (it was lifted already): nothing to hold on to.
     }
     down.current = { x: e.clientX, y: e.clientY, t: performance.now(), moved: false };
+    st.current.want = null;
     st.current.aim = toWorld(e);
   };
   const onMove = (e: React.PointerEvent) => {
@@ -504,8 +791,44 @@ export function ReefDive({ spec, text, cut, creatures, onDone, debug }: Props) {
     tap(toWorld(e));
   };
 
+  /** A piece in reach goes into the bag: it comes up out of the sand in a little cloud; the loop does the rest (pieceFlight). */
+  const grab = (piece: Piece) => {
+    const s = st.current;
+    if (piece.got) return;
+    piece.got = true;
+    piece.t = s.time;
+    for (let i = 0; i < 14; i++) {
+      const a = Math.PI + (i / 13) * Math.PI;
+      const v = 70 + Math.random() * 120;
+      s.puffs.push({ x: piece.x + (Math.random() - 0.5) * 50, y: FLOOR + 22, vx: Math.cos(a) * v, vy: Math.sin(a) * v * 0.9, t: s.time, life: 1 + Math.random() * 0.5, r: 8 + Math.random() * 9, kind: 'sand' });
+    }
+    play('pluck');
+    play('whoosh', { at: HOP, vol: 0.4 });
+    play('bubble', { at: 0.1, vol: 0.5 });
+  };
+  const grabRef = useRef(grab);
+  grabRef.current = grab;
+
   const tap = (at: { x: number; y: number }) => {
     const s = st.current;
+    // A shoot picked up from the tray with a tap: a tap on the sand plants it.
+    if (spec.plant && shoot.chosen) {
+      shoot.setChosen(null);
+      plantAt(at);
+      return;
+    }
+    // A piece of broken coral on the sand (spec.pieces): near enough, it goes into the bag.
+    const piece = pieces.find((p) => !p.got && Math.hypot(at.x - p.x, at.y - (FLOOR + 4)) < 90);
+    if (piece && spec.pieces) {
+      if (!inReach(s, piece)) {
+        // Too far to reach: you swim there yourself, and take it when you get there.
+        s.want = piece;
+        s.aim = { x: piece.x - (piece.x > s.x ? 70 : -70), y: FLOOR - 110 };
+        return;
+      }
+      grab(piece);
+      return;
+    }
     const hit = s.fish
       .filter((f) => Math.hypot(at.x - seenX(f), at.y - f.y) < Math.max(70, f.h * 0.7))
       .sort((a, b) => Math.hypot(at.x - seenX(a), at.y - a.y) - Math.hypot(at.x - seenX(b), at.y - b.y))[0];
@@ -642,6 +965,46 @@ export function ReefDive({ spec, text, cut, creatures, onDone, debug }: Props) {
 
       {cutting && <CutFree spec={{ art: cutting.art, strands: 6, seed: Math.round(cutting.x), under: true }} text={cut} onDone={cutDone} />}
 
+      {spec.plant && plantedN < spec.plant.n && (
+        <div className="dive__tray">
+          <button className={shoot.chosen ? 'dive__shoot is-chosen' : 'dive__shoot'} style={{ touchAction: 'none' }} onPointerDown={shoot.grab('shoot')} aria-label={spec.plant.say}>
+            <Art id={spec.plant.art} className={shoot.drag?.moved ? 'is-lifted' : ''} />
+            <b>{spec.plant.n - plantedN}</b>
+          </button>
+        </div>
+      )}
+      {spec.plant && shoot.drag?.moved && <Art id={spec.plant.art} className="dive__ghost" style={{ left: shoot.drag.x, top: shoot.drag.y }} />}
+      {spec.pieces && (
+        <div className="dive__slate">
+          <div className="dive__row dive__bagrow">
+            {spec.pieces.arts.map((art, i) =>
+              i < gotN ? (
+                <span key={`got${i}`} className="dive__slot is-got">
+                  <Art id={bagged[i]} />
+                </span>
+              ) : (
+                <span key={`open${i}`} className="dive__slot">
+                  <Art id={art} />
+                </span>
+              ),
+            )}
+            <b key={gotN} className="dive__count">
+              {gotN} / {spec.pieces.arts.length}
+            </b>
+          </div>
+        </div>
+      )}
+      {spec.pieces && gotN >= spec.pieces.arts.length && !taskDone && !card && !cutting && (
+        <button className="btn btn--big btn--green btn--pulse sci__go" onClick={rise}>
+          {text.up}
+        </button>
+      )}
+      {spec.plant && plantedN >= spec.plant.n && !taskDone && !card && !cutting && (
+        <button className="btn btn--big btn--green btn--pulse sci__go" onClick={rise}>
+          {text.up}
+        </button>
+      )}
+
       {debug && (
         <div className="dive__debug">
           <button
@@ -658,6 +1021,19 @@ export function ReefDive({ spec, text, cut, creatures, onDone, debug }: Props) {
               });
               if (spec.count) setTally({ ...spec.count });
               if (spec.nets) setFreed(spec.nets.length);
+              if (spec.pieces) {
+                pieces.forEach((p) => {
+                  if (!p.landed) st.current.bag.push(p.art);
+                  p.got = p.landed = true;
+                });
+                land();
+              }
+              if (spec.plant) {
+                if (plantedAt.current.size < spec.plant.n && spec.plant.animal) plantBack(spec.plant.animal, plantSpots[0] ?? 800);
+                plantSpots.forEach((_, i) => plantedAt.current.has(i) || plantedAt.current.set(i, st.current.time));
+                setPlantedN(plantedAt.current.size);
+                setSay(spec.plant.done);
+              }
             }}
           >
             Debug: done

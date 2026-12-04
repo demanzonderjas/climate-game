@@ -19,8 +19,8 @@ export const intro: IsleText['intro'] = [
 ];
 
 export const finish: IsleText['finish'] = {
-  title: 'The Coral Sea is alive again!',
-  body: 'The water is clean and the coral is getting its colour back. You are a real climate hero, {name}!',
+  title: 'Every island is healthy again!',
+  body: 'The reef is alive again, and every island is healthy. Together with everyone, you helped the earth, {name}. Thank you, climate hero!',
 };
 
 export const jobs: Record<string, JobText> = {

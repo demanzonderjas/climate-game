@@ -3,7 +3,7 @@ import { isles as NL } from '../../i18n/nl-isles';
 import { play, type Ground } from '../../lib/sound';
 import { drawPerson } from '../doll';
 import { ellipse, type Look } from '../draw';
-import type { Circle, Hud, Inter, IsleAct, Offer, Place } from '../engine';
+import type { Circle, Hud, Inter, IsleAct, Offer, Place, Poke } from '../engine';
 import type { P } from '../geo';
 import { IsleEngine } from '../isle';
 import { count } from '../isles/progress';
@@ -65,13 +65,21 @@ export type DiveSpec = {
   scissors?: boolean;
   /** How long the air lasts (seconds): longer for the youngest. */
   air: number;
+  /** Plain sand without coral heads (the seagrass meadow). */
+  flat?: boolean;
+  /** Plant shoots in the sand at marked spots (the seagrass meadow, coast.ts): `n` of them, drag them from the tray. `grown`: done before, the meadow stands already. `animal` comes back once all are planted. The texts come along. */
+  plant?: { art: string; n: number; grown: boolean; animal?: string; say: string; where: string; good: string; done: string };
+  /** Broken coral pieces lying on the sand, to pick up and take along (the nursery, warm.ts): their pictures. The texts come along. */
+  pieces?: { arts: string[]; say: string; done: string };
 };
-/** What came of a dive: the animal found, the count made, how many animals were cut free. */
-export type DiveResult = { found?: boolean; tally?: Record<string, number>; freed?: number };
+/** What came of a dive: the animal found, the count made, how many animals were cut free. `planted`: shoots planted (plant). */
+export type DiveResult = { found?: boolean; tally?: Record<string, number>; freed?: number; planted?: number; pieces?: number };
 
 /** How tall things are drawn. */
 const RACK_H = 96;
 const BUOY_H = 60;
+/** How far up the canoe's picture its rim is (part of its height): the paddler shows above it. */
+const RIM = 0.5;
 const CANOE_H = 46;
 /** How near a buoy you have to be to go down, and to the canoe to get in. */
 const BUOY_REACH = 120;
@@ -393,6 +401,9 @@ export class ReefBase extends IsleEngine {
     // What you do from the canoe: the buoys, stepping out, and whatever a layer does from it.
     if (this.canoeing && (!op || !this.afloat(op))) {
       if (!this.stepOut()) return;
+    } else if (this.canoeing) {
+      // Done from the canoe (the scales tapped from the water): you stay in it, not step out on the shore after.
+      this.ashore = null;
     }
     if (!this.canoeing) super.beforeAction(a);
   }
@@ -591,6 +602,18 @@ export class ReefBase extends IsleEngine {
     this.rings = this.rings.filter((r) => this.time - r.t0 < 1.2);
   }
 
+  /**
+   * The coral heads in the lagoon can be looked at when you swim or paddle over them: white while the water is too
+   * warm, in colour again once the island is well enough (the Doe-boek's "admire the coral" is the coloured kind).
+   */
+  protected override scenery(poke: (p: Poke, range?: number) => void) {
+    super.scenery(poke);
+    this.rd.coral.forEach((c, i) => {
+      const art = this.shown >= c.at ? 'koraal' : 'koraal-wit';
+      poke({ key: `coral:${i}`, x: c.x, y: c.y, tall: c.h, art, verb: 'look', how: 'bounce', say: art, colour: art === 'koraal' ? '#ff8a5c' : '#ffffff' }, c.h * 0.5 + 40);
+    });
+  }
+
   // ---------- drawing ----------
 
   /** The coral under the water, then the water over it: the lagoon's own colour, see-through. */
@@ -691,8 +714,14 @@ export class ReefBase extends IsleEngine {
     const flip = ridden ? this.p.flip : false;
     if (ridden) {
       // Sitting in it, the paddle going in on one side and then the other.
+      // Only above the rim: the legs (and flippers) are down inside the hull, out of sight.
       const pose = { ...this.p, facing: 'side' as const, ride: true };
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(x - 200, y - 400, 400, 400 + 14 + bob - CANOE_H * RIM);
+      ctx.clip();
       drawPerson(ctx, x - (flip ? -6 : 6), y - 6 + bob, this.look, pose, held);
+      ctx.restore();
     }
     this.sprite('kano', x, y + 14 + bob, CANOE_H, { flip, shadow: false });
     if (ridden) {

@@ -1,0 +1,246 @@
+/* ---------- "Jellyfish or bag?" (JellySwim.tsx): on top of the dive's own look (.dive in reef.css) ---------- */
+.jelly {
+  background: #1d86b8;
+}
+.jelly__hud {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  flex: 1;
+  min-width: 0;
+  pointer-events: none;
+}
+/* The breaths: three big bubbles, emptied one by one. */
+.jelly__breaths {
+  display: flex;
+  gap: 8px;
+}
+.jelly__breaths i {
+  display: block;
+  width: 1.7em;
+  height: 1.7em;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 3px rgba(255, 255, 255, 0.8);
+  background: rgba(255, 255, 255, 0.12);
+  transition: transform 0.25s, background 0.25s;
+  transform: scale(0.8);
+}
+.jelly__breaths i.is-full {
+  transform: scale(1);
+  background: radial-gradient(circle at 32% 30%, #fff 0 18%, transparent 22%), #7fe0ff;
+  box-shadow: 0 0 0 3px #1f3350;
+}
+.jelly__score {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 14px 2px 6px;
+  border-radius: 99px;
+  background: #fffaf0;
+  box-shadow: 0 0 0 3px #1f3350;
+  color: #1f3350;
+}
+.jelly__score img {
+  width: 2em;
+  height: 2em;
+  object-fit: contain;
+}
+.jelly__score b {
+  font-family: var(--display);
+  font-size: 1.4em;
+  min-width: 1.4em;
+  text-align: center;
+}
+/* How far along the stretch: a line with the turtle on it. */
+.jelly__way {
+  position: relative;
+  flex: 1;
+  max-width: 420px;
+  height: 0.7em;
+  margin-right: 1.4em;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.35);
+  box-shadow: 0 0 0 3px #1f3350;
+}
+.jelly__way > i {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: 99px;
+  background: #ffd23f;
+}
+.jelly__way img {
+  position: absolute;
+  top: 50%;
+  width: 2.6em;
+  height: 2.6em;
+  object-fit: contain;
+  transform: translate(-50%, -55%);
+}
+
+/* The start, the rest and the end of a swim: over the sea, which goes on behind. */
+.jelly__panel {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  z-index: 4;
+  transform: translate(-50%, -50%);
+  width: min(640px, calc(100% - 32px));
+  max-height: calc(100% - 90px);
+  overflow-y: auto;
+  padding: 0.8em 1.2em 1em;
+  border-radius: 26px;
+  background: rgba(255, 250, 240, 0.94);
+  box-shadow: 0 0 0 5px #1f3350, 0 12px 0 5px rgba(31, 51, 80, 0.3);
+  color: #1f3350;
+  text-align: center;
+  animation: dive-card 0.4s cubic-bezier(0.3, 1.5, 0.6, 1);
+}
+.jelly__panel--low {
+  top: auto;
+  bottom: calc(env(safe-area-inset-bottom) + 16px);
+  transform: translateX(-50%);
+  animation: none;
+}
+.jelly__panel h2 {
+  margin: 0.1em 0 0.3em;
+  font-family: var(--display);
+}
+.jelly__panel p {
+  margin: 0.3em 0;
+  line-height: 1.35;
+}
+.jelly__small {
+  font-size: 0.85em;
+  opacity: 0.85;
+}
+.jelly__big {
+  font-family: var(--display);
+  font-size: 1.5em;
+}
+.jelly__good {
+  font-weight: 700;
+  color: #1d7a3a;
+}
+/* A jellyfish and a bag side by side: they look alike. */
+.jelly__look {
+  display: flex;
+  justify-content: center;
+  gap: 1.4em;
+  margin: 0.3em 0;
+}
+.jelly__look figure {
+  position: relative;
+  margin: 0;
+}
+.jelly__look img {
+  width: clamp(70px, 14vmin, 120px);
+  height: clamp(70px, 14vmin, 120px);
+  object-fit: contain;
+  animation: jelly-pulse 1.2s ease-in-out infinite;
+}
+.jelly__look figure.is-bad img {
+  animation: jelly-flutter 2.4s ease-in-out infinite;
+}
+@keyframes jelly-pulse {
+  50% {
+    transform: scale(0.88, 1.06) translateY(-6%);
+  }
+}
+@keyframes jelly-flutter {
+  25% {
+    transform: rotate(-10deg);
+  }
+  75% {
+    transform: rotate(9deg) translateY(4%);
+  }
+}
+.jelly__plastic {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 0.6em;
+  font-weight: 700;
+}
+.jelly__bags {
+  display: flex;
+}
+.jelly__bags img {
+  width: 2.2em;
+  height: 2.2em;
+  object-fit: contain;
+}
+.jelly__bags img.is-gone {
+  opacity: 0.2;
+  filter: grayscale(1);
+}
+.jelly__stretches {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.6em;
+  margin: 0.7em 0 0.4em;
+}
+.jelly__stretch {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.2em;
+  padding: 0.6em 0.5em;
+  border: 0;
+  border-radius: 18px;
+  background: #d9f3fb;
+  box-shadow: 0 0 0 3px #1f3350, 0 5px 0 3px rgba(31, 51, 80, 0.3);
+  color: #1f3350;
+  font: inherit;
+  cursor: pointer;
+}
+.jelly__stretch:active {
+  transform: translateY(3px);
+}
+.jelly__stretch b {
+  font-family: var(--display);
+  font-size: 1.05em;
+}
+.jelly__stretch span {
+  font-size: 0.8em;
+  line-height: 1.25;
+}
+.jelly__stretch em {
+  font-style: normal;
+  font-weight: 700;
+  font-size: 0.85em;
+}
+.jelly__stretch.is-next {
+  background: #ffe9a3;
+  animation: jelly-next 1.4s ease-in-out infinite;
+}
+@keyframes jelly-next {
+  50% {
+    box-shadow: 0 0 0 3px #1f3350, 0 5px 0 3px rgba(31, 51, 80, 0.3), 0 0 0 9px rgba(255, 210, 63, 0.6);
+  }
+}
+/* A tick on a stretch swum whole. */
+.jelly__stretch.is-swum::after {
+  content: '';
+  position: absolute;
+  top: -10px;
+  right: -8px;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: #3cc35a url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6 12.5l4 4 8-9' fill='none' stroke='white' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 80% no-repeat;
+  box-shadow: 0 0 0 3px #1f3350;
+}
+.jelly__buttons {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.6em;
+  margin-top: 0.7em;
+}
+@media (max-width: 560px) {
+  .jelly__stretches {
+    grid-template-columns: 1fr;
+  }
+}

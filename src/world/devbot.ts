@@ -159,6 +159,12 @@ export function installBot(engine: () => Engine | null, closePanel: () => void =
     'plastic-chain': (g) => g.plasticDone('chain', true),
     'plastic-line': (g) => g.plasticDone('line', true),
     'warm-buoy': (g) => g.warmDone('warm-buoy', true),
+    // Inside the lab: does the next experiment, then goes out (the arrow brings it back in for the one after).
+    'warm-lab': (g) => {
+      const next = g.warmLab().next;
+      if (next) g.warmDone(`warm-${next}`, true);
+      else g.screen = '';
+    },
     'warm-chart': (g) => g.warmDone('warm-chart', true),
     'warm-close': (g) => g.warmDone('warm-close', true),
     'warm-sour': (g) => g.warmDone('warm-sour', true),

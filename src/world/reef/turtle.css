@@ -1,0 +1,175 @@
+/* ---------- The turtle beach's screens (job 9: TurtleTide, NestCount, TurtleProbe, TurtleShade, TurtleLamps) ---------- */
+/* The night beach behind everything, darkened, with the stage (the same picture, laid out) on top of it. */
+.tt {
+  background: #14234a center / cover no-repeat;
+}
+.tt::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: rgba(10, 20, 56, 0.55);
+  pointer-events: none;
+}
+.tt > * {
+  position: relative;
+}
+.tt .cp__head h2 {
+  color: #fff;
+}
+.tt__frame {
+  flex: 1 1 auto;
+  width: 100%;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.tt__stage {
+  display: block;
+  width: min(100%, (100vh - 240px) * 16 / 9, 1400px);
+  aspect-ratio: 16 / 9;
+  height: auto;
+  border-radius: 22px;
+  box-shadow: 0 0 0 4px #1f3350, 0 10px 0 4px rgba(10, 20, 56, 0.45);
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.tt__drag {
+  cursor: grab;
+}
+.tt__ghost {
+  pointer-events: none;
+  filter: drop-shadow(0 1.5px 0 rgba(10, 20, 56, 0.45));
+}
+.tt__picked {
+  filter: drop-shadow(0 0 1.2px #ffd23f) drop-shadow(0 0 1.2px #ffd23f);
+}
+.tt__bounce {
+  animation: tt-bounce 0.4s ease-out;
+}
+@keyframes tt-bounce {
+  30% {
+    transform: translateY(-2px);
+  }
+}
+.tt__label {
+  font-family: var(--display);
+  font-weight: 700;
+  fill: #1f3350;
+  text-anchor: middle;
+  dominant-baseline: central;
+  pointer-events: none;
+}
+.tt__label--light {
+  fill: #fff;
+  paint-order: stroke;
+  stroke: #1f3350;
+  stroke-width: 0.8px;
+}
+.tt__tag {
+  fill: #fff;
+  stroke: #1f3350;
+  stroke-width: 0.6;
+}
+.tt__tag.is-hot {
+  fill: #ff8a6b;
+}
+.tt__weed {
+  fill: none;
+  stroke: #3f6b33;
+  stroke-width: 1.3;
+  stroke-linecap: round;
+  stroke-dasharray: 2.4 1.4;
+}
+.tt__weed.is-faint {
+  stroke: #6f8f5a;
+  stroke-width: 0.8;
+  opacity: 0.8;
+}
+.tt__line {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 0.6;
+  stroke-dasharray: 2 1.6;
+  opacity: 0.85;
+}
+.tt__ring {
+  fill: none;
+  stroke: #ff6b5e;
+  stroke-width: 0.9;
+  animation: tt-ring 0.9s ease-in-out infinite alternate;
+}
+@keyframes tt-ring {
+  to {
+    opacity: 0.35;
+  }
+}
+.tt__tray {
+  fill: #2fb9c4;
+  stroke: #1f3350;
+  stroke-width: 0.8;
+}
+.tt__slot {
+  fill: rgba(31, 51, 80, 0.28);
+}
+.tt__dial {
+  fill: #fff;
+  stroke: #1f3350;
+  stroke-width: 0.9;
+}
+.tt__mark {
+  stroke: #1f3350;
+  stroke-width: 0.35;
+}
+.tt__mark.is-big {
+  stroke-width: 0.6;
+}
+.tt__needle {
+  stroke: #e0402f;
+  stroke-width: 0.9;
+  stroke-linecap: round;
+}
+.tt__girl {
+  fill: none;
+  stroke: #ff9d2e;
+  stroke-width: 0.8;
+}
+.tt__boy {
+  fill: none;
+  stroke: #3fa7ff;
+  stroke-width: 0.8;
+}
+/* The egg bucket as an ironing-bead board (NestCount.tsx): the card to copy, the holes, the eggs hopping in. */
+.tt__board {
+  cursor: pointer;
+}
+.tt__card {
+  fill: #fffaf0;
+  stroke: #1f3350;
+  stroke-width: 0.7;
+}
+.tt__cardegg {
+  fill: #f3e3c3;
+  stroke: #1f3350;
+  stroke-width: 0.45;
+}
+.tt__slot.is-goal {
+  fill: rgba(255, 250, 240, 0.45);
+  stroke: rgba(255, 250, 240, 0.8);
+  stroke-width: 0.4;
+}
+.tt__hop {
+  animation: tt-hop 0.32s ease-out;
+}
+@keyframes tt-hop {
+  from {
+    transform: translate(var(--dx), var(--dy));
+  }
+  60% {
+    transform: translate(calc(var(--dx) * 0.3), calc(var(--dy) * 0.3 - 6px));
+  }
+  to {
+    transform: none;
+  }
+}

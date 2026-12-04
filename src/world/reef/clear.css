@@ -1,0 +1,185 @@
+/* ---------- The filter test in Lani's lab (ClearFilter.tsx) ---------- */
+/* The lab's wall all round; the scene itself is the stage, as big as the screen allows. */
+.cf {
+  background: #8fd2c6;
+}
+.cf__stage {
+  position: relative;
+  flex: 0 1 auto;
+  width: min(100%, calc((100dvh - 190px) * 1.79));
+  aspect-ratio: 1080 / 603;
+  border-radius: 22px;
+  overflow: hidden;
+  box-shadow: 0 6px 0 rgba(31, 51, 80, 0.2);
+  touch-action: none;
+}
+.cf__scene {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+/* One filter: its funnel above its jar, standing on the bench. */
+.cf__station {
+  position: absolute;
+  top: 18%;
+  height: 61%;
+  width: 13%;
+  transform: translateX(-50%);
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: default;
+  font: inherit;
+}
+.cf__station.is-live {
+  cursor: pointer;
+}
+.cf__funnel {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  height: 46%;
+  width: auto;
+  transform: translateX(-50%);
+  z-index: 2;
+}
+.cf__jar {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  height: 50%;
+  aspect-ratio: 196 / 280;
+  transform: translateX(-50%);
+}
+.cf__pot {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+/* The water in a jar: over the glass, so the glass's shine shows through. */
+.cf__water {
+  position: absolute;
+  left: 9%;
+  right: 9%;
+  bottom: 6%;
+  z-index: 1;
+  border-radius: 6% 6% 16% 16% / 4% 4% 12% 12%;
+  mix-blend-mode: multiply;
+  transition: height 1.2s ease-out;
+  overflow: hidden;
+}
+.cf__water > b {
+  position: absolute;
+  width: 7%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #4a3a1c;
+}
+/* Water dripping from the funnel's spout into the jar while it is poured. */
+.cf__drip {
+  position: absolute;
+  left: 50%;
+  top: 45%;
+  width: 4%;
+  height: 12%;
+  transform: translateX(-50%);
+  border-radius: 99px;
+  z-index: 1;
+  animation: cf-drip 0.35s linear infinite;
+}
+@keyframes cf-drip {
+  50% {
+    opacity: 0.5;
+    transform: translateX(-50%) scaleY(0.7);
+  }
+}
+.cf__name {
+  position: absolute;
+  left: 50%;
+  bottom: -16%;
+  transform: translateX(-50%);
+  padding: 0.1em 0.6em;
+  border-radius: 99px;
+  background: #fff;
+  color: var(--ink);
+  font-family: var(--display);
+  font-weight: 700;
+  font-size: 1em;
+  white-space: nowrap;
+  box-shadow: 0 3px 0 rgba(31, 51, 80, 0.2);
+}
+/* The guess, and the jars put in order. */
+.cf__station.is-guess .cf__funnel {
+  filter: drop-shadow(0 0 6px #ffd23f) drop-shadow(0 0 3px #ffd23f);
+}
+.cf__station.is-guess .cf__name {
+  background: #ffd23f;
+}
+.cf__station.is-picked .cf__jar {
+  filter: drop-shadow(0 0 6px #5cc46a) drop-shadow(0 0 3px #5cc46a);
+}
+.cf__station.is-live:hover .cf__jar,
+.cf__station.is-live:focus-visible .cf__jar {
+  filter: drop-shadow(0 0 5px #ffffff);
+}
+.cf__rank {
+  position: absolute;
+  right: -6%;
+  top: 44%;
+  z-index: 3;
+  width: 1.7em;
+  height: 1.7em;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: #5cc46a;
+  color: #fff;
+  font-family: var(--display);
+  font-weight: 700;
+  box-shadow: 0 0 0 3px #fff;
+  animation: pop 0.3s ease-out;
+}
+/* The jug of murky water: picked up and dragged, tipped over a funnel to pour. */
+.cf__jug {
+  position: absolute;
+  z-index: 4;
+  width: 13%;
+  transform: translate(-50%, -50%);
+  cursor: grab;
+  touch-action: none;
+  transition: left 0.35s ease-out, top 0.35s ease-out, transform 0.35s ease-out;
+}
+.cf__jug > img {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+.cf__jug.is-held {
+  cursor: grabbing;
+  transition: none;
+  transform: translate(-50%, -50%) scale(1.08) rotate(-8deg);
+}
+.cf__jug.is-pouring {
+  transform: translate(-50%, -50%) rotate(-42deg);
+}
+.cf__jug.is-ready {
+  animation: cf-ready 1.4s ease-in-out infinite;
+}
+@keyframes cf-ready {
+  50% {
+    transform: translate(-50%, -54%);
+  }
+}
+.cf__stream {
+  position: absolute;
+  z-index: 3;
+  top: 19%;
+  height: 9%;
+  width: 1.2%;
+  transform: translateX(-50%);
+  border-radius: 99px;
+  background: rgb(122, 108, 48);
+  animation: cf-drip 0.3s linear infinite;
+}

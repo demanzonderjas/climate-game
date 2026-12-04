@@ -15,7 +15,7 @@ The first version of this plan came before most of the lessons of the last three
   data, texts, screens and styles beside it, stacked into `ReefEngine` by `reef/index.ts`. Not one big
   file like `farm.ts`.
 - **The rules that came later:** mask, fins and the air tank are **clothing** on the doll (like the
-  life jacket), not held tools; the sieve, brush and probe are held things you put down; every intro is
+  life jacket), not held tools; the sieve and probe are held things you put down; every intro is
   a `tip()` above the goal; pointing follows the picture; every action has a sound; counting and sums
   grow with the player's age (like the flower sudoku); every learning screen starts from a generated
   scene.
@@ -148,7 +148,7 @@ Like `FarmEngine` and `IceEngine`: `class ReefEngine extends IsleEngine`, `def.r
 | 4 | `kruimels` | In the reef lab: sieve a scoop of beach sand, then sort what is left under the magnifier: sand grain, shell, tiny sea creature or plastic crumb. Build the **food chain** from plankton to the pelican and watch the crumbs travel up. End with the **time line**: how long each thing stays | sieve + chain + time line | Plastic only gets smaller, and ends up inside animals | `zeeschool` |
 | 5 | `water` | Filter test: pour murky water through gravel, through sand, through reeds and through nothing. Predict which jar is clearest. Then build the reed filter in the village (dig, gravel, sand, plant the reeds) and lead the pipe through it. The lagoon clears | test + 4 steps + pipe | What goes down the drain reaches the sea; sand and plants clean water | `pijp` (the lever) |
 | 6 | `warm` | Read the thermometer at five buoys and put the numbers on Lani's chart: which are above the coral's line? Then **the coral up close**: turn the warmth up and watch the coral throw out its tiny plants and turn white; turn it down in time and they come back. Last, Lani's sour-sea test: pump air with extra CO2 through sea water with a colour drop, then **build the snail's shell** from chalk blocks in clean and in sour water | 5 buoys + chart + close-up + shell | Why warm water turns coral white, that white is not dead yet, and that the sea turns a little sour | new; takes in the old `zuur` plan |
-| 7 | `kweek` | The coral nursery. Dive for broken pieces on the bottom, hang them on the nursery tables, brush the algae off as they grow. After the next warm spell, pick the ones that kept their colour. Carry those to the reef and fit each into a gap of its shape | 6 pieces, grown and planted | People can help a reef grow back, slowly, with coral that can take warmth | `duik` |
+| 7 | `kweek` | The coral nursery. Dive for broken pieces on the bottom, hang them on the nursery tables, and in the same visit watch the weeks go by: brush the algae off as they grow, then after the warm spell pick the ones that kept their colour into the crate. Carry those to the reef and fit each into a gap of its shape | 6 pieces, grown and planted | People can help a reef grow back, slowly, with coral that can take warmth | `duik` |
 | 8 | `kust` | Plant mangrove seedlings along the whole creek bank at low tide, and seagrass shoots in the meadow by diving. Then find the young fish hiding in the roots, and dig a mud sample to see the old leaves stored in it | bank + meadow + fish + mud | Mangroves and seagrass shelter young fish and store carbon | new |
 | 9 | `schildpad` | Turtle beach; the job darkens the beach while it runs. Mark the tide line; move the three nests below it higher up (dig, count the eggs in tens, carry, bury). Read each nest's warmth with the probe and put palm-leaf shade over the hot ones. Shield the street lamps. Then the eggs hatch and you walk the hatchlings to the sea | 3 nests + shades + lamps + hatch | The rising sea and warm sand; hatchlings follow the light | new |
 | 10 | `kwal` | **Jellyfish or bag?** (below) as a job: swim the first stretch. The game stays open at all times; done before, it counts at once | 1 stretch | Turtles take bags for jellyfish | new |
@@ -175,7 +175,7 @@ New kinds, not the house games. Where a kind was used on IJseiland, the material
 - **Fit the shape** (`CoralFit`): each piece of coral into the gap it fits, a jigsaw on the reef.
 - **Build against the clock** (`ShellBuild`): the same task twice, and the second time is harder for
   a reason the child has just measured.
-- **Counting in tens** (`NestCount`): eggs into rows of ten.
+- **An egg picture** (`NestCount`): like ironing beads, the eggs go into the bucket's board of holes to copy the picture on a card (turtle, fish, starfish); tap a hole or swipe over them.
 - **Hide and seek in a picture** (`Roots`): the young fish between the mangrove roots.
 
 ## Jellyfish or bag? (open at all times, and job 10 `kwal`)
@@ -229,19 +229,21 @@ lines about the sea are right as they are.
 
 ## Build order (playable after every step, checked in the browser)
 
-**Stop after step 2** until the user has played it.
+**Stop after step 2** until the user has played it. *On 4 December 2026 the user asked for the rest to be
+built at once: steps 3 to 9 were built side by side, one part per job group (see
+`src/world/reef/places.ts`), each in its own layer, screens and texts.*
 
 1. **Map and engine shell.** The big map, `ReefEngine`, swimming, the canoe, the lagoon drawn by the
    engine. *Built 2026-12-04.*
 2. **In the water.** Job 1 (`snorkel`) with the first count, and job 2 (`netten`). *Built 2026-12-04,
    waiting for the user to play it.*
-3. **Plastic.** Jobs 3 and 4, the drifting-plastic system and its sources.
-4. **Clean water.** Job 5, the clear-or-murky system.
-5. **The warm sea.** Jobs 6 and 7, the coral states, the buoys, the nursery.
-6. **Coast.** Job 8, mangroves and seagrass.
-7. **Turtles.** Job 9, the tide line.
-8. **Jellyfish or bag?** in its own module, and job 10.
-9. **The ending.** Job 11 and the meeting of all islands.
+3. **Plastic.** Jobs 3 and 4, the drifting-plastic system and its sources. *Built 2026-12-04.*
+4. **Clean water.** Job 5, the clear-or-murky system. *Built 2026-12-04.*
+5. **The warm sea.** Jobs 6 and 7, the coral states, the buoys, the nursery. *Built 2026-12-04.*
+6. **Coast.** Job 8, mangroves and seagrass. *Built 2026-12-04.*
+7. **Turtles.** Job 9, the tide line. *Built 2026-12-04.*
+8. **Jellyfish or bag?** in its own module, and job 10. *Built 2026-12-04.*
+9. **The ending.** Job 11 and the meeting of all islands. *Built 2026-12-04.*
 10. **Polish.** Texts, screen sizes from phone to desktop, the dev bot playing the island through.
 
 ## Still to decide

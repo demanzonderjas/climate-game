@@ -88,9 +88,9 @@ export const KORAAL_REEF: ReefDef = {
   // The snorkel trail from west to east, then the deep buoy at the reef edge in the north.
   buoys: [[900, 700], [1110, 470], [1380, 680], [1640, 450], [1880, 650], [1400, 360]],
   // On the shore, the hook hanging out over the water: the canoe comes right up to it.
-  scales: [652, 700],
+  scales: [664, 700],
   depot: [640, 805],
-  harbour: { x: 652, y: 700, w: 60, h: 40 },
+  harbour: { x: 664, y: 700, w: 50, h: 40 },
   beachNets: [
     { ...xy(beach(28)), art: 'schildpad' },
     { ...xy(beach(68)), art: 'krab' },
@@ -124,15 +124,15 @@ const JOBS: [ReefTask, string, number, number, number][] = [
   // task, id, health share, points per step, steps
   ['snorkel', 'snorkel', 9, 1, 7],
   ['nets', 'netten', 9, 1, 8],
-  ['source', 'bron', 10, 1, 1],
-  ['crumbs', 'kruimels', 9, 1, 1],
-  ['water', 'water', 9, 1, 1],
-  ['warm', 'warm', 10, 1, 1],
-  ['nursery', 'kweek', 10, 1, 1],
-  ['coast', 'kust', 9, 1, 1],
-  ['turtle', 'schildpad', 9, 1, 1],
+  ['source', 'bron', 10, 1, 5],
+  ['crumbs', 'kruimels', 9, 1, 3],
+  ['water', 'water', 9, 1, 8],
+  ['warm', 'warm', 10, 1, 9],
+  ['nursery', 'kweek', 10, 1, 11],
+  ['coast', 'kust', 9, 1, 6],
+  ['turtle', 'schildpad', 9, 1, 10],
   ['jelly', 'kwal', 6, 1, 1],
-  ['count', 'telling', 10, 1, 1],
+  ['count', 'telling', 10, 1, 8],
 ];
 
 export const KORAAL: IsleDef = {
@@ -165,7 +165,7 @@ export const KORAAL: IsleDef = {
     animals: [
       { id: 'dolfijn', art: 'dolfijn-zij', x: 1500, y: 560, at: 15, swim: true, leap: true },
       { id: 'clownvis', art: 'clownvis', x: 1200, y: 700, at: 35, swim: true },
-      { id: 'zeepaardje', art: 'zeepaardje', x: 1700, y: 680, at: 55, swim: true },
+      { id: 'zeepaardje', art: 'zeepaardje', x: 1880, y: 470, at: 55, swim: true },
       { id: 'pelikaan', art: 'pelikaan', x: 2150, y: 1500, at: 75 },
     ],
     theme: {
@@ -198,11 +198,11 @@ export const KORAAL: IsleDef = {
     { art: 'palm', x: 2250, y: 1300, h: 150, r: 14 },
     { art: 'boothuis', x: 1100, y: 1150, h: 150, r: 46 },
     { art: 'riflab', x: 1740, y: 1150, h: 150, r: 50 },
-    { art: 'havenschaal-l', x: 652, y: 700, h: 120, r: 20 },
+    { art: 'havenschaal-l', x: 664, y: 700, h: 120, r: 20 },
     { art: 'netbak', x: 640, y: 805, h: 64, r: 22 },
     // The two old learning rooms stay: a quiz in the dive school, a word search in the beach hut.
     { art: 'duikschool', x: 2300, y: 930, h: 170, r: 58, room: { game: 'quiz', topics: ['sea', 'waste'] } },
-    { art: 'strandhut', x: 590, y: 1430, h: 165, r: 56, room: { game: 'search', topics: ['sea', 'waste', 'animals'] } },
+    { art: 'strandhut', x: 560, y: 1530, h: 165, r: 56, room: { game: 'search', topics: ['sea', 'waste', 'animals'] } },
     ...PARTS.flatMap((m) => m.props),
   ],
   npcs: [

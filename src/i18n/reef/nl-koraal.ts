@@ -20,8 +20,8 @@ export const intro: IsleText['intro'] = [
 ];
 
 export const finish: IsleText['finish'] = {
-  title: 'De Koraalzee leeft weer!',
-  body: 'Het water is schoon en het koraal krijgt weer kleur. Jij bent een echte klimaatkanjer, {name}!',
+  title: 'Alle eilanden zijn weer gezond!',
+  body: 'Het rif leeft weer, en alle eilanden zijn gezond. Samen met iedereen heb jij de aarde geholpen, {name}. Dank je wel, klimaatkanjer!',
 };
 
 export const jobs: Record<string, JobText> = {

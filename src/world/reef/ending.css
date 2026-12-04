@@ -1,0 +1,262 @@
+/* Lani's count board (EndBoard.tsx): in her reef lab, the slate on the left, the board with the bars beside it. */
+
+.eb {
+  background: #7fd3d0 center / cover no-repeat;
+}
+.eb__main {
+  flex: 1 1 auto;
+  min-height: 0;
+  width: min(1400px, 100%);
+  display: flex;
+  align-items: center;
+  gap: clamp(10px, 2vw, 28px);
+  padding-bottom: clamp(70px, 13vh, 130px);
+}
+@media (orientation: portrait) {
+  .eb__main {
+    flex-direction: column;
+  }
+}
+
+/* The slate with the second count, in tally marks: as on the dive. */
+.eb__slate {
+  flex: 0 0 auto;
+  width: clamp(170px, 22vw, 280px);
+  padding: 0.5em 0.8em;
+  border-radius: 18px;
+  background: #fbfdff;
+  box-shadow: 0 0 0 4px var(--ink), 0 8px 0 4px rgba(31, 51, 80, 0.25);
+  color: var(--ink);
+}
+@media (orientation: portrait) {
+  .eb__slate {
+    width: min(420px, 100%);
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    column-gap: 1em;
+  }
+}
+.eb__row {
+  display: flex;
+  align-items: center;
+  gap: 0.5em;
+  height: clamp(30px, 5.4vh, 46px);
+}
+.eb__row img {
+  width: 2.4em;
+  height: 85%;
+  object-fit: contain;
+}
+.eb__row b {
+  margin-left: auto;
+  font-family: var(--display);
+  font-size: 1.15em;
+}
+.eb__tally {
+  display: flex;
+  gap: 0.45em;
+}
+.eb__five {
+  position: relative;
+  display: flex;
+  gap: 0.2em;
+  height: 1.3em;
+}
+.eb__five i {
+  display: block;
+  width: 3px;
+  height: 100%;
+  border-radius: 2px;
+  background: var(--ink);
+}
+.eb__five i.is-cross {
+  position: absolute;
+  left: -0.25em;
+  right: -0.25em;
+  top: 50%;
+  width: auto;
+  height: 3px;
+  transform: rotate(-30deg);
+}
+
+/* The board: as big as fits, its own shape kept. */
+.eb__board {
+  flex: 1 1 auto;
+  align-self: stretch;
+  min-width: 0;
+  min-height: 0;
+  container-type: size;
+  display: grid;
+  place-items: center;
+}
+.eb__box {
+  position: relative;
+  width: min(100cqw, 154cqh);
+  aspect-ratio: 900 / 584;
+  container-type: inline-size;
+  filter: drop-shadow(0 10px 8px rgba(31, 51, 80, 0.25));
+}
+.eb__frame {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+/* What is drawn on the white of the board. */
+.eb__chart {
+  position: absolute;
+  inset: 13% 9% 12% 10%;
+  display: flex;
+  flex-direction: column;
+  gap: 1.2cqw;
+  font-size: clamp(12px, 2.1cqw, 24px);
+  font-weight: 700;
+  color: var(--ink);
+}
+.eb__legend {
+  display: flex;
+  justify-content: flex-end;
+  gap: 1.4em;
+}
+.eb__legend span {
+  display: flex;
+  align-items: center;
+  gap: 0.3em;
+}
+.eb__legend img {
+  width: 1.3em;
+  height: 1.3em;
+}
+.eb__grid {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  justify-content: space-around;
+  align-items: stretch;
+  border-bottom: 3px solid var(--ink);
+}
+/* Faint lines across the board, one for every animal. */
+.eb__grid > i {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 0;
+  border-top: 1px dashed rgba(31, 51, 80, 0.22);
+}
+.eb__pair {
+  position: relative;
+  display: flex;
+  align-items: stretch;
+  gap: 0.3cqw;
+}
+.eb__bar {
+  width: min(4.6cqw, 52px);
+  display: flex;
+  flex-direction: column-reverse;
+  border-radius: 6px;
+}
+.eb__bar img {
+  width: 100%;
+  height: calc(100% / var(--rows));
+  object-fit: contain;
+  flex: 0 0 auto;
+}
+.eb__bar.is-now {
+  cursor: pointer;
+  background: rgba(69, 208, 226, 0.08);
+  box-shadow: inset 0 0 0 2px rgba(31, 51, 80, 0.12);
+}
+.eb__bar.is-open:not(.is-full) {
+  background: rgba(255, 210, 63, 0.25);
+  box-shadow: inset 0 0 0 3px #ffd23f;
+}
+.eb__bar.is-full {
+  background: transparent;
+  box-shadow: none;
+}
+.eb__bar img.is-new {
+  animation: eb-drop 0.25s ease-out;
+}
+@keyframes eb-drop {
+  from {
+    transform: translateY(-40%);
+    opacity: 0.4;
+  }
+}
+.eb__kinds {
+  flex: 0 0 auto;
+  display: flex;
+  justify-content: space-around;
+}
+.eb__kind {
+  width: calc(min(4.6cqw, 52px) * 2 + 0.3cqw);
+  height: 4.4em;
+  padding: 0.15em;
+  border: 0;
+  border-radius: 14px;
+  background: transparent;
+  display: grid;
+  place-items: center;
+}
+.eb__kind img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.eb__kind.is-ask {
+  cursor: pointer;
+  background: #fff6cf;
+  box-shadow: 0 0 0 3px #ffd23f;
+}
+.eb__kind.is-chosen {
+  background: #d8f7dc;
+  box-shadow: 0 0 0 4px #3fbf63;
+}
+.eb .is-shake {
+  animation: eb-shake 0.4s;
+}
+@keyframes eb-shake {
+  25% {
+    transform: translateX(-6px);
+  }
+  75% {
+    transform: translateX(6px);
+  }
+}
+
+/* The pile of blocks on Lani's table: drag one from it. */
+.eb__pile {
+  position: absolute;
+  bottom: calc(env(safe-area-inset-bottom) + 14px);
+  left: 50%;
+  transform: translateX(-50%);
+  width: clamp(110px, 16vmin, 170px);
+  aspect-ratio: 1.4;
+  cursor: grab;
+}
+.eb__pile img {
+  position: absolute;
+  width: 48%;
+  filter: drop-shadow(0 4px 2px rgba(31, 51, 80, 0.3));
+}
+.eb__pile img:nth-child(1) {
+  left: 0;
+  bottom: 0;
+}
+.eb__pile img:nth-child(2) {
+  right: 0;
+  bottom: 0;
+}
+.eb__pile img:nth-child(3) {
+  left: 26%;
+  bottom: 44%;
+}
+.eb__pile.is-chosen {
+  outline: 5px solid #fff;
+  outline-offset: 4px;
+  border-radius: 14px;
+}
+.eb__ghost img {
+  width: clamp(44px, 7vmin, 70px);
+}

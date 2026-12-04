@@ -1,0 +1,562 @@
+/* ---------- The plastic part's screens (BottleTrail, Sieve, FoodChain, TimeLine) ---------- */
+
+/* ---- Follow the bottle back: the island from above, the streams drawn over it ---- */
+.pt {
+  background: #1f6f8f;
+}
+.pt > .cp__head h2 {
+  color: #fff;
+}
+.pt__frame {
+  position: relative;
+  flex: 0 1 auto;
+  width: min(100%, calc((100dvh - 190px) * 4 / 3), 1200px);
+  aspect-ratio: 4 / 3;
+  margin: auto 0;
+  border-radius: 18px;
+  overflow: hidden;
+  box-shadow: 0 8px 0 rgba(0, 0, 0, 0.2);
+  touch-action: none;
+}
+.pt .pt__map,
+.pt .pt__streams {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.pt__bank,
+.pt__water,
+.pt__pipe {
+  fill: none;
+  stroke-linecap: round;
+}
+.pt__bank {
+  stroke: #e3cf98;
+  stroke-width: 4.2;
+}
+.pt__water {
+  stroke: #4fb3e0;
+  stroke-width: 2.8;
+  stroke-dasharray: 2 1.2;
+  animation: pt-flow 1.4s linear infinite;
+}
+/* A stream that was tried and leads to clean water: dimmer, the way already known. */
+.pt__water.is-seen {
+  stroke: #9dd2ea;
+  animation: none;
+}
+@keyframes pt-flow {
+  to {
+    stroke-dashoffset: 3.2;
+  }
+}
+/* The drain's pipe under the street: a dashed grey line, solid once the bottle went through it. */
+.pt__pipe {
+  stroke: #6b7a90;
+  stroke-width: 1.6;
+  stroke-dasharray: 1.6 1.4;
+}
+.pt__pipe.is-on {
+  stroke: #3d4a5c;
+  stroke-dasharray: none;
+}
+/* Where the bottle can go: a soft pulsing ring on each stream that leaves the fork. */
+.pt__way {
+  fill: rgba(255, 255, 255, 0.55);
+  stroke: #fff;
+  stroke-width: 0.5;
+  cursor: pointer;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: pt-way 1s ease-in-out infinite alternate;
+}
+@keyframes pt-way {
+  to {
+    transform: scale(1.45);
+    fill: rgba(255, 255, 255, 0.9);
+  }
+}
+.pt .pt__bit {
+  position: absolute;
+  width: 3.4%;
+  pointer-events: none;
+  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.3));
+}
+.pt__end,
+.pt__houses {
+  position: absolute;
+  width: 10%;
+  transform: translate(-50%, -78%);
+}
+.pt__end img,
+.pt__houses img {
+  width: 100%;
+  display: block;
+}
+.pt__end--drain {
+  width: 9%;
+  transform: translate(-50%, -60%);
+}
+.pt__end--bin {
+  width: 7.5%;
+}
+.pt__end--rocks {
+  width: 7%;
+  transform: translate(-50%, -60%);
+}
+.pt__houses {
+  width: 11%;
+  pointer-events: none;
+}
+.pt__bottle {
+  position: absolute;
+  z-index: 2;
+  width: 6.5%;
+  transform: translate(-50%, -60%) rotate(-20deg);
+  transition-property: left, top;
+  transition-timing-function: ease-in-out;
+  touch-action: none;
+  cursor: grab;
+  filter: drop-shadow(0 3px 2px rgba(0, 0, 0, 0.35));
+}
+.pt__bottle img {
+  width: 100%;
+  display: block;
+}
+.pt__bottle.is-ready {
+  animation: pt-ready 0.9s ease-in-out infinite alternate;
+}
+@keyframes pt-ready {
+  to {
+    transform: translate(-50%, -66%) rotate(-12deg) scale(1.1);
+  }
+}
+
+/* ---- Lani's lab: the table, the sieve, the magnifier and the dishes ---- */
+.pk {
+  background: #49b4c4 center bottom / cover no-repeat;
+}
+.pk__table {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  width: min(1200px, 100%);
+  display: grid;
+  grid-template-columns: 1fr;
+  align-items: end;
+  justify-items: center;
+  gap: clamp(8px, 2vw, 24px);
+  padding-bottom: 2vh;
+}
+.pk__table--sort,
+.pk__table--count,
+.pk__table--done {
+  grid-template-columns: 0.9fr 1fr 1.2fr;
+}
+.pk__sieve {
+  position: relative;
+  width: min(62vh, 80vw, 560px);
+  aspect-ratio: 1;
+  touch-action: none;
+  cursor: grab;
+  transition: transform 0.08s linear;
+}
+.pk__table:not(.pk__table--shake) .pk__sieve {
+  width: min(34vh, 28vw, 320px);
+  cursor: default;
+}
+.pk__sieve > .art {
+  width: 100%;
+  display: block;
+}
+.pk__sand {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.pk .pk__bit {
+  position: absolute;
+  width: 6%;
+  pointer-events: none;
+}
+/* Sand falling out under the sieve. */
+.pk__fall {
+  position: absolute;
+  top: 70%;
+  width: 18%;
+  height: 12%;
+  pointer-events: none;
+  background: radial-gradient(circle, #e8d39d 0 1.5px, transparent 2.5px) 0 0 / 9px 9px;
+  animation: pk-fall 0.7s ease-in forwards;
+}
+@keyframes pk-fall {
+  to {
+    transform: translateY(160%);
+    opacity: 0;
+  }
+}
+.pk__loupe {
+  position: relative;
+  width: min(44vh, 34vw, 400px);
+  aspect-ratio: 1;
+}
+.pk .pk__glass {
+  width: 100%;
+  display: block;
+  pointer-events: none;
+}
+/* What is under the magnifier, big, in the middle of its glass. */
+.pk__big {
+  position: absolute;
+  left: 36%;
+  top: 38%;
+  width: 42%;
+  transform: translate(-50%, -50%);
+  touch-action: none;
+  cursor: grab;
+  animation: pk-look 1.6s ease-in-out infinite alternate;
+}
+.pk__big img {
+  width: 100%;
+  display: block;
+}
+.pk__big.is-away {
+  opacity: 0.25;
+}
+@keyframes pk-look {
+  to {
+    transform: translate(-50%, -50%) rotate(8deg) scale(1.05);
+  }
+}
+.pk__dishes {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: clamp(8px, 1.6vw, 18px);
+  width: 100%;
+  max-width: 460px;
+}
+.pk__dish {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 0.5em 0.4em 0.4em;
+  border: 0;
+  border-radius: 50% / 34%;
+  background: radial-gradient(ellipse at 50% 40%, #ffffff, #dfeef5 70%);
+  box-shadow: inset 0 -6px 0 rgba(31, 51, 80, 0.12), 0 6px 0 rgba(31, 51, 80, 0.2);
+  font: inherit;
+  color: var(--ink);
+  cursor: pointer;
+  transition: transform 0.15s;
+}
+.pk__dish.is-over {
+  transform: scale(1.08);
+  box-shadow: inset 0 0 0 4px #ffd23f, 0 6px 0 rgba(31, 51, 80, 0.2);
+}
+.pk__in {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  min-height: 2.6em;
+  gap: 2px;
+}
+.pk__in .art {
+  width: 1.9em;
+  height: 1.9em;
+}
+.pk__name {
+  font-family: var(--display);
+  font-weight: 700;
+  font-size: 0.85em;
+}
+.pk__ghost {
+  position: fixed;
+  z-index: 60;
+  width: clamp(70px, 12vmin, 130px);
+  transform: translate(-50%, -50%) rotate(-6deg);
+  pointer-events: none;
+  filter: drop-shadow(0 8px 6px rgba(0, 0, 0, 0.35));
+}
+.pk__ghost .art {
+  width: 100%;
+  display: block;
+}
+
+/* ---- The food chain: a ladder of four steps, the animals in a tray ---- */
+.fc__room {
+  flex: 1 1 auto;
+  min-height: 0;
+  width: min(1200px, 100%);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: clamp(12px, 4vw, 60px);
+  padding-bottom: 2vh;
+}
+.fc__ladder {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(4px, 1vh, 10px);
+  height: 100%;
+  max-height: 640px;
+  justify-content: flex-end;
+}
+.fc__step {
+  --k: 0;
+  position: relative;
+  height: min(15vh, 130px);
+  width: calc(min(46vw, 520px) - var(--k) * min(5vw, 60px));
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.72);
+  box-shadow: inset 0 0 0 4px rgba(31, 51, 80, 0.15), 0 5px 0 rgba(31, 51, 80, 0.18);
+}
+.fc__step.is-next {
+  box-shadow: inset 0 0 0 4px #ffd23f, 0 5px 0 rgba(31, 51, 80, 0.18);
+}
+.fc__step.is-over {
+  background: #fff6cf;
+}
+.fc__step.is-eating {
+  box-shadow: inset 0 0 0 4px #e0453a, 0 5px 0 rgba(31, 51, 80, 0.18);
+}
+.fc__empty {
+  font-family: var(--display);
+  font-weight: 700;
+  font-size: 1.6em;
+  color: rgba(31, 51, 80, 0.3);
+}
+.fc__who {
+  position: relative;
+  height: 90%;
+  display: flex;
+  align-items: center;
+}
+.fc__who .art {
+  height: 100%;
+  width: auto;
+  animation: pop 0.3s ease-out;
+}
+/* The plastic crumbs inside an animal: red dots in a little cloud, and how many. */
+.fc__crumbs {
+  position: absolute;
+  inset: 25% 20%;
+  pointer-events: none;
+}
+.fc__crumbs i {
+  position: absolute;
+  width: 9px;
+  height: 9px;
+  border-radius: 2px;
+  background: #e0453a;
+  box-shadow: 0 0 0 2px #fff;
+}
+.fc__crumbs b {
+  position: absolute;
+  right: -30%;
+  top: -20%;
+  min-width: 1.6em;
+  padding: 0.1em 0.4em;
+  border-radius: 99px;
+  background: #e0453a;
+  color: #fff;
+  font-family: var(--display);
+  text-align: center;
+}
+.fc__eats {
+  position: absolute;
+  right: 4%;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 60%;
+  font-family: var(--display);
+  font-size: 1.2em;
+  color: var(--ink);
+}
+.fc__eats .art {
+  height: 100%;
+  width: auto;
+}
+.fc__tray,
+.tl__tray {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: clamp(8px, 1.6vw, 18px);
+  max-width: 420px;
+}
+/* Each animal at its own size, so the chain reads from tiny to big: on the ladder and in the tray. */
+.fc__who[data-who='plankton'] .art {
+  height: 42%;
+}
+.fc__who[data-who='small'] .art {
+  height: 55%;
+}
+.fc__card[data-who='plankton'] .art {
+  scale: 0.5;
+}
+.fc__card[data-who='small'] .art {
+  scale: 0.65;
+}
+.fc__card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: clamp(96px, 16vmin, 160px);
+  padding: 0.4em;
+  border-radius: 18px;
+  background: #fff;
+  box-shadow: 0 6px 0 rgba(31, 51, 80, 0.22);
+  color: var(--ink);
+  font-weight: 800;
+  font-size: 0.85em;
+  text-align: center;
+  touch-action: none;
+  cursor: grab;
+}
+.fc__card .art {
+  width: 80%;
+  aspect-ratio: 1;
+  object-fit: contain;
+  pointer-events: none;
+}
+.fc__card.is-away {
+  opacity: 0.3;
+}
+.fc__card.is-picked {
+  box-shadow: inset 0 0 0 4px #ffd23f, 0 6px 0 rgba(31, 51, 80, 0.22);
+}
+
+/* ---- The time line: a white board on the lab's wall ---- */
+.tl__board {
+  position: relative;
+  flex: 0 1 auto;
+  margin: auto 0;
+  width: min(1200px, 100%);
+  padding: clamp(10px, 2vw, 24px) clamp(28px, 5vw, 64px) clamp(36px, 5vh, 56px);
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.94);
+  box-shadow: inset 0 0 0 6px #c79a62, 0 8px 0 rgba(31, 51, 80, 0.2);
+}
+.tl__scale {
+  font-family: var(--display);
+  font-weight: 700;
+  font-size: 1.2em;
+  color: var(--ink);
+  text-align: center;
+  margin-bottom: 0.3em;
+}
+.tl__rows {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.tl__row {
+  position: relative;
+  height: clamp(40px, 8vh, 72px);
+}
+/* How long it stays: a soft band that fades in and out (nobody knows the exact day). */
+.tl__band {
+  position: absolute;
+  top: 35%;
+  height: 30%;
+  border-radius: 99px;
+  background: linear-gradient(90deg, rgba(79, 179, 224, 0), #4fb3e0 25%, #4fb3e0 75%, rgba(79, 179, 224, 0));
+  transition: left 1s ease-in-out, width 1s ease-in-out;
+}
+.tl__band.is-forever {
+  background: linear-gradient(90deg, rgba(224, 69, 58, 0), #e0453a 20%, #e0453a);
+}
+/* Past the end of the line: still there, in crumbs. */
+.tl__crumbs {
+  position: absolute;
+  left: 101%;
+  top: 30%;
+  width: clamp(24px, 4vw, 56px);
+  height: 40%;
+}
+.tl__crumbs i {
+  position: absolute;
+  width: 5px;
+  height: 5px;
+  border-radius: 1px;
+  background: #e0453a;
+  animation: tl-crumb 1.2s ease-out both;
+}
+@keyframes tl-crumb {
+  from {
+    transform: translateX(-30px);
+    opacity: 0;
+  }
+}
+.tl__thing {
+  position: absolute;
+  top: 0;
+  height: 100%;
+  transform: translateX(-50%);
+  transition: left 1s ease-in-out;
+}
+.tl__thing .art {
+  height: 100%;
+  width: auto;
+  filter: drop-shadow(0 3px 2px rgba(0, 0, 0, 0.25));
+}
+.tl__line {
+  position: relative;
+  height: 14px;
+  margin-top: 8px;
+  border-radius: 99px;
+  background: #1f3350;
+  cursor: pointer;
+}
+.tl__line::before {
+  content: '';
+  position: absolute;
+  inset: -26px -10px;
+}
+.tl__line.is-over {
+  box-shadow: 0 0 0 5px #ffd23f;
+}
+.tl__mark {
+  position: absolute;
+  top: -6px;
+  width: 4px;
+  height: 26px;
+  margin-left: -2px;
+  border-radius: 2px;
+  background: #1f3350;
+}
+.tl__mark b {
+  position: absolute;
+  top: 30px;
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  font-size: 0.75em;
+  color: var(--ink);
+}
+.tl .tl__life {
+  position: absolute;
+  bottom: 18px;
+  width: clamp(22px, 3.4vw, 40px);
+  transform: translateX(-50%);
+  opacity: 0.7;
+  pointer-events: none;
+}
+.tl__tray {
+  max-width: 600px;
+  margin-bottom: 9vh;
+}
+
+/* Done: room at the foot of the screen for the big button. */
+.pk.is-done {
+  padding-bottom: calc(env(safe-area-inset-bottom) + 96px);
+}
