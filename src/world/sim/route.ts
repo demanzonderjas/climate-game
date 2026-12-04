@@ -20,6 +20,55 @@ export type RouteWorld = {
 
 /** The island as squares of this size. */
 const C = 20;
+/** How many squares out of sight in a row the corner finder looks past (see findRoute). */
+const PAST = 6;
+
+/**
+ * The squares still to look at, the one with the lowest score on top (a binary heap). A square whose score
+ * drops is pushed again; the old entry is skipped when it comes up, as the square is done by then.
+ */
+class Heap {
+  private items: number[] = [];
+  constructor(private readonly score: Float32Array) {}
+
+  get size() {
+    return this.items.length;
+  }
+
+  push(k: number) {
+    const a = this.items;
+    const s = this.score;
+    a.push(k);
+    let i = a.length - 1;
+    while (i > 0) {
+      const up = (i - 1) >> 1;
+      if (s[a[up]] <= s[k]) break;
+      a[i] = a[up];
+      i = up;
+    }
+    a[i] = k;
+  }
+
+  pop(): number {
+    const a = this.items;
+    const s = this.score;
+    const top = a[0];
+    const last = a.pop()!;
+    if (a.length) {
+      let i = 0;
+      for (;;) {
+        const l = i * 2 + 1;
+        if (l >= a.length) break;
+        const c = l + 1 < a.length && s[a[l + 1]] < s[a[l]] ? l + 1 : l;
+        if (s[a[c]] >= s[last]) break;
+        a[i] = a[c];
+        i = c;
+      }
+      a[i] = last;
+    }
+    return top;
+  }
+}
 
 /**
  * A way to walk from (fx, fy) to (tx, ty) around everything that stands in between: the corners to pass, in
@@ -81,16 +130,13 @@ export function findRoute(world: RouteWorld, fx: number, fy: number, tx: number,
     const score = new Float32Array(W * H);
     const from = new Int32Array(W * H).fill(-1);
     const done = new Uint8Array(W * H);
-    const queue = [start];
+    const queue = new Heap(score);
     cost[start] = 0;
     score[start] = far(start);
+    queue.push(start);
     let end = start;
-    while (queue.length) {
-      let q = 0;
-      for (let n = 1; n < queue.length; n++) if (score[queue[n]] < score[queue[q]]) q = n;
-      const k = queue[q];
-      queue[q] = queue[queue.length - 1];
-      queue.pop();
+    while (queue.size) {
+      const k = queue.pop();
       if (done[k]) continue;
       done[k] = 1;
       if (far(k) < far(end)) end = k;
@@ -119,16 +165,26 @@ export function findRoute(world: RouteWorld, fx: number, fy: number, tx: number,
 
   const squares: Pt[] = [];
   for (let k = end; k !== start && k >= 0; k = from[k]) squares.unshift(mid(k));
-  // Keep only the corners: skip ahead to the furthest square that can be walked to in a straight line.
+  // Keep only the corners: skip ahead to the furthest square that can be walked to in a straight line. What can
+  // be seen from a corner is nearly always one unbroken stretch of the way, so its end is found in big steps
+  // (twice as far each time, then halving back), and then a few squares past it are tried too, as the way may
+  // come into sight again beyond a post.
   const way: Pt[] = [];
   let at: Pt = [fx, fy];
+  const seen = (m: number) => clear(at[0], at[1], squares[m][0], squares[m][1]);
   for (let n = 0; n < squares.length; n++) {
     let next = n;
-    for (let m = squares.length - 1; m > n; m--) {
-      if (clear(at[0], at[1], squares[m][0], squares[m][1])) {
+    let step = 1;
+    while (next + step < squares.length && seen(next + step)) {
+      next += step;
+      step *= 2;
+    }
+    for (step >>= 1; step >= 1; step >>= 1) if (next + step < squares.length && seen(next + step)) next += step;
+    for (let m = next + 1, misses = 0; m < squares.length && misses <= PAST; m++) {
+      if (seen(m)) {
         next = m;
-        break;
-      }
+        misses = 0;
+      } else misses++;
     }
     at = squares[next];
     way.push(at);
