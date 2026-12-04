@@ -231,6 +231,7 @@ export function SpongePour({ spec, onDone, debug }: Props) {
               ref={(el) => void (refs.current[tray] = el)}
               className={['wsponge-pour__tray', shake === tray && 'is-shake', help && tray === 'plants' && 'is-hint', under === tray && 'is-over'].filter(Boolean).join(' ')}
               onClick={() => tap(tray)}
+              data-to={canFree && tray === TRAYS.find((t) => !poured.includes(t)) ? '' : undefined}
               aria-label={s.names[tray]}
             >
               <TrayPic tray={tray} q={q} running={running} />
@@ -248,6 +249,8 @@ export function SpongePour({ spec, onDone, debug }: Props) {
           <button
             className={['wsponge-pour__can', !canFree && 'is-off', now && 'is-gone', drag && 'is-lifted', chosen && 'is-chosen', canFree && !drag && poured.length === 0 && 'is-beckon'].filter(Boolean).join(' ')}
             onPointerDown={canFree ? grab('can') : undefined}
+            data-use={canFree ? 'can' : undefined}
+            data-use-art="watering-can"
             aria-label={s.can}
           >
             <Art id="watering-can" />

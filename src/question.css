@@ -157,3 +157,49 @@
     font-size: 1.1em;
   }
 }
+
+/* The arrow at what the question asks to use (ScreenGuide.tsx): yellow with an ink edge, like the map's. */
+.sg__arrow {
+  position: fixed;
+  z-index: 44;
+  width: clamp(56px, 10vmin, 90px);
+  height: clamp(56px, 10vmin, 90px);
+  margin-top: -6px;
+  translate: -50% -100%;
+  overflow: visible;
+  pointer-events: none;
+  filter: drop-shadow(0 4px 0 rgba(31, 51, 80, 0.25));
+  animation:
+    sg-in 0.35s ease-out both,
+    sg-bob 0.9s 0.35s ease-in-out infinite alternate;
+}
+.sg__arrow.is-below {
+  margin-top: 6px;
+  translate: -50% 0;
+  rotate: 180deg;
+}
+.sg__arrow path {
+  fill: #ffd23f;
+  stroke: var(--ink);
+  stroke-width: 3;
+  stroke-linejoin: round;
+}
+@keyframes sg-in {
+  from {
+    opacity: 0;
+    transform: translateY(-14px);
+  }
+}
+@keyframes sg-bob {
+  from {
+    transform: translateY(0);
+  }
+  to {
+    transform: translateY(-12px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sg__arrow {
+    animation: none;
+  }
+}

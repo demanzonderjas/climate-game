@@ -10,6 +10,7 @@ import { play, setSoundEnabled } from '../lib/sound';
 import { useWindowSize } from '../lib/useWindowSize';
 import { loadProgress, saveProgress } from '../state/progress';
 import { GhostHand, type Spot } from './GhostHand';
+import { ScreenGuide } from './ScreenGuide';
 import { carryPic } from './useDemo';
 import { Engine, loadSave, PET_NAME_MAX, portrait, seedOpen, type Hud, type Prize } from './engine';
 import { KanjerEngine } from './kanjer';
@@ -1587,6 +1588,7 @@ export function World({ onSwitch }: { onSwitch: () => void }) {
         />
       )}
 
+      <ScreenGuide />
       {hand && <GhostHand from={hand.from} to={hand.to} carry={hand.art ? carryPic(hand.art) : undefined} />}
       {panel === 'debug' && (
         <div className="modal" onClick={() => setPanel(null)}>
