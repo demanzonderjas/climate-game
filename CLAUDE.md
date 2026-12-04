@@ -29,6 +29,18 @@
   Never change a step that is already out. Adding a new field with a default in `freshSave` needs none.
 - A test save in the browser: `klimaatkanjers.world.v5#p1` = `{"v":3,"at":"water","started":true}`.
 
+## The engine
+
+- `src/world/engine.ts` (abstract `Engine`): what every island shares: the loop, walking and input, carrying,
+  animals, the boat, sounds, the sum before a pick-up, and the frame's running order (`draw`). The island
+  hooks (`offers`, `solids`, `target`, `job`, `drawFlat`, `drawThings`, ...) are abstract: each island
+  implements them. Kanjereiland is `KanjerEngine` (`kanjer.ts`); every later island is an `IsleEngine`
+  (`isle.ts`) or a subclass of it (farm, ice, waterland, reef).
+- Plain rules without the engine, with tests beside them, go in `src/world/sim/` (way finding: `route.ts`;
+  the pick-up sums: `sums.ts`). Painting that needs nothing but what it is given goes in `src/world/render/`.
+  Pulling a rule out of the engine into `sim/` so it can be tested is the preferred way to change it.
+- `npx tsx scripts/bench-route.ts` times the way finder on a maze.
+
 ## Waterland's jobs
 
 - Each job is a feature (`src/world/water/<job>.ts`, class `<Job>Feature implements WaterFeature`), not a
