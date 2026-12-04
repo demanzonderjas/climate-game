@@ -620,7 +620,8 @@ export class EndLayer extends JellyLayer {
       const x = d.x + (m?.dx ?? 0);
       const y = d.y + (m?.dy ?? 0);
       add(x, y, () => {
-        const lift = m ? m.lift : Math.abs(Math.sin(t * 12 + i)) * 4;
+        // Trotting while they walk in; standing still once there when the disco is off.
+        const lift = m ? m.lift : there ? 0 : Math.abs(Math.sin(t * 12 + i)) * 4;
         this.sprite(d.art, x, y, d.h, { lift, flip: m?.turned ? !d.flip : d.flip, rot: m?.tilt });
       });
     });
