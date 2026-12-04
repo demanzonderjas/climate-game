@@ -19,6 +19,7 @@ import * as M from './map';
 import { roomText, type Room, type RoomSpot } from './rooms';
 import { drawBang, drawGoalArrow, drawJoystick, drawLand, drawNameTag, drawPlusText, drawPonds, drawRoads, drawSown, drawSpark, holdPose, tone } from './render/scene';
 import { makeSum, type SumSpec } from './sim/sums';
+import { errandPos, hovers, leapAt, leaperPos, LEAP, nextLeg, nextRoam, roamPos, swimAt, type Errand, type Pos, type Roam, type Roamed } from './sim/animals';
 import { findRoute, steerAround, type JoyWay } from './sim/route';
 import { freshSave, loadSave, writeSave } from './save';
 
@@ -111,9 +112,6 @@ const FOOD: Record<string, string[]> = {
 /** Does this animal (by its picture) eat any fruit at all? Where none does, there is nothing to feed. */
 export const eatsFruit = (art: string) => art in FOOD;
 /** Flying animals that keep hovering in the air; every other flyer is a bird and sits on the ground between flights. */
-const HOVERS = new Set(['g-butterfly', 'bee', 'libel']);
-const hovers = (a: { art: string; fly?: boolean }) => !!a.fly && HOVERS.has(a.art);
-const isBird = (a: { art: string; fly?: boolean }) => !!a.fly && !HOVERS.has(a.art);
 /** Each bird's pictures in the air, all facing right: wings up, wings down. One frame: it flaps by squashing it. */
 const FLY_FRAMES: Record<string, string[]> = {
   'g-bird': ['g-bird-fly1', 'g-bird-fly2'],
@@ -141,22 +139,7 @@ const wingFrame = (art: string, beat: number, glide: boolean): { id: string; squ
   if (frames.length > 1) return { id: frames[down ? 1 : 0], squash: 1 };
   return { id: frames[0], squash: down ? 0.8 : 1 };
 };
-/**
- * An animal roaming its island: it goes from (x, y) to (tx, ty), leaving at `t0` and taking `dur` seconds,
- * then stays put until `until`. `flight`: a bird flying this leg instead of hopping. `then`: where it goes
- * next for sure (the other side of a zebra crossing).
- */
-type Pos = { x: number; y: number; lift: number; flip: boolean; rot?: number; wings?: { beat: number; glide: boolean } };
-/**
- * A leaper's round: it glides along under the surface, then leaps out of the water LEAPS times in a row and
- * goes back the other way. Seconds and pixels.
- */
-const LEAP = { under: 3.6, hop: 1.2, gap: 0.5, leaps: 3, underRun: 170, hopRun: 165, gapRun: 30, height: 50 };
-const LEAP_ROUND = LEAP.under + LEAP.leaps * LEAP.hop + (LEAP.leaps - 1) * LEAP.gap;
-const LEAP_RUN = LEAP.underRun + LEAP.leaps * LEAP.hopRun + (LEAP.leaps - 1) * LEAP.gapRun;
-/** Where a leaper is: `hop` is how far it is through a leap (null: under water), `out`/`in` how far its splashes are. */
-type LeapPos = { x: number; y: number; dir: number; hop: number | null; under: number; out: number | null; in: { q: number; x: number } | null };
-export type Roam = { x: number; y: number; tx: number; ty: number; t0: number; dur: number; until: number; flip: boolean; flight?: boolean; then?: [number, number] };
+export type { Roam } from './sim/animals';
 /** Fallen fruit draws an animal from this far away; it sets off this long after the fruit lands, and eats this long. */
 const FETCH_FAR = 650;
 const FETCH_WAIT = 0.4;
@@ -750,10 +733,7 @@ export abstract class Engine {
    * Animals on their way to fallen fruit, by animal id: they leave `from` at `t0`, take `go` seconds
    * to reach the fruit at (tx, ty), eat it (`ate`), and walk back home (`back`).
    */
-  protected errands = new Map<string, {
-    fruit: string; art: string; tx: number; ty: number; from: { x: number; y: number }; t0: number; go: number;
-    ate?: number; back?: { from: { x: number; y: number }; t0: number };
-  }>();
+  protected errands = new Map<string, Errand>();
   /** Where each animal (not the swimmers) is roaming, by animal id. Not saved: they start at home. */
   protected roams = new Map<string, Roam>();
   protected fruitCount = 0;
@@ -2437,70 +2417,10 @@ export abstract class Engine {
 
   /** Where an animal is at this moment. */
   animalAt(a: Animal, index: number): Pos {
-    if (a.leap) {
-      const l = this.leapAt(a, index);
-      const q = l.hop ?? 0;
-      return { x: l.x, y: l.y, lift: l.hop === null ? 0 : LEAP.height * 4 * q * (1 - q), flip: l.dir < 0 };
-    }
-    const home = a.swim ? this.wander(a, index) : this.roamAt(a, index);
+    if (a.leap) return leaperPos(a, index, this.time);
+    const home = a.swim ? swimAt(a, index, this.time) : roamPos(a, index, this.roams.get(a.id), this.homeOf(a), this.time);
     const e = this.errands.get(a.id);
-    if (!e || this.time < e.t0) return home;
-    // On the way there or back: a straight line; a bird flies over in an arc, others hop along.
-    const trip = (from: { x: number; y: number }, to: { x: number; y: number }, q: number): Pos => ({
-      x: from.x + (to.x - from.x) * q,
-      y: from.y + (to.y - from.y) * q,
-      lift: hovers(a) ? home.lift
-        : isBird(a) ? Math.sin(Math.PI * q) * Math.min(70, dist(from.x, from.y, to.x, to.y) * 0.3)
-          : Math.abs(Math.sin(this.time * 14)) * 7,
-      flip: to.x < from.x,
-      wings: isBird(a) && q > 0.04 && q < 0.96 ? { beat: this.time, glide: q > 0.8 } : undefined,
-    });
-    const at = { x: e.tx, y: e.ty };
-    if (e.back) {
-      const q = (this.time - e.back.t0) / e.go;
-      return q >= 1 ? home : trip(e.back.from, home, q);
-    }
-    const q = (this.time - e.t0) / e.go;
-    if (q < 1) return trip(e.from, at, q);
-    // At the fruit: nibbling (a bird pecks at it).
-    const flip = e.tx < e.from.x;
-    if (isBird(a)) return { ...at, lift: 0, flip, rot: Math.max(0, Math.sin(this.time * 9)) * 0.45 * (flip ? -1 : 1) };
-    return { ...at, lift: a.fly ? 8 : Math.abs(Math.sin(this.time * 9)) * 2, flip };
-  }
-
-  /** Where a leaper is now: back and forth past its home, under water and in leaps. */
-  protected leapAt(a: Animal, index: number): LeapPos {
-    const t = this.time + index * 3.7;
-    const round = Math.floor(t / LEAP_ROUND);
-    const u = t - round * LEAP_ROUND;
-    const dir = round % 2 === 0 ? 1 : -1;
-    const start = a.x - (dir * LEAP_RUN) / 2;
-    // Its line wanders a little up and down the water over the rounds.
-    const y = a.y + Math.sin(round * 1.7 + index) * 22;
-    const at = (run: number) => start + dir * run;
-    if (u < LEAP.under) {
-      const q = u / LEAP.under;
-      // Speeding up towards the first leap; the splash of the last one still fading.
-      const lastIn = u < 0.9 ? { q: u / 0.9, x: at(0) } : null;
-      return { x: at(LEAP.underRun * q * q), y, dir, hop: null, under: q, out: null, in: lastIn };
-    }
-    let v = u - LEAP.under;
-    let run = LEAP.underRun;
-    for (let j = 0; j < LEAP.leaps; j++) {
-      if (v < LEAP.hop) {
-        const q = v / LEAP.hop;
-        return { x: at(run + LEAP.hopRun * q), y, dir, hop: q, under: 0, out: v < 0.8 ? v / 0.8 : null, in: null };
-      }
-      v -= LEAP.hop;
-      run += LEAP.hopRun;
-      if (j < LEAP.leaps - 1 && v < LEAP.gap) {
-        const q = v / LEAP.gap;
-        return { x: at(run + LEAP.gapRun * q), y, dir, hop: null, under: 1, out: null, in: { q: Math.min(1, v / 0.9), x: at(run) } };
-      }
-      v -= LEAP.gap;
-      run += LEAP.gapRun;
-    }
-    return { x: at(LEAP_RUN), y, dir, hop: null, under: 1, out: null, in: null };
+    return !e || this.time < e.t0 ? home : errandPos(a, e, home, this.time);
   }
 
   /**
@@ -2511,7 +2431,7 @@ export abstract class Engine {
     const ctx = this.ctx;
     const img = this.imgs.get(a.art);
     if (!img?.naturalWidth) return;
-    const l = this.leapAt(a, index);
+    const l = leapAt(a, index, this.time);
     const h = animalH(a) * 2.3 * scale; // the picture has room around the dolphin
     const w = (h * img.naturalWidth) / img.naturalHeight;
     const t = this.time;
@@ -2585,67 +2505,6 @@ export abstract class Engine {
     if (l.out !== null) this.drawSplash(l.x - l.dir * LEAP.hopRun * q * 0.9, l.y, l.out, health, 1.15);
   }
 
-  /** Where a swimmer is while it paddles about near its home. */
-  protected wander(a: Animal, index: number): { x: number; y: number; lift: number; flip: boolean } {
-    const k = this.time * 0.35 + index * 2.1;
-    return {
-      x: a.x + Math.cos(k) * 26,
-      y: a.y + Math.sin(k * 1.3) * 26 * 0.4,
-      lift: Math.abs(Math.sin(this.time * 2.4 + index)) * 3,
-      flip: Math.sin(k) > 0,
-    };
-  }
-
-  /** Where a roaming animal is now, and how it moves: walkers hop, birds hop and flutter, insects hover. */
-  protected roamAt(a: Animal, index: number): Pos {
-    const t = this.time;
-    const r = this.roams.get(a.id);
-    if (!r) {
-      const [hx, hy] = this.homeOf(a);
-      return { x: hx, y: hy, lift: hovers(a) ? 40 : 0, flip: false };
-    }
-    const q = r.dur > 0 ? Math.min(1, Math.max(0, (t - r.t0) / r.dur)) : 1;
-    const going = q > 0 && q < 1;
-    const d = dist(r.x, r.y, r.tx, r.ty);
-    // A flight starts and ends slowly; walking and hopping keep one pace.
-    const k = r.flight ? q * q * (3 - 2 * q) : q;
-    let x = r.x + (r.tx - r.x) * k;
-    let y = r.y + (r.ty - r.y) * k;
-    if (r.flight && d > 0) {
-      // A flight swoops a little to one side instead of going in a ruler-straight line.
-      const bend = Math.sin(Math.PI * k) * d * 0.18 * (r.t0 % 2 < 1 ? 1 : -1);
-      x += (-(r.ty - r.y) / d) * bend;
-      y += ((r.tx - r.x) / d) * bend * 0.6;
-    }
-    const sign = r.flip ? -1 : 1;
-    if (hovers(a)) {
-      // Fluttering about: never quite still, never quite straight.
-      const wob = a.art === 'g-butterfly' ? 12 : 6;
-      x += Math.sin(t * 2.3 + index) * wob;
-      y += Math.sin(t * 3.1 + index * 1.7) * wob * 0.5;
-      return { x, y, lift: 40 + Math.sin(t * 3 + index) * 8, flip: r.flip };
-    }
-    if (isBird(a)) {
-      if (going && r.flight) {
-        // Off the ground with a jump, wings out; up in an arc, the body tilting up when it takes off and
-        // down when it lands, and gliding in with the wings held up for the last bit.
-        const lift = Math.sin(Math.PI * q) * Math.min(110, 20 + d * 0.3);
-        const wings = q > 0.03 && q < 0.97 ? { beat: t - r.t0, glide: q > 0.82 } : undefined;
-        return { x, y, lift, flip: r.flip, rot: -(1 - 2 * q) * 0.12 * sign, wings };
-      }
-      if (going) {
-        const hops = Math.max(1, Math.round(d / 22));
-        return { x, y, lift: Math.abs(Math.sin(Math.PI * hops * q)) * 7, flip: r.flip };
-      }
-      // Sitting: now and then it pecks at the ground.
-      const ph = (t * 0.8 + index * 0.37) % 1;
-      const peck = ph > 0.55 && ph < 0.8 ? Math.sin(((ph - 0.55) / 0.25) * Math.PI * 2) ** 2 : 0;
-      return { x, y, lift: 0, flip: r.flip, rot: peck * 0.45 * sign };
-    }
-    const hop = going ? Math.abs(Math.sin((t - r.t0) * 10 + index)) * Math.max(2, animalH(a) * 0.07) : 0;
-    return { x, y, lift: hop, flip: r.flip };
-  }
-
   /** Can an animal stand here? Land, not in a pond, not inside something. */
   animalGround(x: number, y: number, solids: Circle[]): boolean {
     return this.probe.isPointInPath(this.sand, x, y) && !this.inPond(x, y, 14) && !solids.some((c) => dist(x, y, c.x, c.y) < c.r + 8);
@@ -2709,7 +2568,7 @@ export abstract class Engine {
         r = { x: hx, y: hy, tx: hx, ty: hy, t0: t, dur: 0, until: t + Math.random() * 3, flip: Math.random() < 0.5 };
         this.roams.set(a.id, r);
       }
-      const pos = this.roamAt(a, i);
+      const pos = roamPos(a, i, r, this.homeOf(a), t);
       // Off to a fruit, or being petted: it stays where it is for now.
       if (this.errands.has(a.id) || (t >= r.t0 + r.dur && dist(this.p.x, this.p.y, pos.x, pos.y) < 70)) {
         if (t < r.t0 + r.dur) Object.assign(r, { x: pos.x, y: pos.y, tx: pos.x, ty: pos.y, dur: 0, then: undefined });
@@ -2718,57 +2577,22 @@ export abstract class Engine {
       }
       if (t < r.until) return;
       solids ??= this.solids();
-      const next = this.roamNext(a, r, solids);
-      const bird = isBird(a);
-      const flight = bird && !!next.flight;
-      const d = dist(r.tx, r.ty, next.x, next.y);
-      const speed = hovers(a) ? 55 : bird ? (flight ? 210 : 60) : 26 + animalH(a) * 0.4;
-      const dur = d / speed;
-      const rest = hovers(a) ? 0.6 + Math.random() * 2 : bird ? 0.8 + Math.random() * 2.5 : 1.5 + Math.random() * 4;
-      this.roams.set(a.id, {
-        x: r.tx, y: r.ty, tx: next.x, ty: next.y, t0: t, dur, until: t + dur + (next.then ? 0.3 : rest),
-        flip: Math.abs(next.x - r.tx) > 2 ? next.x < r.tx : bird ? Math.random() < 0.5 : r.flip, flight, then: next.then,
-      });
+      this.roams.set(a.id, nextLeg(a, r, this.roamNext(a, r, solids), t));
     });
   }
 
   /** Where a roaming animal goes next from where it stands. */
-  protected roamNext(a: Animal, r: Roam, solids: Circle[]): { x: number; y: number; flight?: boolean; then?: [number, number] } {
-    const { tx: x, ty: y } = r;
-    const stay = { x, y };
-    if (r.then) return { x: r.then[0], y: r.then[1] };
-    if (hovers(a)) {
-      for (let k = 0; k < 12; k++) {
-        const ang = Math.random() * Math.PI * 2;
-        const len = 60 + Math.random() * 200;
-        const nx = x + Math.cos(ang) * len;
-        const ny = y + Math.sin(ang) * len * 0.7;
-        if (this.probe.isPointInPath(this.sand, nx, ny) && !this.covered(nx, ny, this.covers(solids))) return { x: nx, y: ny };
-      }
-      return { x: a.x, y: a.y };
-    }
-    const bird = isBird(a);
-    const flight = bird && Math.random() < 0.45;
-    // Now and then an animal on foot heads for a zebra crossing nearby, and over it.
-    if (!bird && Math.random() < 0.3) {
-      const near = this.animalCrossings()
-        .flatMap(([p, q]) => [[p, q], [q, p]] as [number, number][][])
-        .filter(([p]) => dist(x, y, p[0], p[1]) < 450 && this.animalWay(x, y, p[0], p[1], solids));
-      if (near.length) {
-        const [p, q] = near[Math.floor(Math.random() * near.length)];
-        return { x: p[0], y: p[1], then: q };
-      }
-    }
-    const covers = this.covers(solids);
-    for (let k = 0; k < 16; k++) {
-      const ang = Math.random() * Math.PI * 2;
-      const len = flight ? 200 + Math.random() * 380 : bird ? 25 + Math.random() * 50 : 50 + Math.random() * 180;
-      const nx = x + Math.cos(ang) * len;
-      const ny = y + Math.sin(ang) * len * 0.75;
-      if (!this.animalGround(nx, ny, solids) || !this.animalMay(nx, ny) || this.covered(nx, ny, covers)) continue;
-      if (flight || this.animalWay(x, y, nx, ny, solids)) return { x: nx, y: ny, flight };
-    }
-    return stay;
+  protected roamNext(a: Animal, r: Roam, solids: Circle[]): Roamed {
+    let covers: { x: number; y: number; w: number; h: number }[] | null = null;
+    return nextRoam(a, r, {
+      onIsland: (x, y) => this.probe.isPointInPath(this.sand, x, y),
+      ground: (x, y) => this.animalGround(x, y, solids),
+      may: (x, y) => this.animalMay(x, y),
+      // Worked out once, when it is first asked (not once for every place tried).
+      covered: (x, y) => this.covered(x, y, (covers ??= this.covers(solids))),
+      way: (x, y, tx, ty) => this.animalWay(x, y, tx, ty, solids),
+      crossings: this.animalCrossings(),
+    });
   }
 
   /** The thing the player could do right here: the nearest, or the one that was clicked once it is in reach. */
