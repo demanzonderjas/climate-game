@@ -46,10 +46,12 @@ await server.listen();
 const url = server.resolvedUrls!.local[0];
 const browser = await chromium.launch({ channel: 'chrome', headless: true });
 
-/** Hides what only the dev server shows (the Debug button, "Debug: 13" on a sum) before a shot. */
+/** Hides what only the dev server shows (the Debug button, "Debug: 13" on a sum) and passing messages before a shot. */
 const clean = (page: Page) =>
   page.evaluate(() => {
     for (const b of document.querySelectorAll<HTMLElement>('button')) if (/^Debug/.test(b.textContent?.trim() ?? '')) b.style.visibility = 'hidden';
+    // A passing message ("your hands are full") is not what the game looks like.
+    for (const t of document.querySelectorAll<HTMLElement>('.w-toast')) t.style.visibility = 'hidden';
   });
 
 for (const device of DEVICES) {

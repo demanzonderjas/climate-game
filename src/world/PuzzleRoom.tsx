@@ -1190,8 +1190,13 @@ export function PuzzleRoom({ info, onDone, onClose, onLevel, debug }: Props) {
   const [solved, setSolved] = useState(false);
   const [note, setNote] = useState<{ text: string; wrong: boolean } | null>(null);
 
+  // A phone on its side: the words on the left and the board beside them (css/pz.css), so the board is never below
+  // the edge. The lab and the split have layouts of their own.
+  const wide = vw > vh && vh < 560 && spec.kind !== 'lab' && spec.kind !== 'split';
   const fit = (cols: number, rows: number, sideCols = 0, below = 0) =>
-    Math.floor(Math.max(40, Math.min(190, (vw - 76) / (cols + sideCols), (vh - 330 - below) / rows)));
+    wide
+      ? Math.floor(Math.max(34, Math.min(190, (vw - 400) / (cols + sideCols), (vh - 110 - below) / rows)))
+      : Math.floor(Math.max(40, Math.min(190, (vw - 76) / (cols + sideCols), (vh - 330 - below) / rows)));
   const win = (keep = false) => {
     play('win');
     setSolved(true);
@@ -1250,7 +1255,7 @@ export function PuzzleRoom({ info, onDone, onClose, onLevel, debug }: Props) {
   const say = solved ? text.solved : (note?.text ?? text.say[Math.min(round, text.say.length - 1)]);
   return (
     <div className={`ws ws--${spec.kind}`}>
-      <div className="ws__room pz" style={{ minWidth: Math.min(vw - 20, 360), fontSize: Math.round(Math.max(16, Math.min(22, Math.min(vw, vh) / 42))) }}>
+      <div className={wide ? 'ws__room pz pz--wide' : 'ws__room pz'} style={{ minWidth: Math.min(vw - 20, 360), fontSize: Math.round(Math.max(16, Math.min(22, Math.min(vw, vh) / 42))) }}>
         <header className="ws__head">
           <h2>{text.title}</h2>
           <button className="icon-btn" onClick={leave} aria-label={words.later}>
@@ -1284,7 +1289,7 @@ export function PuzzleRoom({ info, onDone, onClose, onLevel, debug }: Props) {
             ))}
           </nav>
         )}
-        {board}
+        <div className="pz__board">{board}</div>
         {debug && !solved && (
           <button className="btn btn--ghost" onClick={() => win()}>
             Debug: los op

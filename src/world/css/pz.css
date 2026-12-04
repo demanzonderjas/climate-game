@@ -9,6 +9,38 @@
   width: fit-content;
 }
 
+/* The board's parts sit in the room as before; on a phone on its side they make one column right of the words. */
+.pz__board {
+  display: contents;
+}
+
+/* A phone on its side (PuzzleRoom.tsx sets `wide`): title across, the words, levels and buttons on the left, the
+   board on the right. */
+.pz--wide {
+  display: grid;
+  grid-template-columns: minmax(200px, 300px) auto;
+  grid-auto-rows: min-content;
+  align-items: start;
+  justify-items: center;
+  column-gap: 18px;
+  row-gap: 10px;
+}
+.pz--wide > * {
+  grid-column: 1;
+}
+.pz--wide > .ws__head {
+  grid-column: 1 / -1;
+  justify-self: stretch;
+}
+.pz--wide > .pz__board {
+  grid-column: 2;
+  grid-row: 2 / span 8;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
 .pz__say {
   /* Long text must not make the room wider than the board. */
   width: 0;
