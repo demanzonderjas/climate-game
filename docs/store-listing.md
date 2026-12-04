@@ -15,8 +15,9 @@ collected. How to build and upload: `docs/apps.md`.
   policy, ads (none), app access (all open), advertising ID (no), government, financial and health (none),
   trader status, content rating (IARC: PEGI 3, ESRB Everyone), target audience 6–8 and 9–12 (Teacher Approved
   joined), Data safety (no data collected or shared), store settings (Educational, daan@puzzel.org). Release
-  `1 (1.0)` rolled out to internal testing (list innerCircle) on 4 December 2026. Next: closed or production
-  release when the internal test looks right.
+  `1 (1.0)` rolled out to internal testing (list innerCircle) on 4 December 2026. Production release `1 (1.0)`
+  prepared for all countries (listing saved without AI labels, by the owner's choice); in the publishing overview,
+  not yet sent for review.
 
 ## Links (Vercel, klimaatkanjers.puzzel.org)
 
