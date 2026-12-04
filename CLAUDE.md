@@ -37,7 +37,7 @@
   implements them. Kanjereiland is `KanjerEngine` (`kanjer.ts`); every later island is an `IsleEngine`
   (`isle.ts`) or a subclass of it (farm, ice, waterland, reef).
 - Plain rules without the engine, with tests beside them, go in `src/world/sim/` (way finding: `route.ts`;
-  the pick-up sums: `sums.ts`). Painting that needs nothing but what it is given goes in `src/world/render/`.
+  the pick-up sums: `sums.ts`; how animals move and roam: `animals.ts`). Painting that needs nothing but what it is given goes in `src/world/render/`.
   Pulling a rule out of the engine into `sim/` so it can be tested is the preferred way to change it.
 - `npx tsx scripts/bench-route.ts` times the way finder on a maze.
 
