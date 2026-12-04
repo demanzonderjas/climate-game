@@ -13,53 +13,16 @@ import { GhostHand, type Spot } from './GhostHand';
 import { ScreenGuide } from './ScreenGuide';
 import { carryPic } from './useDemo';
 import { Engine, loadSave, PET_NAME_MAX, portrait, seedOpen, type Hud, type Prize } from './engine';
-import { KanjerEngine } from './kanjer';
-import { FarmEngine } from './farm';
-import { IceEngine } from './ice';
-import { IsleEngine } from './isle';
-import { Compost } from './Compost';
-import { BeeHotel } from './BeeHotel';
-import { BuildSnowman } from './BuildSnowman';
-import { Slagerij } from './Slagerij';
-import { Kaas } from './Kaas';
-import { Melken } from './Melken';
-import { Slakken } from './Slakken';
-import { Market } from './Market';
-import { Truck } from './Truck';
-import { Sum } from './Sum';
-import { StakeRead } from './StakeRead';
-import { Board } from './Board';
-import { IceCore } from './IceCore';
-import { Albedo } from './Albedo';
-import { Glass } from './Glass';
-import { IceCave } from './IceCave';
-import { Match } from './Match';
-import { ThenNow } from './ThenNow';
-import { LakeIce } from './LakeIce';
-import { Logbook } from './Logbook';
-import { Radio } from './Radio';
-import { Race } from './Race';
-import { SledRun } from './SledRun';
-import { Thermo } from './Thermo';
-import { Power } from './Power';
+import type { IsleEngine } from './isle';
+import type { KanjerEngine } from './kanjer';
+import { kindOf, ISLE_PANELS, makeEngine, type IsleKind } from './islands';
+import { isleScreens, preloadScreens } from './isleScreens';
+import { lazyNamed } from './lazyNamed';
 import { ISLES } from './isles';
-import { WaterEngine } from './water';
-import { ReefEngine } from './reef';
-import { ReefScreens } from './reef/Screens';
-import { WaterScreens } from './water/Screens';
-import { HeightPole } from './HeightPole';
-import { Meter } from './Meter';
-import { DriftJam } from './DriftJam';
-import { WeatherBook } from './WeatherBook';
-import { Book } from './Book';
 import { bookPages } from './doeboek';
 import { canWearHere, CLOTHES_ISLE, dressFor, isWinterPart, loadStyle, lookOf, partOf, PRESETS, PRICES, putOn, saveStyle, WARDROBE, type Part, type Style } from './looks';
 import { COLD, SEEDS, SHOPS, sellsHere, surprisePrice } from './map';
-import { PuzzleRoom } from './PuzzleRoom';
-import { House } from './House';
 import type { Room } from './rooms';
-import { SeaMap } from './SeaMap';
-import { Workshop } from './Workshop';
 import { WEATHERS, WX_ART } from './weather';
 
 /** The wardrobe in parts: who you are, your hair, your clothes. */
@@ -97,6 +60,15 @@ const JUMPS = [
   ['done', 'Alles klaar'],
 ] as const;
 
+// The screens on top of the island are their own chunks, loaded the first time they open (see `preload`).
+const Book = lazyNamed(() => import('./Book'), 'Book');
+const House = lazyNamed(() => import('./House'), 'House');
+const PuzzleRoom = lazyNamed(() => import('./PuzzleRoom'), 'PuzzleRoom');
+const SeaMap = lazyNamed(() => import('./SeaMap'), 'SeaMap');
+const Sum = lazyNamed(() => import('./Sum'), 'Sum');
+const Workshop = lazyNamed(() => import('./Workshop'), 'Workshop');
+const SHARED_SCREENS = [Book, House, PuzzleRoom, SeaMap, Sum, Workshop];
+
 /** The leaf coin that stands for a climate point. */
 function Leaf() {
   return <Art id="point" className="leaf" />;
@@ -111,10 +83,10 @@ export function World({ onSwitch }: { onSwitch: () => void }) {
   const engine = useRef<Engine | null>(null);
   const [hud, setHud] = useState<Hud | null>(null);
   const [panel, setPanel] = useState<Panel>(null);
-  /** Closing a learning screen of the Koraalzee (the same function every time, so the screen does not close itself again). */
-  const closeReef = useCallback(() => setPanel(null), []);
-  /** Bumped when the market customer gets a new deal with the screen still open (see FarmEngine.marketDone). */
-  const [dealNo, setDealNo] = useState(0);
+  /** Closes a screen (the same function every time, so a screen that closes itself in an effect does not do so again). */
+  const closePanel = useCallback(() => setPanel(null), []);
+  /** What kind of game `engine` runs (see islands.ts): set together with it. */
+  const [kind, setKind] = useState<IsleKind | null>(null);
   /** Bumped when the puzzle room switches level, so it is drawn again. */
   const [, setLevelTick] = useState(0);
   /** An island the sea map points at when it opens. */
@@ -224,27 +196,31 @@ export function World({ onSwitch }: { onSwitch: () => void }) {
       }
       setPanel(place === 'name' && !animal ? null : place);
     };
-    const def = ISLES[at - 1];
-    const e = def?.farm
-      ? new FarmEngine(canvas.current!, t, firstStyle.current, setHud, onPlace, def, at)
-      : def?.ice
-      ? new IceEngine(canvas.current!, t, firstStyle.current, setHud, onPlace, def, at)
-      : def?.water
-      ? new WaterEngine(canvas.current!, t, firstStyle.current, setHud, onPlace, def, at)
-      : def?.reef
-      ? new ReefEngine(canvas.current!, t, firstStyle.current, setHud, onPlace, def, at)
-      : def
-      ? new IsleEngine(canvas.current!, t, firstStyle.current, setHud, onPlace, def, at)
-      : new KanjerEngine(canvas.current!, t, firstStyle.current, setHud, onPlace);
-    engine.current = e;
-    e.setUi(uiNow.current);
-    // Handy while developing: lets you poke the game from the browser console.
-    if (import.meta.env.DEV) (window as unknown as { __engine?: Engine }).__engine = e;
-    if (import.meta.env.DEV) void import('./devbot').then((bot) => bot.installBot(() => engine.current, () => setPanel(null)));
-    if (arriving.current) e.sailIn();
-    arriving.current = false;
-    e.start();
-    return () => e.stop();
+    // The island's game is its own chunk: loaded the first time the player gets there.
+    const k = kindOf(at);
+    let e: Engine | null = null;
+    let gone = false;
+    void makeEngine(k, at, canvas.current!, t, firstStyle.current, setHud, onPlace).then((made) => {
+      if (gone) return;
+      e = made;
+      engine.current = e;
+      setKind(k);
+      e.setUi(uiNow.current);
+      e.setPaused(pausedNow.current);
+      // Handy while developing: lets you poke the game from the browser console.
+      if (import.meta.env.DEV) (window as unknown as { __engine?: Engine }).__engine = e;
+      if (import.meta.env.DEV) void import('./devbot').then((bot) => bot.installBot(() => engine.current, () => setPanel(null)));
+      if (arriving.current) e.sailIn();
+      arriving.current = false;
+      e.start();
+      preloadScreens(k);
+      // Once the island runs, the screens that open often (a sum, the sea map) load in the background.
+      for (const screen of SHARED_SCREENS) screen.preload();
+    });
+    return () => {
+      gone = true;
+      e?.stop();
+    };
   }, [t, at]);
 
   useEffect(() => {
@@ -291,8 +267,10 @@ export function World({ onSwitch }: { onSwitch: () => void }) {
     return () => cancelAnimationFrame(frame);
   }, []);
 
+  const pausedNow = useRef(false);
   useEffect(() => {
-    engine.current?.setPaused(panel !== null || trip !== null);
+    pausedNow.current = panel !== null || trip !== null;
+    engine.current?.setPaused(pausedNow.current);
   }, [panel, trip]);
 
   useEffect(() => {
@@ -396,7 +374,9 @@ export function World({ onSwitch }: { onSwitch: () => void }) {
   };
 
   /** The game of a later island, when that is where we are. */
-  const isle = engine.current instanceof IsleEngine ? engine.current : null;
+  const isle = kind && kind !== 'kanjer' ? (engine.current as IsleEngine) : null;
+  /** This island's own screens (a lazy chunk, see isleScreens.tsx), when one of them is open. */
+  const IsleScreens = kind && panel && ISLE_PANELS[kind]?.has(panel) ? isleScreens(kind) : undefined;
   /** Sails to another island. */
   const sail = (to: number) => {
     play('good');
@@ -1244,11 +1224,11 @@ export function World({ onSwitch }: { onSwitch: () => void }) {
 
       {panel === 'workshop' && (
         <Workshop
-          level={engine.current instanceof KanjerEngine ? engine.current.workshopLevel() : 0}
+          level={kind === 'kanjer' ? (engine.current as KanjerEngine).workshopLevel() : 0}
           debug={debug}
           onClose={() => setPanel(null)}
           onDone={() => {
-            if (engine.current instanceof KanjerEngine) engine.current.takeKit();
+            if (kind === 'kanjer') (engine.current as KanjerEngine).takeKit();
             setPanel(null);
           }}
         />
@@ -1285,290 +1265,7 @@ export function World({ onSwitch }: { onSwitch: () => void }) {
         />
       )}
 
-      {panel === 'market' && engine.current instanceof FarmEngine && engine.current.marketDeal() && (
-        <Market
-          deal={engine.current.marketDeal()!}
-          debug={debug}
-          key={dealNo}
-          onDone={(result) => {
-            // Talked into vegetables instead: the same customer, a new deal, the screen stays open.
-            if ((engine.current as FarmEngine).marketDone(result)) setDealNo((n) => n + 1);
-            else setPanel(null);
-          }}
-        />
-      )}
-
-      {panel === 'compost' && engine.current instanceof FarmEngine && (
-        <Compost
-          debug={debug}
-          onDone={(fed) => {
-            (engine.current as FarmEngine).compostDone(fed);
-            setPanel(null);
-          }}
-        />
-      )}
-
-      {panel === 'stake' && engine.current instanceof IceEngine && engine.current.stakeSpec() && (
-        <StakeRead
-          spec={engine.current.stakeSpec()!}
-          debug={debug}
-          onDone={(read) => {
-            (engine.current as IceEngine).stakeDone(read);
-            setPanel(null);
-          }}
-        />
-      )}
-
-      {panel === 'board' && engine.current instanceof IceEngine && (
-        <Board
-          spec={engine.current.boardSpec()}
-          debug={debug}
-          onDone={(posted) => {
-            (engine.current as IceEngine).boardDone(posted);
-            setPanel(null);
-          }}
-        />
-      )}
-
-      {panel === 'core' && engine.current instanceof IceEngine && (
-        <IceCore
-          spec={engine.current.coreSpec()}
-          debug={debug}
-          onDone={(ok) => {
-            (engine.current as IceEngine).coreDone(ok);
-            setPanel(null);
-          }}
-        />
-      )}
-
-      {panel === 'albedo' && engine.current instanceof IceEngine && (
-        <Albedo
-          spec={engine.current.albedoSpec()}
-          debug={debug}
-          onDone={(ok) => {
-            (engine.current as IceEngine).albedoDone(ok);
-            setPanel(null);
-          }}
-        />
-      )}
-
-      {panel === 'glass' && engine.current instanceof IceEngine && (
-        <Glass
-          spec={engine.current.glassSpec()}
-          debug={debug}
-          onDone={(r) => {
-            (engine.current as IceEngine).glassDone(r);
-            setPanel(null);
-          }}
-        />
-      )}
-
-      {panel === 'cave' && engine.current instanceof IceEngine && (
-        <IceCave
-          spec={engine.current.caveSpec()}
-          debug={debug}
-          onDone={(all) => {
-            (engine.current as IceEngine).caveDone(all);
-            setPanel(null);
-          }}
-        />
-      )}
-
-      {panel === 'match' && engine.current instanceof IceEngine && (
-        <Match
-          spec={engine.current.matchSpec()}
-          debug={debug}
-          onDone={(ok) => {
-            (engine.current as IceEngine).matchDone(ok);
-            setPanel(null);
-          }}
-        />
-      )}
-
-      {panel === 'thennow' && engine.current instanceof IceEngine && (
-        <ThenNow
-          spec={engine.current.photoSpec()}
-          debug={debug}
-          onDone={(all) => {
-            (engine.current as IceEngine).photoDone(all);
-            setPanel(null);
-          }}
-        />
-      )}
-
-      {panel === 'thermo' && engine.current instanceof IceEngine && <Thermo onDone={() => setPanel(null)} />}
-
-      {panel === 'pole' && engine.current instanceof WaterEngine && (
-        <HeightPole
-          spec={engine.current.poleSpec()}
-          debug={debug}
-          onDone={(ok) => {
-            (engine.current as WaterEngine).poleDone(ok);
-            setPanel(null);
-          }}
-        />
-      )}
-
-      {panel === 'jam' && engine.current instanceof WaterEngine && (
-        <DriftJam
-          spec={engine.current.jamSpec()}
-          debug={debug}
-          onDone={(ok) => {
-            (engine.current as WaterEngine).jamDone(ok);
-            setPanel(null);
-          }}
-        />
-      )}
-
-      {panel === 'meter' && engine.current instanceof WaterEngine && (
-        <Meter
-          spec={engine.current.meterSpec()}
-          debug={debug}
-          onDone={(ok) => {
-            (engine.current as WaterEngine).meterDone(ok);
-            setPanel(null);
-          }}
-        />
-      )}
-
-      {panel === 'diary' && engine.current instanceof WaterEngine && (
-        <WeatherBook
-          spec={engine.current.bookSpec()}
-          debug={debug}
-          onDone={(pages) => {
-            (engine.current as WaterEngine).bookDone(pages);
-            setPanel(null);
-          }}
-        />
-      )}
-
-      {panel === 'water' && engine.current instanceof WaterEngine && <WaterScreens engine={engine.current} debug={debug} onClose={() => setPanel(null)} />}
-      {panel === 'reef' && engine.current instanceof ReefEngine && <ReefScreens engine={engine.current} debug={debug} onClose={closeReef} />}
-
-      {panel === 'power' && engine.current instanceof IceEngine && <Power spec={engine.current.powerSpec()} onDone={() => setPanel(null)} />}
-
-      {panel === 'lake' && engine.current instanceof IceEngine && (
-        <LakeIce
-          spec={engine.current.lakeSpec()}
-          debug={debug}
-          onDone={(ok) => {
-            (engine.current as IceEngine).lakeDone(ok);
-            setPanel(null);
-          }}
-        />
-      )}
-
-      {panel === 'logbook' && engine.current instanceof IceEngine && (
-        <Logbook
-          spec={engine.current.logbookSpec()}
-          debug={debug}
-          onDone={(ok) => {
-            (engine.current as IceEngine).logbookDone(ok);
-            setPanel(null);
-          }}
-        />
-      )}
-
-      {panel === 'radio' && engine.current instanceof IceEngine && (
-        <Radio
-          spec={engine.current.radioSpec()}
-          debug={debug}
-          onCall={(calls) => (engine.current as IceEngine).radioDone(calls)}
-          onDone={(calls) => {
-            (engine.current as IceEngine).radioDone(calls);
-            setPanel(null);
-          }}
-        />
-      )}
-
-      {panel === 'snowman' && engine.current instanceof IceEngine && (
-        <BuildSnowman
-          spec={engine.current.snowmanSpec()}
-          debug={debug}
-          onDone={(man) => {
-            (engine.current as IceEngine).snowmanDone(man);
-            setPanel(null);
-          }}
-        />
-      )}
-
-      {panel === 'race' && engine.current instanceof IceEngine && (
-        <Race
-          {...engine.current.raceSpec()}
-          debug={debug}
-          onDone={(results) => {
-            (engine.current as IceEngine).raceDone(results);
-            setPanel(null);
-          }}
-        />
-      )}
-
-      {panel === 'sledrun' && engine.current instanceof IceEngine && (
-        <SledRun
-          {...engine.current.runSpec()}
-          debug={debug}
-          onDone={(r) => {
-            (engine.current as IceEngine).runDone(r);
-            setPanel(null);
-          }}
-        />
-      )}
-
-      {panel === 'hotel' && engine.current instanceof FarmEngine && <BeeHotel onDone={() => setPanel(null)} />}
-
-      {panel === 'truck' && engine.current instanceof FarmEngine && (
-        <Truck
-          sold={engine.current.soldHere()}
-          debug={debug}
-          onDone={(finished) => {
-            (engine.current as FarmEngine).truckDone(finished);
-            setPanel(null);
-          }}
-        />
-      )}
-
-      {panel === 'slagerij' && engine.current instanceof FarmEngine && (
-        <Slagerij
-          animal={engine.current.slagerijAnimal()}
-          debug={debug}
-          onDone={(done) => {
-            (engine.current as FarmEngine).slagerijDone(done);
-            setPanel(null);
-          }}
-        />
-      )}
-
-      {panel === 'slakken' && engine.current instanceof FarmEngine && (
-        <Slakken
-          debug={debug}
-          onDone={(won) => {
-            (engine.current as FarmEngine).slakkenDone(won);
-            setPanel(null);
-          }}
-        />
-      )}
-
-      {panel === 'melken' && engine.current instanceof FarmEngine && (
-        <Melken
-          debug={debug}
-          fact={engine.current.milkFactNow()}
-          onDone={(full) => {
-            (engine.current as FarmEngine).milkDone(full);
-            setPanel(null);
-          }}
-        />
-      )}
-
-      {panel === 'kaas' && engine.current instanceof FarmEngine && (
-        <Kaas
-          debug={debug}
-          round={(engine.current as FarmEngine).cheeseRound()}
-          onDone={(made) => {
-            (engine.current as FarmEngine).cheeseDone(made);
-            setPanel(null);
-          }}
-        />
-      )}
+      {IsleScreens && engine.current && <IsleScreens engine={engine.current} panel={panel!} debug={debug} close={closePanel} />}
 
       {panel === 'puzzle' && isle?.puzzle() && (
         <PuzzleRoom
