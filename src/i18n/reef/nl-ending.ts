@@ -8,7 +8,7 @@ export const jobs: Record<string, JobText> = {
     title: 'De grote telling',
     intro: ['Weet je nog hoeveel dieren je telde bij de rand van het rif?', 'Duik daar nog één keer en tel opnieuw!'],
     done: ['Je telde twee keer. Het rif werd beter door iedereen samen!', 'Dank je wel, klimaatkanjer!'],
-    steps: ['Duik bij de rand van het rif en tel opnieuw', 'Maak de staven op het bord van Lani', 'Geef elk eiland een stuk taart ({n}/{of})', 'Vier feest met Bo'],
+    steps: ['Duik bij de rand van het rif en tel opnieuw', 'Maak de staven op het bord van Lani', 'Geef elk eiland een stuk [[taartpunt]] taart ({n}/{of})', 'Vier feest met Bo'],
     labels: ['Tel', 'Bord', 'Taart', 'Feest'],
   },
 };
@@ -16,11 +16,11 @@ export const jobs: Record<string, JobText> = {
 export const text: EndingText = {
   labels: { board: 'Telbord', slice: 'Stuk taart', greet: 'Taart voor {who}', party: 'Disco!', discoOff: 'Disco uit', discoOn: 'Disco aan' },
   hints: {
-    counted: 'Geteld! Breng de lei naar Lani.',
+    counted: 'Geteld! Breng de [[duiklei]] lei naar Lani.',
     boardDone: 'Wat een verschil! Kijk, er komt een boot aan.',
     boat: 'Mensen van alle eilanden komen. Er is taart!',
     toBo: 'Tik op Bo voor het feest!',
-    toCake: 'Pak een stuk taart en breng het naar een eiland.',
+    toCake: 'Pak een stuk [[taartpunt]] taart en breng het naar een eiland.',
     giveSlice: 'Geef het aan een eiland zonder taart.',
     toLab: 'Ga naar Lani in het riflab.',
     toBeach: 'Er komt bezoek! Ga naar de steiger.',

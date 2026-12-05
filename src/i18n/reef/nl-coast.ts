@@ -8,10 +8,10 @@ export const jobs: Record<string, JobText> = {
     title: 'Mangroven en zeegras',
     intro: [
       'De kust is kaal: geen mangroven en geen zeegras meer.',
-      'Pak jonge mangroven bij de kist. Plant ze bij laag water.',
+      'Pak jonge [[mangrove-bak]] mangroven bij de kist. Plant ze bij laag water.',
     ],
     done: ['De kust is weer groen, boven en onder water!', 'Ze breken de golven en bewaren koolstof in de modder.'],
-    steps: ['Plant mangroven langs de kreek ({n}/{of})', 'Plant zeegras in de lagune', 'Zoek de jonge vissen tussen de wortels', 'Graaf een stuk modder op'],
+    steps: ['Plant [[mangrove-bak]] mangroven langs de kreek ({n}/{of})', 'Plant zeegras in de lagune', 'Zoek de jonge vissen tussen de wortels', 'Graaf een stuk modder op'],
     labels: ['Plant', 'Duik', 'Kijk', 'Graaf'],
   },
 };
@@ -28,7 +28,7 @@ export const text: CoastText = {
   },
   hints: {
     tray: 'Plant ze bij laag water langs de kreek.',
-    needTray: 'Haal een bak mangroven bij de kist.',
+    needTray: 'Haal een [[mangrove-bak]] bak mangroven bij de kist.',
     waitLow: 'Het water is hoog. Wacht op laag water.',
     waitHigh: 'Wacht tot het water terugkomt.',
     growing: 'De mangroven groeien nog. Kijk zo nog eens!',
@@ -38,7 +38,7 @@ export const text: CoastText = {
     fishDone: 'De wortels zijn een kinderkamer voor vissen!',
     spade: 'Graaf bij laag water in de modder.',
     mudDone: 'De modder bewaart koolstof heel lang!',
-    toMeadow: 'Zwem naar de boei bij het zeegras en duik.',
+    toMeadow: 'Zwem naar de [[duikboei]] boei bij het zeegras en duik.',
     toRoots: 'Kijk bij hoog water tussen de wortels.',
   },
   plant: {

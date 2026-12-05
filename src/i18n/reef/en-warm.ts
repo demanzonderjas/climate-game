@@ -6,19 +6,19 @@ import type { WarmText } from '../../world/reef/warm';
 export const jobs: Record<string, JobText> = {
   warm: {
     title: 'The sea is too warm',
-    intro: ['Heat wave! The sea has been warm for weeks.', 'Read the thermometer at every buoy on the snorkel trail.'],
+    intro: ['Heat wave! The sea has been warm for weeks.', 'Read the [[thermometer]] thermometer at every buoy on the snorkel trail.'],
     done: [
       'The sea gets too warm. That turns the coral white.',
       'White coral is still alive. If the sea cools, its colour returns.',
     ],
-    steps: ['Read the thermometer at the buoys ({n}/{of})', 'Put the numbers on Lani’s chart', 'Look at the coral up close', 'Do the sour-sea test', 'Build the snail’s shell'],
+    steps: ['Read the [[thermometer]] thermometer at the buoys ({n}/{of})', 'Put the numbers on Lani’s chart', 'Look at the coral up close', 'Do the sour-sea test', 'Build the snail’s shell'],
     labels: ['Measure', 'Chart', 'Look', 'Test', 'Build'],
   },
   kweek: {
     title: 'A coral nursery',
     intro: ['A storm broke pieces off the coral.', 'Dive at buoy 1 and 3 and pick them up.'],
     done: ['The new coral grows on the reef!', 'But the sea only cools when the earth gets less warm.'],
-    steps: ['Dive for pieces of coral on the bottom ({n}/{of})', 'Hang them on the nursery tables', 'Brush off the algae ({n}/{of})', 'Pick the coral that kept its colour', 'Fix it on the reef'],
+    steps: ['Dive for pieces of coral on the bottom ({n}/{of})', 'Hang them on the [[kweektafel]] nursery tables', 'Brush off the algae ({n}/{of})', 'Pick the coral that kept its colour', 'Fix it on the reef'],
     labels: ['Dive', 'Hang', 'Brush', 'Pick', 'Fix'],
   },
 };
@@ -36,7 +36,7 @@ export const text: WarmText = {
     fit: 'Fix',
   },
   hints: {
-    started: 'There is a heat wave. Read the thermometers!',
+    started: 'There is a heat wave. Read the [[thermometer]] thermometers!',
     readLeft: 'Good! {n} to go.',
     readDone: 'All read! Go to Lani’s lab.',
     labNext: 'Take the numbers to Lani’s lab.',
@@ -49,7 +49,7 @@ export const text: WarmText = {
     piecesDone: 'All in your bag! Swim to the nursery.',
     tend: 'The coral on the tables is waiting for you.',
     handsFree: 'First put down what you are holding.',
-    toReef: 'Take the crate to the bare patch on the reef.',
+    toReef: 'Take the [[kist]] crate to the bare patch on the reef.',
     fitDone: 'The new coral is fixed. The reef grows again!',
     noPieces: 'There are no more pieces here.',
   },

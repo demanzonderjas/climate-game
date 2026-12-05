@@ -11,7 +11,7 @@ const text: DrillText = {
       'The storm is over, and Waterland stayed dry!',
       'Dikes can’t keep getting higher. So the earth must get less warm.',
     ],
-    steps: ['Make the storm plan on the map at Jet’s', 'Ring the storm bell at the dike watch house', 'Go and see in the storm if the plan works ({n} of {of})', 'Go back to Jet at the dike watch house'],
+    steps: ['Make the storm plan on the [[kaarttafel]] map at Jet’s', 'Ring the [[stormbel]] storm bell at the dike watch house', 'Go and see in the storm if the plan works ({n} of {of})', 'Go back to Jet at the dike watch house'],
     labels: ['Make the plan'],
   },
   labels: { table: 'Make the storm plan', tableAgain: 'Look at the storm plan', bell: 'Ring the bell', look: 'Look' },
@@ -26,7 +26,7 @@ const text: DrillText = {
     pumpOn: 'It is raining hard. The pump comes on by itself!',
   },
   forecast: ['Sami just called. A storm is coming!', 'The river is high and so is the sea. All at once.', 'Come on, we’ll make a plan on the map. The colours show what lies low.'],
-  planned: ['That is a good plan, {name}!', 'Now ring the storm bell. Then the neighbours come to help, and we do everything in the plan.'],
+  planned: ['That is a good plan, {name}!', 'Now ring the [[stormbel]] storm bell. Then the neighbours come to help, and we do everything in the plan.'],
   waiting: ['I’m watching the dike. Will you go and see if the plan works?', 'Nobody is in danger. We made sure of that together.'],
   over: ['Look, the wind is dropping. The storm is moving away!', 'There was a little water in the street. But the houses stayed dry inside.', 'That was not because of one thing. It was everything together.'],
   helped: {

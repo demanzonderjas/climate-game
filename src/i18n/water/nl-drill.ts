@@ -11,7 +11,7 @@ const text: DrillText = {
       'De storm is voorbij, en Waterland bleef droog!',
       'Dijken kunnen niet steeds hoger. Dus moet de aarde minder warm worden.',
     ],
-    steps: ['Maak het stormplan op de kaart bij Jet', 'Luid de stormbel bij het dijkhuis', 'Ga in de storm kijken of het plan werkt ({n} van {of})', 'Ga terug naar Jet bij het dijkhuis'],
+    steps: ['Maak het stormplan op de [[kaarttafel]] kaart bij Jet', 'Luid de [[stormbel]] stormbel bij het dijkhuis', 'Ga in de storm kijken of het plan werkt ({n} van {of})', 'Ga terug naar Jet bij het dijkhuis'],
     labels: ['Maak het plan'],
   },
   labels: { table: 'Maak het stormplan', tableAgain: 'Bekijk het stormplan', bell: 'Luid de bel', look: 'Kijk' },
@@ -26,7 +26,7 @@ const text: DrillText = {
     pumpOn: 'Het regent hard. De pomp gaat vanzelf aan!',
   },
   forecast: ['Sami belde net. Er komt storm!', 'De rivier staat hoog en de zee ook. Alles tegelijk.', 'Kom, we maken een plan op de kaart. De kleuren laten zien wat laag ligt.'],
-  planned: ['Dat is een goed plan, {name}!', 'Luid nu de stormbel. Dan komen de buren helpen, en doen we alles wat in het plan staat.'],
+  planned: ['Dat is een goed plan, {name}!', 'Luid nu de [[stormbel]] stormbel. Dan komen de buren helpen, en doen we alles wat in het plan staat.'],
   waiting: ['Ik let op de dijk. Ga jij kijken of het plan werkt?', 'Niemand is in gevaar. Daar hebben wij samen voor gezorgd.'],
   over: ['Kijk, de wind gaat liggen. De storm trekt weg!', 'In de straat stond een laagje water. Maar in de huizen bleef het droog.', 'Dat kwam niet door één ding. Het kwam door alles bij elkaar.'],
   helped: {

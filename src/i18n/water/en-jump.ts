@@ -6,7 +6,7 @@ import type { JumpText } from '../../world/water/jumpText';
 const text: JumpText = {
   job: {
     title: 'Pole jumping',
-    intro: ['Take a long pole from the rack by the ditch.', 'Jump over the trench, and then over the ditch!'],
+    intro: ['Take a long pole from the [[jump-paal]] rack by the ditch.', 'Jump over the trench, and then over the ditch!'],
     done: [
       'Dry across! That is how farmers reached their cows.',
       'Can the island cope with the water? Then the ditches get narrower.',

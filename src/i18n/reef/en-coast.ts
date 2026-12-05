@@ -8,10 +8,10 @@ export const jobs: Record<string, JobText> = {
     title: 'Mangroves and seagrass',
     intro: [
       'The coast is bare: no mangroves and no seagrass left.',
-      'Take young mangroves from the crate. Plant them at low tide.',
+      'Take young [[mangrove-bak]] mangroves from the crate. Plant them at low tide.',
     ],
     done: ['The coast is green again, above and under water!', 'They break the waves and keep carbon in the mud.'],
-    steps: ['Plant mangroves along the creek ({n}/{of})', 'Plant seagrass in the lagoon', 'Find the young fish between the roots', 'Dig up some mud'],
+    steps: ['Plant [[mangrove-bak]] mangroves along the creek ({n}/{of})', 'Plant seagrass in the lagoon', 'Find the young fish between the roots', 'Dig up some mud'],
     labels: ['Plant', 'Dive', 'Look', 'Dig'],
   },
 };
@@ -28,7 +28,7 @@ export const text: CoastText = {
   },
   hints: {
     tray: 'Plant them along the creek at low tide.',
-    needTray: 'Fetch a tray of mangroves from the crate.',
+    needTray: 'Fetch a [[mangrove-bak]] tray of mangroves from the crate.',
     waitLow: 'The water is high. Wait for low tide.',
     waitHigh: 'Wait until the water comes back.',
     growing: 'The mangroves are still growing. Come and look again soon!',
@@ -38,7 +38,7 @@ export const text: CoastText = {
     fishDone: 'The roots are a nursery for fish!',
     spade: 'Dig in the mud at low tide.',
     mudDone: 'The mud keeps carbon for a very long time!',
-    toMeadow: 'Swim to the buoy at the seagrass and dive.',
+    toMeadow: 'Swim to the [[duikboei]] buoy at the seagrass and dive.',
     toRoots: 'Look between the roots at high tide.',
   },
   plant: {
