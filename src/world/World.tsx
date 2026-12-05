@@ -25,6 +25,7 @@ import { COLD, SEEDS, SHOPS, sellsHere, SURPRISE, surprisePrice } from './map';
 import type { Room } from './rooms';
 import { WEATHERS, WX_ART } from './weather';
 import { cornerOf, magicTap, type MagicState } from './sim/magic';
+import { splitPics } from '../lib/pics';
 
 /** The wardrobe in parts: who you are, your hair, your clothes. */
 const LOOK_TABS: { id: 'me' | 'hair' | 'clothes'; parts: Part[] }[] = [
@@ -663,7 +664,7 @@ export function World({ onSwitch }: { onSwitch: () => void }) {
                 <div className="w-steps" key={now.text}>
                   <div className="w-steps__item">
                     <i aria-hidden />
-                    <span>{now.text}</span>
+                    <span><Said text={now.text} /></span>
                   </div>
                 </div>
               );
@@ -702,7 +703,7 @@ export function World({ onSwitch }: { onSwitch: () => void }) {
               className={`${toast.x === null ? 'w-toast' : 'w-toast w-toast--here'}${toastLook}`}
               style={toast.x === null ? undefined : { left: toast.x / ui, top: toast.y / ui }}
             >
-              {toast.text}
+              <Said text={toast.text} />
             </div>
           )}
 
@@ -710,7 +711,7 @@ export function World({ onSwitch }: { onSwitch: () => void }) {
             <div ref={actEl} className={action.below ? 'w-act w-act--below' : 'w-act'} style={{ left: action.x / ui, top: action.y / ui }}>
               {toast?.onAction && (
                 <div ref={msgEl} key={toast.text} className={`w-toast w-toast--act${toastLook}`}>
-                  {toast.text}
+                  <Said text={toast.text} />
                 </div>
               )}
               <button className="w-action" key={action.label + action.art} onPointerDown={() => engine.current?.action()}>
@@ -735,7 +736,7 @@ export function World({ onSwitch }: { onSwitch: () => void }) {
               <span className="w-dialog__body">
                 <b>{hud.dialog.name}</b>
                 <span key={hud.dialog.text} className="w-dialog__text">
-                  {hud.dialog.text}
+                  <Said text={hud.dialog.text} />
                 </span>
               </span>
               <span className="w-dialog__next">{t.common.next}</span>
@@ -1444,6 +1445,15 @@ function LookStage({ look }: { look: Look }) {
         draggable={false}
       />
       {poof && <img className="w-look__poof" src={artUrl('poof')} alt="" draggable={false} />}
+    </>
+  );
+}
+
+/** A line of text with its pictures (`[[art-id]]`, see lib/pics.ts) drawn small and inline. */
+function Said({ text }: { text: string }) {
+  return (
+    <>
+      {splitPics(text).map((p, i) => (typeof p === 'string' ? p : <Art key={i} id={p.art} className="said-pic" />))}
     </>
   );
 }

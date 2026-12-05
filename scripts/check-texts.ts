@@ -4,6 +4,8 @@
 import type { Locale, Strings } from '../src/i18n';
 import { en } from '../src/i18n/en';
 import { nl } from '../src/i18n/nl';
+import { existsSync } from 'node:fs';
+import { picsIn } from '../src/lib/pics';
 
 // Every language the game speaks (a language added in src/i18n must be added here too, or this does not compile).
 const LOCALES: Record<Locale, Strings> = { nl, en };
@@ -18,6 +20,12 @@ const bad = (locale: string, where: string, msg: string) => {
 /** Keys whose values are ids in the code, not text: they must not be translated. */
 const IDS = new Set(['art', 'topic', 'game']);
 const holes = (s: string) => [...s.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort().join(',');
+/** The pictures in a line (`[[art-id]]`, see src/lib/pics.ts), sorted. */
+const pics = (s: string) => picsIn(s).sort().join(',');
+/** A picture in a line must be one of the app's illustrations. */
+function checkPics(locale: string, s: string, path: string) {
+  for (const id of picsIn(s)) if (!existsSync(new URL(`../public/art/${id}.webp`, import.meta.url))) bad(locale, path, `picture [[${id}]] is not in public/art`);
+}
 
 /** Walks Dutch and a translation side by side. */
 function compare(locale: string, a: unknown, b: unknown, path: string) {
@@ -41,6 +49,7 @@ function compare(locale: string, a: unknown, b: unknown, path: string) {
   if (typeof a === 'string') {
     if (IDS.has(key) && a !== b) bad(locale, path, `id "${b}" should stay "${a}"`);
     else if (holes(a) !== holes(b as string)) bad(locale, path, `placeholders {${holes(b as string)}}, Dutch has {${holes(a)}}`);
+    else if (pics(a) !== pics(b as string)) bad(locale, path, `pictures [${pics(b as string)}], Dutch has [${pics(a)}]`);
     else if (!(b as string).trim()) bad(locale, path, 'empty');
   } else if (a !== b) bad(locale, path, `${String(b)} should stay ${String(a)}`);
 }
@@ -62,7 +71,15 @@ function checkWords(locale: Locale) {
   }
 }
 
+/** Walks every string of a language and checks its pictures. */
+function walkPics(locale: string, v: unknown, path: string) {
+  if (typeof v === 'string') return checkPics(locale, v, path);
+  if (Array.isArray(v)) return v.forEach((x, i) => walkPics(locale, x, `${path}[${i}]`));
+  if (v && typeof v === 'object') for (const [k, x] of Object.entries(v)) walkPics(locale, x, `${path}.${k}`);
+}
+
 for (const locale of Object.keys(LOCALES) as Locale[]) {
+  walkPics(locale, LOCALES[locale], locale);
   if (locale !== 'nl') compare(locale, source, LOCALES[locale], locale);
   checkWords(locale);
 }

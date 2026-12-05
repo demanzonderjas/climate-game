@@ -1,4 +1,5 @@
 import { artUrl } from '../components/Art';
+import { plainText, splitPics } from '../lib/pics';
 import { fmt, type Strings } from '../i18n';
 import { play, step, voice, type Ground, type Opt, type SoundName } from '../lib/sound';
 import { grade } from '../state/age';
@@ -1763,7 +1764,7 @@ export abstract class Engine {
 
   /** How long a line stays up: long enough for a young reader, about two words a second. */
   protected readTime(text: string): number {
-    return Math.min(9, Math.max(2.6, 1.2 + 0.45 * text.trim().split(/\s+/).length));
+    return Math.min(9, Math.max(2.6, 1.2 + 0.45 * plainText(text).split(/\s+/).length));
   }
 
   /** How long a message stays up: a couple of seconds, then it fades away. */
@@ -4829,19 +4830,22 @@ export abstract class Engine {
     // The dots under the words: one for every page.
     const dotsH = dots ? 11 * k : 0;
 
+    // A picture in the text (`[[art-id]]`, see lib/pics.ts) takes this much room in its line.
+    const picW = lh * 1.35;
+    const wide = (line: string) => splitPics(line).reduce((sum, p) => sum + (typeof p === 'string' ? ctx.measureText(p).width : picW), 0);
     /** The words in lines of at most `room` wide, and the bubble that holds them. */
     const shape = (room: number) => {
       const lines: string[] = [];
       let line = '';
       for (const word of text.split(' ')) {
         const longer = line ? `${line} ${word}` : word;
-        if (line && ctx.measureText(longer).width > room) {
+        if (line && wide(longer) > room) {
           lines.push(line);
           line = word;
         } else line = longer;
       }
       lines.push(line);
-      const w = pad * 2 + face + gap + Math.max(...lines.map((l) => ctx.measureText(l).width));
+      const w = pad * 2 + face + gap + Math.max(...lines.map(wide));
       return { lines, w, hgt: pad * 2 + Math.max(face, lines.length * lh + dotsH) };
     };
     // A wide bubble when there is room for it, a narrow one with more lines in a tight corner.
@@ -4941,7 +4945,23 @@ export abstract class Engine {
     ctx.textBaseline = 'middle';
     const tx = x0 + pad + face + gap;
     const ty = y0 + (hgt - dotsH) / 2 - ((lines.length - 1) * lh) / 2;
-    lines.forEach((l, i) => ctx.fillText(l, tx, ty + i * lh + 1));
+    lines.forEach((l, i) => {
+      let x = tx;
+      const y = ty + i * lh + 1;
+      for (const p of splitPics(l)) {
+        if (typeof p === 'string') {
+          ctx.fillText(p, x, y);
+          x += ctx.measureText(p).width;
+          continue;
+        }
+        const pic = this.imgs.get(p.art);
+        if (pic?.naturalWidth) {
+          const s = Math.min(picW / pic.naturalWidth, (lh * 1.5) / pic.naturalHeight);
+          ctx.drawImage(pic, x + (picW - pic.naturalWidth * s) / 2, y - (pic.naturalHeight * s) / 2, pic.naturalWidth * s, pic.naturalHeight * s);
+        } else this.load([p.art]);
+        x += picW;
+      }
+    });
     if (dots) {
       const dy = y0 + hgt - pad - 2 * k;
       for (let i = 0; i < dots[1]; i++) {
