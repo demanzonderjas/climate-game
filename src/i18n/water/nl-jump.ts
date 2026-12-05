@@ -6,8 +6,11 @@ import type { JumpText } from '../../world/water/jumpText';
 const text: JumpText = {
   job: {
     title: 'Fierljeppen',
-    intro: ['Bij de sloot ligt een rek met lange stokken. Daarmee spring je over het water!', 'Spring over de greppel. En dan over de sloot.'],
-    done: ['Droog over! Zo kwamen boeren vroeger bij hun koeien.', 'Hoe beter het eiland het water aankan, hoe smaller de sloten. Dan spring je makkelijker.'],
+    intro: ['Pak een lange stok uit het [[jump-paal]] rek bij de sloot.', 'Spring over de greppel, en dan over de sloot!'],
+    done: [
+      'Droog over! Zo kwamen boeren vroeger bij hun koeien.',
+      'Kan het eiland het water aan? Dan worden de sloten smaller.',
+    ],
     steps: ['Spring over de greppel', 'Spring over de sloot. Nu klim je zelf!'],
     labels: ['Slootje springen'],
   },

@@ -68,6 +68,8 @@ function overlapsNow(): { key: string; what: string }[] {
     if (!seen(el)) continue;
     // A text that was never filled in: "({n} van {of})".
     if (/\{[a-z]\w*\}/i.test(text)) found.push({ key: `raw ${text}`, what: `not filled in: ${name(el)} "${text.slice(0, 60)}"` });
+    // A picture (`[[art-id]]`, see src/lib/pics.ts) on a screen that does not draw them.
+    if (/\[\[[\w-]+\]\]/.test(text)) found.push({ key: `pic ${text}`, what: `picture code shown as text: ${name(el)} "${text.slice(0, 60)}"` });
     const range = document.createRange();
     range.selectNodeContents(n);
     for (const r of range.getClientRects()) {

@@ -3,7 +3,7 @@ import { hold as holdSound, play, preloadRecordings, voice, type Ground } from '
 import { drawMill, drawSpot, drawThirst, ellipse, INK, mix, type Look, type Pose } from './draw';
 import { dollTall, drawPerson, faceOf } from './doll';
 import { poseOf } from './wander';
-import { bubbles, dist, halves, Engine, FACES_LEFT, onFoot, type Circle, type Held, type Hud, type Inter, type IsleAct, type IsleState, type Offer, type Place, type Poke } from './engine';
+import { dist, Engine, FACES_LEFT, onFoot, type Circle, type Held, type Hud, type Inter, type IsleAct, type IsleState, type Offer, type Place, type Poke } from './engine';
 import { activeJob, allBuilt, count, freshJob, fullJob, isDone, isleHealth, plantOff, plantPulls, puzzlesDone, stageAt, stateOf, tendTotal } from './isles/progress';
 import type { CraftJob, EscortJob, IsleDef, IsleText, Job, JobText, Npc, Pic, Plant, Prop, PuzzleSpec, PuzzleText, SortJob, SwitchJob, TendJob } from './isles/types';
 
@@ -140,7 +140,7 @@ export class IsleEngine extends Engine {
       this.s.started = true;
       // When arriving by boat, Bo waits until you have stepped ashore.
       this.onceAshore(() =>
-        this.say('bo', bubbles(halves(this.txt.intro)), () => {
+        this.say('bo', this.txt.intro, () => {
           this.st.seen = true;
           this.save();
         }),
@@ -277,9 +277,8 @@ export class IsleEngine extends Engine {
     // On a smoggy island Bo points out that the air is getting cleaner, and it visibly starts to.
     const clearer = next >= 0 && this.g.theme.smog ? [this.t.world.isle.clearer] : [];
     this.clearAir();
-    // A longer why (more than two lines) gets two bubbles, so it is not one big block to read.
-    const done = this.jt(job).done;
-    const lines = bubbles([...(done.length > 2 ? halves(done) : [done]), clearer]);
+    // One line per bubble: short bubbles get read, big blocks get tapped away.
+    const lines = [...this.jt(job).done, ...clearer];
     play('win');
     this.focus = -1;
     if (lines.length) this.say('bo', lines, next < 0 ? () => (this.finished = true) : undefined);

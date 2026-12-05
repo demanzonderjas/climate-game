@@ -7,12 +7,8 @@ export const jobs: Record<string, JobText> = {
   telling: {
     title: 'De grote telling',
     intro: ['Weet je nog hoeveel dieren je telde bij de rand van het rif?', 'Duik daar nog één keer en tel opnieuw!'],
-    done: [
-      'Je telde twee keer. Zo zie je wat er veranderd is.',
-      'Het rif werd beter door alles samen. Door jou, en door iedereen op alle eilanden.',
-      'Dank je wel, klimaatkanjer!',
-    ],
-    steps: ['Duik bij de rand van het rif en tel opnieuw', 'Maak de staven op het bord van Lani', 'Geef elk eiland een stuk taart ({n}/{of})', 'Vier feest met Bo'],
+    done: ['Je telde twee keer. Het rif werd beter door iedereen samen!', 'Dank je wel, klimaatkanjer!'],
+    steps: ['Duik bij de rand van het rif en tel opnieuw', 'Maak de staven op het bord van Lani', 'Geef elk eiland een stuk [[taartpunt]] taart ({n}/{of})', 'Vier feest met Bo'],
     labels: ['Tel', 'Bord', 'Taart', 'Feest'],
   },
 };
@@ -20,14 +16,14 @@ export const jobs: Record<string, JobText> = {
 export const text: EndingText = {
   labels: { board: 'Telbord', slice: 'Stuk taart', greet: 'Taart voor {who}', party: 'Disco!', discoOff: 'Disco uit', discoOn: 'Disco aan' },
   hints: {
-    counted: 'Geteld! Breng de lei naar Lani in het riflab.',
+    counted: 'Geteld! Breng de [[duiklei]] lei naar Lani.',
     boardDone: 'Wat een verschil! Kijk, er komt een boot aan.',
-    boat: 'Daar zijn ze! Mensen van alle eilanden komen naar het strand. En er is taart!',
-    toBo: 'Iedereen deed iets voor de zee. Tik op Bo voor het feest!',
-    toCake: 'Pak een stuk taart en breng het naar een eiland.',
-    giveSlice: 'Breng de taart naar een eiland dat nog niets heeft.',
-    toLab: 'Lani wil je telling op haar bord zetten. Ga naar het riflab.',
-    toBeach: 'Er komt bezoek! Ga naar het strand bij de steiger.',
+    boat: 'Mensen van alle eilanden komen. Er is taart!',
+    toBo: 'Tik op Bo voor het feest!',
+    toCake: 'Pak een stuk [[taartpunt]] taart en breng het naar een eiland.',
+    giveSlice: 'Geef het aan een eiland zonder taart.',
+    toLab: 'Ga naar Lani in het riflab.',
+    toBeach: 'Er komt bezoek! Ga naar de steiger.',
   },
   hello: {
     kanjer: 'Mmm, taart! Wij komen van Kanjereiland!',

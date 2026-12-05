@@ -6,8 +6,8 @@ import type { JellyText } from '../../world/reef/jelly';
 export const jobs: Record<string, JobText> = {
   kwal: {
     title: 'Jellyfish or bag?',
-    intro: ['A turtle eats jellyfish. But a plastic bag looks like a jellyfish!', 'Go to the post on the turtle beach. Swim through the sea as a turtle.'],
-    done: ['You swam the first stretch!', 'Real turtles sometimes think a bag is a jellyfish. Then they eat plastic, and they get sick.', 'The game stays open. Swim again, or try a harder stretch!'],
+    intro: ['A plastic bag looks like a jellyfish!', 'Go to the [[kwalpaal]] post on the beach and swim as a turtle.'],
+    done: ['You swam the first stretch!', 'Turtles sometimes eat a bag, because it looks like a jellyfish.'],
     steps: ['Swim the first stretch as a turtle'],
     labels: ['Swim'],
   },

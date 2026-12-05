@@ -25,6 +25,7 @@ import { COLD, SEEDS, SHOPS, sellsHere, SURPRISE, surprisePrice } from './map';
 import type { Room } from './rooms';
 import { WEATHERS, WX_ART } from './weather';
 import { cornerOf, magicTap, type MagicState } from './sim/magic';
+import { splitPics } from '../lib/pics';
 
 /** The wardrobe in parts: who you are, your hair, your clothes. */
 const LOOK_TABS: { id: 'me' | 'hair' | 'clothes'; parts: Part[] }[] = [
@@ -443,6 +444,21 @@ export function World({ onSwitch }: { onSwitch: () => void }) {
     const shift = r.left < box.left + edge ? box.left + edge - r.left : r.right > box.right - edge ? box.right - edge - r.right : 0;
     if (shift) button.style.translate = `${shift / ui}px 0`;
   }, [action?.x, action?.label, ui]);
+  const toast = hud && !hud.dialog ? hud.toast : null;
+  const toastLook = `${toast?.good ? ' w-toast--good' : ''}${toast?.out ? ' w-toast--out' : ''}`;
+  // A message at the spot can stick out past the edge of the screen: slide it back in.
+  const msgEl = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const el = msgEl.current;
+    if (!el) return;
+    el.style.translate = '';
+    const r = el.getBoundingClientRect();
+    const box = (el.closest('.w-act') ?? el).parentElement?.getBoundingClientRect();
+    if (!box) return;
+    const edge = 8 * ui;
+    const shift = r.left < box.left + edge ? box.left + edge - r.left : r.right > box.right - edge ? box.right - edge - r.right : 0;
+    if (shift) el.style.translate = `${shift / ui}px 0`;
+  }, [toast?.text, toast?.onAction, toast?.x, action?.x, ui]);
   const toastShift = useRef(0); // in screen pixels
   const toastWas = useRef<HTMLDivElement | null>(null);
   useLayoutEffect(() => {
@@ -627,7 +643,15 @@ export function World({ onSwitch }: { onSwitch: () => void }) {
           <div className="w-side" ref={sideEl}>
             <div className="w-quest" key={hud.jobKey}>
               <span>{hud.title}</span>
-              {!hud.allDone && hud.total > 1 && (
+              {/* How far: a dot per thing to do, filled when done (a number when there are many). */}
+              {!hud.allDone && hud.total > 1 && hud.total <= 8 && (
+                <span className="w-quest__dots" aria-label={`${hud.count}/${hud.total}`}>
+                  {Array.from({ length: hud.total }, (_, i) => (
+                    <i key={i} className={i < hud.count ? 'is-done' : i === hud.count ? 'is-now' : undefined} />
+                  ))}
+                </span>
+              )}
+              {!hud.allDone && hud.total > 8 && (
                 <b>
                   {hud.count}/{hud.total}
                 </b>
@@ -640,7 +664,7 @@ export function World({ onSwitch }: { onSwitch: () => void }) {
                 <div className="w-steps" key={now.text}>
                   <div className="w-steps__item">
                     <i aria-hidden />
-                    <span>{now.text}</span>
+                    <span><Said text={now.text} /></span>
                   </div>
                 </div>
               );
@@ -671,10 +695,25 @@ export function World({ onSwitch }: { onSwitch: () => void }) {
             </div>
           )}
 
-          {hud.toast && !hud.dialog && <div ref={toastEl} key={hud.toast.text} className={`w-toast${hud.toast.good ? ' w-toast--good' : ''}${hud.toast.out ? ' w-toast--out' : ''}`}>{hud.toast.text}</div>}
+          {/* A message pops up where it is about: on the action button (below), above the player's head, or at the bottom. */}
+          {toast && !toast.onAction && (
+            <div
+              ref={toast.x === null ? toastEl : msgEl}
+              key={toast.text}
+              className={`${toast.x === null ? 'w-toast' : 'w-toast w-toast--here'}${toastLook}`}
+              style={toast.x === null ? undefined : { left: toast.x / ui, top: toast.y / ui }}
+            >
+              <Said text={toast.text} />
+            </div>
+          )}
 
           {action && !hud.dialog && (
             <div ref={actEl} className={action.below ? 'w-act w-act--below' : 'w-act'} style={{ left: action.x / ui, top: action.y / ui }}>
+              {toast?.onAction && (
+                <div ref={msgEl} key={toast.text} className={`w-toast w-toast--act${toastLook}`}>
+                  <Said text={toast.text} />
+                </div>
+              )}
               <button className="w-action" key={action.label + action.art} onPointerDown={() => engine.current?.action()}>
                 <Pic id={action.art} />
                 <span className="w-action__text">
@@ -697,7 +736,7 @@ export function World({ onSwitch }: { onSwitch: () => void }) {
               <span className="w-dialog__body">
                 <b>{hud.dialog.name}</b>
                 <span key={hud.dialog.text} className="w-dialog__text">
-                  {hud.dialog.text}
+                  <Said text={hud.dialog.text} />
                 </span>
               </span>
               <span className="w-dialog__next">{t.common.next}</span>
@@ -1406,6 +1445,15 @@ function LookStage({ look }: { look: Look }) {
         draggable={false}
       />
       {poof && <img className="w-look__poof" src={artUrl('poof')} alt="" draggable={false} />}
+    </>
+  );
+}
+
+/** A line of text with its pictures (`[[art-id]]`, see lib/pics.ts) drawn small and inline. */
+function Said({ text }: { text: string }) {
+  return (
+    <>
+      {splitPics(text).map((p, i) => (typeof p === 'string' ? p : <Art key={i} id={p.art} className="said-pic" />))}
     </>
   );
 }
