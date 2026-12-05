@@ -84,7 +84,7 @@ export class KanjerEngine extends Engine {
       }
       case 'dig': {
         if (!s.tools) return this.hint(w.hints.needTools);
-        if (s.carry?.kind !== 'shovel') return this.hint(s.carry ? this.handsFull() : w.hints.needShovel);
+        if (s.carry?.kind !== 'shovel') return this.hint(s.carry ? this.handsFull(undefined, false) : w.hints.needShovel);
         s.spots[a.i!] += 1;
         this.spotFocus = a.i!;
         this.face(a.x, a.y);
@@ -133,7 +133,7 @@ export class KanjerEngine extends Engine {
         break;
       }
       case 'fill': {
-        if (s.carry?.kind !== 'can') return this.hint(s.carry ? this.handsFull() : w.hints.needCan);
+        if (s.carry?.kind !== 'can') return this.hint(s.carry ? this.handsFull(undefined, false) : w.hints.needCan);
         if (!s.carry.empty) return this.hint(w.hints.canFull);
         if (!s.spots.some((n) => n === PLANTED)) return this.hint(w.hints.needPlanted);
         s.carry = { kind: 'can' };

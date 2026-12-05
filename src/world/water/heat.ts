@@ -593,7 +593,7 @@ export class HeatFeature implements WaterFeature {
         this.k.poked.set('heat-cart', { t0: this.k.time, how: 'shake' });
         if (!sv.map) return this.k.hint(H.cartLater);
         const hold = this.holding();
-        if (this.k.s.carry) return this.k.hint(hold ? fmt(H.handsFull, { thing: H[`hold-${hold}`] }) : this.k.handsFull());
+        if (this.k.s.carry) return this.k.hint(this.k.handsFull(hold ? fmt(H.handsFull, { thing: H[`hold-${hold}`] }) : undefined));
         const next = this.cartNext();
         if (!next) return this.k.hint(this.outsideDone() ? H.cartEmpty : H.cartOut);
         this.k.pickUp({ kind: 'thing', art: ITEM_ART[next], tag: tagOf(next) }, x, y - HEAT_CART_H * 0.6);

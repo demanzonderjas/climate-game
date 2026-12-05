@@ -283,7 +283,7 @@ export class TurtleLayer extends CoastLayer {
         if (t.dug[i] !== 0) return;
         if (!t.tide) return this.hint(H.tideFirst);
         if (t.dug.some((d) => d === 1)) return this.hint(H.eggsFirst);
-        if (!this.turtleHolds(SPADE)) return this.hint(s.carry ? this.handsFull() : H.needSpade);
+        if (!this.turtleHolds(SPADE)) return this.hint(s.carry ? this.handsFull(undefined, false) : H.needSpade);
         if (this.anim) return;
         this.turtleDigAt = i;
         // The spade stays in your hands while you dig: taken out of them, it would be back on its stand for a moment.
@@ -295,7 +295,7 @@ export class TurtleLayer extends CoastLayer {
       case 'turtle.bucket': {
         const [x, y] = TURTLE.low[i] ?? [this.p.x, this.p.y];
         this.face(x, y);
-        if (s.carry) return this.hint(this.turtleHolds(SPADE) ? H.dropSpade : this.handsFull());
+        if (s.carry) return this.hint(this.handsFull(this.turtleHolds(SPADE) ? H.dropSpade : undefined));
         this.pickUp({ kind: 'thing', art: 'eieremmer', tag: `${EGGS}${i}` }, x + 26, y - 10);
         return this.note(H.carry);
       }
@@ -322,7 +322,7 @@ export class TurtleLayer extends CoastLayer {
       case 'turtle.measure': {
         const [x, y] = TURTLE.spots[i] ?? [this.p.x, this.p.y];
         this.face(x, y);
-        if (!this.turtleHolds(PROBE)) return this.hint(s.carry ? this.handsFull() : H.needProbe);
+        if (!this.turtleHolds(PROBE)) return this.hint(s.carry ? this.handsFull(undefined, false) : H.needProbe);
         this.turtleProbeAt = i;
         play('crunch', { vol: 0.6 });
         return this.openScreen('turtle-probe');

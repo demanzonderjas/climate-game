@@ -1256,8 +1256,10 @@ export abstract class Engine {
     const s = this.s;
     const seed = M.SEEDS.find((one) => one.art === art);
     const price = seed?.price ?? 0;
-    if (s.carry) return 'hands';
     if (!seed || s.points < price || !seedOpen(seed, this.islesNow()) || !M.sellsHere(this.isleIndex, art)) return 'poor';
+    // Full hands swap: what you hold goes down in front of you (a bag of seeds cannot: sow it first).
+    if (s.carry) this.drop(true);
+    if (s.carry) return 'hands';
     s.points -= price;
     this.pickUp({ kind: 'seed', art }, this.g.shop.x, this.g.shop.y - 50);
     this.deed('seed', true);
@@ -1271,9 +1273,10 @@ export abstract class Engine {
    */
   buySurprise(): Prize | 'hands' | 'poor' {
     const s = this.s;
-    if (s.carry) return 'hands';
     const price = this.surprisePrice();
     if (s.points < price) return 'poor';
+    if (s.carry) this.drop(true);
+    if (s.carry) return 'hands';
     s.points -= price;
     const here = this.isleIndex;
     const local = M.SURPRISE.isles[here] ?? [];
@@ -1496,8 +1499,52 @@ export abstract class Engine {
 
   /** The puzzle is solved: the player walks out with a windmill kit in their hands. */
 
-  /** The big button: do whatever is possible right here. */
+  /**
+   * The big button: do whatever is possible right here. Something that needs free hands while you
+   * hold something else swaps: what you hold goes down in front of you, and the new thing comes up.
+   */
   action() {
+    const held = this.s.carry;
+    const a = this.near;
+    this.swap = held && a && !this.dialog && this.canDrop() ? { said: null } : null;
+    try {
+      this.actNow();
+    } finally {
+      const said = this.swap?.said ?? null;
+      this.swap = null;
+      if (said !== null) this.swapFor(a!, said);
+    }
+  }
+
+  /** While an action is tried with full hands: whether it stopped on them, and what it would have said. */
+  private swap: { said: string | null } | null = null;
+
+  /** The action at `a` stopped on full hands: put down what you hold and do it again; else say `said` after all. */
+  private swapFor(a: Inter, said: string) {
+    this.drop();
+    const again = this.s.carry ? null : this.offerAt(a);
+    if (!again) {
+      this.dropNudge = this.time + 3;
+      return this.hint(said);
+    }
+    this.near = again;
+    this.actNow();
+  }
+
+  /** What is offered where `a` was, now (with free hands it can be another offer on the same spot). */
+  private offerAt(a: Inter): Inter | null {
+    let best: Inter | null = null;
+    const { x, y } = this.p;
+    this.everything((kind, ix, iy, range, extra = {}) => {
+      // Same spot, and close enough: it was in reach with full hands (often from less far away).
+      if (extra.isle?.far || kind === 'poke' || dist(ix, iy, a.x, a.y) > 1) return;
+      const d = dist(x, y, ix, iy) - range;
+      if (!best || d < best.d) best = { kind, x: ix, y: iy, d, ...extra };
+    }, this.p);
+    return best;
+  }
+
+  private actNow() {
     if (this.dialog) return this.advance();
     const a = this.near;
     if (!a || !this.s.started || this.paused) return;
@@ -1763,6 +1810,8 @@ export abstract class Engine {
   }
 
   hint(text: string) {
+    // Full hands while the button tries a swap: it is said only if the swap cannot be done.
+    if (this.swap?.said != null) return;
     play('hmm');
     this.toast = { text, until: this.time + this.readTime(text), good: false };
   }
@@ -1807,13 +1856,19 @@ export abstract class Engine {
   /** Until when the "put down" button wiggles. */
   protected dropNudge = 0;
 
-  handsFull(): string {
+  /**
+   * The action needs free hands and they are not: what to say (`say`, else the usual line). Unless `swap`
+   * is false (the action wants one thing in your hands, not free hands), the button swaps instead
+   * when what you hold can be put down (see `action`): then nothing is said.
+   */
+  handsFull(say?: string, swap = true): string {
     const food = this.carriedFood();
-    if (food) return this.bringLine(food);
     const h = this.t.world.hints;
     const kind = this.s.carry?.kind;
-    this.dropNudge = this.time + 3;
-    return kind === 'seed' ? h.sowFirst : kind === 'shovel' ? h.shovelDown : kind === 'can' ? h.canDown : h.handsFull;
+    const text = say ?? (food ? this.bringLine(food) : kind === 'seed' ? h.sowFirst : kind === 'shovel' ? h.shovelDown : kind === 'can' ? h.canDown : h.handsFull);
+    if (swap && this.swap) this.swap.said = text;
+    else if (!food || say) this.dropNudge = this.time + 3;
+    return text;
   }
 
   /** May a flower be planted here: on the grass, away from the water, the paths and everything else. */
@@ -2101,11 +2156,14 @@ export abstract class Engine {
     this.flights.push({ t0: this.time, dur: 0.42, from: this.hands(), to: () => ({ x, y }), item, done });
   }
 
-  /** Puts what the player holds on the ground in front of their feet, to pick up again later. */
-  drop() {
+  /**
+   * Puts what the player holds on the ground in front of their feet, to pick up again later.
+   * `shop`: from the shop screen (buying with full hands swaps too), which pauses the island.
+   */
+  drop(shop = false) {
     const s = this.s;
     const item = s.carry;
-    if (!this.canDrop() || !item) return;
+    if (!this.canDrop(shop) || !item) return;
     const p = this.p;
     const ahead = p.facing === 'side' ? [p.flip ? -26 : 26, 6] : p.facing === 'up' ? [26, -4] : [26, 10];
     this.anim = null;
@@ -2128,9 +2186,9 @@ export abstract class Engine {
    * May the player put down what they hold, right now? Seeds are planted instead (and need no button);
    * litter goes in a bin, never back on the ground.
    */
-  protected canDrop(): boolean {
+  protected canDrop(shop = false): boolean {
     const item = this.s.carry;
-    return !!item && item.kind !== 'seed' && item.kind !== 'litter' && this.s.started && !this.paused && !this.dialog && !this.voyage && !this.anim && this.time >= this.catching;
+    return !!item && item.kind !== 'seed' && item.kind !== 'litter' && this.s.started && (shop || (!this.paused && !this.dialog && !this.anim)) && !this.voyage && this.time >= this.catching;
   }
 
   /**

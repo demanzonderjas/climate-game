@@ -1329,7 +1329,7 @@ export class IceEngine extends IsleEngine {
         // Free hands needed: say what you hold, so you know what to take away first.
         const name = H[`hold-${this.holding() ?? ''}`];
         this.hopAt = this.time;
-        return this.hint(name ? fmt(H.handsFull ?? '', { thing: name }) : this.handsFull());
+        return this.hint(this.handsFull(name ? fmt(H.handsFull ?? '', { thing: name }) : undefined));
       }
       case 'drive': {
         // A young animal in your arms rides along; anything else has to go somewhere first.

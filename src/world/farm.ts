@@ -2519,7 +2519,7 @@ export class FarmEngine extends IsleEngine {
         const id = (this.holding() ?? '').replace(/^(can|packet|scrap|poison)-.*/, '$1');
         const name = this.ft.market.names[art]?.[0] ?? H[`hold-${id}`];
         this.hopAt = this.time;
-        return this.hint(name ? fmt(H.handsFull ?? '', { thing: name }) : this.handsFull());
+        return this.hint(this.handsFull(name ? fmt(H.handsFull ?? '', { thing: name }) : undefined));
       }
       case 'drive': {
         if (s.carry && this.holding() === null) return this.hint(this.handsFull());

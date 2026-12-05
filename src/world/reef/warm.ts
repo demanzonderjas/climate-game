@@ -355,7 +355,7 @@ export class WarmLayer extends ClearLayer {
         const what = this.warmTablesFor();
         this.face(PLACES.nursery.x, PLACES.nursery.y);
         // The crate comes to your hands at the end of looking after them: they must be free.
-        if (what !== 'hang' && this.s.carry) return this.hint(H.handsFree);
+        if (what !== 'hang' && this.s.carry) return this.hint(this.handsFull(H.handsFree));
         if (what === 'crate') {
           this.pickUp({ kind: 'thing', art: CRATE_ART, tag: CRATE }, PLACES.nursery.x, PLACES.nursery.y);
           this.note(H.toReef);
