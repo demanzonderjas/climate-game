@@ -14,6 +14,7 @@ import { SIZE } from './sizes';
 import { BEAST_ART, BEAST_H, BEASTS, BUTCHER_H, CRATE, CRATE_H, DOOR, HENS, INSIDE, MEAT, OUT_GAP, PIGS, SHOP_DOOR, SLAUGHTER_H, WALK_IN, type Beast } from './butcher';
 import { randomLook } from './walkers';
 import { endTrip, letOut, startTrip, stepTrip, tripCarry, type Trip } from './trip';
+import { drawWaitRing } from './render/waitRing';
 import { GROWS_HERE } from './foodTrips';
 import { scurry, type TagRules } from './tag';
 
@@ -737,6 +738,33 @@ export class FarmEngine extends IsleEngine {
   private holding(): string | null {
     const c = this.carried();
     return c?.kind === 'farm' ? c.id : null;
+  }
+
+  /**
+   * Over everything else: a ring filling up round what you will get, wherever the farm makes you wait
+   * (the mill grinding, Anna baking, the slaughterhouse). See render/waitRing.ts.
+   */
+  protected override drawOver() {
+    const t = this.time;
+    const ring = (x: number, y: number, k: number, age: number, art: string) => drawWaitRing(this.ctx, x, y, k, age, t, this.imgs.get(art));
+    if (t - this.grinding < MILL_SECS) {
+      const [x, y] = this.flourSpot();
+      ring(x, y - 95, (t - this.grinding) / MILL_SECS, t - this.grinding, 'meel');
+    }
+    const trip = this.annaTrip;
+    if (trip?.stage === 'inside' || t - this.baking < BAKE_SECS) {
+      const [x, y] = this.kitchenDoor();
+      const k = trip ? 1 - trip.wait / BAKE_SECS : (t - this.baking) / BAKE_SECS;
+      ring(x, y - 135, k, k * BAKE_SECS, 'brood');
+    }
+    const inn = this.inside;
+    if (inn && this.fd.slaughter) {
+      const age = t - inn.t0;
+      if (age < INSIDE + 0.3) {
+        const [x, y] = this.crateSpot();
+        ring(x, y - 90, age / INSIDE, age, MEAT[inn.beast][0]);
+      }
+    }
   }
 
   /** Where the ground flour stands: beside the mill, outside its picture (so you tap the bag, not the mill). */
