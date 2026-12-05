@@ -565,6 +565,24 @@ button {
   padding: 1px 9px;
   font-weight: 600;
 }
+.w-quest__dots {
+  display: flex;
+  gap: 5px;
+}
+.w-quest__dots i {
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  border: 2.5px solid rgba(255, 255, 255, 0.55);
+}
+.w-quest__dots i.is-done {
+  background: var(--sun);
+  border-color: var(--sun);
+  animation: pop 0.4s both;
+}
+.w-quest__dots i.is-now {
+  border-color: #fff;
+}
 
 .w-holding {
   position: absolute;
@@ -665,9 +683,40 @@ button {
 
 /* On a narrow screen the drop button (bottom left) would be under the message: sit just above it. */
 @media (max-width: 900px) {
-  .w-drop ~ .w-toast {
+  .w-drop ~ .w-toast:not(.w-toast--here) {
     bottom: calc(env(safe-area-inset-bottom) + 76px);
   }
+}
+
+/* A message where it is about: a small bubble above the player's head, or above (below) the action button. */
+.w-toast--here,
+.w-toast--act {
+  bottom: auto;
+  max-width: 260px;
+  font-size: 16px;
+  padding: 7px 14px;
+  z-index: 3;
+}
+.w-toast--here {
+  transform: translate(-50%, -100%);
+}
+.w-toast--act {
+  left: 50%;
+  bottom: calc(100% + 4px);
+}
+.w-act--below .w-toast--act {
+  bottom: auto;
+  top: calc(100% + 4px);
+}
+.w-toast--here::after,
+.w-act:not(.w-act--below) .w-toast--act::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 100%;
+  margin-left: -7px;
+  border: 7px solid transparent;
+  border-top-color: #fff;
 }
 
 /* The action button sits right by the thing you can do something with. */

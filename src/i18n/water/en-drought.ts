@@ -6,16 +6,8 @@ import type { DroughtText } from '../../world/water/droughtText';
 const text: DroughtText = {
   job: {
     title: 'Hold on to the water',
-    intro: [
-      'Phew, what a dry summer! The ditches are nearly empty and the field is cracking.',
-      'There are weirs in the polder’s ditches. Set them right: then the water stops running away.',
-      'The marsh is drying out too. Plant reeds there and close the drain. And work out with Sami how much water a home uses in a day!',
-    ],
-    done: [
-      'There’s enough water, even in a dry summer!',
-      'Hold water where it falls. A wet marsh stores water, and the CO₂ stays in the ground.',
-      'And if you save water at home, there’s water left over.',
-    ],
+    intro: ['What a dry summer! The ditches are almost empty.', 'Set the weirs in the polder right. Then the water stays.'],
+    done: ['There is enough water, even in a dry summer!', 'Keep water where it falls, and save water at home.'],
     steps: [
       'Set the weirs in the polder’s ditches ({n} of {of})',
       'Plant reeds in the marsh ({n} of {of})',
@@ -34,15 +26,15 @@ const text: DroughtText = {
     tankAgain: 'Work it out again',
   },
   hints: {
-    marshDry: 'The marsh is dry and sinking. See the grey puffs? Dry peat lets go of CO₂. That warms the earth.',
-    already: 'You are already holding a reed plant! Take that one to a bare spot by the pond first. Follow the yellow arrow.',
-    toSpot: 'Take the reed to a bare spot by the pond.',
-    planted: 'There it stands! Reeds hold the water. {n} to go.',
-    reedsDone: 'All the reeds are in! Now close the drain. Then the water stops running away.',
-    drainShut: 'The drain is closed. Now the water stays in the marsh. Plant some reeds too!',
-    marshWet: 'The marsh is wet again! Wet peat stores water for dry days. And the CO₂ stays in the ground.',
-    weirSet: 'The weir is set right. Look, the water stays in the ditch! {n} to go.',
-    weirsDone: 'All the weirs are set right! The ditches hold their water, even when it’s dry.',
+    marshDry: 'Dry peat lets out CO₂. That warms the earth.',
+    already: 'First take this reed to a bare spot.',
+    toSpot: 'Plant the reed by the pond.',
+    planted: 'Planted! {n} to go.',
+    reedsDone: 'All the reed is in! Now shut the drain.',
+    drainShut: 'The drain is shut. Now plant reed!',
+    marshWet: 'The marsh is wet again! It keeps water and CO₂.',
+    weirSet: 'The water stays in the ditch! {n} to go.',
+    weirsDone: 'All the weirs are set!',
   },
   weirs: {
     title: 'The weirs',

@@ -273,9 +273,12 @@ export type Hud = {
   /** The steps of the job the player is busy with. */
   steps: { text: string; done: boolean }[];
   dialog: { who: Speaker; name: string; face: string; text: string } | null;
-  /** A short message; `good` for praise, otherwise a hint about what is missing. */
-  /** `out` for the last moment, while it fades away. */
-  toast: { text: string; good: boolean; out: boolean } | null;
+  /**
+   * A short message; `good` for praise, otherwise a hint about what is missing. `out` for the last moment,
+   * while it fades away. It pops up where it is about: on the action button when there is one (`onAction`),
+   * else above the player's head (`x`, `y` on the screen); `x` null keeps it at the bottom of the screen.
+   */
+  toast: { text: string; good: boolean; out: boolean; onAction: boolean; x: number | null; y: number } | null;
   animals: string[];
   /** The names the player gave to animals. */
   names: Record<string, string>;
@@ -698,7 +701,8 @@ export abstract class Engine {
   protected want: string | null = null; // the thing that was clicked: use it on arrival (see keyOf)
   paused = false;
   dialog: { who: Speaker; lines: string[]; i: number; then?: () => void; chat?: boolean } | null = null;
-  toast: { text: string; until: number; good: boolean } | null = null;
+  /** A short message. `fixed`: it stays at the bottom of the screen instead of popping up where the player is. */
+  toast: { text: string; until: number; good: boolean; fixed?: boolean } | null = null;
   finished = false;
   protected near: Inter | null = null;
   /** How long the player has been standing still (walking into something counts as standing). */
@@ -1156,7 +1160,7 @@ export abstract class Engine {
     if (!this.s.started) {
       this.s.started = true;
       // Only the welcome is a conversation; what to do first floats above the litter itself (see tip).
-      this.say('bo', bubbles(halves(this.t.world.intro)));
+      this.say('bo', this.t.world.intro);
     }
     this.s.started = true;
     this.save();
@@ -1618,7 +1622,7 @@ export abstract class Engine {
           const other = this.eaters(food).sort((x, y) => dist(this.p.x, this.p.y, x.x, x.y) - dist(this.p.x, this.p.y, y.x, y.y))[0];
           // Wrong food: a red message (hint() would play the 'hmm' a second time).
           const text = other ? fmt(t.tryOther, { ...vars, other: this.petName(other.id) }) : fmt(t.no, vars);
-          this.toast = { text, until: this.time + this.readTime(text), good: false };
+          this.toast = { text, until: this.time + this.showTime(text), good: false };
           return;
         }
         const item = s.carry!;
@@ -1762,14 +1766,19 @@ export abstract class Engine {
     return Math.min(9, Math.max(2.6, 1.2 + 0.45 * text.trim().split(/\s+/).length));
   }
 
+  /** How long a message stays up: a couple of seconds, then it fades away. */
+  protected showTime(text: string): number {
+    return Math.min(3.5, this.readTime(text));
+  }
+
   hint(text: string) {
     play('hmm');
-    this.toast = { text, until: this.time + this.readTime(text), good: false };
+    this.toast = { text, until: this.time + this.showTime(text), good: false };
   }
 
   /** A short friendly note about what comes next. */
   note(text: string) {
-    this.toast = { text, until: this.time + this.readTime(text), good: true };
+    this.toast = { text, until: this.time + this.showTime(text), good: true };
   }
 
   /** Sown flowers on this island come up by themselves; when one is fully grown it bursts into flower. */
@@ -3758,7 +3767,9 @@ export abstract class Engine {
     const w = this.t.world.weather[this.wx];
     this.deed('weather', true);
     this.note(change ? `${w.name}! ${w.tip}` : `${w.name}! ${this.t.world.weatherStays}`);
+    // About the weather badge, not about where the player stands.
     this.toast!.until = this.time + 4.5;
+    this.toast!.fixed = true;
     return change;
   }
 
@@ -4125,6 +4136,20 @@ export abstract class Engine {
     return { x: Math.round(x), y: Math.round(Math.min(this.vh - 110 * k, y)), below };
   }
 
+  /** The message on screen: on the action button, or else just above the player's head. */
+  protected toastHud(): Hud['toast'] {
+    const t = this.toast;
+    if (!t || t.until <= this.time) return null;
+    const base = { text: t.text, good: t.good, out: t.until - this.time < 0.3 };
+    if (t.fixed) return { ...base, onAction: false, x: null, y: 0 };
+    if (this.near && keyOf(this.near) === this.offered) return { ...base, onAction: true, x: null, y: 0 };
+    const z = this.zoom;
+    const k = this.ui;
+    const x = Math.min(this.vw - 120 * k, Math.max(120 * k, (this.p.x - this.cam.x) * z));
+    const y = Math.max(150 * k, (this.p.y - 92 - this.cam.y) * z);
+    return { ...base, onAction: false, x: Math.round(x), y: Math.round(y) };
+  }
+
   /** The action button for the thing the player stands next to. */
   protected button(a: Inter): Pick<NonNullable<Hud['action']>, 'label' | 'art' | 'done' | 'of'> {
     const s = this.s;
@@ -4235,7 +4260,7 @@ export abstract class Engine {
       ...this.job(),
       action: this.near && keyOf(this.near) === this.offered ? { ...this.button(this.near), ...this.buttonPlace(this.near) } : null,
       dialog: this.dialog && who ? { who: this.dialog.who, ...who, text: this.dialog.lines[this.dialog.i] } : null,
-      toast: this.toast && this.toast.until > this.time ? { text: this.toast.text, good: this.toast.good, out: this.toast.until - this.time < 0.3 } : null,
+      toast: this.toastHud(),
       animals: [...s.animals],
       names: { ...s.names },
       book: this.g.animals.map((a) => ({ id: a.id, art: a.art, name: this.animalInfo(a.id).name, ideas: this.animalInfo(a.id).ideas })),
@@ -4992,20 +5017,4 @@ export abstract class Engine {
     }
   }
 
-}
-
-/**
- * Talk after a finished task, as at most `max` bubbles: each group (what you did, the cleaner air,
- * the next task) becomes one longer bubble, so children don't have to click through six short ones.
- */
-export function bubbles(groups: readonly (readonly string[])[], max = 3): string[] {
-  const out = groups.filter((g) => g.length > 0).map((g) => g.join(' '));
-  while (out.length > max) out.splice(out.length - 2, 2, `${out[out.length - 2]} ${out[out.length - 1]}`);
-  return out;
-}
-
-/** A long welcome split into two groups of about equal size, so it fills two bubbles instead of one huge one. */
-export function halves(lines: readonly string[]): string[][] {
-  const cut = Math.ceil(lines.length / 2);
-  return [lines.slice(0, cut), lines.slice(cut)];
 }

@@ -6,8 +6,8 @@ import type { JellyText } from '../../world/reef/jelly';
 export const jobs: Record<string, JobText> = {
   kwal: {
     title: 'Kwal of zak?',
-    intro: ['Een schildpad eet kwallen. Maar een plastic zak lijkt op een kwal!', 'Ga naar de paal op het schildpaddenstrand. Zwem als schildpad door de zee.'],
-    done: ['Je hebt het eerste stuk gezwommen!', 'Echte schildpadden denken soms dat een zak een kwal is. Dan eten ze plastic, en worden ze ziek.', 'Het spel blijft open. Zwem nog eens, of probeer een moeilijker stuk!'],
+    intro: ['Een plastic zak lijkt op een kwal!', 'Ga naar de paal op het strand en zwem als schildpad.'],
+    done: ['Je hebt het eerste stuk gezwommen!', 'Schildpadden eten soms een zak, omdat die op een kwal lijkt.'],
     steps: ['Zwem het eerste stuk als schildpad'],
     labels: ['Zwem'],
   },

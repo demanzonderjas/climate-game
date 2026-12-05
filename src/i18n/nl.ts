@@ -413,7 +413,7 @@ export const nl = {
     /** Inside the workshop: the puzzle that earns a windmill kit. */
     workshop: {
       title: 'De werkplaats',
-      closed: 'De werkplaats is nog dicht. Plant eerst het bos terug.',
+      closed: 'Plant eerst het bos terug.',
       busy: 'Bouw eerst deze windmolen op de heuvel.',
       pick: 'Welke drie dingen heb je nodig voor een windmolen? Sleep elk ding naar zijn eigen plek op het plan.',
       right: 'Goed zo! Wat hoort er nog meer bij?',
@@ -441,11 +441,7 @@ export const nl = {
     shop: {
       title: 'De winkel van oma Tine',
       hello: 'Dag {name}!',
-      intro: [
-        'Kijk, je krijgt een klimaatpunt! Die krijg je voor elke goede daad.',
-        'Met punten koop je leuke dingen bij oma Tine. Haar winkel staat bij de vijver.',
-        'Planten voor het eiland. Of een nieuwe pet!',
-      ],
+      intro: ['Je krijgt een klimaatpunt voor elke goede daad!', 'Koop er leuke dingen mee bij oma Tine, bij de vijver.'],
       have: 'Jij hebt',
       earn: 'Elke goede daad geeft punten. Ruim afval op of plant een boom!',
       /** The shop's menu: what the newest island brought, then a shelf per kind of thing. */
@@ -455,7 +451,7 @@ export const nl = {
       /** Not enough points: how many are still missing. */
       poorOne: 'Nog 1 punt sparen! Doe een klus.',
       poorBy: 'Nog {n} punten sparen! Doe een klus.',
-      hands: 'Je handen zijn vol. Breng dat eerst weg.',
+      hands: 'Leg eerst neer wat je vasthebt.',
       bought: 'Gekocht! Je hebt het meteen aan.',
       soldOut: 'Je hebt alle kleren al. Knap hoor!',
       /** On an island where Oma only sells what works there (see SHOPS in map.ts), by its place in the row. */
@@ -594,61 +590,48 @@ export const nl = {
       animal: 'Welkom terug, {animal}!',
     },
     intro: [
-      'Hoi {name}! Ik ben Bo. Welkom op Kanjereiland!',
-      'Ons eiland is ziek. Overal ligt afval. Het bos is weg. En de kolencentrale maakt vieze rook.',
-      'Jij bent onze nieuwe klimaatkanjer. Help je mee?',
-      'Sleep met je vinger om te lopen. De gele pijl wijst de weg!',
+      'Hoi {name}! Ik ben Bo, welkom op Kanjereiland!',
+      'Ons eiland is ziek: afval, rook en geen bos.',
+      'Sleep je vinger om te lopen. Volg de gele pijl!',
     ],
     questIntro: {
-      litter: ['Kijk, daar ligt afval! Raap het op.', 'Breng het naar de bakken. Elk ding heeft een eigen bak.'],
-      trees: ['Nu het bos! Sam weet alles van bomen.', 'Zoek Sam bij het bos. Hij helpt je op weg.'],
-      wind: [
-        'Zie je de rook? Dat is de kolencentrale. Die verbrandt kolen om stroom te maken.',
-        'Wij maken schone stroom met windmolens!',
-        'In de werkplaats liggen de onderdelen. Los daar de puzzel op.',
-        'Dan krijg je een windmolen mee. Bouw er drie op de heuvel!',
-      ],
-      factory: ['Nu heeft het dorp de kolen niet meer nodig.', 'Loop naar de kolencentrale. Trek aan de grote hendel!'],
+      litter: ['Daar ligt afval! Raap het op.', 'Breng het naar de goede bak.'],
+      trees: ['Nu planten we het bos terug!', 'Zoek Sam bij het bos.'],
+      wind: ['De kolencentrale maakt rook. Wij maken schone stroom met wind!', 'Bouw drie windmolens. De onderdelen liggen in de werkplaats.'],
+      factory: ['Het dorp heeft geen kolen meer nodig.', 'Trek aan de hendel van de kolencentrale!'],
     },
     questDone: {
-      litter: ['Wauw {name}, alles is opgeruimd!', 'Van oud afval worden nieuwe spullen gemaakt. Dat is slim.'],
-      trees: ['Het bos groeit weer!', 'Bomen halen CO₂ uit de lucht. Dat gas maakt de aarde te warm.'],
-      wind: [
-        'De windmolens draaien!',
-        'De wind draait de wieken. De dynamo maakt er stroom van.',
-        'Wind raakt nooit op en maakt geen rook.',
-      ],
-      factory: ['De rook is weg! Ruik je de frisse lucht?', 'Minder rook betekent minder CO₂. Zo blijft de aarde koel.'],
+      litter: ['Wauw {name}, alles is opgeruimd!', 'Van oud afval maken ze nieuwe spullen.'],
+      trees: ['Het bos groeit weer!', 'Bomen halen het warme gas CO₂ uit de lucht.'],
+      wind: ['De windmolens draaien!', 'Wind raakt nooit op en maakt geen rook.'],
+      factory: ['De rook is weg! Ruik je de frisse lucht?', 'Minder CO₂ houdt de aarde koel.'],
     },
-    factoryEarly: [
-      'De kolencentrale maakt stroom voor het dorp. Zonder stroom is er geen licht.',
-      'Bouw eerst drie windmolens. Dan kan de kolencentrale uit.',
-    ],
+    factoryEarly: ['Het dorp heeft deze stroom nog nodig.', 'Bouw eerst drie windmolens.'],
     hints: {
-      handsFull: 'Je handen zijn vol. Breng dit eerst weg, of leg het neer.',
-      shovelDown: 'Je hebt je schep nog vast. Leg hem eerst neer!',
-      canDown: 'Je hebt de gieter nog vast. Leg hem eerst neer!',
-      needShovel: 'Pak je schep. Daarmee graaf je een gat.',
-      needCan: 'Pak eerst de gieter. Die staat bij de vijver.',
+      handsFull: 'Leg dit eerst neer.',
+      shovelDown: 'Leg eerst je schep neer.',
+      canDown: 'Leg eerst de gieter neer.',
+      needShovel: 'Pak je schep om te graven.',
+      needCan: 'Haal de gieter bij de vijver.',
       /** At the workshop while the kit you made is still lying on the ground somewhere. */
-      kitLeft: 'Je bouwpakket ligt nog op de grond. Pak het eerst op!',
+      kitLeft: 'Pak eerst je bouwpakket op.',
       sowFirst: 'Plant eerst je bloem.',
-      sown: 'Ik ben benieuwd hoe hij eruit komt te zien!',
-      sowBad: 'Hier kan het niet. Zoek een vrij plekje op het gras.',
-      needTools: 'Je hebt een schep nodig. Vraag Sam!',
+      sown: 'Benieuwd hoe hij eruit gaat zien!',
+      sowBad: 'Hier niet. Kies een vrij plekje gras.',
+      needTools: 'Vraag Sam om een schep.',
       needHole: 'Graaf eerst een gat.',
-      needSapling: 'Haal eerst een boompje bij de kweekbak.',
-      needPlanted: 'Plant eerst een boompje. Dan haal je water.',
-      needWater: 'Haal eerst water uit de vijver.',
+      needSapling: 'Haal een boompje bij de kweekbak.',
+      needPlanted: 'Plant eerst een boompje.',
+      needWater: 'Haal water bij de vijver.',
       holeDone: 'Mooi gat! Haal nu een boompje.',
       thirsty: 'Het boompje heeft dorst. Haal water!',
       treeDone: 'Goed zo! Nu kan het groeien.',
       canFull: 'Je gieter is vol!',
       gotTools: 'Je hebt de schep van Sam!',
-      needKit: 'Haal eerst een windmolen uit de werkplaats.',
-      gotKit: 'Je hebt een windmolen! Bouw hem op de heuvel.',
+      needKit: 'Haal een windmolen in de werkplaats.',
+      gotKit: 'Bouw je windmolen op de heuvel.',
       pull: 'Trek nog een keer!',
-      newLitter: 'Oei, de wind blaast nieuw afval op het eiland. Ruim jij het op?',
+      newLitter: 'Oei, nieuw afval! Ruim jij het op?',
     },
     npc: {
       oma: {
@@ -804,8 +787,8 @@ export const nl = {
       later: 'Later',
     },
     isle: {
-      closed: 'Dat kan nog niet. Doe eerst: {job}.',
-      doneHere: 'Hier ben je al klaar. Goed gedaan!',
+      closed: 'Doe eerst: {job}.',
+      doneHere: 'Hier ben je al klaar!',
       /** A building where the puzzle levels can be played again once the job is done. */
       replay: 'Nog eens spelen',
       /** The last button when a workplace is played again (nothing to take along then). */
@@ -813,13 +796,13 @@ export const nl = {
       getTool: 'Ga naar {name}',
       healthy: '{isle} is gezond!',
       /** After a job on an island with smog. */
-      clearer: 'Kijk! De lucht wordt al een beetje schoner.',
+      clearer: 'Kijk, de lucht wordt al schoner!',
       /** Streets with traffic. */
-      honk: 'Toet toet! Steek over bij een zebrapad. Daar stoppen de auto’s voor je.',
+      honk: 'Toet toet! Steek over bij het zebrapad.',
       toot: 'Toet!',
       button: 'Druk op de knop',
       pressed: 'Wacht even op het groene poppetje…',
-      green: 'Groen! Kijk nog even links en rechts, en steek over.',
+      green: 'Groen! Kijk links en rechts, en steek over.',
       /** Bikes. */
       ride: 'Stap op de fiets',
       unride: 'Stap af',
@@ -830,7 +813,7 @@ export const nl = {
       greet: ['Hoi!', 'Hallo!', 'Goedemorgen!', 'Fijne dag!', 'Wat een mooie dag!', 'Hoi, kanjer!', 'Lekker buiten, hè?'],
       greetSick: ['Hoi!', 'Hallo!', 'Kuch kuch… wat een smog.', 'Pfff, al die auto’s.', 'Goedemorgen!'],
       ring: 'Bel',
-      rideLead: 'Met een kind aan de hand kun je niet fietsen. Loop maar samen.',
+      rideLead: 'Met een kind aan de hand ga je lopen.',
     },
     /** The puzzles inside buildings. */
     puzzles: {

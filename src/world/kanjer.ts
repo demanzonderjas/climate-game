@@ -3,7 +3,7 @@ import { fmt } from '../i18n';
 import { hold, play } from '../lib/sound';
 import { drawPerson } from './doll';
 import { drawMill, drawSpot, drawThirst, ellipse, INK, LOOKS } from './draw';
-import { BIN_OF, bubbles, DIP, DIP_IN, dist, Engine, HOLE, litterItem, PLANTED, POUR, PULLS, STRAY_WAIT, WATERED, type Circle, type Hud, type Inter, type Offer, type Poke, type QuestId } from './engine';
+import { BIN_OF, DIP, DIP_IN, dist, Engine, HOLE, litterItem, PLANTED, POUR, PULLS, STRAY_WAIT, WATERED, type Circle, type Hud, type Inter, type Offer, type Poke, type QuestId } from './engine';
 import { drawFillSpot } from './render/scene';
 import { type RoomSpot } from './rooms';
 import { plantH, SIZE } from './sizes';
@@ -359,7 +359,8 @@ export class KanjerEngine extends Engine {
       this.clearAir();
       if (now !== 'done') groups.push([w.isle.clearer]);
     }
-    const lines = bubbles(groups);
+    // One line per bubble: short bubbles get read, big blocks get tapped away.
+    const lines = groups.flat();
     if (lines.length === 0) return;
     play('win');
     const allDone = now === 'done' && before !== 'done';

@@ -7,11 +7,7 @@ export const jobs: Record<string, JobText> = {
   telling: {
     title: 'The big count',
     intro: ['Do you remember how many animals you counted at the edge of the reef?', 'Dive there one more time and count again!'],
-    done: [
-      'You counted twice. That shows you what has changed.',
-      'The reef got better because of everything together. Because of you, and everyone on all the islands.',
-      'Thank you, climate hero!',
-    ],
+    done: ['You counted twice. The reef got better through everyone together!', 'Thank you, climate hero!'],
     steps: ['Dive at the edge of the reef and count again', "Make the bars on Lani's board", 'Give every island a piece of cake ({n}/{of})', 'Party with Bo'],
     labels: ['Count', 'Board', 'Cake', 'Party'],
   },
@@ -20,14 +16,14 @@ export const jobs: Record<string, JobText> = {
 export const text: EndingText = {
   labels: { board: 'Count board', slice: 'Piece of cake', greet: 'Cake for {who}', party: 'Disco!', discoOff: 'Disco off', discoOn: 'Disco on' },
   hints: {
-    counted: 'Counted! Take the slate to Lani in the reef lab.',
+    counted: 'Counted! Take the slate to Lani.',
     boardDone: 'What a difference! Look, a boat is coming.',
-    boat: 'Here they are! People from all the islands are coming to the beach. And there is cake!',
-    toBo: 'Everyone did something for the sea. Tap Bo for the party!',
+    boat: 'People from all the islands are coming. There is cake!',
+    toBo: 'Tap Bo for the party!',
     toCake: 'Take a piece of cake and bring it to an island.',
-    giveSlice: 'Bring the cake to an island that has none yet.',
-    toLab: 'Lani wants to put your count on her board. Go to the reef lab.',
-    toBeach: 'Visitors are coming! Go to the beach by the pier.',
+    giveSlice: 'Give it to an island without cake.',
+    toLab: 'Go to Lani in the reef lab.',
+    toBeach: 'Visitors are coming! Go to the pier.',
   },
   hello: {
     kanjer: 'Yum, cake! We come from Hero Island!',

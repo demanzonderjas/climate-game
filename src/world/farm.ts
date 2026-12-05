@@ -4,7 +4,7 @@ import { need } from './isles/text';
 import { hold as hum, play, voice, type SoundName } from '../lib/sound';
 import { ellipse, INK, mix, type Look, type Pose } from './draw';
 import { dollTall, drawPerson, faceOf, rideHand } from './doll';
-import { bubbles, dist, POUR, type Carry, type StreamLook, type Circle, type Held, type Hud, type Inter, type Offer, type Place, type Poke } from './engine';
+import { dist, POUR, type Carry, type StreamLook, type Circle, type Held, type Hud, type Inter, type Offer, type Place, type Poke } from './engine';
 import { IsleEngine } from './isle';
 import { BARROW_VIEWS, barrowView } from './barrow';
 import { freshJob, puzzlesDone } from './isles/progress';
@@ -5205,10 +5205,6 @@ export class FarmEngine extends IsleEngine {
     finish();
   }
 
-  override start() {
-    super.start();
-    void bubbles;
-  }
 }
 
 /** A baby is drawn small, and grows to full size as it grows up. */
