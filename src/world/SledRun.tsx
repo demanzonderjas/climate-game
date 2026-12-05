@@ -12,7 +12,7 @@ import './sledrun.css';
 //
 //   intro   Olaf's story before the first ride, and how to play.
 //   run     seen from the side, the snowfield scrolling past. The team runs by itself; you steer it up and down
-//           the trail (drag, point, or the arrow keys) and jump (the button, or the space bar). The dogs jump
+//           the trail (drag, point, or the arrow keys) and jump (the button, a short tap in the sky, or the space bar). The dogs jump
 //           first and the sled after them, like a wave, so a jump has to be in time. Rocks, stumps, meltwater
 //           and foxes can be jumped; trees, ice blocks and reindeer you steer round. Fish make the team faster.
 //           The warmer the island, the more meltwater lies on the trail.
@@ -658,14 +658,37 @@ export function SledRun({ health, best, story, look: lookProp, onDone, debug }: 
     const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
     return e.clientY - r.top;
   };
+  /** A press in the sky above the trail: a short tap there jumps; holding or dragging it steers after all. */
+  const skyTap = useRef<{ id: number; at: number; y: number } | null>(null);
+  const inSky = (e: ReactPointerEvent) => {
+    const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
+    // The trail's far edge is at 0.62 of the height (see `layout`); its snow band starts a little above that.
+    return toY(e) < r.height * 0.62 - 30;
+  };
   const pDown = (e: ReactPointerEvent) => {
     (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
+    if (inSky(e)) {
+      skyTap.current = { id: e.pointerId, at: performance.now(), y: toY(e) };
+      // A finger in the sky waits to see whether it taps; a mouse keeps steering where it points.
+      if (e.pointerType === 'mouse') pointer.current = toY(e);
+      return;
+    }
+    skyTap.current = null;
     pointer.current = toY(e);
   };
   const pMove = (e: ReactPointerEvent) => {
+    const tap = skyTap.current;
+    if (tap && tap.id === e.pointerId && Math.abs(toY(e) - tap.y) > 14) {
+      // A drag, not a tap: steer.
+      skyTap.current = null;
+      pointer.current = toY(e);
+    }
     if (pointer.current !== null || e.pointerType === 'mouse') pointer.current = toY(e);
   };
   const pUp = (e: ReactPointerEvent) => {
+    const tap = skyTap.current;
+    skyTap.current = null;
+    if (tap && tap.id === e.pointerId && e.type === 'pointerup' && performance.now() - tap.at < 350) jump();
     // A mouse keeps steering where it points; a finger lets go and the team keeps its line.
     if (e.pointerType !== 'mouse') pointer.current = null;
   };
