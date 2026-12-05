@@ -35,6 +35,7 @@ const text: DroughtText = {
   },
   hints: {
     marshDry: 'The marsh is dry and sinking. See the grey puffs? Dry peat lets go of CO₂. That warms the earth.',
+    already: 'You are already holding a reed plant! Take that one to a bare spot by the pond first. Follow the yellow arrow.',
     toSpot: 'Take the reed to a bare spot by the pond.',
     planted: 'There it stands! Reeds hold the water. {n} to go.',
     reedsDone: 'All the reeds are in! Now close the drain. Then the water stops running away.',

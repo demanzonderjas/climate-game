@@ -206,7 +206,8 @@ export class DroughtFeature implements WaterFeature {
     DROUGHT_WEIRS.forEach((w, i) => this.k.offerIsle(offer, w.wheel[0], w.wheel[1], 64, 'drought.weir', sv.weirs[i] ? L.weirAgain : L.weir, 'handwiel', DROUGHT_WHEEL_H, { i }));
     // The reeds: from the reed bed to the places around the pond, one at a time.
     const left = sv.reeds.length - this.count(sv.reeds);
-    if (left > 0 && !holds) this.k.offerIsle(offer, DROUGHT_BED[0], DROUGHT_BED[1], 76, 'drought.take', L.take, 'riet', DROUGHT_BED_H);
+    // With a reed in your hands the bed still answers: it says where that one goes (see act).
+    if (left > 0) this.k.offerIsle(offer, DROUGHT_BED[0], DROUGHT_BED[1], 76, 'drought.take', L.take, 'riet', DROUGHT_BED_H);
     if (holds) DROUGHT_REEDS.forEach(([x, y], i) => !sv.reeds[i] && this.k.offerIsle(offer, x, y, 62, 'drought.plant', L.plant, 'riet', 30, { i }));
     const [gx, gy] = DROUGHT_DRAIN.gate;
     if (!sv.drain) this.k.offerIsle(offer, gx, gy, 62, 'drought.drain', L.drain, 'handwiel', DROUGHT_GATE_H);
@@ -242,6 +243,7 @@ export class DroughtFeature implements WaterFeature {
       case 'drought.take': {
         const [x, y] = DROUGHT_BED;
         this.k.face(x, y);
+        if (this.holds()) return this.k.hint(H.already);
         if (this.k.s.carry) return this.k.hint(this.k.handsFull());
         this.k.poked.set('drought-bed', { t0: this.k.time, how: 'shake' });
         this.k.pickUp({ kind: 'thing', art: 'riet', tag: REED_TAG }, x, y - 30);
