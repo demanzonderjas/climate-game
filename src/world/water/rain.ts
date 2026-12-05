@@ -307,7 +307,7 @@ export class RainFeature implements WaterFeature {
       case 'rain.roof': {
         const [x, y] = RAIN_SHED;
         this.k.face(x, y);
-        if (!this.holds(MAT_TAG)) return this.k.hint((s.carry ? this.k.handsFull() : H.needMat) ?? '');
+        if (!this.holds(MAT_TAG)) return this.k.hint((s.carry ? this.k.handsFull(undefined, false) : H.needMat) ?? '');
         this.k.putDown('rain-roof', x, y - RAIN_SHED_H * 0.62, () => {
           sv.mats = Math.min(RAIN_MAT_COUNT, sv.mats + 1);
           this.unroll = this.k.time;
@@ -345,7 +345,7 @@ export class RainFeature implements WaterFeature {
       case 'rain.water': {
         const [x, y] = SPONGE_GARDENS[i];
         this.k.face(x, y);
-        if (!this.holds(CAN_TAG)) return this.k.hint((s.carry ? this.k.handsFull() : H.needCan) ?? '');
+        if (!this.holds(CAN_TAG)) return this.k.hint((s.carry ? this.k.handsFull(undefined, false) : H.needCan) ?? '');
         const item = s.carry!;
         s.carry = null;
         this.pour = { i, t0: this.k.time };
