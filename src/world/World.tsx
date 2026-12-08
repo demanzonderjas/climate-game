@@ -6,7 +6,7 @@ import { dollUrl, playerClothes, playerFace, playerKid, playerWear, useDollReady
 import { IconClose, IconMenu, IconSoundOff, IconSoundOn, IconZoomIn, IconZoomOut } from '../components/Icons';
 import { changeLocale, fmt, getLocale, LANGUAGE_NAMES, LOCALES, useT, type Locale } from '../i18n';
 import { setAmbience, type Place as SoundPlace } from '../lib/ambience';
-import { play, setSoundEnabled } from '../lib/sound';
+import { play, setSoundEnabled, soundFromNowOn } from '../lib/sound';
 import { useWindowSize } from '../lib/useWindowSize';
 import { loadProgress, saveProgress } from '../state/progress';
 import { GhostHand, type Spot } from './GhostHand';
@@ -240,6 +240,10 @@ export function World({ onSwitch }: { onSwitch: () => void }) {
     if (soundPlace) setAmbience({ place: soundPlace, weather: soundWeather, health: soundHealth, inside: panel !== null });
   }, [soundPlace, soundWeather, soundHealth, panel]);
   useEffect(() => () => setAmbience(null), []);
+  // Signing up (the title and the first clothes) is quiet; a player who already started hears the island at once.
+  const inWorld = !!hud?.started;
+  useEffect(() => soundFromNowOn(inWorld), [inWorld]);
+  useEffect(() => () => soundFromNowOn(false), []);
 
   // The goal and its checklist sit in the top left, over the game. When the kid walks up to them (or
   // the yellow arrow and its goal are under them, or the mouse goes there) they make way: see-through, and folded to the step at hand, so nothing on
@@ -300,7 +304,11 @@ export function World({ onSwitch }: { onSwitch: () => void }) {
     engine.current?.deed('look', true);
     setPanel(null);
     setLookTab(0);
-    if (hud && !hud.started) engine.current?.begin();
+    if (hud && !hud.started) {
+      // Into the world: from here on the game has sound (signing up is quiet).
+      soundFromNowOn(true);
+      engine.current?.begin();
+    }
   };
   /** The surprise package costs more with every island the boat may sail to. */
   const surpriseCost = surprisePrice(hud ? hud.isles.reduce((last, isle, i) => (isle.open ? i : last), 0) : 0);

@@ -14,14 +14,27 @@ let ctx: AudioContext | null = null;
 let master: GainNode | null = null;
 // The choice is remembered, so a muted game is silent from the very first screen.
 let enabled = loadProgress().sound;
+// Signing up (choosing a player, the age, the title and the first clothes) is quiet: the sound starts once
+// the player is in the world (`soundFromNowOn`).
+let waiting = true;
 const watchers: ((on: boolean) => void)[] = [];
+const tellAll = () => {
+  for (const tell of watchers) tell(soundEnabled());
+};
 
 export function setSoundEnabled(value: boolean) {
   enabled = value;
-  for (const tell of watchers) tell(value);
+  tellAll();
 }
 
-export const soundEnabled = () => enabled;
+/** True: the player is in the world and sounds may be heard. False: back to the quiet of signing up. */
+export function soundFromNowOn(value: boolean) {
+  if (waiting === !value) return;
+  waiting = !value;
+  tellAll();
+}
+
+export const soundEnabled = () => enabled && !waiting;
 
 /** Tells when the sound is switched on or off. */
 export function onSoundToggle(tell: (on: boolean) => void) {
@@ -813,7 +826,7 @@ const log = (name: string) => {
 };
 
 export function play(name: SoundName, opt: Opt = {}) {
-  if (!enabled) return;
+  if (!soundEnabled()) return;
   const ac = audio()?.ac;
   if (!ac) return;
   const now = performance.now() + (opt.at ?? 0) * 1000;
@@ -954,10 +967,10 @@ const LOOPS: Record<LoopName, { level: number; build: (ac: AudioContext, into: A
   diesel: { level: 0.13, build: (ac, into) => chug(ac, into, 68, 18, 850) },
   /** A factory: a low rumble with a slow thump in it. */
   factory: {
-    level: 0.2,
+    level: 0.08,
     build: (ac, into) => {
-      const noise = rush(ac, into, 'lowpass', 520, 0.7, [7]);
-      const hum = chug(ac, into, 50, 3.5, 480);
+      const noise = rush(ac, into, 'lowpass', 380, 0.7, [7]);
+      const hum = chug(ac, into, 50, 3.5, 300);
       return (rate, at) => {
         noise(rate, at);
         hum(rate, at);
@@ -995,7 +1008,7 @@ let watch = 0;
  * it fades out by itself, so a sound can never be left hanging when a screen closes.
  */
 export function hold(name: LoopName, level: number, rate = 1, lasts = 0.2) {
-  if (!enabled) return;
+  if (!soundEnabled()) return;
   const a = audio();
   if (!a || a.ac.state !== 'running') return;
   try {
@@ -1031,7 +1044,7 @@ function hush() {
   let busy = false;
   for (const loop of loops.values()) {
     if (loop.level === 0) continue;
-    if (enabled && now < loop.until) {
+    if (soundEnabled() && now < loop.until) {
       busy = true;
       continue;
     }

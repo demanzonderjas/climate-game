@@ -23,7 +23,7 @@ const SILENT: Mix = { waves: 0, wind: 0, rain: 0, hum: 0, birds: 0, crickets: 0,
 
 /** What every kind of place sounds like on a fine day, when it is healthy. */
 const PLACES: Record<Place, Partial<Mix>> = {
-  meadow: { waves: 0.7, wind: 0.15, birds: 1, hum: 0.6 },
+  meadow: { waves: 0.7, wind: 0.15, birds: 1, hum: 0.35 },
   city: { wind: 0.12, birds: 0.7, hum: 1 },
   farm: { wind: 0.32, birds: 1.2, crickets: 0.2 },
   ice: { wind: 0.9, waves: 0.2, creaks: 1 },
@@ -32,8 +32,10 @@ const PLACES: Record<Place, Partial<Mix>> = {
 };
 
 /** How loud each bed is at full strength, and how loud all of it is together. */
-const LEVEL: Record<Bed, number> = { waves: 0.28, wind: 0.42, rain: 0.12, hum: 0.12 };
-const LOUD = 0.55;
+const LEVEL: Record<Bed, number> = { waves: 0.28, wind: 0.42, rain: 0.12, hum: 0.07 };
+const LOUD = 0.3;
+/** How slowly the island fades in the first time it is heard, so the game never starts with a blast. */
+const FIRST_FADE = 1.5;
 /** A screen on top of the island (a game, the shop): the island is heard from further away. */
 const INSIDE = 0.3;
 /** How often each short sound comes at full strength, per second. */
@@ -95,6 +97,8 @@ let noise: AudioBuffer | null = null;
 let ticker = 0;
 let sleeper = 0;
 let armed = false;
+/** Whether the island has been heard yet: the first time it fades in slowly. */
+let heard = false;
 
 const rand = (from: number, to: number) => from + Math.random() * (to - from);
 const whole = (from: number, to: number) => Math.floor(rand(from, to + 1));
@@ -314,7 +318,9 @@ function apply(ac: AudioContext) {
   if (!bus || !beds) return;
   const now = ac.currentTime;
   mix = scene ? mixOf(scene) : SILENT;
-  bus.gain.setTargetAtTime(wanted() ? LOUD * (scene!.inside ? INSIDE : 1) : 0, now, 0.4);
+  const on = wanted();
+  bus.gain.setTargetAtTime(on ? LOUD * (scene!.inside ? INSIDE : 1) : 0, now, on && !heard ? FIRST_FADE : 0.4);
+  if (on) heard = true;
   for (const name of BEDS) beds[name].gain.setTargetAtTime(mix[name] * LEVEL[name], now, 1.2);
 }
 
