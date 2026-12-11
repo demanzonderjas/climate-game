@@ -206,16 +206,20 @@
   height: 100%;
   object-fit: contain;
 }
-/* The day's number stays readable: the picture sits a little to the lower right, the number above it. */
-.wb__day.has-art .wb__art {
-  inset: 16% 0 0 16%;
+/* The day's number stays readable: it keeps the top left corner, the picture fills the lower right. */
+.wb__day.has-art .wb__art .art {
+  position: absolute;
+  right: 3%;
+  bottom: 3%;
+  width: 56%;
+  height: 56%;
 }
 .wb__day small {
   z-index: 1;
   pointer-events: none;
 }
 
-/* The chart: a loose sheet of squared paper, held down with a strip of tape. */
+/* The chart: a loose sheet of squared paper, held down with a strip of tape on its corner (not over the title). */
 .wb__chart {
   --c: clamp(26px, min(5.6vw, 5.2dvh), 52px);
   position: relative;
@@ -235,12 +239,11 @@
 .wb__chart::before {
   content: '';
   position: absolute;
-  left: 50%;
-  top: -13px;
-  width: 92px;
-  height: 24px;
-  translate: -50% 0;
-  rotate: 2deg;
+  left: -18px;
+  top: -6px;
+  width: 72px;
+  height: 22px;
+  rotate: -32deg;
   border: 2px solid rgba(31, 51, 80, 0.35);
   background: rgba(255, 221, 120, 0.85);
 }

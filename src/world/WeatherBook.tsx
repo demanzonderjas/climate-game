@@ -178,11 +178,14 @@ export function WeatherBook({ spec, onDone, debug }: Props) {
           const ticked = ticks.includes(key);
           return (
             <div key={day} className={['wb__day', has && 'has-art', ticked && 'is-ticked'].filter(Boolean).join(' ')}>
-              <small>{day + 1}</small>
-              {has && (
+              {/* A day with a drawing is one button, number and all: the whole square can be tapped. */}
+              {has ? (
                 <button className="wb__art" onClick={() => tick(key)} aria-label={`${text.name} ${day + 1}`} aria-pressed={ticked} data-use={step === 'count' && ticks.length === 0 && side === 'then' && day === data.then[0] ? 'tick' : undefined}>
+                  <small>{day + 1}</small>
                   <Art id={data.art} />
                 </button>
+              ) : (
+                <small>{day + 1}</small>
               )}
             </div>
           );
