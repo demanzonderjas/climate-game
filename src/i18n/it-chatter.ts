@@ -8,9 +8,9 @@ type Talk = string[];
 
 /** Names for people walking around, by who they are. */
 export const names = {
-  kid: ['Leo', 'Mia', 'Sam', 'Noah', 'Maya', 'Finn', 'Sara', 'Omar', 'Zoe', 'Amir', 'Lily', 'Luca', 'Priya', 'Jesse', 'Nora', 'Kenji'],
+  kid: ['Leo', 'Mia', 'Sam', 'Noah', 'Maya', 'Finn', 'Sara', 'Omar', 'Zoe', 'Amir', 'Lily', 'Luca', 'Priya', 'Jesse', 'Elena', 'Kenji'],
   adult: ['Signor Rossi', 'Signora Conti', 'Fatima', 'Pietro', 'Anna', 'Kofi', 'Lisa', 'Ahmed', 'Sofia', 'Marco', 'Rosa', 'Signora Bruni'],
-  old: ['Nonno Carlo', 'Nonna Rosa', 'Signor Fornaio', 'Nonna Fatma', 'Nonno Enrico', 'Signora Smith', 'Nonno Gino', 'Nonna Anna'],
+  old: ['Nonno Carlo', 'Nonna Rosa', 'Signor Fornaio', 'Nonna Fatma', 'Nonno Enrico', 'Signora Smith', 'Nonno Dario', 'Nonna Anna'],
 };
 
 /** Anyone can say these. */

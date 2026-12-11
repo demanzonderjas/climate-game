@@ -1,6 +1,6 @@
 import type { HeatText } from '../../world/water/heatText';
 
-// Italian: a hot day: the heat goggles and the heat map, shade trees, the shade sail, opa Koos's cool day.
+// Italian: a hot day: the heat goggles and the heat map, shade trees, the shade sail, opa Gino's cool day.
 // Short sentences: a child of six should be able to read them. Keep nl-heat.ts and en-heat.ts in step.
 
 const text: HeatText = {
@@ -14,7 +14,7 @@ const text: HeatText = {
       'Colora la mappa del caldo sul [[hittekaartbord]] tabellone',
       'Pianta [[jonge-boom]] alberi per fare ombra sulla strada della scuola ({n} su {of})',
       'Appendi il [[schaduwdoek]] telo d’ombra e metti le [[drinkbak]] ciotole d’acqua ({n} su {of})',
-      'Aiuta nonno Koos nella giornata calda',
+      'Aiuta nonno Gino nella giornata calda',
     ],
     labels: ['Prendi', 'Misura', 'Colora', 'Pianta', 'Appendi', 'Aiuta'],
   },
@@ -33,7 +33,7 @@ const text: HeatText = {
     plant: 'Pianta l’albero',
     hangSail: 'Appendi il telo',
     putBowl: 'Metti giù la ciotola',
-    day: 'Aiuta nonno Koos',
+    day: 'Aiuta nonno Gino',
   },
   hints: {
     called: 'Sami ha gli [[hittebril]] occhiali del caldo per te.',
@@ -58,8 +58,8 @@ const text: HeatText = {
     bowlDown: 'Che bella acqua! Ne mancano {n}.',
     bowlsDone: 'Tutti gli animali possono bere.',
     coolTown: 'Arriva il caldo. Guarda dove vanno tutti!',
-    koosLater: 'Nonno Koos viene dopo. Prima ombra e acqua.',
-    toKoos: 'Ora vai da nonno Koos. Ha caldo!',
+    koosLater: 'Nonno Gino viene dopo. Prima ombra e acqua.',
+    toKoos: 'Ora vai da nonno Gino. Ha caldo!',
     'hold-tree': 'un alberello',
     'hold-sail': 'il telo d’ombra',
     'hold-bowl': 'una ciotola d’acqua',
@@ -104,9 +104,9 @@ const text: HeatText = {
     from: 'da {from}°',
   },
   day: {
-    title: 'La giornata calda di nonno Koos',
+    title: 'La giornata calda di nonno Gino',
     back: 'Indietro',
-    intro: 'Oggi farà caldo. Aiuta nonno Koos! Trascina ogni immagine all’ora giusta della giornata.',
+    intro: 'Oggi farà caldo. Aiuta nonno Gino! Trascina ogni immagine all’ora giusta della giornata.',
     times: [
       { name: 'Presto', clock: 'le 7' },
       { name: 'Mezzogiorno', clock: 'le 12' },

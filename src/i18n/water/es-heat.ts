@@ -1,6 +1,6 @@
 import type { HeatText } from '../../world/water/heatText';
 
-// Spanish: a hot day: the heat goggles and the heat map, shade trees, the shade sail, Grandpa Koos's cool day.
+// Spanish: a hot day: the heat goggles and the heat map, shade trees, the shade sail, Grandpa Paco's cool day.
 // Short sentences: a child of six should be able to read them. Keep nl-heat.ts and es-heat.ts in step.
 
 const text: HeatText = {
@@ -14,7 +14,7 @@ const text: HeatText = {
       'Colorea el mapa de calor en el [[hittekaartbord]] tablero',
       'Planta [[jonge-boom]] árboles de sombra en el camino a la escuela ({n} de {of})',
       'Cuelga el [[schaduwdoek]] toldo y pon [[drinkbak]] cuencos de agua ({n} de {of})',
-      'Ayuda al Abuelo Koos en el día de calor',
+      'Ayuda al Abuelo Paco en el día de calor',
     ],
     labels: ['Coger', 'Medir', 'Colorear', 'Plantar', 'Colgar', 'Ayudar'],
   },
@@ -33,7 +33,7 @@ const text: HeatText = {
     plant: 'Plantar el árbol',
     hangSail: 'Colgar el toldo',
     putBowl: 'Dejar el cuenco',
-    day: 'Ayudar al Abuelo Koos',
+    day: 'Ayudar al Abuelo Paco',
   },
   hints: {
     called: 'Sami tiene [[hittebril]] gafas de calor para ti.',
@@ -58,8 +58,8 @@ const text: HeatText = {
     bowlDown: '¡Qué agua tan rica! Faltan {n}.',
     bowlsDone: 'Todos los animales pueden beber.',
     coolTown: 'Aquí llega el calor. ¡Mira adónde va todo el mundo!',
-    koosLater: 'El Abuelo Koos viene después. Primero la sombra y el agua.',
-    toKoos: 'Ahora ve con el Abuelo Koos. ¡Tiene calor!',
+    koosLater: 'El Abuelo Paco viene después. Primero la sombra y el agua.',
+    toKoos: 'Ahora ve con el Abuelo Paco. ¡Tiene calor!',
     'hold-tree': 'un arbolito',
     'hold-sail': 'el toldo',
     'hold-bowl': 'un cuenco de agua',
@@ -104,9 +104,9 @@ const text: HeatText = {
     from: 'desde {from}°',
   },
   day: {
-    title: 'El día de calor del Abuelo Koos',
+    title: 'El día de calor del Abuelo Paco',
     back: 'Atrás',
-    intro: 'Hoy va a hacer calor. ¡Ayuda al Abuelo Koos! Arrastra cada dibujo a la hora del día que le toca.',
+    intro: 'Hoy va a hacer calor. ¡Ayuda al Abuelo Paco! Arrastra cada dibujo a la hora del día que le toca.',
     times: [
       { name: 'Temprano', clock: 'las 7' },
       { name: 'Mediodía', clock: 'las 12' },

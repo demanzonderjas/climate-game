@@ -6,12 +6,12 @@ import type { DrillText } from '../../world/water/drillText';
 const text: DrillText = {
   job: {
     title: 'La grande prova della tempesta',
-    intro: ['Sta arrivando una tempesta, con il fiume alto e il mare alto!', 'Fai il piano della tempesta con Jet, alla casetta di guardia dell’argine.'],
+    intro: ['Sta arrivando una tempesta, con il fiume alto e il mare alto!', 'Fai il piano della tempesta con Giada, alla casetta di guardia dell’argine.'],
     done: [
       'La tempesta è passata e Waterland è rimasta asciutta!',
       'Gli argini non possono salire sempre di più. Quindi la Terra deve scaldarsi meno.',
     ],
-    steps: ['Fai il piano della tempesta sulla [[kaarttafel]] mappa di Jet', 'Suona la [[stormbel]] campana della tempesta alla casetta di guardia dell’argine', 'Vai a vedere nella tempesta se il piano funziona ({n} su {of})', 'Torna da Jet alla casetta di guardia dell’argine'],
+    steps: ['Fai il piano della tempesta sulla [[kaarttafel]] mappa di Giada', 'Suona la [[stormbel]] campana della tempesta alla casetta di guardia dell’argine', 'Vai a vedere nella tempesta se il piano funziona ({n} su {of})', 'Torna da Giada alla casetta di guardia dell’argine'],
     labels: ['Fai il piano'],
   },
   labels: { table: 'Fai il piano della tempesta', tableAgain: 'Guarda il piano della tempesta', bell: 'Suona la campana', look: 'Guarda' },
@@ -21,7 +21,7 @@ const text: DrillText = {
     bellBusy: 'Din-don! I vicini sono già fuori.',
     bellFun: 'Din-don! Questo è il suono della campana della tempesta.',
     more: 'Ben visto! Segui la freccia fino al prossimo.',
-    toJet: 'Hai visto abbastanza. Torna da Jet!',
+    toJet: 'Hai visto abbastanza. Torna da Giada!',
     gateStays: 'Non ora! Durante la tempesta il cancello resta chiuso.',
     pumpOn: 'Piove forte. La pompa si accende da sola!',
   },
@@ -91,7 +91,7 @@ const text: DrillText = {
       sheep: 'Trascina le pecore sul rialzo. È il rilievo alto vicino al fiume.',
       bagsHigh: 'Il colore più scuro è il più basso. Lì ci sono tre porte. Metti due sacchi di sabbia a ogni porta.',
       bagsLeft: 'Il colore più scuro è il più basso. Lì ci sono tre porte. Metti due sacchi di sabbia a ogni porta.',
-      bell: 'Tocca la campana vicino alla casa di Jet.',
+      bell: 'Tocca la campana vicino alla casa di Giada.',
     },
     works: 'Il piano funziona! La terra bassa vicino al fiume si riempie: va bene così. C’è solo un po’ d’acqua per strada e ogni porta resta asciutta.',
     done: 'Fatto',

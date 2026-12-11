@@ -189,7 +189,7 @@ export const es: Strings = {
         marktkraam: ['¡El puesto del mercado! Aquí vendes comida de la isla.'],
         vrachtwagen: ['Este camión trae comida de muy lejos.', 'Brrrum… Un viaje tan largo ensucia el aire.'],
         vrachtschip: ['Este barco viene navegando desde el otro lado del mundo.', 'Un barco grande lleva mucho de una vez. Por cada plátano, echa poco humo.', 'Los plátanos y el cacao no crecen aquí. Siempre vienen en barco.'],
-        trekker: ['¡Brum! El tractor ara el campo.', 'Necesitas la llave del granjero Bram.'],
+        trekker: ['¡Brum! El tractor ara el campo.', 'Necesitas la llave del granjero Bruno.'],
         soja: ['Soja para las vacas. Viene en barco desde el otro lado del mundo.', 'Donde crece esta soja, antes había un bosque.'],
         vogelverschrikker: ['¡Bu! Mantiene a los pájaros lejos de las semillas.', 'Un espantapájaros. Está aquí día y noche.'],
         waterput: ['Un pozo lleno de agua. ¡Cuidado!'],
@@ -215,7 +215,7 @@ export const es: Strings = {
         'koraal-wit': ['El coral está blanco. El agua está demasiado cálida.'],
         koraal: ['¡El coral ha recuperado sus colores!'],
         afvoerpijp: ['¡Puaj! Aquí sale agua sucia.'],
-        dijkhuis: ['Aquí vive Jet, la vigilante del dique.', 'Desde esta casa Jet vigila el dique.'],
+        dijkhuis: ['Aquí vive Julia, la vigilante del dique.', 'Desde esta casa Julia vigila el dique.'],
         weerhut: ['La cabaña del tiempo de Sami. Aquí se mide el tiempo.', 'Lluvia, viento y calor: Sami lo mide todo.'],
         poldermolen: ['Este molino saca el agua de la tierra baja.', 'Sin el molino la tierra se llenaría de agua.'],
         knotwilg: ['Un sauce podado. Le gusta estar con los pies en el agua.', 'Los sauces beben mucha agua. ¡Muy útil junto a la zanja!'],
@@ -420,7 +420,7 @@ export const es: Strings = {
       tipSay: 'Toca el cable que parpadea. Gíralo hasta que encaje.',
     },
     points: 'Puntos del clima',
-    /** Grandma Tine's shop, where climate points are spent. */
+    /** Grandma Tina's shop, where climate points are spent. */
     shop: {
       title: 'La tienda de la abuela Tina',
       hello: '¡Hola, {name}!',
@@ -680,7 +680,7 @@ export const es: Strings = {
         hotel: { name: 'Hotel de abejas', how: 'Mira dentro del hotel de abejas. ¿Qué bichitos se hospedan ahí?' },
         melken: { name: 'Ordeñar una vaca', how: 'Ordeña una vaca en el prado.' },
         kaas: { name: 'Hacer queso', how: 'Lleva la leche a la quesería y haz tu propio queso.' },
-        slagerij: { name: 'La carnicería', how: 'Adivina en la carnicería de Ruud de qué animal viene la carne. Las veces que quieras.' },
+        slagerij: { name: 'La carnicería', how: 'Adivina en la carnicería de Rubén de qué animal viene la carne. Las veces que quieras.' },
         market: { name: 'Día de mercado', how: 'Vende tus verduras a los clientes del mercado.' },
         truck: { name: 'El puerto', how: 'Toca los contenedores del puerto. ¿Hasta qué punto ha viajado nuestra comida?' },
         race: { name: 'Carrera de patinaje', how: 'Ve al lago helado y corre contra los animales.' },

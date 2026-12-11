@@ -201,7 +201,7 @@ const boer: IsleText = {
   finish: { title: 'L’Isola della Fattoria fiorisce di nuovo!', body: 'Verdure di casa, mucche felici e un mercato pieno. Ce l’hai fatta tu, {name}!' },
   npcs: {
     bram: {
-      name: 'Contadino Bram',
+      name: 'Contadino Bruno',
       sick: ['Il terreno è secco secco.', 'Senza acqua non cresce niente.', 'Guarda, ci sono crepe nel terreno. Tanto è secco.', 'Le mie mucche restano dentro. Per loro non è divertente.', 'Le piante hanno bisogno di acqua, sole e buona terra.', 'Mi aiuti nella fattoria, {name}?'],
       mid: ['Guarda, spunta il primo verde!', 'Letame e bucce diventano compost. Le piante lo adorano!', 'Annaffiare è faticoso. Ma aiuta!', 'Vuoi fare un altro giro sul trattore?', 'Senti quel ronzio? Sono tornate le api.', 'Le coccinelle mangiano gli afidi. Così non devo spruzzare veleno.'],
       well: ['Che raccolto quest’anno. Grazie, {name}!', 'Le mie mucche mangiano di nuovo erba verde all’aperto.', 'Ora ho meno mucche. Così la nostra terra ha abbastanza erba per loro.', 'Assaggia questo pomodoro. Dolce, vero?', 'Dal nostro campo al tuo piatto. Può essere così vicino!', 'L’anno prossimo pianterò ancora più fagioli.'],
@@ -213,13 +213,13 @@ const boer: IsleText = {
       well: ['Il cibo che viene da vicino è il più buono. E il migliore per la terra!', 'Oggi mangiamo hamburger di fagioli. Gnam!', 'Un po’ di formaggio è buono. Ma non una montagna ogni giorno.', 'Al mercato vendiamo tutto quello che viene dalla nostra terra.', 'Grazie, {name}. Hai il pollice verde!'],
     },
     lotte: {
-      name: 'Lotte del macello',
+      name: 'Lucia del macello',
       sick: ['Nel macello gli animali diventano carne.', 'Faccio in modo che gli animali stiano tranquilli. Niente paura, niente dolore.', 'Su quest’isola la gente mangia carne ogni giorno. Sono tanti animali.', 'La carne non viene dal negozio. Viene da un animale.'],
       mid: ['Sapevi che i maiali sono molto intelligenti? Più dei cani!', 'Meno animali, e con una bella vita. Così mi piace.', 'Per questa carne è servito un animale. Per questo la carne non si butta mai.'],
       well: ['Ora qui arrivano meno animali. La gente mangia più spesso i fagioli!', 'Questi animali potevano stare fuori. Hanno avuto una bella vita.', 'Grazie, {name}. Sei stato di grande aiuto.'],
     },
     ruud: {
-      name: 'Ruud il macellaio',
+      name: 'Rocco il macellaio',
       sick: ['Benvenuto nella mia macelleria! Salsicce, prosciutto e pollo.', 'Qui la gente compra ogni giorno un enorme mucchio di carne. Un sacco!', 'Sai da quale animale viene una braciola di maiale?'],
       mid: ['Anche un piccolo pezzo di carne è buono.', 'Il prosciutto viene dalla coscia del maiale.', 'Ora vendo anche hamburger di fagioli!'],
       well: ['I miei clienti comprano meno carne, ma di qui.', 'Meno carne, ma non zero carne! È il mio motto!', 'Di quest’isola, fatta con cura. Grazie, {name}!'],
@@ -235,9 +235,9 @@ const boer: IsleText = {
   jobs: {
     ploegen: {
       title: 'Ara il campo',
-      intro: ['Il terreno è duro come un sasso. Non cresce niente.', 'Chiedi al contadino Bram la [[sleutel]] chiave del trattore!'],
+      intro: ['Il terreno è duro come un sasso. Non cresce niente.', 'Chiedi al contadino Bruno la [[sleutel]] chiave del trattore!'],
       done: ['Il campo è arato!', 'Ora la terra è morbida. Le radici possono crescere.'],
-      steps: ['Prendi la [[sleutel]] chiave dal contadino Bram', 'Sali sul [[trekker]] trattore', 'Guida sul terreno duro'],
+      steps: ['Prendi la [[sleutel]] chiave dal contadino Bruno', 'Sali sul [[trekker]] trattore', 'Guida sul terreno duro'],
       labels: [],
     },
     zaaien: {
@@ -277,9 +277,9 @@ const boer: IsleText = {
     },
     koeien: {
       title: 'Fuori, mucche!',
-      intro: ['Le mucche ruttano. Nei loro rutti c’è metano, che riscalda la terra.', 'Prendi il [[emmer-klaver]] trifoglio da Bram e porta le mucche nel prato!'],
+      intro: ['Le mucche ruttano. Nei loro rutti c’è metano, che riscalda la terra.', 'Prendi il [[emmer-klaver]] trifoglio da Bruno e porta le mucche nel prato!'],
       done: ['Tutte le mucche pascolano nel prato!', 'Le mucche ruttano anche fuori. Quindi aiuta mangiare meno carne e latticini.'],
-      steps: ['Prendi il [[emmer-klaver]] trifoglio dal contadino Bram', 'Fai uscire una [[koe]] mucca dalla stalla', 'Portala attraverso il cancello nel prato'],
+      steps: ['Prendi il [[emmer-klaver]] trifoglio dal contadino Bruno', 'Fai uscire una [[koe]] mucca dalla stalla', 'Portala attraverso il cancello nel prato'],
       labels: [],
     },
     kaas: {
@@ -293,10 +293,10 @@ const boer: IsleText = {
       title: 'Il macello e il macellaio',
       intro: [
         'La carne viene dagli animali. Per questo un animale va al macello.',
-        'Porta un [[varken]] maiale al macello. Lotte ti aiuterà.',
+        'Porta un [[varken]] maiale al macello. Lucia ti aiuterà.',
       ],
       done: ['Ora sai da dove viene la carne: dagli animali.', 'Mangia la carne con attenzione. Meno carne, ma non zero carne!'],
-      steps: ['Vai a prendere {animal}', 'Portalo al macello', 'Porta la [[kist]] cassa da Ruud il macellaio', 'Aiuta Ruud nel suo negozio ({n}/{of})'],
+      steps: ['Vai a prendere {animal}', 'Portalo al macello', 'Porta la [[kist]] cassa da Rocco il macellaio', 'Aiuta Rocco nel suo negozio ({n}/{of})'],
       labels: [],
     },
     waag: {
@@ -397,7 +397,7 @@ const boer: IsleText = {
       meat: 'Prendi la cassa',
       slagerij: 'Dal macellaio',
       meatGame: 'Indovina l’animale',
-      ruud: 'Dai la cassa a Ruud',
+      ruud: 'Dai la cassa a Rocco',
     },
     hints: {
       ducksOut: 'Tocca un’anatra per chiamarla.',
@@ -452,7 +452,7 @@ const boer: IsleText = {
       'out-pig': 'Il maiale ora è carne. Prendi la [[kist]] cassa.',
       'out-hen': 'La gallina ora è carne. Prendi la [[kist]] cassa.',
       'out-cow': 'La mucca ora è carne. Prendi la [[kist]] cassa.',
-      meatTake: 'Porta la [[kist]] cassa da Ruud il macellaio, accanto al negozio.',
+      meatTake: 'Porta la [[kist]] cassa da Rocco il macellaio, accanto al negozio.',
       meatStall: 'Porta la [[kist]] cassa alla tua bancarella.',
       'born-pig': 'Guarda! È nato un maialino.',
       'born-hen': 'Pio pio! Un pulcino è uscito dall’uovo.',
@@ -463,12 +463,12 @@ const boer: IsleText = {
       'animal-hen': 'una gallina dal pollaio',
       'animal-cow': 'una mucca dal prato',
       'hold-meat': 'una cassa di carne',
-      'nosale-meat': 'Porta la carne da Ruud il macellaio.',
+      'nosale-meat': 'Porta la carne da Rocco il macellaio.',
       chase: 'Scappano! Prendili nel tuo [[pot-leeg]] barattolo.',
       jarFull: 'Barattolo pieno! Portali dagli afidi.',
       wheat: '[[schoof]] Grano! Portalo al mulino.',
       hardGround: 'Duro come un sasso! Prima ara con il [[trekker]] trattore.',
-      hardNoKey: 'Duro come un sasso! Prendi da Bram la [[sleutel]] chiave del trattore.',
+      hardNoKey: 'Duro come un sasso! Prendi da Bruno la [[sleutel]] chiave del trattore.',
       hardAgain: 'Di nuovo duro. Ara con il [[trekker]] trattore.',
       replant: 'Spargi il [[compost]] compost e semina qualcosa di nuovo.',
       grinding: 'Il mulino trasforma il grano in farina.',
@@ -790,7 +790,7 @@ const boer: IsleText = {
       done: ['Gnam! I rifiuti sono diventati terra nuova.', 'Questo compost fa crescere le piante grandi e forti.'],
     },
     slagerij: {
-      title: 'La macelleria di Ruud',
+      title: 'La macelleria di Rocco',
       back: 'Torna alla fattoria',
       sort: 'Ecco la carne di tre animali. Da quale animale viene ogni pezzo? Trascinalo sul vassoio giusto.',
       animals: { varken: 'maiale', kip: 'gallina', koe: 'mucca' },
@@ -1158,7 +1158,7 @@ const ijs: IsleText = {
       calls: {
         stad: ['Ciao! Che bello sentire che il ghiaccio cresce di nuovo.', 'Qui la gente va in bici e in autobus. Così c’è meno aria sporca, e questo aiuta il vostro ghiaccio!'],
         boer: ['Ciao a voi! Abbiamo sentito la vostra relazione.', 'Noi mangiamo verdure della nostra terra. Così servono meno camion e aerei. Anche questo aiuta il ghiaccio!'],
-        water: ['Ciao, qui è Jet da Waterland!', 'Quando il ghiaccio sulla terra resta, il mare sale meno. Così la nostra diga regge più a lungo. Grazie!'],
+        water: ['Ciao, qui è Giada da Waterland!', 'Quando il ghiaccio sulla terra resta, il mare sale meno. Così la nostra diga regge più a lungo. Grazie!'],
         koraal: ['Ciao lassù, nel freddo nord!', 'Quando il ghiaccio sulla terra si scioglie, il mare sale anche qui. Quindi il vostro lavoro aiuta il mio corallo e la mia spiaggia!'],
       },
       done: ['Tutte le isole hanno sentito la tua relazione!', 'Quello che fai su un’isola aiuta tutta la terra. Insieme la teniamo fresca.'],
@@ -1307,8 +1307,8 @@ const water: IsleText = {
   finish: { title: 'Waterland ce la fa!', body: 'Acquazzoni e giornate calde ora non fanno danni. Bravo, {name}!' },
   npcs: {
     jet: {
-      name: 'Jet',
-      sick: ['Sono Jet. Faccio la guardia alla diga.', 'La diga trattiene l’acqua. Senza di lei avremmo i piedi bagnati!', 'Il fiume è sempre più spesso in piena.', 'Dopo un grosso acquazzone la piazza finisce sott’acqua.', 'Ogni anno il mare sale un pochino.', 'Ci aiuti, {name}? C’è tanto da fare.'],
+      name: 'Giada',
+      sick: ['Sono Giada. Faccio la guardia alla diga.', 'La diga trattiene l’acqua. Senza di lei avremmo i piedi bagnati!', 'Il fiume è sempre più spesso in piena.', 'Dopo un grosso acquazzone la piazza finisce sott’acqua.', 'Ogni anno il mare sale un pochino.', 'Ci aiuti, {name}? C’è tanto da fare.'],
       mid: ['Le cose stanno migliorando!', 'L’ultimo acquazzone ha già fatto meno danni.', 'Una diga va curata. Un piccolo controllo ogni giorno.', 'L’acqua ha bisogno di spazio. Così resta calma.', 'Vedi il palo a strisce vicino al ponte? Mostra quanto è alta l’acqua.', 'Insieme rendiamo forte l’isola.'],
       well: ['Che arrivi pure la tempesta. Siamo pronti!', 'La diga è forte e il fiume ha spazio.', 'La piazza resta asciutta, anche con un grosso acquazzone.', 'Quando c’è tempesta, dormo di nuovo bene.', 'Una diga non può crescere all’infinito. Per questo aiutano anche le altre isole.', 'La cicogna è tornata vicino al fiume. L’hai già vista?', 'Grazie, {name}. Sei un vero guardiano della diga!'],
     },
@@ -1319,14 +1319,14 @@ const water: IsleText = {
       well: ['Tempesta oggi, sole domani. Siamo pronti a tutto.', 'Qui non possiamo cambiare il tempo. Ma possiamo cambiare cosa fa.', 'Ora la pioggia si infiltra nel terreno. Come in una spugna!', 'All’ombra degli alberi si sta freschi.', 'I barili sono pieni di pioggia. Utile per i giorni secchi.', 'Far scaldare meno la terra è il compito delle altre isole. Noi ci prepariamo.', 'Grazie per il tuo aiuto, {name}!'],
     },
     koos: {
-      name: 'Nonno Koos',
-      sick: ['Ciao {name}. Sono nonno Koos.', 'Quando ero piccolo, ogni inverno pattinavamo sul fosso.', 'Quasi mai faceva caldo come adesso.', 'Nei giorni caldi resto in casa. Uff, che caldo!', 'La settimana scorsa c’era acqua nella mia strada.', 'Annoto il tempo ogni giorno. Ormai da sessant’anni!'],
+      name: 'Nonno Gino',
+      sick: ['Ciao {name}. Sono nonno Gino.', 'Quando ero piccolo, ogni inverno pattinavamo sul fosso.', 'Quasi mai faceva caldo come adesso.', 'Nei giorni caldi resto in casa. Uff, che caldo!', 'La settimana scorsa c’era acqua nella mia strada.', 'Annoto il tempo ogni giorno. Ormai da sessant’anni!'],
       mid: ['Qui sta diventando sempre più bello.', 'Meno piastrelle, più verde. Mi piace.', 'Adoro sedermi sulla mia panchina all’ombra.', 'Con un bicchiere d’acqua me la cavo.', 'I vicini passano quando fa caldo. Gentili, vero?', 'Il mulino ha asciugato la terra per moltissimo tempo. Lo fa ancora!'],
       well: ['Che bello è diventato qui!', 'Che piova pure. Il mio giardino beve tutto.', 'Sotto gli alberi si sta freschi, anche nei giorni caldi.', 'Mi viene voglia di stare di nuovo fuori.', 'Quanti uccelli nella palude! Era da tanto.', 'Qui viviamo con l’acqua da moltissimo tempo. Siamo bravi.', 'Grazie, {name}. Passerai a trovarmi ancora?'],
     },
   },
   animals: {
-    poes: { name: 'Micia', line: 'Questa è la gatta di nonno Koos! Nei giorni caldi cerca acqua e ombra.', ideas: ['Minnie', 'Baffi', 'Pelucchi'], pet: ['Miao! {animal} struscia la testa contro di te.', 'Purrr… {animal} fa le fusa come un motorino.', '{animal} si stiracchia bene all’ombra.', '{animal} gira in tondo attorno alle tue gambe.', '{animal} si lecca una goccia d’acqua dal naso.', '{animal} chiude piano gli occhi. Così una gatta dice: ti voglio bene.'] },
+    poes: { name: 'Micia', line: 'Questa è la gatta di nonno Gino! Nei giorni caldi cerca acqua e ombra.', ideas: ['Minnie', 'Baffi', 'Pelucchi'], pet: ['Miao! {animal} struscia la testa contro di te.', 'Purrr… {animal} fa le fusa come un motorino.', '{animal} si stiracchia bene all’ombra.', '{animal} gira in tondo attorno alle tue gambe.', '{animal} si lecca una goccia d’acqua dal naso.', '{animal} chiude piano gli occhi. Così una gatta dice: ti voglio bene.'] },
     libel: { name: 'Libellula', line: 'Una libellula! Vive vicino all’acqua pulita.', ideas: ['Zoom', 'Luccichio', 'Lampo'], pet: ['{animal} sta ferma in aria.', 'Zoom! {animal} sfreccia sull’acqua.', '{animal} si posa su una canna.', 'Le ali di {animal} scintillano.', '{animal} prende un moscerino.', '{animal} vola in cerchio intorno a te.'] },
     ooievaar: { name: 'Cicogna', line: 'Una cicogna! Cerca le rane nell’erba bagnata.', ideas: ['Clac', 'Zampelunghe', 'Calzino'], pet: ['Clac clac! {animal} batte il becco.', '{animal} sta su una zampa sola.', '{animal} cammina maestosa nell’erba.', '{animal} spiega le sue grandi ali.', '{animal} scuote le piume.', '{animal} inclina la testa e ti guarda.'] },
     grutto: { name: 'Pittima reale', line: 'Una pittima reale! Fa il nido nell’erba bagnata.', ideas: ['Pit', 'Trampoli', 'Pip'], pet: ['Pit-pit-pit! {animal} chiama forte.', '{animal} infila il lungo becco nel terreno.', '{animal} corre un pezzetto e torna indietro.', '{animal} sta su un palo.', '{animal} dondola la coda.', '{animal} cerca i vermi.'] },
@@ -1342,7 +1342,7 @@ const water: IsleText = {
   jobs: {
     punter: {
       title: 'Scopri Waterland',
-      intro: ['Vicino alla casa della diga di Jet c’è una [[punter]] barca.', 'Metti un [[zwemvest]] giubbotto di salvataggio e vai al palo dell’altezza.'],
+      intro: ['Vicino alla casa della diga di Giada c’è una [[punter]] barca.', 'Metti un [[zwemvest]] giubbotto di salvataggio e vai al palo dell’altezza.'],
       done: ['Ora lo sai: questa terra sta più in basso del mare!', 'La diga la tiene all’asciutto.'],
       steps: ['Metti un [[zwemvest]] giubbotto di salvataggio alla casa della diga', 'Porta la [[punter]] barca all’isolotto', 'Misurati al palo dell’altezza sull’isolotto'],
       labels: ['Prendi'],
@@ -1351,7 +1351,7 @@ const water: IsleText = {
       title: 'Misura il tempo',
       intro: ['Sami misura il tempo alla capanna meteo, in alto a sinistra.', 'Quanta pioggia è caduta? Quanto caldo ha fatto? Misuralo tu!'],
       done: ['Hai misurato tu stesso!', 'Ora ci sono acquazzoni più forti e più giorni caldi.'],
-      steps: ['Leggi il [[regenmeter]] pluviometro alla capanna meteo', 'Leggi il [[thermometer]] termometro nella capanna meteo', 'Fai i grafici con le immagini nel diario del tempo di nonno Koos ({n} su {of})'],
+      steps: ['Leggi il [[regenmeter]] pluviometro alla capanna meteo', 'Leggi il [[thermometer]] termometro nella capanna meteo', 'Fai i grafici con le immagini nel diario del tempo di nonno Gino ({n} su {of})'],
       labels: ['Leggi'],
     },
     spons: sponge.job,
@@ -1380,7 +1380,7 @@ const water: IsleText = {
       allClear: 'Tutti i rami sono fuori! L’acqua scorre di nuovo.',
       stormDrift: '[[drijftak]] Rami nell’acqua! Pescali fuori in barca.',
       poleLater: 'Al palo dell’altezza puoi arrivare solo in barca.',
-      toKoos: 'Hai misurato bene! Vai al diario del tempo di nonno Koos.',
+      toKoos: 'Hai misurato bene! Vai al diario del tempo di nonno Gino.',
       measureFirst: 'Prima misura il tempo alla capanna meteo.',
       'wade-sponge': 'Splash! Sulle piastrelle la pioggia non sa dove andare.',
       'wade-rain': 'Splash! La pioggia dai tetti scorre sulla strada.',
@@ -1434,7 +1434,7 @@ const water: IsleText = {
       done: 'Fatto',
     },
     book: {
-      title: 'Il diario del tempo di nonno Koos',
+      title: 'Il diario del tempo di nonno Gino',
       back: 'Indietro',
       then: 'Quando il nonno era piccolo',
       now: 'Quest’estate',

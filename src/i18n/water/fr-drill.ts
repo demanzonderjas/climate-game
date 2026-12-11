@@ -6,12 +6,12 @@ import type { DrillText } from '../../world/water/drillText';
 const text: DrillText = {
   job: {
     title: 'Le grand exercice de tempête',
-    intro: ['Une tempête arrive, avec une rivière haute et une mer haute !', 'Fais le plan de tempête avec Jet, au poste de garde de la digue.'],
+    intro: ['Une tempête arrive, avec une rivière haute et une mer haute !', 'Fais le plan de tempête avec Jade, au poste de garde de la digue.'],
     done: [
       'La tempête est passée, et le Pays de l’Eau est resté au sec !',
       'On ne peut pas toujours rehausser les digues. Alors la Terre doit se réchauffer moins.',
     ],
-    steps: ['Fais le plan de tempête sur la carte [[kaarttafel]] chez Jet', 'Fais sonner la cloche [[stormbel]] au poste de garde de la digue', 'Va voir pendant la tempête si le plan marche ({n} sur {of})', 'Retourne voir Jet au poste de garde de la digue'],
+    steps: ['Fais le plan de tempête sur la carte [[kaarttafel]] chez Jade', 'Fais sonner la cloche [[stormbel]] au poste de garde de la digue', 'Va voir pendant la tempête si le plan marche ({n} sur {of})', 'Retourne voir Jade au poste de garde de la digue'],
     labels: ['Faire le plan'],
   },
   labels: { table: 'Faire le plan de tempête', tableAgain: 'Regarder le plan de tempête', bell: 'Sonner la cloche', look: 'Regarder' },
@@ -21,7 +21,7 @@ const text: DrillText = {
     bellBusy: 'Ding-dong ! Les voisins sont déjà là.',
     bellFun: 'Ding-dong ! C’est le son de la cloche de tempête.',
     more: 'Bien vu ! Suis la flèche jusqu’au suivant.',
-    toJet: 'Tu as assez vu. Retourne voir Jet !',
+    toJet: 'Tu as assez vu. Retourne voir Jade !',
     gateStays: 'Pas maintenant ! Pendant une tempête, la porte reste fermée.',
     pumpOn: 'Il pleut fort. La pompe se met en marche toute seule !',
   },
@@ -91,7 +91,7 @@ const text: DrillText = {
       sheep: 'Glisse les moutons sur la butte. C’est la bosse haute près de la rivière.',
       bagsHigh: 'La couleur la plus foncée est la plus basse. Il y a trois portes là. Mets deux sacs de sable à chaque porte.',
       bagsLeft: 'La couleur la plus foncée est la plus basse. Il y a trois portes là. Mets deux sacs de sable à chaque porte.',
-      bell: 'Touche la cloche près de la maison de Jet.',
+      bell: 'Touche la cloche près de la maison de Jade.',
     },
     works: 'Le plan marche ! Les terres basses près de la rivière se remplissent : ce n’est pas grave. Il y a seulement un peu d’eau dans la rue, et chaque porte reste sèche.',
     done: 'Terminé',

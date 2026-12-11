@@ -192,7 +192,7 @@ export const fr: Strings = {
         marktkraam: ['L’étal du marché ! Ici, tu vends la nourriture de l’île.'],
         vrachtwagen: ['Ce camion apporte de la nourriture de très loin.', 'Vroum… Un si long voyage rend l’air sale.'],
         vrachtschip: ['Ce bateau vient de l’autre bout du monde.', 'Un gros bateau transporte beaucoup à la fois. Par banane, ça fait peu de fumée.', 'Les bananes et le cacao ne poussent pas ici. Ils arrivent toujours en bateau.'],
-        trekker: ['Vroum ! Le tracteur laboure le champ.', 'Il te faut la clé de Bram le fermier.'],
+        trekker: ['Vroum ! Le tracteur laboure le champ.', 'Il te faut la clé de Bruno le fermier.'],
         soja: ['Du soja pour les vaches. Il vient en bateau de l’autre bout du monde.', 'Là où pousse ce soja, il y avait une forêt avant.'],
         vogelverschrikker: ['Hou ! Il éloigne les oiseaux des graines.', 'Un épouvantail. Il reste là jour et nuit.'],
         waterput: ['Un puits plein d’eau. Attention !'],
@@ -218,7 +218,7 @@ export const fr: Strings = {
         'koraal-wit': ['Le corail est blanc. L’eau est trop chaude.'],
         koraal: ['Le corail a retrouvé ses couleurs !'],
         afvoerpijp: ['Beurk ! De l’eau sale sort ici.'],
-        dijkhuis: ['Jet, la gardienne de la digue, habite ici.', 'Depuis cette maison, Jet veille sur la digue.'],
+        dijkhuis: ['Jade, la gardienne de la digue, habite ici.', 'Depuis cette maison, Jade veille sur la digue.'],
         weerhut: ['La cabane météo de Sami. C’est ici qu’on mesure le temps.', 'Pluie, vent et chaleur : Sami mesure tout.'],
         poldermolen: ['Ce moulin pompe l’eau des terres basses.', 'Sans le moulin, les terres se rempliraient d’eau.'],
         knotwilg: ['Un saule têtard. Il aime avoir les pieds dans l’eau.', 'Les saules boivent beaucoup d’eau. Pratique le long du fossé !'],
@@ -423,11 +423,11 @@ export const fr: Strings = {
       tipSay: 'Touche le câble qui clignote. Tourne-le jusqu’à ce qu’il s’emboîte.',
     },
     points: 'Points climat',
-    /** Grandma Tine's shop, where climate points are spent. */
+    /** Grandma Jeanne's shop, where climate points are spent. */
     shop: {
-      title: 'La boutique de Mamie Tine',
+      title: 'La boutique de Mamie Jeanne',
       hello: 'Bonjour {name} !',
-      intro: ['Tu gagnes un point climat pour chaque bonne action !', 'Achète de chouettes choses avec chez Mamie Tine, près de l’étang.'],
+      intro: ['Tu gagnes un point climat pour chaque bonne action !', 'Achète de chouettes choses avec chez Mamie Jeanne, près de l’étang.'],
       have: 'Tu as',
       earn: 'Chaque bonne action donne des points. Ramasse des déchets ou plante un arbre !',
       /** The shop's menu: what the newest island brought, then a shelf per kind of thing. */
@@ -446,12 +446,12 @@ export const fr: Strings = {
       soonHow: 'Rends d’abord {before} en bonne santé. Ensuite, {isle} s’ouvre !',
       /** Seeds of this island that open up job by job (SEEDS in map.ts): the heading, and under each one which job opens it. */
       later: 'Bientôt',
-      laterHow: 'Termine une mission, et Mamie Tine aura de nouveau quelque chose de nouveau !',
+      laterHow: 'Termine une mission, et Mamie Jeanne aura de nouveau quelque chose de nouveau !',
       after: 'Après : {job}',
       /** Said when a finished job brings new seeds to the shop. */
-      unlocked: 'Du nouveau chez Mamie Tine : {what} !',
+      unlocked: 'Du nouveau chez Mamie Jeanne : {what} !',
       /** On the screen that says an island is healthy: the next island's things are in the shop now. */
-      newIsle: 'Mamie Tine a du nouveau de {isle} !',
+      newIsle: 'Mamie Jeanne a du nouveau de {isle} !',
       /** The surprise package: you only see what is inside after buying it. */
       surprise: {
         name: 'Boîte surprise',
@@ -556,8 +556,8 @@ export const fr: Strings = {
       done: 'Fini !',
       next: 'Suivant',
       tabs: { me: 'Moi', hair: 'Cheveux', clothes: 'Vêtements' },
-      inShop: 'Tu peux acheter d’autres vêtements chez Mamie Tine.',
-      cold: 'Brr, il fait froid sur IJseiland ! Ici, tu portes des vêtements chauds. Mamie Tine te prête un bonnet en laine et un manteau.',
+      inShop: 'Tu peux acheter d’autres vêtements chez Mamie Jeanne.',
+      cold: 'Brr, il fait froid sur IJseiland ! Ici, tu portes des vêtements chauds. Mamie Jeanne te prête un bonnet en laine et un manteau.',
       presets: 'Choix rapide',
       name: 'Comment tu t’appelles ?',
       namePlaceholder: 'Écris ton prénom',
@@ -613,7 +613,7 @@ export const fr: Strings = {
     },
     npc: {
       oma: {
-        name: 'Mamie Tine',
+        name: 'Mamie Jeanne',
         sick: ['Cof, cof. Tant de fumée aujourd’hui !', 'Avant, ici, ça sentait la mer. Maintenant, ça sent la fumée.', 'Mon linge devient gris quand je l’étends dehors.', 'Je vois à peine le soleil à travers toute cette fumée.', 'Où sont passés tous les papillons ? Ils me manquent.', 'Tu vas aider l’île, {name} ? Ce serait adorable.'],
         mid: ['Ça sent déjà meilleur. Continue, héros !', 'J’ai entendu un oiseau chanter ce matin !', 'Mon linge reste blanc, de nouveau. Quel bonheur.', 'Je vois de nouveau la mer scintiller.', 'L’île devient un peu plus belle chaque jour.', 'Je te fais un gâteau tout à l’heure ?'],
         well: ['L’île est si belle maintenant. Merci, {name} !', 'Je vais m’asseoir sur le banc. Et regarder les papillons.', 'Tu sens ça ? L’air de la mer et des fleurs !', 'Je parle de toi à tout le monde, {name}. Mon héros !', 'Mes petits-enfants rejouent dehors. Grâce à toi !', 'Tu repasseras me voir ? Il y a toujours du thé.', 'C’était aussi beau ici quand j’étais petite comme toi.'],
@@ -658,7 +658,7 @@ export const fr: Strings = {
       fresh: 'Nouveau !',
       tap: 'Touche une image pour voir comment ça marche.',
       states: { done: 'Fait !', now: 'Tu es en train de le faire', open: 'Tu peux le faire', locked: 'Pas encore ouvert' },
-      sections: { jobs: 'Missions', games: 'Jeux', fun: 'Découvertes', animals: 'Animaux', shop: 'Chez Mamie Tine et dans ta garde-robe' },
+      sections: { jobs: 'Missions', games: 'Jeux', fun: 'Découvertes', animals: 'Animaux', shop: 'Chez Mamie Jeanne et dans ta garde-robe' },
       jobNow: 'Regarde ta liste en haut à gauche pour voir quoi faire.',
       gameHow: 'Entre dans {place}.',
       animalHere: 'Cet animal est revenu ! Trouve-le et dis-lui bonjour.',
@@ -683,7 +683,7 @@ export const fr: Strings = {
         hotel: { name: 'Hôtel à abeilles', how: 'Jette un œil dans l’hôtel à abeilles. Quelles petites bêtes y logent ?' },
         melken: { name: 'Traire une vache', how: 'Trais une vache dans le pré.' },
         kaas: { name: 'Faire du fromage', how: 'Apporte le lait à la fromagerie et fais ton propre fromage.' },
-        slagerij: { name: 'La boucherie', how: 'Chez Ruud le boucher, devine de quel animal vient la viande. Autant de fois que tu veux.' },
+        slagerij: { name: 'La boucherie', how: 'Chez Rémi le boucher, devine de quel animal vient la viande. Autant de fois que tu veux.' },
         market: { name: 'Jour de marché', how: 'Vends tes légumes aux clients du marché.' },
         truck: { name: 'Le port', how: 'Touche les conteneurs du port. Jusqu’où notre nourriture a-t-elle voyagé ?' },
         race: { name: 'Course de patins', how: 'Va au lac gelé et fais la course avec les animaux.' },
@@ -710,12 +710,12 @@ export const fr: Strings = {
         snowman: { name: 'Rendre visite au bonhomme de neige', how: 'Trouve le bonhomme de neige sur la glace et touche-le.' },
         iceberg: { name: 'Regarder un iceberg', how: 'Les icebergs flottent sur la mer. Touches-en un.' },
         coral: { name: 'Admirer le corail', how: 'Touche le corail qui a retrouvé ses couleurs.' },
-        plant: { name: 'Planter une fleur', how: 'Achète des graines à Mamie Tine et plante-les ici.' },
+        plant: { name: 'Planter une fleur', how: 'Achète des graines à Mamie Jeanne et plante-les ici.' },
         rainbow: { name: 'Toucher l’arc-en-ciel', how: 'Une île en bonne santé a un arc-en-ciel.' },
-        seed: { name: 'Acheter des graines de fleurs', how: 'Choisis des graines dans la boutique de Mamie Tine.' },
+        seed: { name: 'Acheter des graines de fleurs', how: 'Choisis des graines dans la boutique de Mamie Jeanne.' },
         surprise: { name: 'Acheter un paquet surprise', how: 'Qu’y a-t-il dedans ? Une plante spéciale, ou parfois quelque chose à porter !' },
         plants: { name: 'Trouver toutes les plantes spéciales', how: 'Elles sont dans les paquets surprise. Chaque île a les siennes.' },
-        clothes: { name: 'Acheter de nouveaux habits', how: 'Choisis quelque chose de joli dans la boutique de Mamie Tine.' },
+        clothes: { name: 'Acheter de nouveaux habits', how: 'Choisis quelque chose de joli dans la boutique de Mamie Jeanne.' },
         look: { name: 'Habiller ton héros', how: 'Touche ton visage en haut à droite.' },
         weather: { name: 'Demander la météo', how: 'Touche la météo en haut à droite.' },
         sum: { name: 'Résoudre un calcul en images', how: 'Parfois tu fais un calcul avant de ramasser quelque chose.' },

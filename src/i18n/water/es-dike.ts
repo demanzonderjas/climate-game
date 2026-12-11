@@ -6,10 +6,10 @@ import type { DikeText } from '../../world/water/dikeText';
 const text: DikeText = {
   job: {
     title: 'Cuida el dique',
-    intro: ['Jet busca puntos débiles en el dique.', 'El mar está subiendo, así que el dique también tiene que subir. ¡Ve con Jet!'],
+    intro: ['Julia busca puntos débiles en el dique.', 'El mar está subiendo, así que el dique también tiene que subir. ¡Ve con Julia!'],
     done: ['¡El dique vuelve a estar fuerte!', '¿Sube el mar? Entonces el dique tiene que subir también.'],
     steps: [
-      'Pídele a Jet su [[dijklijst]] lista',
+      'Pídele a Julia su [[dijklijst]] lista',
       'Busca los puntos débiles. Ciérralos con [[kleikluit]] arcilla ({n} de {of})',
       'Lleva la [[schaap]] oveja al dique',
       'Haz más alta la parte baja del dique',
@@ -40,7 +40,7 @@ const text: DikeText = {
     again: 'Construir otra vez',
   },
   hints: {
-    askJet: 'Pregúntale a Jet, en la casa de vigilancia del dique.',
+    askJet: 'Pregúntale a Julia, en la casa de vigilancia del dique.',
     gotList: 'Cruza el puentecito hasta el dique.',
     getClay: 'Rellénalo con [[kleikluit]] arcilla. Está junto al puentecito.',
     needClay: 'Coge [[kleikluit]] arcilla del montón.',

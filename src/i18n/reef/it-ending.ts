@@ -35,9 +35,9 @@ export const text: EndingText = {
   told: {
     kanjer: 'Sam: Abbiamo piantato alberi e la centrale a carbone si è spenta. Meno CO2, quindi meno caldo per il mare.',
     stad: 'Mo: Sull’Isola della Città andiamo in bici e il sole ci dà l’energia. Così la terra e il mare restano meno caldi.',
-    boer: 'Bram: Mangiamo le nostre verdure e meno carne. E nel mare non finisce più veleno.',
-    ijs: 'Noor: Misuriamo il ghiaccio. Meno caldo: così si scioglie meno e il mare sale meno.',
-    water: 'Jet: Raccogliamo la pioggia e teniamo pulita l’acqua. L’acqua pulita fa bene al mare.',
+    boer: 'Bruno: Mangiamo le nostre verdure e meno carne. E nel mare non finisce più veleno.',
+    ijs: 'Nora: Misuriamo il ghiaccio. Meno caldo: così si scioglie meno e il mare sale meno.',
+    water: 'Giada: Raccogliamo la pioggia e teniamo pulita l’acqua. L’acqua pulita fa bene al mare.',
   },
   board: {
     title: 'La lavagna dei conteggi di Lani',

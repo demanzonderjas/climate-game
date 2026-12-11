@@ -8,7 +8,7 @@ type Talk = string[];
 
 /** Names for people walking around, by who they are. */
 export const names = {
-  kid: ['Léo', 'Mia', 'Sam', 'Noé', 'Maya', 'Gabin', 'Sara', 'Omar', 'Zoé', 'Amir', 'Lily', 'Lucas', 'Priya', 'Jules', 'Nora', 'Kenji'],
+  kid: ['Léo', 'Mia', 'Sam', 'Noé', 'Maya', 'Gabin', 'Sara', 'Omar', 'Zoé', 'Amir', 'Lily', 'Lucas', 'Priya', 'Hugo', 'Inès', 'Kenji'],
   adult: ['M. Dupont', 'Mme Martin', 'Fatima', 'Pierre', 'Anna', 'Kofi', 'Lisa', 'Ahmed', 'Sophie', 'Marc', 'Rosa', 'Mme Durand'],
   old: ['Papi Ken', 'Mamie Rose', 'M. Boulanger', 'Mamie Fatma', 'Papi Henri', 'Mme Petit', 'Papi Joseph', 'Mamie Annie'],
 };
@@ -25,7 +25,7 @@ const hello: Talk[] = [
   ['Salut ! Fais bien attention quand tu traverses la rue.'],
   ['Oh là là, tu es rapide ! J’ai du mal à te suivre.'],
   ['Bonjour {name} ! Tu me fais un petit coucou ?'],
-  ['Salut ! Tu sais où est le magasin de Mamie Tine ? Ah oui, là-bas !'],
+  ['Salut ! Tu sais où est le magasin de Mamie Jeanne ? Ah oui, là-bas !'],
   ['Salut ! J’ai fait coucou dix fois aujourd’hui. Et là, c’est onze !'],
 ];
 

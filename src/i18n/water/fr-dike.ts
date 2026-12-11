@@ -6,10 +6,10 @@ import type { DikeText } from '../../world/water/dikeText';
 const text: DikeText = {
   job: {
     title: 'Surveille la digue',
-    intro: ['Jet cherche les points faibles de la digue.', 'La mer monte, alors la digue doit monter aussi. Va voir Jet !'],
+    intro: ['Jade cherche les points faibles de la digue.', 'La mer monte, alors la digue doit monter aussi. Va voir Jade !'],
     done: ['La digue est de nouveau solide !', 'La mer monte ? Alors la digue doit monter aussi.'],
     steps: [
-      'Demande sa [[dijklijst]] liste à Jet',
+      'Demande sa [[dijklijst]] liste à Jade',
       'Trouve les points faibles. Bouche-les avec de l’[[kleikluit]] argile ({n} sur {of})',
       'Amène les [[schaap]] moutons sur la digue',
       'Rends plus haute la partie basse de la digue',
@@ -40,7 +40,7 @@ const text: DikeText = {
     again: 'Reconstruire',
   },
   hints: {
-    askJet: 'Demande à Jet, à la maison de garde de la digue.',
+    askJet: 'Demande à Jade, à la maison de garde de la digue.',
     gotList: 'Traverse le petit pont pour aller sur la digue.',
     getClay: 'Bouche-le avec de l’[[kleikluit]] argile. Elle est près du petit pont.',
     needClay: 'Prends de l’[[kleikluit]] argile au tas d’argile.',

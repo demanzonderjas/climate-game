@@ -1,6 +1,6 @@
 import type { HeatText } from '../../world/water/heatText';
 
-// French: a hot day: the heat goggles and the heat map, shade trees, the shade sail, opa Koos's cool day.
+// French: a hot day: the heat goggles and the heat map, shade trees, the shade sail, opa Jules's cool day.
 // Short sentences: a child of six should be able to read them. Keep nl-heat.ts and fr-heat.ts in step.
 
 const text: HeatText = {
@@ -14,7 +14,7 @@ const text: HeatText = {
       'Colorie la carte de la chaleur sur le panneau [[hittekaartbord]]',
       'Plante des [[jonge-boom]] arbres pour faire de l’ombre sur le chemin de l’école ({n} sur {of})',
       'Accroche la voile d’ombre [[schaduwdoek]] et pose des [[drinkbak]] bols d’eau ({n} sur {of})',
-      'Aide Papi Koos pendant cette journée chaude',
+      'Aide Papi Jules pendant cette journée chaude',
     ],
     labels: ['Prendre', 'Mesurer', 'Colorier', 'Planter', 'Accrocher', 'Aider'],
   },
@@ -33,7 +33,7 @@ const text: HeatText = {
     plant: 'Planter l’arbre',
     hangSail: 'Accrocher la voile',
     putBowl: 'Poser le bol',
-    day: 'Aider Papi Koos',
+    day: 'Aider Papi Jules',
   },
   hints: {
     called: 'Sami a des lunettes de chaleur [[hittebril]] pour toi.',
@@ -58,8 +58,8 @@ const text: HeatText = {
     bowlDown: 'De l’eau fraîche ! Encore {n}.',
     bowlsDone: 'Tous les animaux peuvent boire.',
     coolTown: 'Voilà la chaleur. Regarde où va tout le monde !',
-    koosLater: 'Papi Koos viendra plus tard. D’abord l’ombre et l’eau.',
-    toKoos: 'Maintenant va voir Papi Koos. Il a chaud !',
+    koosLater: 'Papi Jules viendra plus tard. D’abord l’ombre et l’eau.',
+    toKoos: 'Maintenant va voir Papi Jules. Il a chaud !',
     'hold-tree': 'un jeune arbre',
     'hold-sail': 'la voile d’ombre',
     'hold-bowl': 'un bol d’eau',
@@ -104,9 +104,9 @@ const text: HeatText = {
     from: 'à partir de {from}°',
   },
   day: {
-    title: 'La journée chaude de Papi Koos',
+    title: 'La journée chaude de Papi Jules',
     back: 'Retour',
-    intro: 'Il va faire chaud aujourd’hui. Aide Papi Koos ! Glisse chaque image vers le bon moment de la journée.',
+    intro: 'Il va faire chaud aujourd’hui. Aide Papi Jules ! Glisse chaque image vers le bon moment de la journée.',
     times: [
       { name: 'Tôt', clock: '7 heures' },
       { name: 'Midi', clock: '12 heures' },

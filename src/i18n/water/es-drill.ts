@@ -6,12 +6,12 @@ import type { DrillText } from '../../world/water/drillText';
 const text: DrillText = {
   job: {
     title: 'El gran simulacro de tormenta',
-    intro: ['¡Viene una tormenta, con el río y el mar muy altos!', 'Haz el plan de tormenta con Jet, en la casa de vigilancia del dique.'],
+    intro: ['¡Viene una tormenta, con el río y el mar muy altos!', 'Haz el plan de tormenta con Julia, en la casa de vigilancia del dique.'],
     done: [
       '¡La tormenta pasó y Waterland se quedó seca!',
       'Los diques no pueden subir y subir. Por eso la Tierra tiene que calentarse menos.',
     ],
-    steps: ['Haz el plan de tormenta en el [[kaarttafel]] mapa de Jet', 'Toca la [[stormbel]] campana de tormenta en la casa de vigilancia del dique', 'Ve a ver en la tormenta si el plan funciona ({n} de {of})', 'Vuelve con Jet a la casa de vigilancia del dique'],
+    steps: ['Haz el plan de tormenta en el [[kaarttafel]] mapa de Julia', 'Toca la [[stormbel]] campana de tormenta en la casa de vigilancia del dique', 'Ve a ver en la tormenta si el plan funciona ({n} de {of})', 'Vuelve con Julia a la casa de vigilancia del dique'],
     labels: ['Hacer el plan'],
   },
   labels: { table: 'Hacer el plan de tormenta', tableAgain: 'Ver el plan de tormenta', bell: 'Tocar la campana', look: 'Mirar' },
@@ -21,7 +21,7 @@ const text: DrillText = {
     bellBusy: '¡Din-don! Los vecinos ya están en la calle.',
     bellFun: '¡Din-don! Así suena la campana de tormenta.',
     more: '¡Bien visto! Sigue la flecha hasta el siguiente.',
-    toJet: 'Ya has visto bastante. ¡Vuelve con Jet!',
+    toJet: 'Ya has visto bastante. ¡Vuelve con Julia!',
     gateStays: '¡Ahora no! En una tormenta la compuerta se queda cerrada.',
     pumpOn: '¡Llueve fuerte. La bomba se enciende sola!',
   },
@@ -91,7 +91,7 @@ const text: DrillText = {
       sheep: 'Arrastra las ovejas al montículo. Es el bulto alto junto al río.',
       bagsHigh: 'El color más oscuro es el más bajo. Allí hay tres puertas. Pon dos sacos de arena en cada puerta.',
       bagsLeft: 'El color más oscuro es el más bajo. Allí hay tres puertas. Pon dos sacos de arena en cada puerta.',
-      bell: 'Toca la campana junto a la casa de Jet.',
+      bell: 'Toca la campana junto a la casa de Julia.',
     },
     works: '¡El plan funciona! La tierra baja junto al río se llena: está bien. Solo hay un poco de agua en la calle y todas las puertas siguen secas.',
     done: 'Listo',

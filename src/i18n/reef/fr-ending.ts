@@ -35,9 +35,9 @@ export const text: EndingText = {
   told: {
     kanjer: 'Sam : Nous avons planté des arbres et la centrale à charbon s’est arrêtée. Moins de CO₂, donc moins de chaleur pour la mer.',
     stad: 'Mo : Sur l’Île de la Ville, nous faisons du vélo et le soleil nous donne de l’électricité. Ça garde la terre et la mer moins chaudes.',
-    boer: 'Bram : Nous mangeons nos propres légumes et moins de viande. Et il n’y a plus de poison qui coule dans la mer.',
-    ijs: 'Noor : Nous mesurons la glace. Moins de chaleur : elle fond moins et la mer monte moins.',
-    water: 'Jet : Nous récupérons la pluie et gardons l’eau propre. L’eau propre fait du bien à la mer.',
+    boer: 'Bruno : Nous mangeons nos propres légumes et moins de viande. Et il n’y a plus de poison qui coule dans la mer.',
+    ijs: 'Nora : Nous mesurons la glace. Moins de chaleur : elle fond moins et la mer monte moins.',
+    water: 'Jade : Nous récupérons la pluie et gardons l’eau propre. L’eau propre fait du bien à la mer.',
   },
   board: {
     title: 'Le tableau de comptage de Lani',

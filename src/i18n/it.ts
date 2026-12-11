@@ -192,7 +192,7 @@ export const it: Strings = {
         marktkraam: ["La bancarella del mercato! Qui vendi il cibo dell'isola."],
         vrachtwagen: ['Questo camion porta cibo da lontano.', "Vrrrm… Un viaggio così lungo sporca l'aria."],
         vrachtschip: ["Questa nave arriva dall'altra parte del mondo.", 'Una grande nave porta tanto in una volta sola. Per ogni banana, fa poco fumo.', 'Banane e cacao qui non crescono. Arrivano sempre in nave.'],
-        trekker: ['Vroom! Il trattore ara il campo.', 'Ti serve la chiave del contadino Bram.'],
+        trekker: ['Vroom! Il trattore ara il campo.', 'Ti serve la chiave del contadino Bruno.'],
         soja: ["Soia per le mucche. Arriva in barca dall'altra parte del mondo.", "Dove cresce questa soia, una volta c'era una foresta."],
         vogelverschrikker: ['Bu! Tiene lontani gli uccelli dai semi.', 'Uno spaventapasseri. Sta qui giorno e notte.'],
         waterput: ["Un pozzo pieno d'acqua. Attento!"],
@@ -218,7 +218,7 @@ export const it: Strings = {
         'koraal-wit': ["Il corallo è bianco. L'acqua è troppo calda."],
         koraal: ['Il corallo ha ritrovato i suoi colori!'],
         afvoerpijp: ["Puah! Da qui esce acqua sporca."],
-        dijkhuis: ['Qui abita Jet, la guardiana della diga.', 'Da questa casa Jet veglia sulla diga.'],
+        dijkhuis: ['Qui abita Giada, la guardiana della diga.', 'Da questa casa Giada veglia sulla diga.'],
         weerhut: ['La capanna meteo di Sami. Qui si misura il tempo.', 'Pioggia, vento e caldo: Sami misura tutto.'],
         poldermolen: ["Questo mulino pompa l'acqua fuori dalla terra bassa.", 'Senza il mulino la terra si riempirebbe.'],
         knotwilg: ['Un salice capitozzato. Gli piace stare con i piedi nell\'acqua.', 'I salici bevono tanta acqua. Utili lungo il fosso!'],
@@ -423,7 +423,7 @@ export const it: Strings = {
       tipSay: 'Tocca il cavo che lampeggia. Giralo finché combacia.',
     },
     points: 'Punti clima',
-    /** Grandma Tine's shop, where climate points are spent. */
+    /** Grandma Tina's shop, where climate points are spent. */
     shop: {
       title: 'Il negozio di Nonna Tina',
       hello: 'Ciao {name}!',
@@ -683,7 +683,7 @@ export const it: Strings = {
         hotel: { name: 'Albergo delle api', how: "Sbircia nell'albergo delle api. Quali insetti ci stanno?" },
         melken: { name: 'Mungi una mucca', how: 'Mungi una mucca nel prato.' },
         kaas: { name: 'Fai il formaggio', how: 'Porta il latte al caseificio e fai il tuo formaggio.' },
-        slagerij: { name: 'La macelleria', how: 'Indovina alla macelleria di Ruud da quale animale viene la carne. Quante volte vuoi.' },
+        slagerij: { name: 'La macelleria', how: 'Indovina alla macelleria di Rocco da quale animale viene la carne. Quante volte vuoi.' },
         market: { name: 'Giorno di mercato', how: 'Vendi le tue verdure ai clienti del mercato.' },
         truck: { name: 'Il porto', how: 'Tocca i container nel porto. Quanta strada ha fatto il nostro cibo?' },
         race: { name: 'Gara di pattinaggio', how: 'Vai al lago ghiacciato e fai una gara con gli animali.' },

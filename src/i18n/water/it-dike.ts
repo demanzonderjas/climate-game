@@ -6,10 +6,10 @@ import type { DikeText } from '../../world/water/dikeText';
 const text: DikeText = {
   job: {
     title: 'Prenditi cura dell’argine',
-    intro: ['Jet cerca i punti deboli dell’argine.', 'Il mare sale, quindi anche l’argine deve salire. Vai da Jet!'],
+    intro: ['Giada cerca i punti deboli dell’argine.', 'Il mare sale, quindi anche l’argine deve salire. Vai da Giada!'],
     done: ['L’argine è di nuovo forte!', 'Il mare sale? Allora anche l’argine deve salire.'],
     steps: [
-      'Chiedi a Jet la sua [[dijklijst]] lista',
+      'Chiedi a Giada la sua [[dijklijst]] lista',
       'Trova i punti deboli. Chiudili con l’[[kleikluit]] argilla ({n} su {of})',
       'Porta la [[schaap]] pecora all’argine',
       'Alza la parte bassa dell’argine',
@@ -40,7 +40,7 @@ const text: DikeText = {
     again: 'Costruisci ancora',
   },
   hints: {
-    askJet: 'Chiedi a Jet, alla casetta di guardia dell’argine.',
+    askJet: 'Chiedi a Giada, alla casetta di guardia dell’argine.',
     gotList: 'Attraversa il ponticello e sali sull’argine.',
     getClay: 'Riempilo con l’[[kleikluit]] argilla. Si trova vicino al ponticello.',
     needClay: 'Prendi l’[[kleikluit]] argilla dal mucchio.',
