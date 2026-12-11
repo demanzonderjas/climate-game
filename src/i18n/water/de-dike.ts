@@ -1,0 +1,92 @@
+import type { DikeText } from '../../world/water/dikeText';
+
+// German: look after the dike: five weak spots, the sheep, building the dike in cross-section.
+// Short sentences: a child of six should be able to read them. Keep nl-dike.ts and de-dike.ts in step.
+
+const text: DikeText = {
+  job: {
+    title: 'Pass auf den Deich auf',
+    intro: ['Jette sucht nach schwachen Stellen im Deich.', 'Das Meer steigt, also muss der Deich auch steigen. Geh zu Jette!'],
+    done: ['Der Deich ist wieder stark!', 'Steigt das Meer? Dann muss der Deich auch steigen.'],
+    steps: [
+      'Frag Jette nach ihrer [[dijklijst]] Liste',
+      'Finde die schwachen Stellen. Verschließe sie mit [[kleikluit]] Lehm ({n} von {of})',
+      'Bring die [[schaap]] Schafe zum Deich',
+      'Bau den niedrigen Teil des Deichs höher',
+    ],
+    labels: ['Reden', 'Verschließen', 'Schafe rauslassen', 'Bauen'],
+  },
+  give: [
+    'Schön, dass du hilfst, {name}! Ein Deich muss jeden Tag kontrolliert werden.',
+    'Hier ist meine Liste. Am Deich gibt es fünf schwache Stellen.',
+    'Geh am Deich entlang und schau genau hin. Siehst du etwas Komisches? Verschließe es mit [[kleikluit]] Lehm!',
+  ],
+  kinds: { mole: 'Maulwurfshügel', crack: 'Riss', wet: 'Nasse Stelle', bare: 'Kahle Stelle', hole: 'Loch' },
+  open: '{what}: gefunden! Jetzt Lehm darauf',
+  found: {
+    mole: 'Ein Maulwurfshügel! Der Maulwurf gräbt Gänge im Deich. Durch sie kann Wasser sickern.',
+    crack: 'Ein Riss! Das trockene Wetter hat den Deich aufplatzen lassen. Jetzt kann Wasser hineinlaufen.',
+    wet: 'Eine nasse Stelle! Hier sickert Wasser durch den Deich.',
+    bare: 'Eine kahle Stelle! Ohne Gras wird die Erde weggespült.',
+    hole: 'Ein Loch! Ein Tier hat es gegraben. Das macht den Deich schwach.',
+  },
+  labels: {
+    look: 'Ansehen',
+    clay: 'Lehm nehmen',
+    fill: 'Verschließen',
+    gate: 'Schafe rauslassen',
+    call: 'Schafe rufen',
+    build: 'Deich höher bauen',
+    again: 'Nochmal bauen',
+  },
+  hints: {
+    askJet: 'Frag Jette im Deichwächterhaus.',
+    gotList: 'Geh über die kleine Brücke auf den Deich.',
+    getClay: 'Füll das Loch mit [[kleikluit]] Lehm. Er liegt bei der kleinen Brücke.',
+    needClay: 'Hol [[kleikluit]] Lehm vom Lehmhaufen.',
+    noSpot: 'Finde erst eine schwache Stelle.',
+    gotClay: 'Bring den [[kleikluit]] Lehm zur schwachen Stelle.',
+    fixed: 'Repariert! Noch {n}.',
+    allFixed: 'Alles repariert! Hol jetzt die [[schaap]] Schafe beim Deichwächterhaus.',
+    tipWest: 'Im Westen habe ich etwas Komisches gesehen. Folge dem Pfeil!',
+    tipEast: 'Im Osten habe ich etwas Komisches gesehen. Folge dem Pfeil!',
+    sheepLater: 'Repariere erst die schwachen Stellen.',
+    follow: 'Bring die Schafe über die kleine Brücke.',
+    lost: 'Geh zurück und ruf die Schafe!',
+    noPunt: 'Schafe segeln nicht. Geh über die Brücke.',
+    onDike: 'Die Schafe trampeln den Deich fest und halten das Gras kurz.',
+    buildLater: 'Dieser niedrige Teil kommt später.',
+    lowHere: 'Dieser Teil des Deichs ist zu niedrig. Bau ihn höher!',
+    raised: 'Der niedrige Teil ist jetzt hoch und stark!',
+    storm: 'Da kommt der Sturm. Schau auf den Deich!',
+    holds: 'Der Fluss steht hoch, aber der Deich hält!',
+  },
+  build: {
+    title: 'Den Deich bauen',
+    back: 'Zurück',
+    intro: 'Das Wasser steigt höher als der alte Deich. Bau einen neuen! Zieh den Sand, den Lehm und das Gras in den Deich.',
+    foot: 'Alles ist drin. Wie breit machst du den Fuß? Zieh am gelben Knopf. Dann teste es mit einer Welle!',
+    other: 'Zieh es in den Deich: nach innen, drumherum oder nach außen.',
+    pick: 'Tippe jetzt auf die Stelle im Deich, wo es hingehört: innen, drumherum oder außen.',
+    parts: { sand: 'Sand', clay: 'Lehm', grass: 'Gras' },
+    zones: { core: 'Innen', coat: 'Drumherum', skin: 'Außen' },
+    mark: 'So hoch kommt das Wasser',
+    narrower: 'Schmaler',
+    wider: 'Breiter',
+    test: 'Mit Welle testen',
+    wave: 'Da kommt das Hochwasser. Und eine Welle!',
+    why: {
+      skinSand: 'Oje! Der Sand liegt außen. Loser Sand wird sofort weggespült.',
+      skinClay: 'Oje! Der Lehm liegt nackt da. Ohne Gras bröckelt er in den Wellen.',
+      coatSand: 'Oje! Unter dem Gras liegt Sand. Das Wasser spült den Sand darunter weg.',
+      steep: 'Oje! Der Deich ist zu steil und zu schmal. Die Welle schlägt dagegen und drückt ihn um.',
+    },
+    again: 'Nochmal versuchen',
+    hintOrder: 'So geht es: Sand innen, Lehm drumherum und Gras außen.',
+    hintFoot: 'Mach den Fuß breiter. An einem sanften Hang läuft die Welle ruhig aus.',
+    held: 'Der Deich hält! Der Sand macht ihn dick, der Lehm hält das Wasser draußen und das Gras hält alles zusammen. Und am breiten Fuß läuft die Welle ruhig aus.',
+    done: 'Fertig',
+  },
+};
+
+export default text;
