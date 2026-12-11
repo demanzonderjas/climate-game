@@ -6,12 +6,13 @@ import { en } from '../src/i18n/en';
 import { fr } from '../src/i18n/fr';
 import { it } from '../src/i18n/it';
 import { es } from '../src/i18n/es';
+import { de } from '../src/i18n/de';
 import { nl } from '../src/i18n/nl';
 import { existsSync } from 'node:fs';
 import { picsIn } from '../src/lib/pics';
 
 // Every language the game speaks (a language added in src/i18n must be added here too, or this does not compile).
-const LOCALES: Record<Locale, Strings> = { nl, en, fr, it, es };
+const LOCALES: Record<Locale, Strings> = { nl, en, fr, it, es, de };
 
 const source = LOCALES.nl;
 let problems = 0;
