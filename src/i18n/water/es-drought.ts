@@ -1,0 +1,121 @@
+import type { DroughtText } from '../../world/water/droughtText';
+
+// Spanish: a dry summer: the weirs, the wet marsh, the water tank sums.
+// Short sentences: a child of six should be able to read them. Keep nl-drought.ts and es-drought.ts in step.
+
+const text: DroughtText = {
+  job: {
+    title: 'Guarda el agua',
+    intro: ['¡Qué verano tan seco! Las zanjas están casi vacías.', 'Ajusta bien los vertederos del pólder. Así el agua se queda.'],
+    done: ['¡Hay agua de sobra, incluso en un verano seco!', 'Guarda el agua donde cae y ahorra agua en casa.'],
+    steps: [
+      'Ajusta los vertederos de las zanjas del pólder ({n} de {of})',
+      'Planta [[riet]] cañas en el pantano ({n} de {of})',
+      'Cierra el desagüe del pantano',
+      'Haz las cuentas en el [[watertank]] depósito de agua de Sami ({n} de {of})',
+    ],
+    labels: ['Ajustar el vertedero', 'Plantar', 'Cerrar', 'Calcular'],
+  },
+  labels: {
+    weir: 'Ajustar el vertedero',
+    weirAgain: 'Ajustar el vertedero otra vez',
+    take: 'Coger una caña',
+    plant: 'Plantar la caña',
+    drain: 'Cerrar el desagüe',
+    tank: 'Calcular',
+    tankAgain: 'Calcular otra vez',
+  },
+  hints: {
+    marshDry: 'La turba seca suelta CO₂. Eso calienta la Tierra.',
+    already: 'Primero lleva esta [[riet]] caña a un lugar pelado.',
+    toSpot: 'Planta la [[riet]] caña junto al estanque.',
+    planted: '¡Plantada! Faltan {n}.',
+    reedsDone: '¡Ya están todas las cañas! Ahora cierra el desagüe.',
+    drainShut: 'El desagüe está cerrado. ¡Ahora planta [[riet]] cañas!',
+    marshWet: '¡El pantano vuelve a estar mojado! Guarda agua y CO₂.',
+    weirSet: '¡El agua se queda en la zanja! Faltan {n}.',
+    weirsDone: '¡Todos los vertederos están ajustados!',
+  },
+  weirs: {
+    title: 'Los vertederos',
+    back: 'Atrás',
+    rounds: [
+      {
+        ask: '¡Los vertederos están bajos. Toda el agua se va! Sube cada vertedero hasta que las raíces estén en el agua.',
+        right: '¡Todos los campos tienen agua! Un vertedero retiene el agua en la zanja.',
+      },
+      {
+        ask: 'Aquí un vertedero está demasiado alto. ¡El agua pasa por encima del campo! Ajusta cada vertedero: ni muy alto ni muy bajo.',
+        right: '¡Ni muy mojado ni muy seco! Con un vertedero ajustas el agua de todo el campo.',
+      },
+      {
+        ask: 'El campo del medio está alto. Mira bien: un vertedero alto también retiene el agua del vertedero que tiene delante.',
+        right: '¡Muy bien! Un vertedero puede retener el agua de dos campos.',
+      },
+    ],
+    states: { dry: 'demasiado seco', ok: 'bien', flood: 'demasiado mojado' },
+    signs: { inflow: 'Aquí entra el agua', canal: 'Hacia el canal' },
+    help: {
+      dryUp: 'El campo {field} está demasiado seco. Sube el vertedero {weir}.',
+      floodDown: 'El campo {field} está demasiado mojado. Baja el vertedero {weir}.',
+      marks: 'Mira la línea amarilla junto a cada vertedero. Esa es la altura que debe tener.',
+    },
+    notYet: 'Todavía no está bien. Las raíces deben estar en el agua. Pero el campo no debe inundarse.',
+    done: 'Fijar el vertedero',
+  },
+  budget: {
+    title: 'El depósito de agua',
+    back: 'Atrás',
+    day: 'Día {n}',
+    units: { bucket: ['cubo', 'cubos'], litre: ['litro', 'litros'] },
+    bucketIs: 'Un cubo son 10 litros.',
+    needs: { wash: 'Lavarse', toilet: 'El baño', teeth: 'Lavarse los dientes', garden: 'El jardín', drink: 'Beber y cocinar', dishes: 'Los platos', laundry: 'La ropa' },
+    uses: {
+      shower: 'Ducha corta',
+      longShower: 'Ducha larga',
+      bath: 'Un baño',
+      flush: 'Tirar de la cadena',
+      cup: 'Con un vaso',
+      tapOn: 'Grifo abierto',
+      barrel: 'Con agua de lluvia',
+      hose: 'Con la manguera',
+      drink: 'Beber y cocinar',
+      dishes: 'En un barreño',
+      laundry: 'Lavar hoy',
+      laundryLater: 'Esperar a que la lavadora esté llena',
+    },
+    asks: {
+      shower: 'Te duchas {a} minutos. Cada minuto gasta {b} {unit}. ¿Cuánto es en total?',
+      flush: 'Tiras de la cadena {a} veces. Cada vez gasta {b} {unit}. ¿Cuánto es en total?',
+      tapOn: 'Te lavas los dientes {a} minutos con el grifo abierto. Cada minuto gasta {b} {unit}. ¿Cuánto es en total?',
+      hose: 'Riegas {a} minutos con la manguera. Cada minuto gasta {b} {unit}. ¿Cuánto es en total?',
+    },
+    askWrong: 'Cuenta otra vez. Cada dibujo es una vez.',
+    askHelp: 'Contemos juntos: {sum}.',
+    askRight: '¡Correcto! Eso gasta {n} {unit}.',
+    choose: 'El depósito tiene {tank} {unit} para hoy. Elige una forma en cada fila y arrástrala al depósito. ¿Cabe todo?',
+    chooseDry: 'Lleva semanas sin llover. Hoy el depósito solo tiene {tank} {unit}. Elige una forma en cada fila. ¿Cabe todo?',
+    missing: 'Primero elige una forma en cada fila.',
+    test: 'Abrir el grifo',
+    over: '¡No cabe! El depósito se vacía antes de que acabe el día. Te faltan {n} {unit}.',
+    overHelp: 'Te faltan {n} {unit}. Elige la forma que ahorra: está parpadeando.',
+    fits: '¡Cabe! El depósito tenía {tank} {unit}. Tú usas {used}. ¿Cuánto queda?',
+    leftWrong: 'Mira el depósito otra vez. ¿Cuánto azul queda?',
+    leftHelp: 'Calculemos juntos: {sum}.',
+    left: 'Te quedan {n} {unit}. ¡Es agua para un día seco!',
+    leftNone: '¡Se acabó! No queda nada. Justo cabe.',
+    full: 'lleno',
+    free: 'queda',
+    short: 'falta',
+    nothing: 'nada',
+    go: 'Seguir',
+    next: 'Día siguiente',
+    done: 'Listo',
+    lessons: [
+      'Un baño gasta mucha más agua que una ducha corta. ¡Y cerrar el grifo mientras te lavas los dientes también ahorra agua!',
+      'En un verano seco cada gota cuenta. ¡El agua de lluvia del barril no gasta agua potable!',
+    ],
+  },
+};
+
+export default text;
