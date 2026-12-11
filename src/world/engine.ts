@@ -4024,12 +4024,18 @@ export abstract class Engine {
       const text = this.t.world.reward;
       this.rewards.push({ art: a.art, text: fmt(text.animal, { animal: this.animalInfo(a.id).name }), until: 0 });
     }
+    // A note and a message take turns (they share the bottom of the screen): a note starts only when no
+    // message is up, and one that is showing steps aside for a message, its time paused until it is back.
     const first = this.rewards[0];
     if (first && !frozen) {
       if (first.until === 0) {
-        first.until = this.time + 4;
-        play('win');
-        voice(first.art, { at: 0.55 });
+        if (!this.toastUp()) {
+          first.until = this.time + 4;
+          play('win');
+          voice(first.art, { at: 0.55 });
+        }
+      } else if (this.toastUp()) {
+        first.until += dt;
       } else if (this.time > first.until) {
         this.rewards.shift();
       }
@@ -4195,6 +4201,11 @@ export abstract class Engine {
     return { x: Math.round(x), y: Math.round(Math.min(this.vh - 110 * k, y)), below };
   }
 
+  /** Whether a message is on screen now. */
+  protected toastUp(): boolean {
+    return !!this.toast && this.toast.until > this.time;
+  }
+
   /** The message on screen: on the action button, or else just above the player's head. */
   protected toastHud(): Hud['toast'] {
     const t = this.toast;
@@ -4332,7 +4343,7 @@ export abstract class Engine {
       // Swimming is not riding anything: no bell.
       bell: this.riding() !== null && this.riding() !== 'swim',
       drop: this.canDrop() && s.carry ? { art: this.heldArt(s.carry), nudge: this.time < this.dropNudge } : null,
-      reward: this.rewards[0]?.until ? { art: this.rewards[0].art, text: this.rewards[0].text } : null,
+      reward: this.rewards[0]?.until && !this.toastUp() ? { art: this.rewards[0].art, text: this.rewards[0].text } : null,
       cursor: this.cursorNow(),
       weather: this.wx,
       bookNew: (s.deeds?.length ?? 0) > (s.bookSeen ?? 0),
