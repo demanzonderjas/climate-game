@@ -9,11 +9,12 @@ export type Strings = typeof nl;
 export const LOCALES = {
   nl: () => import('./nl').then((m) => m.nl),
   en: () => import('./en').then((m) => m.en),
+  es: () => import('./es').then((m) => m.es),
 } satisfies Record<string, () => Promise<Strings>>;
 export type Locale = keyof typeof LOCALES;
 
 /** The name of each language, written in that language (for the language picker). */
-export const LANGUAGE_NAMES: Record<Locale, string> = { nl: 'Nederlands', en: 'English' };
+export const LANGUAGE_NAMES: Record<Locale, string> = { nl: 'Nederlands', en: 'English', es: 'Español' };
 
 /** Used when none of the device's languages is one the game speaks. */
 const FALLBACK: Locale = 'en';
