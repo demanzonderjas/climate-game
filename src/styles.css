@@ -3916,17 +3916,19 @@ button.w-book__item {
     opacity: 0;
   }
 }
-/* A phone on its side: the counter goes up into the header, so the two photos get the whole height. */
+/* A phone on its side: the count goes up into the top left corner, beside the title (however long the title
+   is in the player's language), so the two photos get the whole height. Just the words: no room for the bar. */
 @media (orientation: landscape) and (max-height: 500px) {
   .sci.tn > .cp__meter {
     position: absolute;
-    top: calc(env(safe-area-inset-top) + 24px);
-    left: 50%;
-    translate: -50% 0;
-    width: min(340px, 40vw);
-    flex-direction: row;
-    gap: 10px;
+    top: calc(env(safe-area-inset-top) + 14px);
+    left: calc(env(safe-area-inset-left) + 16px);
+    width: auto;
+    font-size: 15px;
     white-space: nowrap;
+  }
+  .sci.tn > .cp__meter .cp__bar {
+    display: none;
   }
 }
 @keyframes tn-sel {

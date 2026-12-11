@@ -11,10 +11,11 @@
   border: 4px solid var(--ink);
 }
 
-/* A phone on its side: the title, the question card, the words and the count need about 240px together. */
+/* A phone on its side: the title, the question card, the words and the count need about 270px together
+   (longer languages put the words on two rows, so they are smaller here). */
 @media (orientation: landscape) and (max-height: 500px) {
   .cv__pic {
-    width: min(900px, 100%, calc((100dvh - 240px) * 1080 / 806));
+    width: min(900px, 100%, calc((100dvh - 270px) * 1080 / 806));
   }
 }
 
@@ -113,4 +114,14 @@
   cursor: grab;
   box-shadow: 0 4px 0 rgba(31, 51, 80, 0.2);
   white-space: nowrap;
+}
+
+@media (orientation: landscape) and (max-height: 500px) {
+  .cv__tray {
+    gap: 6px;
+  }
+  .cv__word {
+    padding: 4px 12px;
+    font-size: 0.9rem;
+  }
 }

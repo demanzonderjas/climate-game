@@ -53,7 +53,7 @@ const text: DroughtText = {
         right: '¡Muy bien! Un vertedero puede retener el agua de dos campos.',
       },
     ],
-    states: { dry: 'demasiado seco', ok: 'bien', flood: 'demasiado mojado' },
+    states: { dry: 'muy seco', ok: 'bien', flood: 'muy mojado' },
     signs: { inflow: 'Aquí entra el agua', canal: 'Hacia el canal' },
     help: {
       dryUp: 'El campo {field} está demasiado seco. Sube el vertedero {weir}.',
