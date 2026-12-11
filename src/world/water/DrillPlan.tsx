@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react';
 import { Art } from '../../components/Art';
 import { fmt, useT } from '../../i18n';
 import { waterText } from '../isles/text';
@@ -154,6 +154,30 @@ export function DrillPlan({ engine, debug, onClose }: ScreenProps) {
     const id = window.setTimeout(() => setPulse(null), 900);
     return () => window.clearTimeout(id);
   }, [pulse, plan]);
+
+  // A switch that lies under the guided plan's bubble is hidden while the bubble is there: its step is still to
+  // come (or done), and a switch half peeking out from behind the bubble only gets in the way.
+  useLayoutEffect(() => {
+    const el = map.current;
+    if (!el) return;
+    const tuck = () => {
+      const bubbles = [...el.querySelectorAll('.wdrill-callout > span')].map((b) => b.getBoundingClientRect());
+      el.querySelectorAll<HTMLElement>('.wdrill-spot').forEach((spot) => {
+        const r = spot.getBoundingClientRect();
+        const under = !spot.classList.contains('is-now') && bubbles.some((b) => r.left < b.right && r.right > b.left && r.top < b.bottom && r.bottom > b.top);
+        if (under) spot.dataset.under = '';
+        else delete spot.dataset.under;
+      });
+    };
+    tuck();
+    // Once more when the bubble has popped in to its full size.
+    const later = window.setTimeout(tuck, 350);
+    window.addEventListener('resize', tuck);
+    return () => {
+      window.clearTimeout(later);
+      window.removeEventListener('resize', tuck);
+    };
+  });
 
   /** The door at a place on the screen, if any: the nearest one within reach. */
   const doorAt = (x: number, y: number): number => {

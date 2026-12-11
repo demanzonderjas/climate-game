@@ -739,6 +739,10 @@
 
 /* ---------- the bubble with the arrow (guided plan) ---------- */
 /* It stands above the thing to use now: the arrow points straight down at it, the bubble shifts to stay inside the map. */
+/* A switch under the bubble is out of sight while the bubble is there (DrillPlan.tsx). */
+.wdrill-spot[data-under] {
+  visibility: hidden;
+}
 .wdrill-callout {
   --lift: max(2.8cqw, 18px);
   position: absolute;
@@ -753,7 +757,9 @@
   left: 0;
   transform: translateX(calc(var(--px, 0.5) * -100%));
   width: max-content;
-  max-width: max(28cqw, 170px);
+  /* Wide enough for one line in every language on a phone: a second line makes the bubble tall enough to
+     cover the next switch above the one it points at. */
+  max-width: min(max(44cqw, 250px), 90cqw);
   padding: 0.45em 0.8em 0.5em;
   border-radius: 14px;
   background: #fff;
