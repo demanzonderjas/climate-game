@@ -1,0 +1,67 @@
+// The skating race on IJseiland's frozen lake (src/world/Race.tsx). Same shape as nl-race.ts.
+
+import type { RaceText } from './nl-race';
+
+export const race: RaceText = {
+  title: 'Gara di pattinaggio',
+  back: 'Indietro',
+  tracks: ['L’anello', 'Il fagiolo', 'Il tornante', 'La grande finale'],
+  names: { kid: 'Tu', fox: 'Volpe polare', seal: 'Foca', bear: 'Orso polare' },
+  the: { kid: 'Tu', fox: 'La volpe polare', seal: 'La foca', bear: 'L’orso polare' },
+  rivals: [
+    'Volpe polare: "Sono veloce nelle curve!"',
+    'Foca: "Sono la più veloce nei rettilinei!"',
+    'Orso polare: "Non avvicinarti troppo, o ti spingo!"',
+    'Orso polare: "La finale! Chi vince prende la coppa."',
+  ],
+  story: [
+    'Nei Paesi Bassi, quasi ogni inverno la gente pattinava sul ghiaccio naturale.',
+    'C’era perfino un giro di 200 chilometri attraverso undici città: l’Elfstedentocht.',
+    'Ma gli inverni sono diventati troppo caldi. Dal 1997 non si fa più.',
+    'Qui il ghiaccio è ancora abbastanza spesso. Facciamo una gara?',
+  ],
+  thin: 'L’isola è calda: tanto ghiaccio sottile!',
+  inBlock: 'Nei blocchi di ghiaccio:',
+  start: 'Via!',
+  toTracks: 'Scegli una pista',
+  go: 'Vai!',
+  lap: 'Giro {n} di {of}',
+  last: 'Ultimo giro!',
+  places: ['1º', '2º', '3º', '4º'],
+  use: 'Usa',
+  throwBack: 'Lancialo all’indietro',
+  items: {
+    flake: 'Velocissimo!',
+    ball: 'Lancialo avanti',
+    wind: 'Ti spinge avanti',
+    fish: 'Attira gli animali',
+  },
+  itemNames: { flake: 'Fiocco di neve!', ball: 'Palla di neve!', wind: 'Vento freddo!', fish: 'Pesce!' },
+  pops: {
+    boost: 'Ghiaccio nero: whoosh!',
+    crack: 'Crac!',
+    sink: 'Splash! Ghiaccio sottile.',
+    hitBy: '{name} ti ha colpito con una palla di neve!',
+    youHit: 'Colpito! {name} gira su se stesso.',
+    coming: 'Attento, una palla di neve!',
+    hit: 'Bonk!',
+    eat: 'Gnam!',
+    bump: 'Spintone!',
+    slip: 'Nella scia!',
+  },
+  result: {
+    win: 'Hai vinto! La coppa è tua!',
+    place: 'Sei arrivato {place}.',
+    time: 'Tempo: {t} secondi',
+    best: 'Il tuo tempo migliore qui: {t} secondi',
+    again: 'Ancora',
+    next: 'Pista successiva',
+    done: 'Fatto',
+    olaf: [
+      'Olaf: "Bel pattinaggio! Ancora? Sono sicuro che li raggiungi."',
+      'Olaf: "Prendi le curve all’interno, è più veloce. Riprova!"',
+      'Olaf: "Quasi! Prendi i blocchi di ghiaccio, ti aiutano."',
+    ],
+    all: 'Hai vinto su tutte le piste. Che campione!',
+  },
+};
