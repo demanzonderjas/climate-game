@@ -88,3 +88,11 @@ export const IconSoundOff = (p: P) => (
     <path d="M16 9.500l5 5M21 9.500l-5 5" strokeWidth="2.400" />
   </Icon>
 );
+
+/** A globe: the language. */
+export const IconGlobe = (p: P) => (
+  <Icon {...p}>
+    <circle cx="12" cy="12" r="9" strokeWidth="2.200" />
+    <path d="M3 12h18M12 3c2.800 3 2.800 15 0 18M12 3c-2.800 3-2.800 15 0 18" strokeWidth="2" />
+  </Icon>
+);

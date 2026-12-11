@@ -1,4 +1,5 @@
 import { Art } from '../components/Art';
+import { LanguagePicker } from '../components/LanguagePicker';
 import { useT } from '../i18n';
 import { play } from '../lib/sound';
 import { AGES } from '../state/age';
@@ -9,6 +10,7 @@ export function Age({ now, onPick, onClose }: { now?: number | null; onPick: (ag
   const a = useT().players.age;
   return (
     <div className="players age">
+      <LanguagePicker variant="corner" />
       <div className="age__ask">
         <Art id="bo-happy" className="age__bo" />
         <div className="age__bubble">

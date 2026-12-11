@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { LanguagePicker } from '../components/LanguagePicker';
 import { fmt, useT } from '../i18n';
 import { play } from '../lib/sound';
 import { ageOf, saveAge } from '../state/age';
@@ -35,6 +36,7 @@ export function Players({ onPick, onAdd }: { onPick: (id: string) => void; onAdd
 
   return (
     <div className="players">
+      <LanguagePicker variant="corner" />
       <h1 className="logo">
         <span>{t.app.logo[0]}</span>
         <span>{t.app.logo[1]}</span>

@@ -301,15 +301,6 @@ button {
   font-weight: 900;
   margin-bottom: 0;
 }
-.w-lang {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  width: 100%;
-}
-.w-lang .btn {
-  flex: 1 1 130px;
-}
 
 .confetti {
   position: absolute;

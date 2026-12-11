@@ -4,7 +4,8 @@ import { Cursor, Pic } from './Cursor';
 import { type Look } from './draw';
 import { dollUrl, playerClothes, playerFace, playerKid, playerWear, useDollReady, type ViewName } from './doll';
 import { IconClose, IconMenu, IconSoundOff, IconSoundOn, IconZoomIn, IconZoomOut } from '../components/Icons';
-import { changeLocale, fmt, getLocale, LANGUAGE_NAMES, LOCALES, useT, type Locale } from '../i18n';
+import { LanguagePicker } from '../components/LanguagePicker';
+import { fmt, useT } from '../i18n';
 import { setAmbience, type Place as SoundPlace } from '../lib/ambience';
 import { play, setSoundEnabled, soundFromNowOn } from '../lib/sound';
 import { useWindowSize } from '../lib/useWindowSize';
@@ -755,6 +756,7 @@ export function World({ onSwitch }: { onSwitch: () => void }) {
 
       {hud && !hud.started && (
         <div className="w-title">
+          <LanguagePicker variant="corner" onBeforeSwitch={() => engine.current?.saveNow()} />
           <h1 className="logo">
             <span>{t.app.logo[0]}</span>
             <span>{t.app.logo[1]}</span>
@@ -967,6 +969,10 @@ export function World({ onSwitch }: { onSwitch: () => void }) {
                             </button>
                           ))}
                         </div>
+                      </div>
+                      <div className="w-look__row">
+                        <span>{t.parents.language}</span>
+                        <LanguagePicker variant="row" small onBeforeSwitch={() => engine.current?.saveNow()} />
                       </div>
                     </>
                   )}
@@ -1235,19 +1241,7 @@ export function World({ onSwitch }: { onSwitch: () => void }) {
               <p key={line}>{line}</p>
             ))}
             <p className="w-lang__label">{t.parents.language}</p>
-            <div className="w-lang">
-              {(Object.keys(LOCALES) as Locale[]).map((code) => (
-                <button
-                  key={code}
-                  lang={code}
-                  className={code === getLocale() ? 'btn btn--blue' : 'btn btn--ghost'}
-                  aria-pressed={code === getLocale()}
-                  onClick={() => changeLocale(code, () => engine.current?.saveNow())}
-                >
-                  {LANGUAGE_NAMES[code]}
-                </button>
-              ))}
-            </div>
+            <LanguagePicker variant="row" onBeforeSwitch={() => engine.current?.saveNow()} />
             {confirmReset ? (
               <>
                 <p className="modal__warn">{t.parents.resetConfirm}</p>
