@@ -1,0 +1,121 @@
+import type { DroughtText } from '../../world/water/droughtText';
+
+// French: a dry summer: the weirs, the wet marsh, the water tank sums.
+// Short sentences: a child of six should be able to read them. Keep nl-drought.ts and fr-drought.ts in step.
+
+const text: DroughtText = {
+  job: {
+    title: 'Garder l’eau',
+    intro: ['Quel été sec ! Les fossés sont presque vides.', 'Règle bien les barrages du polder. Alors l’eau reste.'],
+    done: ['Il y a assez d’eau, même pendant un été sec !', 'Garde l’eau là où elle tombe, et économise l’eau à la maison.'],
+    steps: [
+      'Règle les barrages dans les fossés du polder ({n} sur {of})',
+      'Plante des [[riet]] roseaux dans le marais ({n} sur {of})',
+      'Ferme l’écoulement du marais',
+      'Fais les calculs à la citerne [[watertank]] de Sami ({n} sur {of})',
+    ],
+    labels: ['Régler le barrage', 'Planter', 'Fermer', 'Calculer'],
+  },
+  labels: {
+    weir: 'Régler le barrage',
+    weirAgain: 'Régler le barrage encore',
+    take: 'Prendre un plant de roseau',
+    plant: 'Planter le roseau',
+    drain: 'Fermer l’écoulement',
+    tank: 'Calculer',
+    tankAgain: 'Calculer encore',
+  },
+  hints: {
+    marshDry: 'La tourbe sèche laisse échapper du CO₂. Cela réchauffe la Terre.',
+    already: 'Porte d’abord ce [[riet]] roseau sur un endroit nu.',
+    toSpot: 'Plante le [[riet]] roseau près de la mare.',
+    planted: 'Planté ! Encore {n}.',
+    reedsDone: 'Tous les roseaux sont plantés ! Maintenant ferme l’écoulement.',
+    drainShut: 'L’écoulement est fermé. Maintenant plante du [[riet]] roseau !',
+    marshWet: 'Le marais est humide de nouveau ! Il garde l’eau et le CO₂.',
+    weirSet: 'L’eau reste dans le fossé ! Encore {n}.',
+    weirsDone: 'Tous les barrages sont réglés !',
+  },
+  weirs: {
+    title: 'Les barrages',
+    back: 'Retour',
+    rounds: [
+      {
+        ask: 'Les barrages sont bas. Toute l’eau s’en va ! Monte chaque barrage, jusqu’à ce que les racines soient dans l’eau.',
+        right: 'Chaque champ a de l’eau ! Un barrage retient l’eau dans le fossé.',
+      },
+      {
+        ask: 'Un barrage est trop haut ici. L’eau passe par-dessus le champ ! Règle chaque barrage : ni trop haut, ni trop bas.',
+        right: 'Ni trop humide, ni trop sec ! Avec un barrage, tu règles l’eau de tout le champ.',
+      },
+      {
+        ask: 'Le champ du milieu est en hauteur. Regarde bien : un barrage haut retient aussi l’eau avant le barrage qui est devant lui.',
+        right: 'Bravo ! Un seul barrage peut retenir l’eau de deux champs.',
+      },
+    ],
+    states: { dry: 'trop sec', ok: 'bien', flood: 'trop humide' },
+    signs: { inflow: 'L’eau arrive ici', canal: 'Vers le canal' },
+    help: {
+      dryUp: 'Le champ {field} est trop sec. Mets le barrage {weir} plus haut.',
+      floodDown: 'Le champ {field} est trop humide. Mets le barrage {weir} plus bas.',
+      marks: 'Regarde la ligne jaune près de chaque barrage. C’est la bonne hauteur.',
+    },
+    notYet: 'Ce n’est pas encore ça. Les racines doivent être dans l’eau. Mais le champ ne doit pas être inondé.',
+    done: 'Bloquer le barrage',
+  },
+  budget: {
+    title: 'La citerne d’eau',
+    back: 'Retour',
+    day: 'Jour {n}',
+    units: { bucket: ['seau', 'seaux'], litre: ['litre', 'litres'] },
+    bucketIs: 'Un seau, c’est 10 litres.',
+    needs: { wash: 'Se laver', toilet: 'Les toilettes', teeth: 'Se brosser les dents', garden: 'Le jardin', drink: 'Boire et cuisiner', dishes: 'La vaisselle', laundry: 'Le linge' },
+    uses: {
+      shower: 'Douche courte',
+      longShower: 'Douche longue',
+      bath: 'Un bain',
+      flush: 'La chasse d’eau',
+      cup: 'Avec un gobelet',
+      tapOn: 'Robinet ouvert',
+      barrel: 'Avec de l’eau de pluie',
+      hose: 'Avec le tuyau',
+      drink: 'Boire et cuisiner',
+      dishes: 'Dans une bassine',
+      laundry: 'Laver aujourd’hui',
+      laundryLater: 'Attendre que la machine soit pleine',
+    },
+    asks: {
+      shower: 'Tu prends une douche de {a} minutes. Chaque minute prend {b} {unit}. Ça fait combien en tout ?',
+      flush: 'Tu tires la chasse {a} fois. Chaque fois prend {b} {unit}. Ça fait combien en tout ?',
+      tapOn: 'Tu te brosses les dents {a} minutes avec le robinet ouvert. Chaque minute prend {b} {unit}. Ça fait combien en tout ?',
+      hose: 'Tu arroses {a} minutes avec le tuyau. Chaque minute prend {b} {unit}. Ça fait combien en tout ?',
+    },
+    askWrong: 'Recompte. Chaque image, c’est une fois.',
+    askHelp: 'Comptons ensemble : {sum}.',
+    askRight: 'Juste ! Ça fait {n} {unit}.',
+    choose: 'La citerne contient {tank} {unit} pour aujourd’hui. Choisis une façon dans chaque ligne : glisse-la vers la citerne. Est-ce que tout rentre ?',
+    chooseDry: 'Il n’a pas plu depuis des semaines. Aujourd’hui la citerne ne contient que {tank} {unit}. Choisis une façon dans chaque ligne. Est-ce que tout rentre ?',
+    missing: 'Choisis d’abord une façon dans chaque ligne.',
+    test: 'Ouvrir le robinet',
+    over: 'Ça ne rentre pas ! La citerne est vide avant la fin de la journée. Il te manque {n} {unit}.',
+    overHelp: 'Il te manque {n} {unit}. Choisis la façon économe : elle clignote.',
+    fits: 'Ça rentre ! La citerne contenait {tank} {unit}. Tu en utilises {used}. Combien en reste-t-il ?',
+    leftWrong: 'Regarde encore la citerne. Combien reste-t-il de bleu ?',
+    leftHelp: 'Calculons ensemble : {sum}.',
+    left: 'Il te reste {n} {unit}. C’est de l’eau pour un jour sec !',
+    leftNone: 'Tout est parti ! Il ne reste rien. Ça rentre juste.',
+    full: 'pleine',
+    free: 'reste',
+    short: 'manque',
+    nothing: 'rien',
+    go: 'Continuer',
+    next: 'Jour suivant',
+    done: 'Terminé',
+    lessons: [
+      'Un bain prend beaucoup plus d’eau qu’une douche courte. Et fermer le robinet pendant que tu te brosses les dents économise de l’eau aussi !',
+      'Pendant un été sec, chaque goutte compte. L’eau de pluie du tonneau n’utilise pas d’eau potable !',
+    ],
+  },
+};
+
+export default text;
