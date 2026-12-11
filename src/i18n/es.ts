@@ -9,7 +9,7 @@ import { sledrun } from './es-sledrun';
 export const es: Strings = {
   app: {
     name: 'Héroes del Clima',
-    logo: ['Héroes', 'del Clima'],
+    logo: ['Héroes ', 'del Clima'],
     tagline: '¡Juntos cuidamos de la Tierra!',
   },
 

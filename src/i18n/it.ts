@@ -9,7 +9,7 @@ import { sledrun } from './it-sledrun';
 export const it: Strings = {
   app: {
     name: 'Campioni del Clima',
-    logo: ['Campioni', 'del Clima'],
+    logo: ['Campioni ', 'del Clima'],
     tagline: 'Insieme ci prendiamo cura della Terra!',
   },
 
