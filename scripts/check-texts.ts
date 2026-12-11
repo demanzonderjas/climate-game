@@ -3,12 +3,13 @@
 //   npm run check:texts
 import type { Locale, Strings } from '../src/i18n';
 import { en } from '../src/i18n/en';
+import { fr } from '../src/i18n/fr';
 import { nl } from '../src/i18n/nl';
 import { existsSync } from 'node:fs';
 import { picsIn } from '../src/lib/pics';
 
 // Every language the game speaks (a language added in src/i18n must be added here too, or this does not compile).
-const LOCALES: Record<Locale, Strings> = { nl, en };
+const LOCALES: Record<Locale, Strings> = { nl, en, fr };
 
 const source = LOCALES.nl;
 let problems = 0;

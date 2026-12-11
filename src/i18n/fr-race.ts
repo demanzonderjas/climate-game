@@ -1,0 +1,67 @@
+// The skating race on the ice island's frozen lake (src/world/Race.tsx). Same shape as nl-race.ts.
+
+import type { RaceText } from './nl-race';
+
+export const race: RaceText = {
+  title: 'Course de patinage',
+  back: 'Retour',
+  tracks: ['La boucle', 'Le haricot', 'L’épingle', 'La grande finale'],
+  names: { kid: 'Toi', fox: 'Renard polaire', seal: 'Phoque', bear: 'Ours polaire' },
+  the: { kid: 'Toi', fox: 'Le renard polaire', seal: 'Le phoque', bear: 'L’ours polaire' },
+  rivals: [
+    'Renard polaire : « Je suis rapide dans les virages ! »',
+    'Phoque : « Je suis le plus rapide en ligne droite ! »',
+    'Ours polaire : « Ne t’approche pas trop, ou je te pousse ! »',
+    'Ours polaire : « La finale ! Celui qui gagne reçoit la coupe. »',
+  ],
+  story: [
+    'Aux Pays-Bas, les gens patinaient sur la glace naturelle presque tous les hivers.',
+    'Il y avait même une course de 200 kilomètres devant onze villes : l’Elfstedentocht.',
+    'Mais les hivers sont devenus trop doux. Elle n’a plus eu lieu depuis 1997.',
+    'Ici, la glace est encore assez épaisse. On fait la course ?',
+  ],
+  thin: 'L’île est chaude : il y a plein de glace fine !',
+  inBlock: 'Dans les blocs de glace :',
+  start: 'Départ !',
+  toTracks: 'Choisis une piste',
+  go: 'Partez !',
+  lap: 'Tour {n} sur {of}',
+  last: 'Dernier tour !',
+  places: ['1er', '2e', '3e', '4e'],
+  use: 'Utiliser',
+  throwBack: 'Lance-le derrière toi',
+  items: {
+    flake: 'Super rapide !',
+    ball: 'Lance-le devant toi',
+    wind: 'Te pousse en avant',
+    fish: 'Attire les animaux',
+  },
+  itemNames: { flake: 'Flocon !', ball: 'Boule de neige !', wind: 'Vent froid !', fish: 'Poisson !' },
+  pops: {
+    boost: 'Glace noire : zou !',
+    crack: 'Crac !',
+    sink: 'Plouf ! Glace fine.',
+    hitBy: '{name} t’a touché avec une boule de neige !',
+    youHit: 'Touché ! {name} tourne sur lui-même.',
+    coming: 'Attention, une boule de neige !',
+    hit: 'Boum !',
+    eat: 'Miam !',
+    bump: 'Bousculade !',
+    slip: 'Dans le sillage !',
+  },
+  result: {
+    win: 'Tu as gagné ! La coupe est à toi !',
+    place: 'Tu es {place}.',
+    time: 'Temps : {t} secondes',
+    best: 'Ton meilleur temps ici : {t} secondes',
+    again: 'Encore',
+    next: 'Piste suivante',
+    done: 'Terminé',
+    olaf: [
+      'Olaf : « Bien patiné ! Encore une fois ? Je suis sûr que tu vas les rattraper. »',
+      'Olaf : « Prends les virages par l’intérieur, c’est plus rapide. Essaie encore ! »',
+      'Olaf : « Presque ! Attrape les blocs de glace, ils te donnent un coup de pouce. »',
+    ],
+    all: 'Tu as gagné toutes les pistes. Quel champion !',
+  },
+};

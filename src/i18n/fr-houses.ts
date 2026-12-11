@@ -1,0 +1,480 @@
+// The games inside the houses on the Hero Island (see src/world/House.tsx): the word search themes,
+// the picture quiz and the true-or-not-true statements. There is a lot of it on purpose: a child can
+// come back many times and keep getting words and questions it has not seen yet.
+// Short sentences: a child of six should be able to read them.
+
+import type { Topic } from '../world/rooms';
+
+/**
+ * `pic: false`: the picture alone does not tell which word it is (shoes for WALK). Fine next to the
+ * written word (word search, crossword), but not in games where the picture is the only clue.
+ */
+type Word = { word: string; art: string; fact: string; pic?: false };
+
+/**
+ * Word search themes. Every visit picks one theme and a few of its words.
+ * A word is plain letters A-Z only (no accents, no spaces), at most 9 letters (the biggest grid). `art` is its picture.
+ */
+export const themes: { name: string; topic: Topic; words: Word[] }[] = [
+  {
+    name: 'La nature',
+    topic: 'nature',
+    words: [
+      { word: 'ARBRE', art: 'tree', fact: 'Un arbre retire du CO₂ de l’air. C’est pour ça que les arbres sont si super.' },
+      { word: 'FORET', art: 'g-pine', fact: 'Plein, plein d’animaux vivent dans une forêt.', pic: false },
+      { word: 'FEUILLE', art: 'leaf', fact: 'En automne, les feuilles tombent. Elles se transforment en nouvelle terre.' },
+      { word: 'PLANTE', art: 'g-sprout', fact: 'Les plantes fabriquent de l’oxygène. Nous le respirons.' },
+      { word: 'FLEUR', art: 'g-tulip', fact: 'Les fleurs nourrissent les abeilles et les papillons.' },
+      { word: 'GRAINE', art: 'seeds', fact: 'Une minuscule graine peut devenir une grande plante.', pic: false },
+      { word: 'GLAND', art: 'g-acorn', fact: 'Un chêne pousse à partir d’un gland. Les écureuils adorent en manger.' },
+      { word: 'POMME', art: 'g-apple', fact: 'Une pomme de chez nous n’a pas besoin de voyager loin.' },
+      { word: 'POIRE', art: 'g-pear', fact: 'Les poires poussent sur un poirier.' },
+      { word: 'TREFLE', art: 'g-clover', fact: 'Les abeilles adorent le trèfle.' },
+    ],
+  },
+  {
+    name: 'Les animaux',
+    topic: 'animals',
+    words: [
+      { word: 'RAINETTE', art: 'g-frog', fact: 'Une rainette, c’est une petite grenouille. Elle aime vivre dans l’eau propre.' },
+      { word: 'ABEILLE', art: 'bee', fact: 'Les abeilles aident les fleurs et les fruits à pousser.' },
+      { word: 'CANARD', art: 'g-duck', fact: 'Les canards nagent dans les fossés et les mares.' },
+      { word: 'HERISSON', art: 'g-hedgehog', fact: 'Un hérisson adore un coin en désordre dans le jardin.' },
+      { word: 'LAPIN', art: 'g-rabbit', fact: 'Les lapins vivent dans des terriers sous la terre.' },
+      { word: 'PAPILLON', art: 'g-butterfly', fact: 'Un papillon a d’abord été une chenille.' },
+      { word: 'MOINEAU', art: 'mus', fact: 'Le moineau est un oiseau qui aime vivre près des gens.' },
+      { word: 'HIBOU', art: 'sneeuwuil', fact: 'Un hibou chasse surtout dans le noir.' },
+      { word: 'RENARD', art: 'poolvos', fact: 'Le renard polaire a un pelage blanc en hiver.' },
+      { word: 'ECUREUIL', art: 'g-squirrel', fact: 'Un écureuil cache des noix pour l’hiver.' },
+      { word: 'OISEAU', art: 'g-bird', fact: 'Les oiseaux font leur nid dans les arbres et les buissons.' },
+      { word: 'OURS', art: 'polarbear', fact: 'L’ours polaire a besoin de la glace pour chasser.' },
+    ],
+  },
+  {
+    name: 'La météo',
+    topic: 'weather',
+    words: [
+      { word: 'SOLEIL', art: 'sun', fact: 'Le soleil donne de la lumière et de la chaleur. Les panneaux solaires en font de l’électricité.' },
+      { word: 'VENT', art: 'wind', fact: 'Le vent fait tourner les éoliennes. Cela fait de l’électricité propre.' },
+      { word: 'PLUIE', art: 'wx-rain', fact: 'À cause du changement climatique, il pleut parfois très fort.' },
+      { word: 'NEIGE', art: 'wx-snow', fact: 'La neige, c’est de l’eau gelée qui tombe des nuages.' },
+      { word: 'BRUME', art: 'wx-fog', fact: 'La brume, c’est un nuage qui flotte tout près du sol.' },
+      { word: 'ORAGE', art: 'wx-storm', fact: 'Pendant un orage, le vent souffle très fort. Reste bien au chaud à l’intérieur !' },
+      { word: 'NUAGE', art: 'wx-cloudy', fact: 'Un nuage est fait de toutes petites gouttes d’eau.' },
+      { word: 'CHALEUR', art: 'wx-heat', fact: 'Quand la Terre se réchauffe, il y a plus de jours chauds.' },
+      { word: 'GLACE', art: 'ice', fact: 'Aux pôles, la glace fond parce que la Terre se réchauffe.' },
+      { word: 'ARCENCIEL', art: 'g-rainbow', fact: 'On voit un arc-en-ciel quand le soleil brille pendant qu’il pleut.' },
+      { word: 'SMOG', art: 'wx-smog', fact: 'Le smog, c’est de l’air sale venant des voitures et des usines.' },
+      { word: 'DEGRES', art: 'thermometer', fact: 'Un thermomètre te dit combien de degrés il fait.', pic: false },
+    ],
+  },
+  {
+    name: 'L’énergie',
+    topic: 'energy',
+    words: [
+      { word: 'LAMPE', art: 'lamp', fact: 'Éteins la lampe quand tu quittes la pièce.' },
+      { word: 'EOLIENNE', art: 'wind', fact: 'Une éolienne fait de l’électricité avec le vent, sans fumée.', pic: false },
+      { word: 'PANNEAU', art: 'paneel', fact: 'Un panneau solaire fait de l’électricité avec la lumière du soleil.' },
+      { word: 'CHARGEUR', art: 'charger', fact: 'Débranche le chargeur quand ton téléphone est plein.' },
+      { word: 'RADIATEUR', art: 'kachel', fact: 'Baisser un peu le radiateur économise beaucoup d’énergie.' },
+      { word: 'RADIO', art: 'radio', fact: 'Éteins la radio quand personne ne l’écoute.' },
+      { word: 'PORTABLE', art: 'laptop', fact: 'Ferme ton ordinateur portable quand tu as fini.' },
+      { word: 'FRIGO', art: 'koelkast', fact: 'Ferme vite le frigo. Comme ça, le froid reste dedans.' },
+      { word: 'COURANT', art: 'lamp', fact: 'Le courant propre vient du soleil, du vent et de l’eau.', pic: false },
+      { word: 'DYNAMO', art: 'part-motor', fact: 'Une dynamo fait de l’électricité quand elle tourne.', pic: false },
+      { word: 'PULL', art: 'sweater', fact: 'Tu as froid ? Mets d’abord un pull, avant de monter le chauffage.' },
+    ],
+  },
+  {
+    name: 'En route',
+    topic: 'travel',
+    words: [
+      { word: 'VELO', art: 'bike', fact: 'À vélo, tu vas où tu veux sans fumée d’échappement.' },
+      { word: 'TRAIN', art: 'train', fact: 'Beaucoup de gens voyagent ensemble dans un train. Ça économise du carburant.' },
+      { word: 'BUS', art: 'bus', fact: 'Beaucoup de gens tiennent dans un bus. Il y a donc bien moins de voitures.' },
+      { word: 'VOITURE', art: 'car', fact: 'Une voiture à essence rejette du CO₂.' },
+      { word: 'BATEAU', art: 'boat', fact: 'Un voilier est poussé par le vent.' },
+      { word: 'SCOOTER', art: 'scooter', fact: 'Un scooter à essence fait de l’air sale et beaucoup de bruit. Pas un vélo !' },
+      { word: 'MARCHE', art: 'walk', fact: 'Marcher est la façon la plus propre de se déplacer.', pic: false },
+      { word: 'AVION', art: 'plane', fact: 'Un avion consomme beaucoup de carburant.' },
+      { word: 'TRACTEUR', art: 'tractor', fact: 'Le fermier travaille dans les champs avec un tracteur.' },
+      { word: 'FEU', art: 'stoplicht', fact: 'Rouge, on s’arrête. Vert, on passe.' },
+      { word: 'CASQUE', art: 'rider', fact: 'Avec un casque sur la tête, tu roules à vélo en sécurité.', pic: false },
+    ],
+  },
+  {
+    name: 'Déchets et objets',
+    topic: 'waste',
+    words: [
+      { word: 'DECHETS', art: 'bin-pmd', fact: 'Les déchets vont dans la bonne poubelle. Ils peuvent ainsi être réutilisés.', pic: false },
+      { word: 'BOUTEILLE', art: 'bottle', fact: 'Les vieilles bouteilles en plastique peuvent devenir de nouveaux objets.' },
+      { word: 'CANETTE', art: 'can', fact: 'Une canette vide va dans la poubelle des plastiques et des métaux.' },
+      { word: 'JOURNAL', art: 'newspaper', fact: 'Les vieux journaux deviennent du papier neuf.' },
+      { word: 'CARTON', art: 'box', fact: 'Un carton va dans la poubelle à papier.' },
+      { word: 'SAC', art: 'bag', fact: 'Emporte ton propre sac au magasin.' },
+      { word: 'PAILLE', art: 'rietje', fact: 'Une paille en plastique peut finir dans la mer. Bois sans paille !' },
+      { word: 'BALLON', art: 'balloon', fact: 'Un ballon qui s’envole devient un déchet.' },
+      { word: 'TASSE', art: 'mug', fact: 'Tu peux réutiliser une tasse encore et encore.' },
+      { word: 'EPONGE', art: 'sponge', fact: 'On nettoie les choses avec une éponge.' },
+      { word: 'CISEAUX', art: 'schaar', fact: 'Découpe de vieilles choses pour fabriquer quelque chose de nouveau.' },
+      { word: 'MARTEAU', art: 'hamer', fact: 'Réparer les choses, c’est mieux que d’en acheter des neuves.' },
+    ],
+  },
+  {
+    name: 'La mer et la glace',
+    topic: 'sea',
+    words: [
+      { word: 'MER', art: 'wave', fact: 'Quand la glace fond, la mer monte.', pic: false },
+      { word: 'VAGUE', art: 'wave', fact: 'Le vent fait des vagues sur la mer.' },
+      { word: 'CORAIL', art: 'koraal', fact: 'Le corail devient blanc quand la mer est trop chaude.' },
+      { word: 'ETOILE', art: 'zeester', fact: 'Une étoile de mer a le plus souvent cinq bras.' },
+      { word: 'CRABE', art: 'krab', fact: 'Un crabe marche sur le côté.' },
+      { word: 'POISSON', art: 'vis', fact: 'Les poissons ont besoin d’eau propre.' },
+      { word: 'ICEBERG', art: 'ijsberg', fact: 'La plus grande partie d’un iceberg est cachée sous l’eau.' },
+      { word: 'DAUPHIN', art: 'dolfijn', fact: 'Un dauphin n’est pas un poisson. Il doit remonter pour respirer.' },
+      { word: 'PHOQUE', art: 'zeehond', fact: 'Les phoques adorent se reposer sur la plage.' },
+      { word: 'MORSE', art: 'walrus', fact: 'Un morse a de longues défenses.' },
+      { word: 'TORTUE', art: 'schildpad', fact: 'Une tortue de mer prend parfois un sac en plastique pour une méduse.' },
+      { word: 'PELICAN', art: 'pelikaan', fact: 'Un pélican attrape des poissons avec son grand bec.' },
+    ],
+  },
+  {
+    name: 'La nourriture',
+    topic: 'food',
+    words: [
+      { word: 'PAIN', art: 'brood', fact: 'Le pain est fait avec des céréales.' },
+      { word: 'FROMAGE', art: 'kaas', fact: 'Le fromage est fait avec du lait.' },
+      { word: 'LAIT', art: 'melk', fact: 'Le lait vient de la vache.' },
+      { word: 'SALADE', art: 'sla', fact: 'La salade de ton propre jardin est super fraîche.' },
+      { word: 'TOMATE', art: 'tomaat', fact: 'Une tomate pousse bien au soleil.' },
+      { word: 'CAROTTE', art: 'carrot', fact: 'Une carotte pousse sous la terre.' },
+      { word: 'MIEL', art: 'honing', fact: 'Les abeilles font du miel avec les fleurs.' },
+      { word: 'MAIS', art: 'g-corn', fact: 'Le maïs pousse très haut dans le champ du fermier.' },
+      { word: 'POTIRON', art: 'g-pumpkin', fact: 'Le potiron est délicieux en soupe.' },
+      { word: 'FRAISE', art: 'g-strawberry', fact: 'Les fraises de chez nous ont meilleur goût en été.' },
+      { word: 'LEGUMES', art: 'veg', fact: 'Manger des légumes est bon pour toi et pour la Terre.' },
+      { word: 'OEUF', art: 'ei', fact: 'Une poule pond un œuf presque chaque jour.' },
+    ],
+  },
+  {
+    name: 'La ferme',
+    topic: 'farm',
+    words: [
+      { word: 'VACHE', art: 'koe', fact: 'Une vache mange de l’herbe et donne du lait. Les vaches rotent un gaz qui réchauffe la Terre.' },
+      { word: 'POULE', art: 'kip', fact: 'Une poule adore gratter la terre dehors.' },
+      { word: 'MOUTON', art: 'schaap', fact: 'La laine d’un mouton sert à faire un pull bien chaud.' },
+      { word: 'COCHON', art: 'varken', fact: 'Les cochons se roulent dans la boue pour se rafraîchir.' },
+      { word: 'GRANGE', art: 'schuur', fact: 'Le fermier range toutes sortes de choses dans la grange.' },
+      { word: 'ETABLE', art: 'stal', fact: 'Les vaches dorment dans l’étable quand il fait froid dehors.' },
+      { word: 'CHAMP', art: 'stuk-land', fact: 'Le fermier sème des légumes et des céréales dans le champ.' },
+      { word: 'BLE', art: 'g-wheat', fact: 'Le blé est moulu en farine, et avec la farine on fait du pain.' },
+      { word: 'GERBE', art: 'schoof', fact: 'Après la récolte, le fermier lie le blé en gerbe.' },
+      { word: 'MOULIN', art: 'molen', fact: 'Un moulin moud les céréales en farine, grâce à la force du vent.' },
+      { word: 'FARINE', art: 'meel', fact: 'La farine, ce sont des céréales moulues très fin.' },
+      { word: 'CABANE', art: 'kippenhok', fact: 'Les poules dorment en sécurité dans leur cabane, loin du renard.' },
+      { word: 'MANGEOIRE', art: 'voerbak', fact: 'Le fermier met la nourriture des animaux dans la mangeoire.' },
+      { word: 'FUMIER', art: 'mest', fact: 'Le fumier des animaux rend le champ fort. Alors tout pousse mieux.' },
+      { word: 'COMPOST', art: 'compost', fact: 'Les épluchures et les feuilles deviennent du compost : de la terre neuve pleine de nourriture pour les plantes.' },
+      { word: 'VER', art: 'worm', fact: 'Les vers rendent la terre souple et aérée. Les plantes y poussent bien.' },
+      { word: 'PELLE', art: 'shovel', fact: 'Le fermier retourne la terre avec une pelle.' },
+      { word: 'TONNEAU', art: 'regenton', fact: 'Récupère l’eau de pluie dans un tonneau. Tu pourras arroser les plantes avec.' },
+      { word: 'PATATE', art: 'aardappel', fact: 'Une patate pousse sous la terre.' },
+      { word: 'HARICOTS', art: 'bonen', fact: 'Les haricots sont pleins de protéines, comme la viande. Et ils sont bien meilleurs pour la Terre.' },
+      { word: 'CAISSE', art: 'crate', fact: 'Les légumes vont au marché dans une caisse.', pic: false },
+    ],
+  },
+];
+
+/** The picture quiz: three answers, the first is the right one (they are shuffled on the screen). */
+export const quiz: { q: string; topic: Topic; a: { art: string; label: string }[]; explain: string }[] = [
+  // ---- energy ----
+  { topic: 'energy', q: 'Qu’est-ce qui fait de l’électricité propre ?', a: [{ art: 'wind', label: 'Éolienne' }, { art: 'factory', label: 'Usine' }, { art: 'car', label: 'Voiture' }], explain: 'Une éolienne fait de l’électricité avec le vent, sans fumée.' },
+  { topic: 'energy', q: 'Qu’est-ce qui fait de l’électricité avec la lumière du soleil ?', a: [{ art: 'paneel', label: 'Panneau solaire' }, { art: 'radio', label: 'Radio' }, { art: 'lamp', label: 'Lampe' }], explain: 'Un panneau solaire capte la lumière du soleil et la transforme en électricité.' },
+  { topic: 'energy', q: 'Il fait froid à la maison. Que fais-tu d’abord ?', a: [{ art: 'sweater', label: 'Je mets un pull' }, { art: 'kachel', label: 'Je monte le chauffage' }, { art: 'tv', label: 'J’allume la télé' }], explain: 'Mets un pull bien chaud. Alors le chauffage n’a pas besoin de forcer autant.' },
+  { topic: 'energy', q: 'Ton téléphone est plein. Que fais-tu du chargeur ?', a: [{ art: 'charger', label: 'Je le débranche' }, { art: 'lamp', label: 'Je le laisse branché' }, { art: 'tv', label: 'J’allume la télé' }], explain: 'Un chargeur laissé dans la prise utilise encore un peu d’électricité.' },
+  { topic: 'energy', q: 'Tu quittes la pièce. Que fais-tu ?', a: [{ art: 'lamp', label: 'J’éteins la lumière' }, { art: 'radio', label: 'J’allume la radio' }, { art: 'kachel', label: 'Je chauffe' }], explain: 'Lumière éteinte quand il n’y a personne. Ça économise de l’électricité.' },
+  { topic: 'energy', q: 'Qu’est-ce qui utilise de l’électricité, même quand on ne le voit pas ?', a: [{ art: 'koelkast', label: 'Frigo' }, { art: 'sweater', label: 'Pull' }, { art: 'notebook', label: 'Cahier' }], explain: 'Un frigo marche jour et nuit. Alors ferme vite la porte.' },
+  { topic: 'energy', q: 'Tu as fini de jouer. Que fais-tu de la console ?', a: [{ art: 'console', label: 'Je l’éteins complètement' }, { art: 'tv', label: 'Je la mets en veille' }, { art: 'lamp', label: 'Je la laisse allumée' }], explain: 'Même en veille, elle utilise de l’électricité. L’éteindre complètement est mieux.' },
+  { topic: 'energy', q: 'Lequel est l’intrus ? Ils font tous de l’électricité propre, sauf…', a: [{ art: 'factory', label: 'Usine qui fume' }, { art: 'wind', label: 'Éolienne' }, { art: 'paneel', label: 'Panneau solaire' }], explain: 'Une usine qui fume rend l’air sale. Le vent et le soleil sont propres.' },
+  { topic: 'energy', q: 'Qu’est-ce qui tourne sur une éolienne ?', a: [{ art: 'part-blades', label: 'Les pales' }, { art: 'part-mast', label: 'Le mât' }, { art: 'lamp', label: 'La lampe' }], explain: 'Le vent pousse les pales. Elles se mettent à tourner.' },
+  // ---- travel ----
+  { topic: 'travel', q: 'Comment vas-tu à l’école si elle est tout près ?', a: [{ art: 'bike', label: 'Vélo' }, { art: 'car', label: 'Voiture' }, { art: 'helicopter', label: 'Hélicoptère' }], explain: 'Aller à vélo ou à pied est bon pour toi et pour l’air.' },
+  { topic: 'travel', q: 'Quel voyage est le meilleur pour la Terre ?', a: [{ art: 'train', label: 'Train' }, { art: 'plane', label: 'Avion' }, { art: 'car', label: 'Voiture' }], explain: 'Beaucoup de gens voyagent ensemble dans un train. Il consomme bien moins de carburant.' },
+  { topic: 'travel', q: 'Qu’est-ce qui consomme le plus de carburant ?', a: [{ art: 'plane', label: 'Avion' }, { art: 'bike', label: 'Vélo' }, { art: 'scooter', label: 'Trottinette' }], explain: 'Un avion consomme beaucoup de carburant. Un vélo, pas du tout.' },
+  { topic: 'travel', q: 'Toute ta classe part en sortie. Que faire de malin ?', a: [{ art: 'bus', label: 'Tous dans un bus' }, { art: 'car', label: 'Une voiture chacun' }, { art: 'helicopter', label: 'Hélicoptère' }], explain: 'Beaucoup d’enfants tiennent dans un bus. Il y a donc bien moins de voitures.' },
+  { topic: 'travel', q: 'Quelle voiture n’a pas de fumée d’échappement ?', a: [{ art: 'ecar', label: 'Voiture électrique' }, { art: 'suv', label: 'Grosse voiture à essence' }, { art: 'car', label: 'Voiture à essence' }], explain: 'Une voiture électrique roule à l’électricité et n’a pas de pot d’échappement.' },
+  { topic: 'travel', q: 'Comment vas-tu à la boulangerie au coin de la rue ?', a: [{ art: 'walk', label: 'À pied' }, { art: 'car', label: 'En voiture' }, { art: 'bus', label: 'En bus' }], explain: 'Au coin de la rue, on y va facilement à pied. C’est bon pour la santé et propre !' },
+  { topic: 'travel', q: 'Lequel est l’intrus ? Ils roulent tous sans essence, sauf…', a: [{ art: 'suv', label: 'Grosse voiture' }, { art: 'bike', label: 'Vélo' }, { art: 'scooter', label: 'Trottinette' }], explain: 'Une grosse voiture roule à l’essence. Un vélo et une trottinette roulent à la force des jambes.' },
+  // ---- waste ----
+  { topic: 'waste', q: 'Où jettes-tu une peau de banane ?', a: [{ art: 'bin-gft', label: 'Poubelle des déchets de cuisine' }, { art: 'bin-pmd', label: 'Poubelle des plastiques' }, { art: 'bin-paper', label: 'Poubelle à papier' }], explain: 'Les restes de fruits et de légumes vont dans la poubelle des déchets de cuisine. Ils deviennent de la terre neuve.' },
+  { topic: 'waste', q: 'Où va une bouteille en plastique ?', a: [{ art: 'bin-pmd', label: 'Poubelle des plastiques' }, { art: 'bin-gft', label: 'Poubelle des déchets de cuisine' }, { art: 'bin-paper', label: 'Poubelle à papier' }], explain: 'Les vieilles bouteilles en plastique peuvent devenir de nouveaux objets.' },
+  { topic: 'waste', q: 'Qu’est-ce qui va dans la poubelle à papier ?', a: [{ art: 'newspaper', label: 'Journal' }, { art: 'bottle', label: 'Bouteille' }, { art: 'apple', label: 'Trognon de pomme' }], explain: 'Le vieux papier devient du papier neuf.' },
+  { topic: 'waste', q: 'Qu’est-ce qui va dans la poubelle des déchets de cuisine ?', a: [{ art: 'apple', label: 'Trognon de pomme' }, { art: 'can', label: 'Canette' }, { art: 'box', label: 'Carton' }], explain: 'Un trognon de pomme devient du compost : de la terre neuve pour les plantes.' },
+  { topic: 'waste', q: 'Où va une canette vide ?', a: [{ art: 'bin-pmd', label: 'Poubelle des plastiques' }, { art: 'bin-gft', label: 'Poubelle des déchets de cuisine' }, { art: 'bin-paper', label: 'Poubelle à papier' }], explain: 'Les canettes, le plastique et les briques de boisson vont ensemble dans une même poubelle.' },
+  { topic: 'waste', q: 'Où va un carton ?', a: [{ art: 'bin-paper', label: 'Poubelle à papier' }, { art: 'bin-pmd', label: 'Poubelle des plastiques' }, { art: 'bin-gft', label: 'Poubelle des déchets de cuisine' }], explain: 'Le carton, c’est du papier. Plie le carton à plat, comme ça il y en a plus qui rentre.' },
+  { topic: 'waste', q: 'Où va une tasse cassée ?', a: [{ art: 'bin-rest', label: 'Autres déchets' }, { art: 'bin-paper', label: 'Poubelle à papier' }, { art: 'bin-gft', label: 'Poubelle des déchets de cuisine' }], explain: 'Une tasse cassée ne se recycle pas. Elle va dans la poubelle des autres déchets.' },
+  { topic: 'waste', q: 'Ton vélo est cassé. Que faire de mieux ?', a: [{ art: 'wrench', label: 'Le réparer' }, { art: 'bin-rest', label: 'Le jeter' }, { art: 'car', label: 'Prendre la voiture' }], explain: 'Réparer, c’est souvent mieux que d’acheter du neuf.' },
+  { topic: 'waste', q: 'Que prends-tu avec toi pour aller au magasin ?', a: [{ art: 'bag', label: 'Ton propre sac' }, { art: 'balloon', label: 'Un ballon' }, { art: 'tv', label: 'La télé' }], explain: 'Avec ton propre sac, tu n’as pas besoin d’un nouveau sac en plastique.' },
+  { topic: 'waste', q: 'Qu’est-ce qu’on peut réutiliser le plus de fois ?', a: [{ art: 'mug', label: 'Tasse' }, { art: 'rietje', label: 'Paille en plastique' }, { art: 'balloon', label: 'Ballon' }], explain: 'Une tasse dure des années. Une paille en plastique ne sert qu’une fois.' },
+  { topic: 'waste', q: 'Ton pull est devenu trop petit. Que fais-tu ?', a: [{ art: 'gift', label: 'Je le donne' }, { art: 'bin-rest', label: 'Je le jette' }, { art: 'kachel', label: 'Je le brûle' }], explain: 'Un autre enfant sera content de l’avoir. Comme ça, le pull dure longtemps.' },
+  // ---- nature and animals ----
+  { topic: 'nature', q: 'Qu’est-ce qui retire du CO₂ de l’air ?', a: [{ art: 'tree', label: 'Arbre' }, { art: 'car', label: 'Voiture' }, { art: 'tv', label: 'Télé' }], explain: 'Les arbres utilisent le CO₂ pour grandir.' },
+  { topic: 'sea', q: 'Quel animal a des problèmes quand la glace fond ?', a: [{ art: 'polarbear', label: 'Ours polaire' }, { art: 'g-rabbit', label: 'Lapin' }, { art: 'g-duck', label: 'Canard' }], explain: 'L’ours polaire chasse depuis la glace. Si la glace fond, la vie devient dure pour lui.' },
+  { topic: 'nature', q: 'Où les abeilles aiment-elles vivre ?', a: [{ art: 'bijenhotel', label: 'Hôtel à abeilles' }, { art: 'factory', label: 'Usine' }, { art: 'car', label: 'Voiture' }], explain: 'Un hôtel à abeilles et plein de fleurs : voilà qui rend les abeilles heureuses.' },
+  { topic: 'nature', q: 'Qui fait du miel ?', a: [{ art: 'bee', label: 'Abeille' }, { art: 'g-ladybug', label: 'Coccinelle' }, { art: 'g-butterfly', label: 'Papillon' }], explain: 'Les abeilles font du miel avec le jus sucré des fleurs.' },
+  { topic: 'sea', q: 'Qu’est-ce qui devient blanc quand la mer est trop chaude ?', a: [{ art: 'koraal', label: 'Corail' }, { art: 'vis', label: 'Poisson' }, { art: 'krab', label: 'Crabe' }], explain: 'Dans une eau trop chaude, le corail perd ses couleurs. Alors il devient blanc.' },
+  { topic: 'sea', q: 'Quel animal peut prendre un sac en plastique pour de la nourriture ?', a: [{ art: 'schildpad', label: 'Tortue' }, { art: 'koe', label: 'Vache' }, { art: 'kip', label: 'Poule' }], explain: 'Dans la mer, un sac en plastique ressemble à une méduse. Alors : pas de déchets dans la mer !' },
+  { topic: 'nature', q: 'Qu’est-ce que l’écureuil aime manger ?', a: [{ art: 'g-acorn', label: 'Gland' }, { art: 'kaas', label: 'Fromage' }, { art: 'brood', label: 'Pain' }], explain: 'Les écureuils mangent des noix et des glands. Ils les cachent pour l’hiver.' },
+  { topic: 'nature', q: 'De quoi les plantes ont-elles besoin pour pousser ?', a: [{ art: 'water', label: 'Eau' }, { art: 'tv', label: 'Télé' }, { art: 'car', label: 'Voiture' }], explain: 'Les plantes ont besoin d’eau, de lumière et de bonne terre.' },
+  { topic: 'nature', q: 'Où une grenouille aime-t-elle vivre ?', a: [{ art: 'water', label: 'Dans l’eau propre' }, { art: 'factory', label: 'Près de l’usine' }, { art: 'bus', label: 'Dans le bus' }], explain: 'Les grenouilles ont besoin d’eau propre pour pondre leurs œufs.' },
+  { topic: 'sea', q: 'Quel animal vit sur la glace près du pôle Nord ?', a: [{ art: 'walrus', label: 'Morse' }, { art: 'koe', label: 'Vache' }, { art: 'g-frog', label: 'Grenouille' }], explain: 'Les morses se reposent sur la glace. Ils ont vraiment besoin de la glace.' },
+  // ---- food and water ----
+  { topic: 'food', q: 'Qu’est-ce qui est le mieux pour la Terre ?', a: [{ art: 'veg', label: 'Des légumes de chez nous' }, { art: 'plane', label: 'De la nourriture venue de loin' }, { art: 'bin-rest', label: 'Jeter la nourriture' }], explain: 'Les légumes de chez nous n’ont pas besoin de voyager loin. La nourriture venue de pays lointains arrive parfois en avion, et c’est mauvais pour l’air.' },
+  { topic: 'food', q: 'Il te reste du pain. Que fais-tu ?', a: [{ art: 'boterham', label: 'Je le mange demain' }, { art: 'bin-rest', label: 'Je le jette' }, { art: 'bin-paper', label: 'Poubelle à papier' }], explain: 'Garde la nourriture et mange-la plus tard. Ce serait dommage de la jeter !' },
+  { topic: 'food', q: 'Tu te brosses les dents. Que fais-tu du robinet ?', a: [{ art: 'tap', label: 'Je le ferme' }, { art: 'water', label: 'Je le laisse couler' }, { art: 'sponge', label: 'J’utilise une éponge' }], explain: 'Robinet fermé pendant que tu te brosses les dents. Ça économise beaucoup d’eau.' },
+  { topic: 'food', q: 'Que fait-on avec du lait ?', a: [{ art: 'kaas', label: 'Du fromage' }, { art: 'brood', label: 'Du pain' }, { art: 'honing', label: 'Du miel' }], explain: 'On fait du fromage avec du lait. Le pain est fait avec des céréales.' },
+  { topic: 'food', q: 'Avec quoi fait-on le pain ?', a: [{ art: 'g-wheat', label: 'Des céréales' }, { art: 'melk', label: 'Du lait' }, { art: 'tomaat', label: 'Une tomate' }], explain: 'Les céréales sont moulues en farine, et la farine est cuite en pain.' },
+  // ---- weather and climate ----
+  { topic: 'weather', q: 'Comment appelle-t-on l’air sale au-dessus d’une ville ?', a: [{ art: 'wx-smog', label: 'Smog' }, { art: 'wx-snow', label: 'Neige' }, { art: 'g-rainbow', label: 'Arc-en-ciel' }], explain: 'Le smog vient des gaz des voitures et des usines.' },
+  { topic: 'weather', q: 'Qu’est-ce qui te dit quelle température il fait ?', a: [{ art: 'thermometer', label: 'Thermomètre' }, { art: 'radio', label: 'Radio' }, { art: 'lamp', label: 'Lampe' }], explain: 'Un thermomètre mesure la température.' },
+  { topic: 'weather', q: 'Que devient la glace quand la Terre se réchauffe ?', a: [{ art: 'water', label: 'Elle fond' }, { art: 'ice', label: 'Elle grandit' }, { art: 'wx-snow', label: 'Elle neige' }], explain: 'Quand il fait plus chaud, la glace fond. Alors la mer monte.' },
+  { topic: 'weather', q: 'Quand voit-on un arc-en-ciel ?', a: [{ art: 'g-rainbow', label: 'Soleil et pluie' }, { art: 'wx-fog', label: 'Dans la brume' }, { art: 'wx-snow', label: 'Dans la neige' }], explain: 'On voit un arc-en-ciel quand le soleil brille pendant qu’il pleut.' },
+  // ---- more travel and energy (for the city island) ----
+  { topic: 'travel', q: 'Que veut dire un feu rouge ?', a: [{ art: 'stoplicht', label: 'Stop' }, { art: 'bike', label: 'Continue de rouler' }, { art: 'car', label: 'Va plus vite' }], explain: 'Rouge, on s’arrête. Ça garde la rue sûre.' },
+  { topic: 'travel', q: 'Qu’est-ce qui te protège à vélo ?', a: [{ art: 'rider', label: 'Un casque' }, { art: 'tv', label: 'Une télé' }, { art: 'balloon', label: 'Un ballon' }], explain: 'Un casque protège ta tête si tu tombes.' },
+  { topic: 'travel', q: 'Comment le fermier va-t-il au champ ?', a: [{ art: 'tractor', label: 'Tracteur' }, { art: 'plane', label: 'Avion' }, { art: 'boat', label: 'Bateau' }], explain: 'Le fermier utilise le tracteur pour labourer et récolter le champ.' },
+  { topic: 'travel', q: 'Quel bateau est poussé par le vent ?', a: [{ art: 'boat', label: 'Voilier' }, { art: 'car', label: 'Voiture' }, { art: 'bus', label: 'Bus' }], explain: 'Un voilier n’a pas besoin de moteur. Le vent souffle dans la voile.' },
+  { topic: 'travel', q: 'Quel est le plus rapide sans essence ?', a: [{ art: 'train', label: 'Train électrique' }, { art: 'walk', label: 'À pied' }, { art: 'scooter', label: 'Trottinette' }], explain: 'Un train roule à l’électricité et va très vite. Marcher et faire de la trottinette sont propres aussi, mais plus lents.' },
+  { topic: 'energy', q: 'Qu’est-ce qui te garde au chaud à la maison ?', a: [{ art: 'deken', label: 'Une grosse couverture' }, { art: 'koelkast', label: 'La porte du frigo ouverte' }, { art: 'wx-wind', label: 'La fenêtre ouverte' }], explain: 'Sous une grosse couverture, tu as moins besoin de chauffage.' },
+  { topic: 'energy', q: 'Qu’est-ce qui n’utilise pas d’électricité ?', a: [{ art: 'notebook', label: 'Lire un livre' }, { art: 'tv', label: 'Regarder la télé' }, { art: 'console', label: 'Jouer aux jeux vidéo' }], explain: 'Lire un livre ou dessiner n’utilise pas du tout d’électricité.' },
+  { topic: 'energy', q: 'Quelle machine fait de l’électricité avec de la fumée sale ?', a: [{ art: 'generator', label: 'Groupe électrogène diesel' }, { art: 'paneel', label: 'Panneau solaire' }, { art: 'wind', label: 'Éolienne' }], explain: 'Un groupe électrogène diesel brûle du carburant. Le soleil et le vent font de l’électricité sans fumée.' },
+  // ---- sea, ice and the farm ----
+  { topic: 'sea', q: 'Qu’est-ce qui n’a pas sa place dans la mer ?', a: [{ art: 'bottle', label: 'Bouteille en plastique' }, { art: 'vis', label: 'Poisson' }, { art: 'zeester', label: 'Étoile de mer' }], explain: 'Le plastique n’a pas sa place dans la mer. Les poissons et les étoiles de mer, si !' },
+  { topic: 'sea', q: 'Qui vit dans le corail ?', a: [{ art: 'clownvis', label: 'Poisson-clown' }, { art: 'koe', label: 'Vache' }, { art: 'kip', label: 'Poule' }], explain: 'Le poisson-clown vit dans le corail. Il y est en sécurité.' },
+  { topic: 'sea', q: 'Où vit l’ours polaire ?', a: [{ art: 'ijsberg', label: 'Sur la glace' }, { art: 'palm', label: 'Sous un palmier' }, { art: 'school', label: 'En ville' }], explain: 'L’ours polaire vit sur la glace près du pôle Nord.' },
+  { topic: 'sea', q: 'Quel animal doit remonter pour respirer ?', a: [{ art: 'dolfijn', label: 'Dauphin' }, { art: 'vis', label: 'Poisson' }, { art: 'krab', label: 'Crabe' }], explain: 'Un dauphin n’est pas un poisson. Il remonte pour reprendre son souffle.' },
+  { topic: 'sea', q: 'Qu’est-ce qui aide à garder la mer propre ?', a: [{ art: 'net', label: 'Pêcher les déchets' }, { art: 'balloon', label: 'Lâcher des ballons' }, { art: 'rietje', label: 'Utiliser des pailles' }], explain: 'Retirer les déchets de la mer aide les animaux. Les ballons et les pailles ne font que plus de déchets.' },
+  { topic: 'sea', q: 'Que mesure un scientifique sur la glace ?', a: [{ art: 'thermometer', label: 'La température' }, { art: 'radio', label: 'La musique' }, { art: 'tv', label: 'Les émissions de télé' }], explain: 'Les scientifiques mesurent la température. Cela montre à quelle vitesse la glace fond.' },
+  { topic: 'farm', q: 'Quel animal nous donne de la laine ?', a: [{ art: 'schaap', label: 'Mouton' }, { art: 'kip', label: 'Poule' }, { art: 'varken', label: 'Cochon' }], explain: 'La laine du mouton sert à faire des pulls chauds.' },
+  { topic: 'farm', q: 'Qui pond des œufs ?', a: [{ art: 'kip', label: 'Poule' }, { art: 'koe', label: 'Vache' }, { art: 'varken', label: 'Cochon' }], explain: 'Une poule pond un œuf presque chaque jour.' },
+  { topic: 'farm', q: 'De quoi une petite plante a-t-elle besoin pour pousser ?', a: [{ art: 'watering-can', label: 'Eau' }, { art: 'tv', label: 'Télé' }, { art: 'car', label: 'Voiture' }], explain: 'De l’eau, du soleil et de la bonne terre : alors une petite plante pousse bien.' },
+  { topic: 'farm', q: 'Que fait le fermier avec les céréales ?', a: [{ art: 'meel', label: 'De la farine' }, { art: 'melk', label: 'Du lait' }, { art: 'honing', label: 'Du miel' }], explain: 'Les céréales sont moulues en farine. Avec, on cuit du pain.' },
+  { topic: 'farm', q: 'Que mets-tu dehors pour les abeilles ?', a: [{ art: 'bijenhotel', label: 'Hôtel à abeilles' }, { art: 'bin-rest', label: 'Poubelle' }, { art: 'tractor', label: 'Tracteur' }], explain: 'Les abeilles sauvages peuvent vivre en sécurité dans un hôtel à abeilles.' },
+];
+
+/** True or not true: a statement, whether it is true, and why. Used next to the statements in `quiz.items`. */
+export const tf: { text: string; topic: Topic; truth: boolean; explain: string }[] = [
+  { topic: 'energy', text: 'Une éolienne tourne même quand il n’y a pas de vent.', truth: false, explain: 'Sans vent, les pales ne tournent pas. C’est pour ça qu’on a aussi des panneaux solaires.' },
+  { topic: 'energy', text: 'Les panneaux solaires ne marchent qu’en été.', truth: false, explain: 'Ils font aussi de l’électricité en hiver. Un peu moins, parce que les jours sont plus courts.' },
+  { topic: 'travel', text: 'Faire du vélo est bon pour toi et pour l’air.', truth: true, explain: 'Tu bouges, et il n’y a pas de fumée d’échappement.' },
+  { topic: 'travel', text: 'L’avion est la façon la plus propre de voyager.', truth: false, explain: 'Un avion consomme beaucoup de carburant. Le train est bien plus propre.' },
+  { topic: 'waste', text: 'On peut recycler une bouteille en plastique.', truth: true, explain: 'Les vieilles bouteilles deviennent de nouvelles bouteilles, ou même des pulls.' },
+  { topic: 'waste', text: 'Une peau de banane va avec le plastique.', truth: false, explain: 'Une peau de banane va dans la poubelle des déchets de cuisine. Elle devient du compost.' },
+  { topic: 'sea', text: 'Le plastique dans la mer est dangereux pour les animaux.', truth: true, explain: 'Les tortues et les oiseaux prennent parfois le plastique pour de la nourriture.' },
+  { topic: 'sea', text: 'Le corail adore l’eau de mer très chaude.', truth: false, explain: 'Quand la mer est trop chaude, le corail devient blanc et tombe malade.' },
+  { topic: 'farm', text: 'Les abeilles sont importantes pour notre nourriture.', truth: true, explain: 'Les abeilles aident les fleurs et les arbres fruitiers. Sans abeilles, il y a moins de pommes !' },
+  { topic: 'energy', text: 'Une télé en veille n’utilise pas d’électricité.', truth: false, explain: 'En veille, elle en utilise encore un peu. L’éteindre complètement est mieux.' },
+  { topic: 'energy', text: 'Des douches plus courtes économisent l’eau et l’énergie.', truth: true, explain: 'Il faut chauffer l’eau. Une douche plus courte économise donc deux fois.' },
+  { topic: 'sea', text: 'Un ours polaire se porte très bien sans glace.', truth: false, explain: 'L’ours polaire chasse les phoques depuis la glace. Sans glace, il a faim.' },
+  { topic: 'waste', text: 'On peut donner de vieux vêtements à quelqu’un d’autre.', truth: true, explain: 'Comme ça, les vêtements durent bien plus longtemps. C’est bon pour la Terre.' },
+  { topic: 'nature', text: 'Planter un arbre aide à lutter contre le changement climatique.', truth: true, explain: 'Un arbre retire du CO₂ de l’air pendant qu’il grandit.' },
+  { topic: 'waste', text: 'Plus on achète de choses, mieux c’est pour la Terre.', truth: false, explain: 'Fabriquer de nouvelles choses utilise de l’énergie et des matières. Moins, c’est souvent mieux.' },
+  { topic: 'sea', text: 'La mer se réchauffe à cause du changement climatique.', truth: true, explain: 'La mer absorbe beaucoup de chaleur. Les poissons et le corail le sentent.' },
+  { topic: 'animals', text: 'Un hérisson aime un jardin bien rangé, sans buissons.', truth: false, explain: 'Un hérisson adore les feuilles, les buissons et les coins en désordre.' },
+  { topic: 'travel', text: 'Une voiture électrique n’a pas de pot d’échappement.', truth: true, explain: 'Elle roule à l’électricité. Aucune fumée n’en sort.' },
+  { topic: 'food', text: 'Il faut jeter tout de suite le pain qui reste.', truth: false, explain: 'Tu peux encore le manger demain, ou en faire du pain perdu.' },
+  { topic: 'energy', text: 'Éteindre la lumière en sortant économise de l’électricité.', truth: true, explain: 'Une lampe que personne n’utilise gaspille de l’électricité.' },
+  { topic: 'weather', text: 'Un thermomètre mesure la force du vent.', truth: false, explain: 'Un thermomètre mesure la température. Le vent se mesure avec un anémomètre.' },
+  { topic: 'weather', text: 'Le smog, c’est de l’air sale.', truth: true, explain: 'Le smog vient des gaz des voitures et des usines. C’est mauvais pour tes poumons.' },
+  { topic: 'nature', text: 'La Terre ne peut jamais manquer d’eau.', truth: false, explain: 'L’eau potable propre est précieuse. Il est malin de ne pas la gaspiller.' },
+  { topic: 'waste', text: 'Un trognon de pomme dans la poubelle des déchets de cuisine devient de la terre neuve.', truth: true, explain: 'Les restes de fruits et de légumes sont transformés en compost pour les plantes.' },
+  { topic: 'farm', text: 'Les vaches rejettent un gaz à effet de serre.', truth: true, explain: 'Les vaches rotent un gaz appelé méthane. Il réchauffe la Terre.' },
+  { topic: 'waste', text: 'Parfois, tu peux réparer toi-même un jouet cassé.', truth: true, explain: 'Avec un peu de colle ou de ruban adhésif, il remarche souvent !' },
+  { topic: 'energy', text: 'Le soleil va bientôt s’éteindre.', truth: false, explain: 'Le soleil va briller pendant des milliards d’années. L’énergie du soleil ne va donc pas manquer.' },
+  { topic: 'waste', text: 'Laisser s’envoler un ballon est bon pour la nature.', truth: false, explain: 'Un ballon retombe quelque part et devient un déchet. Les animaux peuvent s’étouffer avec.' },
+  { topic: 'food', text: 'Les légumes de ton propre jardin n’ont pas besoin de voyager.', truth: true, explain: 'Pas besoin de camion ni d’avion. Super propre !' },
+  { topic: 'nature', text: 'Un robinet qui goutte gaspille de l’eau.', truth: true, explain: 'Goutte après goutte, on perd beaucoup d’eau.' },
+  // ---- more about the sea, the ice, the farm and the weather ----
+  { topic: 'sea', text: 'Un iceberg est fait d’eau douce.', truth: true, explain: 'Un iceberg se détache d’un glacier sur la terre. Cette glace est faite de neige, pas d’eau de mer.' },
+  { topic: 'sea', text: 'Un dauphin est un poisson.', truth: false, explain: 'Un dauphin est un mammifère. Il doit remonter pour respirer.' },
+  { topic: 'sea', text: 'Le corail est un animal.', truth: true, explain: 'Le corail est fait de plein de minuscules animaux qui vivent ensemble.' },
+  { topic: 'sea', text: 'Quand la glace du pôle Nord fond, les morses ont moins de place pour se reposer.', truth: true, explain: 'Les morses se reposent sur la glace. Sans glace, ils doivent aller sur la plage.' },
+  { topic: 'sea', text: 'Une étoile de mer a le plus souvent cinq bras.', truth: true, explain: 'La plupart des étoiles de mer ont cinq bras. Si l’un se casse, il repousse !' },
+  { topic: 'sea', text: 'Les déchets sur la plage restent toujours sur la plage.', truth: false, explain: 'Les vagues les emportent dans la mer. C’est pour ça qu’on les ramasse.' },
+  { topic: 'sea', text: 'Les manchots vivent au pôle Sud.', truth: true, explain: 'Les manchots vivent au pôle Sud. Les ours polaires vivent près du pôle Nord.' },
+  { topic: 'weather', text: 'Le changement climatique amène plus d’étés chauds.', truth: true, explain: 'Quand la Terre se réchauffe, les jours chauds arrivent plus souvent et il fait plus chaud.' },
+  { topic: 'weather', text: 'Les nuages sont faits de coton.', truth: false, explain: 'Les nuages sont faits de minuscules gouttes d’eau ou de minuscules morceaux de glace.' },
+  { topic: 'weather', text: 'La neige, c’est de l’eau gelée.', truth: true, explain: 'Quand il fait assez froid, les gouttes d’un nuage gèlent en flocons de neige.' },
+  { topic: 'farm', text: 'Les abeilles aident le fermier.', truth: true, explain: 'Les abeilles portent le pollen de fleur en fleur. Cela aide les pommes, les poires et les fraises à pousser.' },
+  { topic: 'farm', text: 'Une poule pond des œufs.', truth: true, explain: 'Une poule pond un œuf presque chaque jour.' },
+  { topic: 'farm', text: 'Le fromage pousse sur un arbre.', truth: false, explain: 'Le fromage est fait avec du lait, et le lait vient de la vache.' },
+  { topic: 'farm', text: 'Les plantes n’ont pas besoin d’eau.', truth: false, explain: 'Sans eau, les plantes se dessèchent. C’est pour ça que le fermier les arrose.' },
+  { topic: 'food', text: 'Les fraises poussent dehors en hiver.', truth: false, explain: 'Les fraises poussent dehors en été. En hiver, elles viennent de loin ou d’une serre chauffée.' },
+  { topic: 'travel', text: 'Il y a plus de place dans un bus que dans une voiture.', truth: true, explain: 'Environ cinquante personnes tiennent dans un bus. Il y a donc beaucoup moins de voitures.' },
+  { topic: 'energy', text: 'Un panneau solaire fait aussi de l’électricité quand il y a des nuages.', truth: true, explain: 'Oui, mais un peu moins. Un peu de lumière passe quand même à travers les nuages.' },
+];
+
+/**
+ * "What goes where?": sort the cards into two groups. Every visit picks one set (one not played
+ * before) and some of its cards. `group` is 0 or 1; `why` is what Bo says after the choice.
+ */
+export const groups: {
+  name: string;
+  topic: Topic;
+  /** The two groups: what they are called and their picture. */
+  sides: [{ label: string; art: string }, { label: string; art: string }];
+  cards: { text: string; art: string; group: 0 | 1; why: string }[];
+}[] = [
+  {
+    name: 'L’électricité à la maison',
+    topic: 'energy',
+    sides: [{ label: 'Utilise de l’électricité', art: 'lamp' }, { label: 'Pas besoin d’électricité', art: 'sun' }],
+    cards: [
+      { text: 'Regarder la télé', art: 'tv', group: 0, why: 'Une télé marche à l’électricité. Éteins-la quand personne ne la regarde.' },
+      { text: 'Lire un livre', art: 'notebook', group: 1, why: 'Un livre n’a pas besoin d’électricité. Juste un peu de lumière.' },
+      { text: 'Jouer à la console', art: 'console', group: 0, why: 'Une console utilise pas mal d’électricité.' },
+      { text: 'Faire un dessin', art: 'drawing', group: 1, why: 'Dessiner n’utilise pas du tout d’électricité !' },
+      { text: 'Le frigo garde la nourriture au frais', art: 'koelkast', group: 0, why: 'Le frigo est toujours allumé. Ferme vite la porte.' },
+      { text: 'Aller à l’école à vélo', art: 'bike', group: 1, why: 'Tu roules avec tes propres jambes. Pas besoin d’électricité !' },
+      { text: 'Recharger ton téléphone', art: 'charger', group: 0, why: 'Recharger utilise de l’électricité. Débranche le chargeur quand le téléphone est plein.' },
+      { text: 'Mettre un pull', art: 'sweater', group: 1, why: 'Un pull te garde au chaud sans électricité ni gaz.' },
+      { text: 'Écouter de la musique à la radio', art: 'radio', group: 0, why: 'Une radio marche à l’électricité ou avec des piles.' },
+      { text: 'Aller se promener', art: 'walk', group: 1, why: 'Marcher n’utilise pas d’électricité, et c’est bon pour la santé.' },
+      { text: 'Travailler sur l’ordinateur portable', art: 'laptop', group: 0, why: 'Un ordinateur portable marche à l’électricité de sa batterie.' },
+      { text: 'Écrire une lettre avec un stylo', art: 'pen', group: 1, why: 'Un stylo n’a pas besoin d’électricité.' },
+    ],
+  },
+  {
+    name: 'Sur la route',
+    topic: 'travel',
+    sides: [{ label: 'Air propre', art: 'g-rainbow' }, { label: 'Air sale', art: 'smoke' }],
+    cards: [
+      { text: 'Faire du vélo', art: 'bike', group: 0, why: 'Un vélo n’a pas de pot d’échappement. Tout propre !' },
+      { text: 'Une grosse voiture', art: 'suv', group: 1, why: 'Une grosse voiture utilise beaucoup d’essence et rend l’air sale.' },
+      { text: 'Marcher', art: 'walk', group: 0, why: 'Marcher, c’est le plus propre de tout.' },
+      { text: 'Prendre l’avion', art: 'plane', group: 1, why: 'Un avion rejette énormément de CO₂.' },
+      { text: 'Le train', art: 'train', group: 0, why: 'Le train roule à l’électricité et transporte beaucoup de gens à la fois.' },
+      { text: 'Une voiture à essence', art: 'car', group: 1, why: 'Des gaz sortent du pot d’échappement et réchauffent la Terre.' },
+      { text: 'Une voiture électrique avec de l’électricité du soleil', art: 'ecar', group: 0, why: 'Avec l’énergie du soleil, elle roule sans air sale.' },
+      { text: 'Un scooter à essence', art: 'scooter', group: 1, why: 'Un scooter à essence fait de l’air sale et beaucoup de bruit.' },
+      { text: 'Prendre le bus pour aller à l’école', art: 'bus', group: 0, why: 'Beaucoup d’enfants tiennent dans un bus. Il y a donc bien moins de voitures.' },
+    ],
+  },
+  {
+    name: 'Malin ou pas très malin ?',
+    topic: 'energy',
+    sides: [{ label: 'Malin pour le climat', art: 'leaf' }, { label: 'Peut mieux faire', art: 'thermometer' }],
+    cards: [
+      { text: 'Mettre un pull au lieu de monter le chauffage', art: 'sweater', group: 0, why: 'Alors le chauffage n’a pas besoin de forcer autant.' },
+      { text: 'Laisser couler le robinet pendant qu’on se brosse les dents', art: 'tap', group: 1, why: 'Alors de l’eau propre s’écoule pour rien.' },
+      { text: 'Éteindre la lumière en sortant', art: 'lamp', group: 0, why: 'Une lampe dans une pièce vide gaspille de l’électricité.' },
+      { text: 'Prendre la voiture pour aller à la boulangerie au coin de la rue', art: 'car', group: 1, why: 'Un petit trajet se fait facilement à pied ou à vélo.' },
+      { text: 'Réparer un jouet cassé', art: 'hamer', group: 0, why: 'Réparer, c’est mieux que d’acheter du neuf.' },
+      { text: 'Un nouveau sac en plastique à chaque fois', art: 'bag', group: 1, why: 'Apporte un sac de chez toi. Tu peux le réutiliser plein de fois.' },
+      { text: 'Manger des légumes de chez nous', art: 'veg', group: 0, why: 'Ils n’ont pas besoin de venir de loin.' },
+      { text: 'Laisser le chargeur branché', art: 'charger', group: 1, why: 'Même sans téléphone, il utilise un peu d’électricité.' },
+      { text: 'Prendre des douches plus courtes', art: 'water', group: 0, why: 'L’eau chaude utilise beaucoup d’énergie. Une douche courte économise beaucoup.' },
+      { text: 'Chauffer avec la fenêtre ouverte', art: 'kachel', group: 1, why: 'Alors la chaleur s’envole tout droit dehors.' },
+    ],
+  },
+  {
+    name: 'Les déchets',
+    topic: 'waste',
+    sides: [{ label: 'Peut être réutilisé', art: 'recycle' }, { label: 'Autres déchets', art: 'bin-rest' }],
+    cards: [
+      { text: 'Une bouteille vide', art: 'bottle', group: 0, why: 'Les bouteilles en plastique deviennent de nouveaux objets.' },
+      { text: 'Un vieux journal', art: 'newspaper', group: 0, why: 'Le vieux papier devient du papier neuf.' },
+      { text: 'Une tasse cassée', art: 'mug', group: 1, why: 'Une tasse cassée va dans la poubelle des autres déchets.' },
+      { text: 'Une canette vide', art: 'can', group: 0, why: 'Une canette peut être fondue pour devenir quelque chose de nouveau.' },
+      { text: 'Une brosse à dents usée', art: 'toothbrush', group: 1, why: 'Une brosse à dents va dans la poubelle des autres déchets.' },
+      { text: 'Un carton', art: 'box', group: 0, why: 'Le carton va avec le papier.' },
+      { text: 'Un ballon éclaté', art: 'balloon', group: 1, why: 'Un ballon va dans la poubelle des autres déchets.' },
+      { text: 'Une peau de banane', art: 'banana', group: 0, why: 'Dans la poubelle des déchets de cuisine, une peau devient de la terre neuve.' },
+    ],
+  },
+];
+
+/**
+ * "In order": put the steps in the right order. Every visit picks a few sets; `steps` are
+ * in the right order here (the game shuffles them). `done` is what Bo says when it is right.
+ */
+export const orders: { name: string; topic: Topic; steps: { art: string; text: string }[]; done: string }[] = [
+  {
+    name: 'L’électricité du soleil',
+    topic: 'energy',
+    steps: [
+      { art: 'sun', text: 'Le soleil brille' },
+      { art: 'paneel', text: 'Le panneau solaire capte la lumière' },
+      { art: 'house', text: 'L’électricité va dans la maison' },
+      { art: 'lamp', text: 'La lampe s’allume' },
+    ],
+    done: 'Voilà comment on fait de l’électricité avec la lumière du soleil. Elle ne s’épuise jamais !',
+  },
+  {
+    name: 'L’électricité du vent',
+    topic: 'energy',
+    steps: [
+      { art: 'wind', text: 'Le vent souffle' },
+      { art: 'part-blades', text: 'Les pales se mettent à tourner' },
+      { art: 'part-motor', text: 'La dynamo fait de l’électricité' },
+      { art: 'laptop', text: 'L’ordinateur se recharge' },
+    ],
+    done: 'Une éolienne fait de l’électricité propre avec le vent.',
+  },
+  {
+    name: 'De bouteille en bouteille',
+    topic: 'waste',
+    steps: [
+      { art: 'juice', text: 'Tu finis ta boisson' },
+      { art: 'bin-pmd', text: 'La bouteille va dans la poubelle des plastiques' },
+      { art: 'recycle', text: 'À l’usine, elle est fondue' },
+      { art: 'bottle', text: 'Il en sort une nouvelle bouteille' },
+    ],
+    done: 'Voilà comment le vieux plastique devient quelque chose de neuf.',
+  },
+  {
+    name: 'De la graine à la tarte aux pommes',
+    topic: 'food',
+    steps: [
+      { art: 'seeds', text: 'Une graine est mise en terre' },
+      { art: 'g-sprout', text: 'Une petite plante sort de terre' },
+      { art: 'tree', text: 'Elle devient un pommier' },
+      { art: 'g-apple', text: 'Des pommes y poussent' },
+      { art: 'appeltaart', text: 'Elles deviennent une tarte aux pommes' },
+    ],
+    done: 'Un pommier retire aussi du CO₂ de l’air. Délicieux et bon pour la planète !',
+  },
+  {
+    name: 'Du blé au sandwich',
+    topic: 'food',
+    steps: [
+      { art: 'g-wheat', text: 'Le blé pousse dans le champ' },
+      { art: 'meel', text: 'Le moulin le moud en farine' },
+      { art: 'brood', text: 'Le boulanger cuit du pain' },
+      { art: 'boterham', text: 'Tu manges un sandwich' },
+    ],
+    done: 'Du pain fait avec du blé de chez nous n’a pas besoin de voyager loin.',
+  },
+  {
+    name: 'Le voyage d’une goutte de pluie',
+    topic: 'weather',
+    steps: [
+      { art: 'sun', text: 'Le soleil réchauffe l’eau' },
+      { art: 'wx-cloudy', text: 'Des nuages se forment' },
+      { art: 'wx-rain', text: 'Il se met à pleuvoir' },
+      { art: 'water', text: 'L’eau retourne à la mer' },
+    ],
+    done: 'L’eau tourne en rond : de la mer au nuage, et de nouveau à la mer.',
+  },
+  {
+    name: 'De la peau à la terre',
+    topic: 'waste',
+    steps: [
+      { art: 'banana', text: 'Tu manges une banane' },
+      { art: 'bin-gft', text: 'La peau va dans la poubelle des déchets de cuisine' },
+      { art: 'leaves', text: 'Elle devient du compost' },
+      { art: 'g-tomato', text: 'De nouvelles plantes y poussent' },
+    ],
+    done: 'Les restes de fruits et de légumes deviennent de la terre neuve.',
+  },
+];
