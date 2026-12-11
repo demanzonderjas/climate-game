@@ -59,9 +59,10 @@ function checkWords(locale: Locale) {
   const seen = new Map<string, string>();
   for (const theme of LOCALES[locale].world.houses.themes) {
     for (const w of theme.words) {
-      // Letters only (any alphabet with capitals), 2 to 9 long: the biggest grid has 9 columns.
-      // (The crossword and letter games skip words under 3 letters; the word search uses them.)
-      if (!/^\p{Lu}{2,9}$/u.test(w.word)) bad(locale, `word ${w.word} (${theme.name})`, 'must be 2–9 capital letters, nothing else');
+      // Plain capitals A to Z, 2 to 9 long: the biggest grid has 9 columns, and the ice-cube game's keyboard
+      // has only A to Z (so no É, Ä, Ñ or ß: pick another word). The crossword and letter games skip words
+      // under 3 letters; the word search uses them.
+      if (!/^[A-Z]{2,9}$/.test(w.word)) bad(locale, `word ${w.word} (${theme.name})`, 'must be 2–9 capital letters A–Z, nothing else (no accents)');
       if (seen.has(w.word)) bad(locale, `word ${w.word}`, `in both "${seen.get(w.word)}" and "${theme.name}"`);
       seen.set(w.word, theme.name);
     }
