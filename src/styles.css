@@ -882,6 +882,45 @@ button {
   font-size: 18px;
   margin-bottom: 8px;
 }
+/* A phone on its side has no room for logo, card and link stacked: the logo goes beside the card. */
+@media (orientation: landscape) and (max-height: 500px) {
+  .w-title {
+    flex-direction: row;
+    gap: clamp(20px, 5vw, 48px);
+    padding: 12px 24px 40px;
+  }
+  .w-title .logo {
+    font-size: clamp(32px, 11vh, 52px);
+    max-width: 42%;
+  }
+  .w-title__card {
+    width: min(340px, 52%);
+    gap: 6px;
+    padding: 10px 18px 14px;
+  }
+  .w-title__card .art {
+    width: 76px;
+    height: 76px;
+    margin-top: -40px;
+  }
+  .w-title__card h2 {
+    font-size: 22px;
+  }
+  .w-title__card p {
+    font-size: 15px;
+    margin-bottom: 4px;
+  }
+  .w-title__card .btn--big {
+    min-height: 54px;
+    font-size: 22px;
+  }
+  .w-title > .w-parents {
+    position: absolute;
+    bottom: max(6px, env(safe-area-inset-bottom));
+    left: 50%;
+    transform: translateX(-50%);
+  }
+}
 
 .w-finish {
   position: relative;
