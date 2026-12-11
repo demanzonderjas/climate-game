@@ -1,0 +1,92 @@
+import type { DikeText } from '../../world/water/dikeText';
+
+// Italian: look after the dike: five weak spots, the sheep, building the dike in cross-section.
+// Short sentences: a child of six should be able to read them. Keep nl-dike.ts and en-dike.ts in step.
+
+const text: DikeText = {
+  job: {
+    title: 'Prenditi cura dell’argine',
+    intro: ['Giada cerca i punti deboli dell’argine.', 'Il mare sale, quindi anche l’argine deve salire. Vai da Giada!'],
+    done: ['L’argine è di nuovo forte!', 'Il mare sale? Allora anche l’argine deve salire.'],
+    steps: [
+      'Chiedi a Giada la sua [[dijklijst]] lista',
+      'Trova i punti deboli. Chiudili con l’[[kleikluit]] argilla ({n} su {of})',
+      'Porta la [[schaap]] pecora all’argine',
+      'Alza la parte bassa dell’argine',
+    ],
+    labels: ['Parla', 'Chiudi', 'Libera le pecore', 'Costruisci'],
+  },
+  give: [
+    'Che bello che mi aiuti, {name}! Un argine va controllato ogni giorno.',
+    'Ecco la mia lista. Ci sono cinque punti deboli sull’argine.',
+    'Cammina lungo l’argine e guarda bene. Vedi qualcosa di strano? Chiudilo con l’[[kleikluit]] argilla!',
+  ],
+  kinds: { mole: 'Monticello di talpa', crack: 'Crepa', wet: 'Chiazza bagnata', bare: 'Chiazza spoglia', hole: 'Buco' },
+  open: '{what}: trovato! Ora metti l’argilla',
+  found: {
+    mole: 'Un monticello di talpa! La talpa scava gallerie nell’argine. L’acqua può passare da lì.',
+    crack: 'Una crepa! Il tempo secco ha spaccato l’argine. Ora l’acqua può entrare.',
+    wet: 'Una chiazza bagnata! Qui l’acqua filtra attraverso l’argine.',
+    bare: 'Una chiazza spoglia! Senza erba la terra viene portata via dall’acqua.',
+    hole: 'Un buco! Lo ha scavato un animale. Così l’argine diventa debole.',
+  },
+  labels: {
+    look: 'Guarda',
+    clay: 'Prendi l’argilla',
+    fill: 'Chiudi',
+    gate: 'Libera le pecore',
+    call: 'Chiama le pecore',
+    build: 'Alza l’argine',
+    again: 'Costruisci ancora',
+  },
+  hints: {
+    askJet: 'Chiedi a Giada, alla casetta di guardia dell’argine.',
+    gotList: 'Attraversa il ponticello e sali sull’argine.',
+    getClay: 'Riempilo con l’[[kleikluit]] argilla. Si trova vicino al ponticello.',
+    needClay: 'Prendi l’[[kleikluit]] argilla dal mucchio.',
+    noSpot: 'Prima trova un punto debole.',
+    gotClay: 'Porta l’[[kleikluit]] argilla al punto debole.',
+    fixed: 'Riparato! Ne mancano {n}.',
+    allFixed: 'Tutto riparato! Ora prendi la [[schaap]] pecora alla casetta di guardia dell’argine.',
+    tipWest: 'Ho visto qualcosa di strano a ovest. Segui la freccia!',
+    tipEast: 'Ho visto qualcosa di strano a est. Segui la freccia!',
+    sheepLater: 'Prima ripara i punti deboli.',
+    follow: 'Porta le pecore oltre il ponticello.',
+    lost: 'Torna indietro e chiama le pecore!',
+    noPunt: 'Le pecore non navigano. Passa dal ponte a piedi.',
+    onDike: 'Le pecore calpestano l’argine e lo rendono solido, e tengono corta l’erba.',
+    buildLater: 'Questa parte bassa arriva più tardi.',
+    lowHere: 'Qui l’argine è troppo basso. Alzalo!',
+    raised: 'La parte bassa ora è alta e forte!',
+    storm: 'Sta arrivando la tempesta. Guarda l’argine!',
+    holds: 'Il fiume è alto, ma l’argine regge!',
+  },
+  build: {
+    title: 'Costruisci l’argine',
+    back: 'Indietro',
+    intro: 'L’acqua sale più in alto del vecchio argine. Costruiscine uno nuovo! Trascina la sabbia, l’argilla e l’erba nell’argine.',
+    foot: 'È tutto dentro. Quanto largo fai il piede? Trascina il pallino giallo. Poi prova con un’onda!',
+    other: 'Trascinalo nell’argine: dentro, intorno oppure fuori.',
+    pick: 'Ora tocca il posto dell’argine dove va: dentro, intorno oppure fuori.',
+    parts: { sand: 'Sabbia', clay: 'Argilla', grass: 'Erba' },
+    zones: { core: 'Dentro', coat: 'Intorno', skin: 'Fuori' },
+    mark: 'L’acqua arriva fin qui',
+    narrower: 'Più stretto',
+    wider: 'Più largo',
+    test: 'Prova con un’onda',
+    wave: 'Arriva l’acqua alta. E un’onda!',
+    why: {
+      skinSand: 'Oh no! La sabbia è fuori. La sabbia sciolta viene portata via subito.',
+      skinClay: 'Oh no! L’argilla è scoperta. Senza erba si sbriciola sotto le onde.',
+      coatSand: 'Oh no! Sotto l’erba c’è la sabbia. L’acqua porta via la sabbia da sotto.',
+      steep: 'Oh no! L’argine è troppo ripido e troppo stretto. L’onda lo colpisce e lo spinge giù.',
+    },
+    again: 'Riprova',
+    hintOrder: 'Si fa così: sabbia dentro, argilla intorno ed erba fuori.',
+    hintFoot: 'Fai il piede più largo. Su un pendio dolce l’onda si ferma piano piano.',
+    held: 'L’argine regge! La sabbia lo rende spesso, l’argilla tiene fuori l’acqua e l’erba tiene tutto insieme. E sul piede largo l’onda si ferma piano piano.',
+    done: 'Fatto',
+  },
+};
+
+export default text;

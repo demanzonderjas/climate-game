@@ -1,0 +1,67 @@
+// The skating race on IJseiland's frozen lake (src/world/Race.tsx). Same shape as nl-race.ts.
+
+import type { RaceText } from './nl-race';
+
+export const race: RaceText = {
+  title: 'Carrera de patinaje',
+  back: 'Volver',
+  tracks: ['El círculo', 'La judía', 'La horquilla', 'La gran final'],
+  names: { kid: 'Tú', fox: 'Zorro ártico', seal: 'Foca', bear: 'Oso polar' },
+  the: { kid: 'Tú', fox: 'El zorro ártico', seal: 'La foca', bear: 'El oso polar' },
+  rivals: [
+    'Zorro ártico: «¡Soy rapidísimo en las curvas!»',
+    'Foca: «¡Soy la más rápida en las rectas!»',
+    'Oso polar: «¡No te acerques mucho o te empujo!»',
+    'Oso polar: «¡La final! El que gane se lleva la copa.»',
+  ],
+  story: [
+    'En los Países Bajos, la gente patinaba sobre hielo natural casi todos los inviernos.',
+    'Había incluso una ruta de 200 kilómetros por once ciudades: la Elfstedentocht.',
+    'Pero los inviernos se han vuelto demasiado cálidos. No se hace desde 1997.',
+    'Aquí el hielo todavía es bien grueso. ¿Echamos una carrera?',
+  ],
+  thin: '¡La isla está cálida: hay mucho hielo fino!',
+  inBlock: 'En los bloques de hielo:',
+  start: '¡Empezar!',
+  toTracks: 'Elige una pista',
+  go: '¡Ya!',
+  lap: 'Vuelta {n} de {of}',
+  last: '¡Última vuelta!',
+  places: ['1.º', '2.º', '3.º', '4.º'],
+  use: 'Usar',
+  throwBack: 'Lanzarlo hacia atrás',
+  items: {
+    flake: '¡Superrápido!',
+    ball: 'Lánzala hacia delante',
+    wind: 'Te empuja',
+    fish: 'Atrae a los animales',
+  },
+  itemNames: { flake: '¡Copo de nieve!', ball: '¡Bola de nieve!', wind: '¡Viento frío!', fish: '¡Pescado!' },
+  pops: {
+    boost: 'Hielo negro: ¡fium!',
+    crack: '¡Crac!',
+    sink: '¡Plaf! Hielo fino.',
+    hitBy: '¡{name} te dio con una bola de nieve!',
+    youHit: '¡Dio! {name} da vueltas.',
+    coming: '¡Cuidado, una bola de nieve!',
+    hit: '¡Toc!',
+    eat: '¡Ñam!',
+    bump: '¡Empujón!',
+    slip: '¡En la estela!',
+  },
+  result: {
+    win: '¡Ganaste! ¡La copa es tuya!',
+    place: 'Quedaste en el puesto {place}.',
+    time: 'Tiempo: {t} segundos',
+    best: 'Tu tiempo más rápido aquí: {t} segundos',
+    again: 'Otra vez',
+    next: 'Siguiente pista',
+    done: 'Listo',
+    olaf: [
+      'Olaf: «¡Bien patinado! ¿Otra vez? Seguro que los alcanzas.»',
+      'Olaf: «Toma las curvas por dentro, es más rápido. ¡Inténtalo otra vez!»',
+      'Olaf: «¡Casi! Coge los bloques de hielo, te ayudan a avanzar.»',
+    ],
+    all: 'Ganaste todas las pistas. ¡Qué campeón!',
+  },
+};

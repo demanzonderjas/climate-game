@@ -1,0 +1,67 @@
+// The skating race on IJseiland's frozen lake (src/world/Race.tsx). Same shape as nl-race.ts.
+
+import type { RaceText } from './nl-race';
+
+export const race: RaceText = {
+  title: 'Eislauf-Rennen',
+  back: 'Zurück',
+  tracks: ['Die Runde', 'Die Bohne', 'Die Haarnadel', 'Das große Finale'],
+  names: { kid: 'Du', fox: 'Polarfuchs', seal: 'Robbe', bear: 'Eisbär' },
+  the: { kid: 'Du', fox: 'Der Polarfuchs', seal: 'Die Robbe', bear: 'Der Eisbär' },
+  rivals: [
+    'Polarfuchs: „In den Kurven bin ich schnell!“',
+    'Robbe: „Auf der Geraden bin ich am schnellsten!“',
+    'Eisbär: „Komm nicht zu nah, sonst schubse ich dich!“',
+    'Eisbär: „Das Finale! Wer gewinnt, bekommt den Pokal.“',
+  ],
+  story: [
+    'In den Niederlanden sind die Menschen früher fast jeden Winter auf Natureis gelaufen.',
+    'Es gab sogar eine Tour über 200 Kilometer an elf Städten vorbei: die Elfstedentocht.',
+    'Aber die Winter sind zu warm geworden. Seit 1997 gab es sie nicht mehr.',
+    'Hier ist das Eis noch dick genug. Wollen wir ein Rennen machen?',
+  ],
+  thin: 'Die Insel ist warm: viel dünnes Eis!',
+  inBlock: 'In den Eisblöcken:',
+  start: 'Los!',
+  toTracks: 'Strecke wählen',
+  go: 'Los!',
+  lap: 'Runde {n} von {of}',
+  last: 'Letzte Runde!',
+  places: ['1.', '2.', '3.', '4.'],
+  use: 'Benutzen',
+  throwBack: 'Nach hinten werfen',
+  items: {
+    flake: 'Superschnell!',
+    ball: 'Nach vorne werfen',
+    wind: 'Bläst dich voran',
+    fish: 'Lockt die Tiere an',
+  },
+  itemNames: { flake: 'Schneeflocke!', ball: 'Schneeball!', wind: 'Kalter Wind!', fish: 'Fisch!' },
+  pops: {
+    boost: 'Schwarzeis: wusch!',
+    crack: 'Knack!',
+    sink: 'Platsch! Dünnes Eis.',
+    hitBy: '{name} hat dich mit einem Schneeball getroffen!',
+    youHit: 'Treffer! {name} dreht sich im Kreis.',
+    coming: 'Achtung, ein Schneeball!',
+    hit: 'Bums!',
+    eat: 'Mmh!',
+    bump: 'Schubs!',
+    slip: 'Im Windschatten!',
+  },
+  result: {
+    win: 'Du hast gewonnen! Der Pokal gehört dir!',
+    place: 'Du bist {place} geworden.',
+    time: 'Zeit: {t} Sekunden',
+    best: 'Deine schnellste Zeit hier: {t} Sekunden',
+    again: 'Nochmal',
+    next: 'Nächste Strecke',
+    done: 'Fertig',
+    olaf: [
+      'Olaf: „Gut gelaufen! Nochmal? Du holst sie bestimmt ein.“',
+      'Olaf: „Nimm die Kurven innen, das ist schneller. Versuch es nochmal!“',
+      'Olaf: „Knapp! Schnapp dir die Eisblöcke, sie helfen dir.“',
+    ],
+    all: 'Du hast alle Strecken gewonnen. Was für ein Champion!',
+  },
+};

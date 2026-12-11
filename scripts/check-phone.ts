@@ -3,7 +3,9 @@
 // held upright and on its side, and while it plays it checks each new screen. Every new overlap gets a
 // screenshot in the folder given (default: /tmp/check-phone), and a line in the report.
 //
-//   npx tsx scripts/check-phone.ts [out folder] [island numbers...] [--portrait|--landscape] [--all]
+//   npx tsx scripts/check-phone.ts [out folder] [island numbers...] [--portrait|--landscape] [--all] [--lang=de]
+//
+// --lang=<code> plays in that language (default Dutch): longer languages are where text runs off.
 //
 // Not every overlap is wrong (a speech bubble may sit over the island on purpose); the screenshots are
 // for deciding. Animations are cut short, so nothing is caught half-way through popping in.
@@ -26,6 +28,8 @@ const SIZES = [
 const TIMEOUT = 8 * 60_000;
 /** --all: a screenshot at every stop, not only where something overlaps (to look through by hand). */
 const all = args.includes('--all');
+/** --lang=de: the language to play in (Dutch when not given). */
+const lang = args.find((a) => a.startsWith('--lang='))?.slice(7) ?? 'nl';
 mkdirSync(out, { recursive: true });
 
 /** Runs in the page: what covers what right now. Returns one line per pair (stable, so it can be deduped). */
@@ -151,7 +155,7 @@ for (const size of SIZES) {
       deviceScaleFactor: 2,
       isMobile: true,
       hasTouch: true,
-      locale: 'nl-NL',
+      locale: lang,
     });
     await context.addInitScript(({ id, v }) => {
       // tsx names the functions it compiles with a helper the page does not have; overlapsNow needs it there.

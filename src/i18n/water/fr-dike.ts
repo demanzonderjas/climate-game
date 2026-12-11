@@ -1,0 +1,92 @@
+import type { DikeText } from '../../world/water/dikeText';
+
+// French: look after the dike: five weak spots, the sheep, building the dike in cross-section.
+// Short sentences: a child of six should be able to read them. Keep nl-dike.ts and fr-dike.ts in step.
+
+const text: DikeText = {
+  job: {
+    title: 'Surveille la digue',
+    intro: ['Jade cherche les points faibles de la digue.', 'La mer monte, alors la digue doit monter aussi. Va voir Jade !'],
+    done: ['La digue est de nouveau solide !', 'La mer monte ? Alors la digue doit monter aussi.'],
+    steps: [
+      'Demande sa [[dijklijst]] liste à Jade',
+      'Trouve les points faibles. Bouche-les avec de l’[[kleikluit]] argile ({n} sur {of})',
+      'Amène les [[schaap]] moutons sur la digue',
+      'Rends plus haute la partie basse de la digue',
+    ],
+    labels: ['Parler', 'Boucher', 'Sortir les moutons', 'Construire'],
+  },
+  give: [
+    'Merci de m’aider, {name} ! Il faut vérifier une digue tous les jours.',
+    'Voici ma liste. Il y a cinq points faibles sur la digue.',
+    'Marche le long de la digue et regarde bien. Tu vois quelque chose de bizarre ? Bouche-le avec de l’[[kleikluit]] argile !',
+  ],
+  kinds: { mole: 'Taupinière', crack: 'Fissure', wet: 'Tache mouillée', bare: 'Tache sans herbe', hole: 'Trou' },
+  open: '{what} : trouvé ! Mets de l’argile dessus',
+  found: {
+    mole: 'Une taupinière ! La taupe creuse des tunnels dans la digue. L’eau peut passer par là.',
+    crack: 'Une fissure ! Le temps sec a fendu la digue. Maintenant, l’eau peut entrer.',
+    wet: 'Une tache mouillée ! Ici, l’eau passe à travers la digue.',
+    bare: 'Une tache sans herbe ! Sans herbe, la terre part avec l’eau.',
+    hole: 'Un trou ! Un animal l’a creusé. Ça rend la digue faible.',
+  },
+  labels: {
+    look: 'Regarder',
+    clay: 'Prendre de l’argile',
+    fill: 'Boucher',
+    gate: 'Sortir les moutons',
+    call: 'Appeler les moutons',
+    build: 'Monter la digue',
+    again: 'Reconstruire',
+  },
+  hints: {
+    askJet: 'Demande à Jade, à la maison de garde de la digue.',
+    gotList: 'Traverse le petit pont pour aller sur la digue.',
+    getClay: 'Bouche-le avec de l’[[kleikluit]] argile. Elle est près du petit pont.',
+    needClay: 'Prends de l’[[kleikluit]] argile au tas d’argile.',
+    noSpot: 'Trouve d’abord un point faible.',
+    gotClay: 'Apporte l’[[kleikluit]] argile au point faible.',
+    fixed: 'Réparé ! Encore {n}.',
+    allFixed: 'Tout est réparé ! Va chercher les [[schaap]] moutons à la maison de garde.',
+    tipWest: 'J’ai vu quelque chose de bizarre à l’ouest. Suis la flèche !',
+    tipEast: 'J’ai vu quelque chose de bizarre à l’est. Suis la flèche !',
+    sheepLater: 'Répare d’abord les points faibles.',
+    follow: 'Emmène les moutons sur le petit pont.',
+    lost: 'Retourne appeler les moutons !',
+    noPunt: 'Les moutons ne vont pas en bateau. Passe par le pont.',
+    onDike: 'Les moutons tassent la digue et gardent l’herbe courte.',
+    buildLater: 'Cette partie basse, ce sera pour plus tard.',
+    lowHere: 'Cette partie de la digue est trop basse. Monte-la !',
+    raised: 'La partie basse est maintenant haute et solide !',
+    storm: 'Voilà la tempête. Regarde la digue !',
+    holds: 'La rivière est haute, mais la digue tient !',
+  },
+  build: {
+    title: 'Construis la digue',
+    back: 'Retour',
+    intro: 'L’eau monte plus haut que la vieille digue. Construis-en une nouvelle ! Fais glisser le sable, l’argile et l’herbe dans la digue.',
+    foot: 'Tout est en place. Quelle largeur pour le pied ? Fais glisser le bouton jaune. Puis teste avec une vague !',
+    other: 'Fais-le glisser dans la digue : dedans, autour ou dehors.',
+    pick: 'Touche maintenant l’endroit de la digue où ça va : dedans, autour ou dehors.',
+    parts: { sand: 'Sable', clay: 'Argile', grass: 'Herbe' },
+    zones: { core: 'Dedans', coat: 'Autour', skin: 'Dehors' },
+    mark: 'L’eau monte jusqu’ici',
+    narrower: 'Plus étroit',
+    wider: 'Plus large',
+    test: 'Tester avec une vague',
+    wave: 'Voilà la marée haute. Et une vague !',
+    why: {
+      skinSand: 'Oh non ! Le sable est dehors. Le sable part tout de suite avec l’eau.',
+      skinClay: 'Oh non ! L’argile est à nu. Sans herbe, elle s’effrite dans les vagues.',
+      coatSand: 'Oh non ! Il y a du sable sous l’herbe. L’eau emporte le sable par-dessous.',
+      steep: 'Oh non ! La digue est trop raide et trop étroite. La vague la frappe et la renverse.',
+    },
+    again: 'Réessayer',
+    hintOrder: 'Voilà comment faire : le sable dedans, l’argile autour et l’herbe dehors.',
+    hintFoot: 'Fais le pied plus large. Sur une pente douce, la vague s’arrête tout doucement.',
+    held: 'La digue tient ! Le sable la rend épaisse, l’argile bloque l’eau et l’herbe tient tout ensemble. Et sur le pied large, la vague s’arrête tout doucement.',
+    done: 'Fini',
+  },
+};
+
+export default text;

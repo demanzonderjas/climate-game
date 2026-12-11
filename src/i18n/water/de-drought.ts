@@ -1,0 +1,121 @@
+import type { DroughtText } from '../../world/water/droughtText';
+
+// German: a dry summer: the weirs, the wet marsh, the water tank sums.
+// Short sentences: a child of six should be able to read them. Keep nl-drought.ts and de-drought.ts in step.
+
+const text: DroughtText = {
+  job: {
+    title: 'Halte das Wasser fest',
+    intro: ['Was für ein trockener Sommer! Die Gräben sind fast leer.', 'Stell die Wehre im Polder richtig ein. Dann bleibt das Wasser.'],
+    done: ['Es gibt genug Wasser, sogar in einem trockenen Sommer!', 'Halte Wasser dort fest, wo es hinfällt, und spare Wasser zu Hause.'],
+    steps: [
+      'Stell die Wehre in den Gräben des Polders ein ({n} von {of})',
+      'Pflanze [[riet]] Schilf im Moor ({n} von {of})',
+      'Verschließe den Abfluss des Moors',
+      'Rechne an Samis [[watertank]] Wassertank ({n} von {of})',
+    ],
+    labels: ['Wehr einstellen', 'Pflanzen', 'Verschließen', 'Ausrechnen'],
+  },
+  labels: {
+    weir: 'Wehr einstellen',
+    weirAgain: 'Wehr nochmal einstellen',
+    take: 'Schilfpflanze nehmen',
+    plant: 'Schilf pflanzen',
+    drain: 'Abfluss verschließen',
+    tank: 'Ausrechnen',
+    tankAgain: 'Nochmal ausrechnen',
+  },
+  hints: {
+    marshDry: 'Trockener Torf gibt CO₂ ab. Das heizt die Erde auf.',
+    already: 'Bring erst dieses [[riet]] Schilf an eine kahle Stelle.',
+    toSpot: 'Pflanze das [[riet]] Schilf am Teich.',
+    planted: 'Gepflanzt! Noch {n}.',
+    reedsDone: 'Das ganze Schilf ist drin! Jetzt den Abfluss zumachen.',
+    drainShut: 'Der Abfluss ist zu. Jetzt [[riet]] Schilf pflanzen!',
+    marshWet: 'Das Moor ist wieder nass! Es hält Wasser und CO₂ fest.',
+    weirSet: 'Das Wasser bleibt im Graben! Noch {n}.',
+    weirsDone: 'Alle Wehre sind eingestellt!',
+  },
+  weirs: {
+    title: 'Die Wehre',
+    back: 'Zurück',
+    rounds: [
+      {
+        ask: 'Die Wehre sind niedrig. Das ganze Wasser läuft weg! Zieh jedes Wehr hoch, bis die Wurzeln im Wasser stehen.',
+        right: 'Jedes Feld hat Wasser! Ein Wehr hält das Wasser im Graben.',
+      },
+      {
+        ask: 'Ein Wehr ist hier zu hoch. Das Wasser läuft über das Feld! Stell jedes Wehr richtig ein: nicht zu hoch und nicht zu niedrig.',
+        right: 'Nicht zu nass und nicht zu trocken! Mit einem Wehr stellst du das Wasser für das ganze Feld ein.',
+      },
+      {
+        ask: 'Das Feld in der Mitte liegt hoch. Schau genau hin: Ein hohes Wehr hält auch das Wasser vor dem Wehr davor zurück.',
+        right: 'Gut gemacht! Ein Wehr kann das Wasser für zwei Felder halten.',
+      },
+    ],
+    states: { dry: 'zu trocken', ok: 'gut', flood: 'zu nass' },
+    signs: { inflow: 'Hier kommt das Wasser herein', canal: 'Zum Kanal' },
+    help: {
+      dryUp: 'Feld {field} ist zu trocken. Stell Wehr {weir} höher.',
+      floodDown: 'Feld {field} ist zu nass. Stell Wehr {weir} niedriger.',
+      marks: 'Schau auf die gelbe Linie an jedem Wehr. So hoch soll es sein.',
+    },
+    notYet: 'Noch nicht richtig. Die Wurzeln müssen im Wasser stehen. Aber das Feld darf nicht überflutet werden.',
+    done: 'Wehr feststellen',
+  },
+  budget: {
+    title: 'Der Wassertank',
+    back: 'Zurück',
+    day: 'Tag {n}',
+    units: { bucket: ['Eimer', 'Eimer'], litre: ['Liter', 'Liter'] },
+    bucketIs: 'Ein Eimer sind 10 Liter.',
+    needs: { wash: 'Waschen', toilet: 'Die Toilette', teeth: 'Zähneputzen', garden: 'Der Garten', drink: 'Trinken und Kochen', dishes: 'Das Geschirr', laundry: 'Die Wäsche' },
+    uses: {
+      shower: 'Kurz duschen',
+      longShower: 'Lang duschen',
+      bath: 'Ein Bad',
+      flush: 'Spülen',
+      cup: 'Mit einem Becher',
+      tapOn: 'Wasserhahn läuft',
+      barrel: 'Mit Regenwasser',
+      hose: 'Mit dem Schlauch',
+      drink: 'Trinken und Kochen',
+      dishes: 'In einer Schüssel',
+      laundry: 'Heute waschen',
+      laundryLater: 'Warten, bis die Maschine voll ist',
+    },
+    asks: {
+      shower: 'Du duschst {a} Minuten. Jede Minute braucht {b} {unit}. Wie viel ist das zusammen?',
+      flush: 'Du spülst {a} Mal. Jedes Spülen braucht {b} {unit}. Wie viel ist das zusammen?',
+      tapOn: 'Du putzt {a} Minuten lang die Zähne bei laufendem Wasserhahn. Jede Minute braucht {b} {unit}. Wie viel ist das zusammen?',
+      hose: 'Du spritzt {a} Minuten mit dem Schlauch. Jede Minute braucht {b} {unit}. Wie viel ist das zusammen?',
+    },
+    askWrong: 'Zähl nochmal. Jedes Bild ist ein Mal.',
+    askHelp: 'Wir zählen zusammen: {sum}.',
+    askRight: 'Richtig! Das braucht {n} {unit}.',
+    choose: 'Der Tank fasst heute {tank} {unit}. Such in jeder Reihe einen Weg aus: Zieh ihn in den Tank. Passt alles?',
+    chooseDry: 'Es ist seit Wochen trocken. Heute fasst der Tank nur {tank} {unit}. Such in jeder Reihe einen Weg aus. Passt alles?',
+    missing: 'Such erst in jeder Reihe einen Weg aus.',
+    test: 'Hahn aufdrehen',
+    over: 'Das passt nicht! Der Tank ist leer, bevor der Tag vorbei ist. Dir fehlen {n} {unit}.',
+    overHelp: 'Dir fehlen {n} {unit}. Wähl den sparsamen Weg: Er blinkt.',
+    fits: 'Es passt! Der Tank fasste {tank} {unit}. Du brauchst {used}. Wie viel ist noch übrig?',
+    leftWrong: 'Schau nochmal auf den Tank. Wie viel Blau ist noch übrig?',
+    leftHelp: 'Wir rechnen es zusammen aus: {sum}.',
+    left: 'Dir bleiben {n} {unit}. Das ist Wasser für einen trockenen Tag!',
+    leftNone: 'Alles weg! Nichts ist übrig. Es passt gerade so.',
+    full: 'voll',
+    free: 'übrig',
+    short: 'fehlt',
+    nothing: 'nichts',
+    go: 'Weiter',
+    next: 'Nächster Tag',
+    done: 'Fertig',
+    lessons: [
+      'Ein Bad braucht viel mehr Wasser als eine kurze Dusche. Und den Hahn beim Zähneputzen zuzudrehen spart auch Wasser!',
+      'In einem trockenen Sommer zählt jeder Tropfen. Regenwasser aus der Tonne braucht kein Trinkwasser!',
+    ],
+  },
+};
+
+export default text;

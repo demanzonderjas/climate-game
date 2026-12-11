@@ -1,0 +1,92 @@
+import type { DikeText } from '../../world/water/dikeText';
+
+// Spanish: look after the dike: five weak spots, the sheep, building the dike in cross-section.
+// Short sentences: a child of six should be able to read them. Keep nl-dike.ts and es-dike.ts in step.
+
+const text: DikeText = {
+  job: {
+    title: 'Cuida el dique',
+    intro: ['Julia busca puntos débiles en el dique.', 'El mar está subiendo, así que el dique también tiene que subir. ¡Ve con Julia!'],
+    done: ['¡El dique vuelve a estar fuerte!', '¿Sube el mar? Entonces el dique tiene que subir también.'],
+    steps: [
+      'Pídele a Julia su [[dijklijst]] lista',
+      'Busca los puntos débiles. Ciérralos con [[kleikluit]] arcilla ({n} de {of})',
+      'Lleva la [[schaap]] oveja al dique',
+      'Haz más alta la parte baja del dique',
+    ],
+    labels: ['Hablar', 'Cerrarlo', 'Soltar las ovejas', 'Construir'],
+  },
+  give: [
+    '¡Gracias por ayudar, {name}! Un dique hay que revisarlo cada día.',
+    'Aquí tienes mi lista. Hay cinco puntos débiles en el dique.',
+    'Camina por el dique y mira con atención. ¿Ves algo raro? ¡Ciérralo con [[kleikluit]] arcilla!',
+  ],
+  kinds: { mole: 'Montículo de topo', crack: 'Grieta', wet: 'Mancha mojada', bare: 'Zona pelada', hole: 'Agujero' },
+  open: '{what}: ¡encontrado! Ahora ponle arcilla',
+  found: {
+    mole: '¡Un montículo de topo! El topo cava túneles en el dique. El agua puede pasar por ellos.',
+    crack: '¡Una grieta! El tiempo seco abrió el dique. Ahora el agua puede entrar.',
+    wet: '¡Una mancha mojada! Aquí el agua se cuela por el dique.',
+    bare: '¡Una zona pelada! Sin hierba, la tierra se lava y se va.',
+    hole: '¡Un agujero! Lo cavó un animal. Eso debilita el dique.',
+  },
+  labels: {
+    look: 'Mirar',
+    clay: 'Coger arcilla',
+    fill: 'Cerrarlo',
+    gate: 'Soltar las ovejas',
+    call: 'Llamar a las ovejas',
+    build: 'Hacer el dique más alto',
+    again: 'Construir otra vez',
+  },
+  hints: {
+    askJet: 'Pregúntale a Julia, en la casa de vigilancia del dique.',
+    gotList: 'Cruza el puentecito hasta el dique.',
+    getClay: 'Rellénalo con [[kleikluit]] arcilla. Está junto al puentecito.',
+    needClay: 'Coge [[kleikluit]] arcilla del montón.',
+    noSpot: 'Primero busca un punto débil.',
+    gotClay: 'Lleva la [[kleikluit]] arcilla al punto débil.',
+    fixed: '¡Arreglado! Faltan {n}.',
+    allFixed: '¡Todo arreglado! Ahora recoge la [[schaap]] oveja en la casa de vigilancia del dique.',
+    tipWest: 'Vi algo raro al oeste. ¡Sigue la flecha!',
+    tipEast: 'Vi algo raro al este. ¡Sigue la flecha!',
+    sheepLater: 'Primero arregla los puntos débiles.',
+    follow: 'Lleva la oveja por el puentecito.',
+    lost: '¡Vuelve y llama a la oveja!',
+    noPunt: 'Las ovejas no navegan. Cruza por el puente.',
+    onDike: 'Las ovejas pisan el dique y lo dejan firme, y mantienen corta la hierba.',
+    buildLater: 'Esta parte baja viene más tarde.',
+    lowHere: 'Esta parte del dique es demasiado baja. ¡Hazla más alta!',
+    raised: '¡La parte baja ahora es alta y fuerte!',
+    storm: 'Ya viene la tormenta. ¡Mira el dique!',
+    holds: 'El río va crecido, ¡pero el dique aguanta!',
+  },
+  build: {
+    title: 'Construye el dique',
+    back: 'Atrás',
+    intro: 'El agua sube más que el dique viejo. ¡Construye uno nuevo! Arrastra la arena, la arcilla y la hierba al dique.',
+    foot: 'Ya está todo dentro. ¿Qué tan ancha haces la base? Arrastra la perilla amarilla. ¡Luego pruébalo con una ola!',
+    other: 'Arrástralo al dique: adentro, alrededor o afuera.',
+    pick: 'Ahora toca el lugar del dique donde va: adentro, alrededor o afuera.',
+    parts: { sand: 'Arena', clay: 'Arcilla', grass: 'Hierba' },
+    zones: { core: 'Adentro', coat: 'Alrededor', skin: 'Afuera' },
+    mark: 'El agua sube hasta aquí',
+    narrower: 'Más estrecha',
+    wider: 'Más ancha',
+    test: 'Probar con una ola',
+    wave: 'Aquí llega la marea alta. ¡Y una ola!',
+    why: {
+      skinSand: '¡Ay, no! La arena está afuera. La arena suelta se lleva el agua enseguida.',
+      skinClay: '¡Ay, no! La arcilla está al descubierto. Sin hierba se deshace con las olas.',
+      coatSand: '¡Ay, no! Hay arena debajo de la hierba. El agua se lleva la arena que está debajo.',
+      steep: '¡Ay, no! El dique es demasiado empinado y estrecho. La ola lo golpea y lo tumba.',
+    },
+    again: 'Intentar otra vez',
+    hintOrder: 'Así se hace: arena adentro, arcilla alrededor y hierba afuera.',
+    hintFoot: 'Haz la base más ancha. En una cuesta suave la ola se apaga con calma.',
+    held: '¡El dique aguanta! La arena lo hace grueso, la arcilla no deja pasar el agua y la hierba lo mantiene todo unido. Y en la base ancha la ola se apaga con calma.',
+    done: 'Listo',
+  },
+};
+
+export default text;

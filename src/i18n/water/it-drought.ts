@@ -1,0 +1,121 @@
+import type { DroughtText } from '../../world/water/droughtText';
+
+// Italian: a dry summer: the weirs, the wet marsh, the water tank sums.
+// Short sentences: a child of six should be able to read them. Keep nl-drought.ts and en-drought.ts in step.
+
+const text: DroughtText = {
+  job: {
+    title: 'Tieni da parte l’acqua',
+    intro: ['Che estate secca! I fossi sono quasi vuoti.', 'Sistema bene gli sbarramenti nel polder. Così l’acqua resta.'],
+    done: ['C’è abbastanza acqua, anche in un’estate secca!', 'Tieni l’acqua dove cade e risparmia l’acqua a casa.'],
+    steps: [
+      'Regola gli sbarramenti nei fossi del polder ({n} su {of})',
+      'Pianta le canne [[riet]] nella palude ({n} su {of})',
+      'Chiudi lo scarico della palude',
+      'Fai i conti alla [[watertank]] cisterna dell’acqua di Sami ({n} su {of})',
+    ],
+    labels: ['Regola lo sbarramento', 'Pianta', 'Chiudi', 'Fai i conti'],
+  },
+  labels: {
+    weir: 'Regola lo sbarramento',
+    weirAgain: 'Regola di nuovo lo sbarramento',
+    take: 'Prendi una pianta di canna',
+    plant: 'Pianta la canna',
+    drain: 'Chiudi lo scarico',
+    tank: 'Fai i conti',
+    tankAgain: 'Rifai i conti',
+  },
+  hints: {
+    marshDry: 'La torba secca lascia uscire CO₂. Questo scalda la Terra.',
+    already: 'Prima porta questa [[riet]] canna in un punto spoglio.',
+    toSpot: 'Pianta la [[riet]] canna vicino allo stagno.',
+    planted: 'Piantata! Ne mancano {n}.',
+    reedsDone: 'Tutte le canne sono al loro posto! Ora chiudi lo scarico.',
+    drainShut: 'Lo scarico è chiuso. Ora pianta le [[riet]] canne!',
+    marshWet: 'La palude è di nuovo bagnata! Trattiene acqua e CO₂.',
+    weirSet: 'L’acqua resta nel fosso! Ne mancano {n}.',
+    weirsDone: 'Tutti gli sbarramenti sono a posto!',
+  },
+  weirs: {
+    title: 'Gli sbarramenti',
+    back: 'Indietro',
+    rounds: [
+      {
+        ask: 'Gli sbarramenti sono bassi. L’acqua scappa via tutta! Trascina ogni sbarramento in alto, finché le radici sono nell’acqua.',
+        right: 'Ogni campo ha acqua! Uno sbarramento tiene l’acqua nel fosso.',
+      },
+      {
+        ask: 'Qui uno sbarramento è troppo alto. L’acqua passa sopra il campo! Regola bene ogni sbarramento: né troppo alto né troppo basso.',
+        right: 'Né troppo bagnato né troppo secco! Con uno sbarramento regoli l’acqua di tutto il campo.',
+      },
+      {
+        ask: 'Il campo in mezzo è più alto. Guarda bene: uno sbarramento alto trattiene anche l’acqua prima dello sbarramento che sta davanti.',
+        right: 'Bravo! Uno sbarramento può trattenere l’acqua per due campi.',
+      },
+    ],
+    states: { dry: 'troppo secco', ok: 'giusto', flood: 'troppo bagnato' },
+    signs: { inflow: 'L’acqua entra qui', canal: 'Verso il canale' },
+    help: {
+      dryUp: 'Il campo {field} è troppo secco. Alza lo sbarramento {weir}.',
+      floodDown: 'Il campo {field} è troppo bagnato. Abbassa lo sbarramento {weir}.',
+      marks: 'Guarda la linea gialla vicino a ogni sbarramento. Deve arrivare fin lì.',
+    },
+    notYet: 'Non è ancora giusto. Le radici devono stare nell’acqua. Ma il campo non deve allagarsi.',
+    done: 'Blocca lo sbarramento',
+  },
+  budget: {
+    title: 'La cisterna dell’acqua',
+    back: 'Indietro',
+    day: 'Giorno {n}',
+    units: { bucket: ['secchio', 'secchi'], litre: ['litro', 'litri'] },
+    bucketIs: 'Un secchio sono 10 litri.',
+    needs: { wash: 'Lavarsi', toilet: 'Il bagno', teeth: 'Lavare i denti', garden: 'Il giardino', drink: 'Bere e cucinare', dishes: 'I piatti', laundry: 'Il bucato' },
+    uses: {
+      shower: 'Doccia breve',
+      longShower: 'Doccia lunga',
+      bath: 'Un bagno nella vasca',
+      flush: 'Lo scarico',
+      cup: 'Con un bicchiere',
+      tapOn: 'Rubinetto aperto',
+      barrel: 'Con l’acqua piovana',
+      hose: 'Con il tubo',
+      drink: 'Bere e cucinare',
+      dishes: 'In una bacinella',
+      laundry: 'Lava oggi',
+      laundryLater: 'Aspetta che la lavatrice sia piena',
+    },
+    asks: {
+      shower: 'Fai la doccia per {a} minuti. Ogni minuto usa {b} {unit}. Quanto fa in tutto?',
+      flush: 'Tiri lo scarico {a} volte. Ogni volta usa {b} {unit}. Quanto fa in tutto?',
+      tapOn: 'Ti lavi i denti per {a} minuti con il rubinetto aperto. Ogni minuto usa {b} {unit}. Quanto fa in tutto?',
+      hose: 'Annaffi per {a} minuti con il tubo. Ogni minuto usa {b} {unit}. Quanto fa in tutto?',
+    },
+    askWrong: 'Conta ancora. Ogni immagine è una volta.',
+    askHelp: 'Contiamo insieme: {sum}.',
+    askRight: 'Giusto! Servono {n} {unit}.',
+    choose: 'Oggi la cisterna contiene {tank} {unit}. Scegli un modo in ogni riga: trascinalo nella cisterna. Ci sta tutto?',
+    chooseDry: 'È secco da settimane. Oggi la cisterna contiene solo {tank} {unit}. Scegli un modo in ogni riga. Ci sta tutto?',
+    missing: 'Prima scegli un modo in ogni riga.',
+    test: 'Apri il rubinetto',
+    over: 'Non ci sta! La cisterna è vuota prima che finisca la giornata. Ti mancano {n} {unit}.',
+    overHelp: 'Ti mancano {n} {unit}. Scegli il modo che risparmia: lampeggia.',
+    fits: 'Ci sta! La cisterna conteneva {tank} {unit}. Ne usi {used}. Quanta ne resta?',
+    leftWrong: 'Guarda di nuovo la cisterna. Quanto azzurro è rimasto?',
+    leftHelp: 'Facciamo il conto insieme: {sum}.',
+    left: 'Ti restano {n} {unit}. È acqua per un giorno secco!',
+    leftNone: 'È finita! Non resta niente. Ci sta giusto giusto.',
+    full: 'piena',
+    free: 'resta',
+    short: 'manca',
+    nothing: 'niente',
+    go: 'Avanti',
+    next: 'Giorno dopo',
+    done: 'Fatto',
+    lessons: [
+      'Un bagno nella vasca usa molta più acqua di una doccia breve. E chiudere il rubinetto mentre ti lavi i denti fa risparmiare acqua!',
+      'In un’estate secca ogni goccia conta. L’acqua piovana del barile non consuma acqua da bere!',
+    ],
+  },
+};
+
+export default text;
