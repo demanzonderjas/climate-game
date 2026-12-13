@@ -248,6 +248,11 @@ export class IsleEngine extends Engine {
     this.save();
   }
 
+  /** Places halfway a job to jump to, for the testing screen: what a button says, and what it does. */
+  debugSteps(): { label: string; go: () => void }[] {
+    return [];
+  }
+
   /** The names of the jobs, for the testing screen. */
   jobTitles(): string[] {
     return this.def.jobs.map((job) => this.jt(job).title);

@@ -9,6 +9,7 @@ import { fmt, useT } from '../i18n';
 import { setAmbience, type Place as SoundPlace } from '../lib/ambience';
 import { play, setSoundEnabled, soundFromNowOn } from '../lib/sound';
 import { useWindowSize } from '../lib/useWindowSize';
+import { AGES, ageOf, saveAge } from '../state/age';
 import { loadProgress, saveProgress } from '../state/progress';
 import { GhostHand, type Spot } from './GhostHand';
 import { ScreenGuide } from './ScreenGuide';
@@ -1370,6 +1371,33 @@ export function World({ onSwitch }: { onSwitch: () => void }) {
                     {label}
                   </button>
                 ))}
+            {isle?.debugSteps().map((step) => (
+              <button
+                key={step.label}
+                className="btn btn--coral"
+                onClick={() => {
+                  step.go();
+                  setPanel(null);
+                }}
+              >
+                {step.label}
+              </button>
+            ))}
+            {/* Screens differ by age: try them at every one. */}
+            <div className="w-debugbox__row">
+              {AGES.map((age) => (
+                <button
+                  key={age}
+                  className={ageOf() === age ? 'btn btn--green' : 'btn'}
+                  onClick={() => {
+                    saveAge(age);
+                    setPanel(null);
+                  }}
+                >
+                  {age} jaar
+                </button>
+              ))}
+            </div>
             <div className="w-debugbox__row">
               {WEATHERS.map((kind) => (
                 <button key={kind} className="icon-btn w-weather" onClick={() => engine.current?.setWeather(kind)} aria-label={kind}>

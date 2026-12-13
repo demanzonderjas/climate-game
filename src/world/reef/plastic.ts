@@ -844,4 +844,32 @@ export class PlasticLayer extends NetLayer {
     this.plBackAt = -1;
     this.save();
   }
+
+  /** The steps of job `bron`: everything before it done, and you standing where it happens. */
+  override debugSteps() {
+    const step = (label: string, [x, y]: P, change: Partial<PlasticSave>) => ({
+      label,
+      go: () => {
+        this.debugJob(this.jobOf('source'));
+        Object.assign(this.pl, change);
+        // The points of the job so far: the beach, the bottle, and each of the three fixes.
+        const p = this.pl;
+        this.st.jobs[this.jobOf('source')][0] = (p.cleaned ? 1 : 0) + (p.trail ? 1 : 0) + this.sourcesClosed();
+        this.p.x = x;
+        this.p.y = y;
+        this.save();
+      },
+    });
+    const clean = { beach: [], binned: FIRST, cleaned: true, back: true };
+    const followed = { ...clean, trail: true };
+    const boom = { ...followed, floats: BOOM_SPOTS.map(() => true) };
+    const by = ([x, y]: P): P => [x + 30, y + 24];
+    return [
+      ...super.debugSteps(),
+      step('Plastic: strand opruimen', by(LITTER_SPOTS[0]), {}),
+      step('Plastic: fles volgen', [BOOM_SPOTS[0][0] + 10, BOOM_SPOTS[0][1] + 44], clean),
+      step('Plastic: drijvers leggen', by(FLOAT_PILE), followed),
+      step('Plastic: rooster en deksel', by(VILLAGE_KIT), boom),
+    ];
+  }
 }
