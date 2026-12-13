@@ -53,8 +53,8 @@ export const HEAT_SPOTS: Record<Exclude<HeatPlaceId, 'green'>, { at: P; tag: P; 
   tree: { at: by(HEAT_OLD_TREE, 0, 42), tag: by(HEAT_OLD_TREE, 0, 42), up: 30 },
   // The west end of the pond's south bank.
   pond: { at: sp(2136, 600), tag: sp(2150, 566), up: 20 },
-  // In front of huis-c; the reading hangs at its roof.
-  dark: { at: by(HEAT_DARK_HOUSE, -10, 36), tag: HEAT_DARK_HOUSE, up: 168 },
+  // By the front corner of huis-c, clear of its garden (the flowers there would hide the ring); the reading hangs at its roof.
+  dark: { at: by(HEAT_DARK_HOUSE, -84, 36), tag: HEAT_DARK_HOUSE, up: 168 },
   slide: { at: by(HEAT_SLIDE, 0, 24), tag: HEAT_SLIDE, up: HEAT_SLIDE_H },
 };
 

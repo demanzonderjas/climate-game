@@ -344,6 +344,15 @@ export class HeatFeature implements WaterFeature {
     });
   }
 
+  /**
+   * Where you point to measure a place. Still to do: the ring where you stand, the thermometer in it, and on up to
+   * the thing itself (the roof behind it). Once measured: where its reading hangs.
+   */
+  private measureHit(pl: { at: P; tag: P; up: number }, open: boolean): { x: number; y: number; tall: number } {
+    if (!open) return { x: pl.tag[0], y: pl.tag[1], tall: pl.up + 40 };
+    return { x: pl.at[0], y: pl.at[1], tall: Math.max(STICK, pl.at[1] - pl.tag[1] + pl.up) + 40 };
+  }
+
   /** What a place reads on a hot day, as it is now. */
   private read(id: HeatPlaceId): number {
     if (id === 'green') return this.roofGreen() ? HEAT_READS.greenRoof : HOT.darkRoof - 3;
@@ -486,7 +495,7 @@ export class HeatFeature implements WaterFeature {
     // The six places.
     if (sv.goggles) {
       this.places().forEach((pl, i) => {
-        this.k.offerIsle(offer, pl.at[0], pl.at[1], pl.range, 'heat.measure', L.measure, 'thermometer', 40, { i, hit: { x: pl.tag[0], y: pl.tag[1], tall: pl.up + 40 } });
+        this.k.offerIsle(offer, pl.at[0], pl.at[1], pl.range, 'heat.measure', L.measure, 'thermometer', 40, { i, hit: this.measureHit(pl, !sv.read[i]) });
       });
       const [bx, by] = HEAT_BOARD;
       this.k.offerIsle(offer, bx, by, 72, 'heat.map', sv.map ? L.mapAgain : L.map, 'hittekaartbord', HEAT_BOARD_H, { pic: { art: 'hittekaartbord', h: HEAT_BOARD_H } });
@@ -784,11 +793,10 @@ export class HeatFeature implements WaterFeature {
     const nearest = (list: P[]): P | null => list.reduce<P | null>((best, at) => (!best || far(p.x, p.y, at[0], at[1]) < far(p.x, p.y, best[0], best[1]) ? at : best), null);
     if (!sv.goggles) return { x: HEAT_STAND[0], y: HEAT_STAND[1], h: HEAT_STAND_H };
     if (this.readCount() < HEAT_PLACE_IDS.length) {
-      // The nearest place that is not measured yet.
-      const open = this.places().filter((_, i) => !sv.read[i]);
-      const at = nearest(open.map((pl) => pl.at));
-      const pl = open.find((o) => o.at === at);
-      return pl ? { x: pl.tag[0], y: pl.tag[1], h: (pl.up < 40 ? STICK : pl.up) + 44 } : null;
+      // The nearest place that is not measured yet: the ring where you stand, not the roof or the water it is about
+      // (you cannot get there), with the thermometer in it.
+      const at = nearest(this.places().filter((_, i) => !sv.read[i]).map((pl) => pl.at));
+      return at && { x: at[0], y: at[1], h: 56 };
     }
     if (!sv.map) return { x: HEAT_BOARD[0], y: HEAT_BOARD[1], h: HEAT_BOARD_H };
     const hold = this.holding();
@@ -1089,8 +1097,8 @@ export class HeatFeature implements WaterFeature {
     if (this.k.task() === 'heat' && sv.goggles) {
       this.places().forEach((pl, i) => {
         if (sv.read[i] || !inView(pl.at[0], pl.at[1], 80)) return;
-        ctx.strokeStyle = `rgba(255,255,255,${0.5 + pulse * 0.4})`;
-        ctx.lineWidth = 3.5;
+        ctx.strokeStyle = `rgba(255,255,255,${0.7 + pulse * 0.3})`;
+        ctx.lineWidth = 4.5;
         ctx.setLineDash([9, 7]);
         ctx.lineDashOffset = -t * 14;
         ellipse(ctx, pl.at[0], pl.at[1], 26 + pulse * 3, 11 + pulse * 1.5);
@@ -1182,18 +1190,23 @@ export class HeatFeature implements WaterFeature {
       add(shed.at[0], shed.at[1] + 0.5, () => this.over(green ? 'fietsenstalling-groen' : 'fietsenstalling', shed.at[0], shed.at[1], shed.h, green ? HOT.greenRoof : HOT.darkRoof - 3, HOT.shade + 3, seeThrough(shed.at[0], shed.at[1], shed.h)));
     }
 
-    // The readings: a tag at every place you measured, and a thermometer bobbing over the ones still to do.
+    // The readings: a tag at every place you measured, and a thermometer bobbing in the ring of the ones still to do.
     if (task || goggles) {
       this.places().forEach((pl, i) => {
         const [x, y] = pl.tag;
         const deg = sv.read[i];
-        if (!deg && !(task && sv.goggles)) return;
+        if (!deg) {
+          const [ax, ay] = pl.at;
+          // It stands low in its ring, so it is plain where to go; it rises clear of your head as you step in.
+          const lift = clamp((80 - far(this.k.p.x, this.k.p.y, ax, ay)) / 40) * (STICK - 4);
+          if (task && sv.goggles) add(ax, ay + 2, () => this.k.sprite('thermometer', ax, ay - 10 - lift + Math.sin(t * 3 + i) * 4, 40, { shadow: false }));
+          return;
+        }
         // In front of the thing it belongs to.
         add(x, y + 2, () => {
           // A place on the ground gets its reading on a stick, clear of your head; a thing has it floating above it.
           const stick = pl.up < 40;
           const up = stick ? STICK : pl.up;
-          if (!deg) return this.k.sprite('thermometer', x, y - up - 6 + Math.sin(t * 3 + i) * 4, 40, { shadow: false });
           if (stick) this.stick(x, y, up);
           this.tag(x, y - up - 12, deg, this.k.pop(this.at0.get(`read${i}`) ?? -9, 3));
         });
