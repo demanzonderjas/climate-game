@@ -220,8 +220,8 @@ export type IsleAct = {
   tall: number;
   /** Somebody standing at (x, y): pointed at by their body, lit up with an outline. */
   person?: boolean;
-  /** The thing to point at, when it is not where you stand to use it (a ship in the water, used from the quay). */
-  hit?: { x: number; y: number; tall: number; wide?: number };
+  /** The thing to point at, when it is not where you stand to use it (a ship in the water, used from the quay). `open`: as for `pic`. */
+  hit?: { x: number; y: number; tall: number; wide?: number; open?: boolean };
   /** Half its width, when it is wider than most things of its height (a building, a ship, a stall). */
   wide?: number;
   /** Its picture, drawn plainly standing on (x, y) at this height: then only the picture itself counts when pointing. */
@@ -2756,7 +2756,7 @@ export abstract class Engine {
     const hit = a.isle?.hit;
     if (hit) {
       const d = this.drawnNear(a.isle!.art, hit.x, hit.y, hit.tall);
-      return d && { art: a.isle!.art, ...d };
+      return d && { art: a.isle!.art, ...d, open: hit.open };
     }
     const ip = a.isle?.pic;
     if (ip) return { ...this.drawnAt(ip.art, a.x, a.y, ip.h), art: ip.art, open: ip.open };

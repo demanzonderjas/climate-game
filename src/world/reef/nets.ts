@@ -103,9 +103,10 @@ export class NetLayer extends ReefBase {
     }
     if (this.canoeing && n.towing >= 0) {
       const h = rd.harbour;
-      // Used from the canoe at the end of the jetty, but what you point at is the scales on the quay.
+      // Used from the canoe at the end of the jetty, but what you point at is the scales on the quay: a frame
+      // of thin parts (post, beam, hook), so all of the picture counts and not only the middle of the dial.
       const [sx, sy] = rd.scales;
-      this.offerIsle(offer, h.x + h.w, h.y + h.h / 2, HARBOUR_REACH, 'nets.weigh', L.weigh, 'havenschaal-l', 120, { hit: { x: sx, y: sy, tall: 120, wide: this.artWide('havenschaal-l', 120) } });
+      this.offerIsle(offer, h.x + h.w, h.y + h.h / 2, HARBOUR_REACH, 'nets.weigh', L.weigh, 'havenschaal-l', 120, { hit: { x: sx, y: sy, tall: 120, wide: this.artWide('havenschaal-l', 120), open: true } });
     }
   }
 
