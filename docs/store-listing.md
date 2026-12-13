@@ -8,7 +8,9 @@ collected. How to build and upload: `docs/apps.md`.
 - **App Store Connect:** app id `6842985449` (SKU `klimaatkanjers`, bundle `org.puzzel.klimaatkanjers`). Version 1.0
   with build 1, Dutch (primary) and English (U.S.) filled in with 7 iPhone and 7 iPad screenshots each, privacy
   "Data Not Collected", free in 174 countries (not mainland China), Kids 6–8, review notes from
-  `docs/app-review-notes.md`. Sent for review on 4 December 2026 (Waiting for Review).
+  `docs/app-review-notes.md`. Sent for review on 4 December 2026, live since 12 December 2026.
+  Version 1.1 with build 2 (release notes Dutch and English) sent for review on 13 December 2026 (Waiting for
+  Review); goes out to everyone by itself once approved. Build 2 is in TestFlight for the internal group Familie.
 - **Play Console:** app `4976249084364312497` in the Puzzel.org account (package `org.puzzel.klimaatkanjers`, game,
   free, default Dutch). Store listing nl-NL, en-GB and en-US with feature graphic, 7 phone and 7+7 tablet
   screenshots (`store-screens/tablet-wide`: Play's tablet slots take 16:9 only). Done in App content: privacy
@@ -18,6 +20,8 @@ collected. How to build and upload: `docs/apps.md`.
   `1 (1.0)` rolled out to internal testing (list innerCircle) on 4 December 2026. Production release `1 (1.0)`
   prepared for all countries (listing saved without AI labels, by the owner's choice); in the publishing overview,
   sent for review on 4 December 2026.
+  Production release `2 (1.1)` (release notes nl-NL, en-GB and en-US, 100% in all countries) sent for review on
+  13 December 2026; managed publishing is off, so it goes out by itself once approved.
 
 ## Links (Vercel, klimaatkanjers.puzzel.org)
 
