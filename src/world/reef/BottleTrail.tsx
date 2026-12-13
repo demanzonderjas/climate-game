@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Art } from '../../components/Art';
 import { play } from '../../lib/sound';
 import type { TrailText } from './plastic';
+import { byId, trailNodes, type End, type Node } from './trail-map';
 import './plastic.css';
 
 // Follow the bottle back (job 3): a maze read from its end to its start. The island seen from above, the streams
@@ -15,34 +16,11 @@ import './plastic.css';
 
 type Props = { grade: number; text: TrailText; onDone: (ok: boolean) => void };
 
-type End = 'palms' | 'rocks' | 'well';
-/** A place on the map (in the picture's units, 100 × 75): where the streams meet, or where one starts. */
-type Node = { id: string; x: number; y: number; parent?: string; end?: End | 'drain' | 'bin'; right?: boolean; from?: number };
-
-/** The streams, from the sea up. `right`: on the bottle's way. `from`: only from this grade on. */
-const NODES: Node[] = [
-  { id: 'sea', x: 50, y: 63 },
-  { id: 'mouth', x: 50, y: 56, parent: 'sea', right: true },
-  { id: 'a', x: 49, y: 46, parent: 'mouth', right: true },
-  { id: 'b', x: 33, y: 39, parent: 'a' },
-  { id: 'b1', x: 17, y: 30, parent: 'b', end: 'palms' },
-  { id: 'b2', x: 30, y: 24, parent: 'b', from: 2 },
-  { id: 'b2a', x: 20, y: 13, parent: 'b2', end: 'rocks' },
-  { id: 'b2b', x: 38, y: 13, parent: 'b2', end: 'well' },
-  { id: 'c', x: 64, y: 38, parent: 'a', right: true },
-  { id: 'c1', x: 84, y: 31, parent: 'c', end: 'rocks' },
-  { id: 'd', x: 60, y: 25, parent: 'c', right: true },
-  { id: 'd1', x: 50, y: 12, parent: 'd', end: 'palms', from: 2 },
-  { id: 'drain', x: 69, y: 15, parent: 'd', end: 'drain', right: true },
-  { id: 'bin', x: 82, y: 9, parent: 'drain', end: 'bin', right: true },
-];
 const END_ART: Record<End, string> = { palms: 'palm', rocks: 'steen', well: 'waterput' };
 const BITS = ['rietje', 'zak', 'kwal-dop', 'bottle', 'slipper'];
 
-const byId = (list: Node[], id: string) => list.find((n) => n.id === id)!;
-
 export function BottleTrail({ grade, text, onDone }: Props) {
-  const nodes = useMemo(() => NODES.filter((n) => (n.from ?? 0) <= grade), [grade]);
+  const nodes = useMemo(() => trailNodes(grade), [grade]);
   const kids = (id: string) => nodes.filter((n) => n.parent === id);
   const [at, setAt] = useState('mouth');
   const [moving, setMoving] = useState(false);
@@ -58,7 +36,7 @@ export function BottleTrail({ grade, text, onDone }: Props) {
   const [say, setSay] = useState(`${text.how} ${text.clue}`);
   const [bad, setBad] = useState(false);
   const [phase, setPhase] = useState<'go' | 'replay' | 'done'>('go');
-  const [pos, setPos] = useState(() => byId(NODES, 'mouth'));
+  const [pos, setPos] = useState(() => byId(nodes, 'mouth'));
   const [dur, setDur] = useState(0.9);
   const frame = useRef<HTMLDivElement>(null);
   const grab = useRef<{ x: number; y: number } | null>(null);
